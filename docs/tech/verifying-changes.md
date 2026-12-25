@@ -59,12 +59,12 @@ because it needs a login and costs a prompt.
 3. **When it stops with the status `permission`**, Claude asked before the call. `cli permit ls --json` names the tool and
    the request. If the tool is the plugin's, `cli permit allow <agent> <request>` lets it go on, and `cli logs <agent>`
    shows the rest.
-4. **Open the panel** and take the two views of the ping.
+4. **Open the panel** and take the two views of the ping, except for a Paseo update.
 5. **`down`**, straight after the check: until then the throwaway can use the login.
 
 Report in the pull request: whether the ping arrived in the panel, whether a permission prompt appeared, the permission
-mode, the model, the versions of Paseo and Claude Code, and the screenshots. For a tool other than `deliver_ping`, ask
-for what that tool does, and show where its result arrives.
+mode, the model, the versions of Paseo and Claude Code, and the screenshots, if any. For a tool other than
+`deliver_ping`, ask for what that tool does, and show where its result arrives.
 
 What surprises:
 
@@ -95,6 +95,9 @@ machine. Give the human both printed lines in your reply, and put neither in a p
   has not been tried yet.
 - **Then** answer "Allow plugin in this app?" with Allow.
 
+**Never share a throwaway that has Claude switched on.** The commands Claude runs may see its access token, and whoever
+is connected can have it run some. Run `down` first, then `up` without Claude.
+
 What surprises:
 
 - **It has the live Paseo's name** in the app, because both show the machine's name. The workspaces tell them apart. The
@@ -104,6 +107,11 @@ What surprises:
   also the way when it is lost.
 - **Only `down` ends the sharing** before that hour.
 
+## What the pull request says
+
+Every description says **what was run**, with its result, and **what was not proven**: what no test and no try
+covered, and what only the human or a real release can show. The human accepts both with the merge.
+
 ## Screenshots
 
 A **visible change** is anything a person would see differently in Paseo, including loading, empty and error states.
@@ -112,6 +120,7 @@ Without one, the pull request description says "no visible change".
 - **Two views per changed state**: wide in light, and phone width in dark. All four combinations when colours or the
   theme change.
 - **A "before"** only when something existing is restyled or visually repaired.
+- **None on a Paseo update pull request**, also not from its real-Claude check.
 - **Made-up content only**, and from a throwaway Paseo. The machine's name shows on the New workspace screen, in Settings
   and in the card that opens when the mouse rests on a workspace: keep it out of the picture. At phone width it is also
   in a workspace's header, unless the name of the project's folder is long enough to push it out.
@@ -126,7 +135,7 @@ replaces them.
 ## Reading a failed CI run
 
 The run's log names the step that failed. Format, lint, type and unit errors are complete there. For an end-to-end test
-the run also keeps an artifact for 7 days:
+the run also keeps an artifact for a while:
 
 1. **`gh run view <run id> --log-failed`** shows which test failed and what it expected.
 2. **`gh run download <run id> --name test-results --dir <empty folder>`** fetches the artifact. A folder per failed test
@@ -140,7 +149,11 @@ What surprises:
 
 - **No folder for a test, only `paseo`**: the plugin's server part did not load, so no test started. The error is in the
   log.
+- **"has timed out" on `npm run check`**: the check hung and was stopped. The artifact has Paseo's logs and the folders
+  of the tests that had failed by then. The test that was still running has only an unfinished trace, in the hidden
+  folder `.playwright-artifacts-*/traces`. `trace open` takes the `.trace` file there that has no `recording` in its
+  name, and `trace actions` then shows the hanging step as `running`.
 - **No artifact**: an earlier step failed, Paseo itself did not start and its log is in the run's log, or the run was
-  cancelled, by a newer push or by the 10-minute limit.
+  cancelled, normally by a newer push.
 
 A run on your own machine leaves the same files in `test-results`, until the next run.

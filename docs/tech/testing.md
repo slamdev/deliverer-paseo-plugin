@@ -18,8 +18,12 @@ There is no coverage percentage: it counts lines run, not behaviour proven.
 
 ## Unit tests
 
-They run server and shared logic, and the logic of the dev tools, in Node. They prove nothing on screen, and nothing
-about Paseo: the real caller of a function may never call it, or call it differently.
+They run server and shared logic, and the sync logic of `dev/sync-paseo.ts`, in Node. They prove nothing on screen, and
+nothing about Paseo: the real caller of a function may never call it, or call it differently.
+
+The rest of `dev` gets no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`,
+and so proves it. A change to what no run uses, such as `share` or the stop after an idle hour, is tried by hand and
+reported in the pull request.
 
 ## UI tests
 

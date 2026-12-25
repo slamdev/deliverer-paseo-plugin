@@ -28,6 +28,8 @@ asks an agent. The shells of agents in the live Paseo reach it with a bare `pase
    cannot answer its question. Paseo uses the Git login the machine already has.
 3. **`paseo plugin ls deliver`** shows the commit that runs now, not a version. `git tag --points-at <commit>` names its
    release.
+4. **After a release that changes UI**, ask the human to look at the panel in the phone's Paseo app. No test and no
+   agent reaches it.
 
 An update that fails to start changes nothing: the version before it keeps running. When Paseo refuses the update with
 `requires Paseo >=…`, follow `paseo-updates.md`.

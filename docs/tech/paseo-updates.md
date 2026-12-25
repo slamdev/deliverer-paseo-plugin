@@ -22,7 +22,8 @@ behind. That is allowed for any length of time: other work goes on and is releas
 
 1. **Work in a pull request of your own, from `main`.** Dependabot replaces its pull request when a newer version
    appears, and a repair pushed there is lost with it.
-2. **Take the newest stable Paseo**, even one less than three days old. The live Paseo normally runs it already.
+2. **Take the newest stable Paseo**, even one that Dependabot still holds back. The live Paseo normally runs it
+   already.
 3. **Write that version into `package.json` for every `@getpaseo` package, then run `npm run sync-paseo`, then
    `npm ci`.** Installing first fails when the new Paseo needs another Zod version.
 4. **Repair, and follow the normal rules**, real-Claude check included.
@@ -40,8 +41,7 @@ A failing "everything else" pull request is repaired the same way, without the s
 
 `.github/dependabot.yml` ignores packages for two reasons:
 
-- **They follow Paseo.** These are the libraries `dev/sync-paseo.ts` sets. A library added to or removed from one list
-  changes in the other too.
+- **They follow Paseo.** These are the libraries `dev/sync-paseo.ts` sets.
 - **They have to wait**, because the plugin cannot take the new version yet. Such an entry gets a comment that says why,
   and when to remove it. Paseo itself never goes on the list: its failing pull request stays open instead.
 
