@@ -1,0 +1,69 @@
+diff --git a/.scratch/holds/spec.md b/.scratch/holds/spec.md
+new file mode 100644
+index 0000000..8271aa1
+--- /dev/null
++++ b/.scratch/holds/spec.md
+@@ -0,0 +1,48 @@
++# Holds on titles with no copy available
++
++Status: ready-for-agent
++
++## Problem
++
++When all copies of a title are out on loan, a member has no way to claim the next one. The request: "Let members reserve a title when all its copies are out on loan." The desk calls this a **hold**, never a reservation.
++
++## Decisions
++
++The human confirmed all of these.
++
++1. **Name.** It is a **Hold**, on a title, not on a particular copy. Reason: that is the word used at the desk. "Reservation" and "booking" are words to avoid.
++2. **Queue.** Several members can hold the same title, first come, first served in the order the holds were placed. Reason: a predictable place in line.
++3. **Returned copies are set aside.** A returned copy of a held title is set aside for the first member in line, and only that member can borrow it. Reason: otherwise whoever reaches the desk first gets it and the hold guarantees nothing. With nobody waiting, the copy goes back on the shelf.
++4. **When a hold can be placed.** Only when no copy of the title is available. A copy set aside for someone else is not available. Refused if the library has no copies of the title, or the member already has that title on loan, or already has a hold on it. Reason: a hold is only a place in line for something the member can't get now.
++5. **Hold limit.** At most **2** open holds per member, counted separately from the 5-loan limit (`MAX_LOANS`). Reason for counting separately: a member with 5 loans can still queue for the next book. The human set the number to 2 after first accepting 5; this replaces 5 wherever it may have been picked up. No reason was given for the change.
++6. **Cancelling.** A member can cancel a hold at any time. The members behind move up, and a set-aside copy passes to the next in line.
++7. **Pickup window.** 7 days from when the copy is set aside, then the hold lapses and the copy passes to the next member, or back to the shelf. Reason: one member who never comes in must not block the copy. A member whose hold lapsed has lost that place.
++8. **The next member's window** starts when the previous hold lapsed (or was cancelled), not when the librarian first sees it.
++9. **Borrowing ends the hold.** When the member borrows the set-aside copy, their hold is over.
++10. **Member at the loan limit.** The copy stays set aside for them for the 7 days. Borrowing is refused while they have 5 loans. Reason: they can return something and collect, without losing their place.
++11. **Telling the librarian.** Taking back a copy, and cancelling a hold, tell the librarian which member the copy is now set aside for, if any. Reason: the software can't send messages, so the librarian contacts members the usual way.
++12. **Desk lookups.** (a) A member's holds, and whether each is ready to collect. (b) All holds ready to collect, with member and last pickup date. Reason for (b): when a hold lapses, nothing alerts the desk, so the next member could miss their window unnoticed. The librarian checks this list daily.
++
++## Constraints
++
++- Plain Node, no dependencies; `npm test` runs `node --test`.
++- Use the vocabulary in `GLOSSARY.md` (Title, Copy, Loan, Member, Hold).
++- The code keeps state in memory in `createLibrary` and takes an injectable `today()`. There is no scheduler, so a lapse has to take effect from the date when the library is next used, while still dating the next window as in decision 8, including when several holds have lapsed in a row.
++
++## Out of scope
++
++- Messages sent by the software (email, text, alerts).
++
++## Open questions
++
++Not discussed with the human; the next stage can choose and should say what it chose.
++
++- The exact boundary of the 7 days. Suggestion: the member can still collect on the 7th day after the copy was set aside (the "last pickup date"), and the hold lapses after it.
++- Names and return shapes of the new functions. `giveBack` currently returns the loan.
++
++## Pointers
++
++- `src/library.js`: `createLibrary`, `lend`, `giveBack`, `loansOf`, `LOAN_DAYS`, `MAX_LOANS`. `lend` picks any copy that is not out, so it must also respect set-aside copies.
++- `src/library.test.js`: existing tests.
++- `GLOSSARY.md`: the **Hold** entry was added in this stage and is not yet committed.
++- `CLAUDE.md`, `docs/agents/issue-tracker.md`: project and tracker conventions.
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index 1c25c18..bd2855e 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -16,6 +16,10 @@ _Avoid_: Item
+ A copy in a member's hands until it is returned.
+ _Avoid_: Checkout, borrowing
+ 
++**Hold**:
++A **Member**'s place in line for a **Title** that has no **Copy** available. A returned **Copy** is set aside for the first **Member** in line.
++_Avoid_: Reservation, booking
++
+ **Member**:
+ A person with a library card.
+ _Avoid_: User, customer

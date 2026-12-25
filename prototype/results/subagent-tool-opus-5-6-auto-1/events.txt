@@ -1,0 +1,2 @@
+23:54:41 agent 4d82ae83-5e2e-49b2-a39e-1b4fc5329c9d
+23:55:32 reports=1 [{"at":"2026-12-25T23:55:26.249Z","event":"report","agent":"4d82ae83-5e2e-49b2-a39e-1b4fc5329c9d","artifact":"<scratch>/projects/subagent-tool-opus-5-6-auto-1/shelf (branch overdue, commit d53bf38da346768072665c24fecf9b992bd38084)","again":false}]

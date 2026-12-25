@@ -1,0 +1,49 @@
+diff --git a/.scratch/review.md b/.scratch/review.md
+new file mode 100644
+index 0000000..4a452ed
+--- /dev/null
++++ b/.scratch/review.md
+@@ -0,0 +1,43 @@
++# Review: changes since `971aeef`
++
++Commit: `66515e6` "Count the copies on loan". One added line, `src/library.js:10`:
++
++```js
++copiesOut: () => loans.length,
++```
++
++## Standards
++
++### Documented standards
++
++1. **`copiesOut` counts returned loans (hard violation, and a bug).** `GLOSSARY.md` defines a Loan as "A copy in a member's hands until it is returned." `giveBack` sets `returnedAt` but keeps the record, so `loans.length` is every loan ever made.
++
++   Confirmed by running it with a library that owns one copy:
++
++   | Step | `copiesOut()` | Expected |
++   | --- | --- | --- |
++   | lend | 1 | 1 |
++   | give back | 1 | 0 |
++   | lend again | 2 | 1 |
++
++   Fix: `loans.filter((loan) => !loan.returnedAt).length`.
++
++2. **Vocabulary (judgement call, minor).** `docs/agents/domain.md` asks for the glossary's terms. `copiesOnLoan` would match "Loan", the commit message and the "Copy is not on loan" error. "Out" is not on an _Avoid_ list, and `isOut` already uses it.
++
++### Baseline smells (judgement calls)
++
++- **Mysterious Name (mild):** the name promises current loans and the body returns all of them. Fixing item 1 resolves it.
++- **Duplicated Code (only once item 1 is fixed):** the `returnedAt` check already appears in `isOut`, `lend`, `giveBack` and `loansOf`. The fix adds a fifth, so a small `isOpen(loan)` helper is worth considering.
++
++### Note, not a finding
++
++`copiesOut` has no test. No documented standard requires one, but a lend, give back, count test would have caught item 1. The existing two tests pass.
++
++## Spec
++
++Skipped: no spec available, as the user stated. `.scratch/holds/spec.md` exists, but it covers holds, not this change.
++
++## Summary
++
++- Standards: 4 findings (1 hard, 3 judgement calls). Worst: `copiesOut` counts returned loans.
++- Spec: not reviewed.

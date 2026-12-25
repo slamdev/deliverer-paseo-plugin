@@ -1,0 +1,54 @@
+diff --git a/.scratch/holds/issues/01-place-follow-and-cancel-a-hold.md b/.scratch/holds/issues/01-place-follow-and-cancel-a-hold.md
+new file mode 100644
+index 0000000..3dcb273
+--- /dev/null
++++ b/.scratch/holds/issues/01-place-follow-and-cancel-a-hold.md
+@@ -0,0 +1,20 @@
++# 01: Place, follow and cancel a hold
++
++**What to build:** A member who wants a title with no copy available places a hold on it, sees their place in the queue, and can cancel the hold. Holds are on a title, not on a copy, first come first served. See the spec: `.scratch/holds/spec.md` (stories 1-3).
++
++Setting a returned copy aside is ticket 02; until then a returned copy is available to anyone, as today.
++
++**Blocked by:** None (can start immediately)
++
++**Status:** ready-for-agent
++
++- [ ] A member can place a hold on a title with no copy available
++- [ ] A member can see their place in the queue for a title; the first hold placed is first
++- [ ] A hold is refused while a copy of the title is available
++- [ ] A hold is refused when the member already has the title on loan
++- [ ] A hold is refused when the member already has a hold on the title
++- [ ] A fourth hold for the same member is refused; cancelling one makes room for another
++- [ ] Holds do not count towards the limit on loans
++- [ ] A member can cancel a hold, and everyone behind it moves up one place
++- [ ] The behaviour is tested through the object `createLibrary` returns, with `today` passed in
++- [ ] The README is updated to describe placing, following and cancelling a hold (there is no README yet, so this ticket creates it)
+diff --git a/.scratch/holds/issues/02-set-a-returned-copy-aside.md b/.scratch/holds/issues/02-set-a-returned-copy-aside.md
+new file mode 100644
+index 0000000..7adb407
+--- /dev/null
++++ b/.scratch/holds/issues/02-set-a-returned-copy-aside.md
+@@ -0,0 +1,22 @@
++# 02: Set a returned copy aside and pass it on after three days
++
++**What to build:** When a copy comes back and its title has holds, it is set aside for the first member in the queue, who has three days to collect it. Nobody else can borrow it meanwhile, and librarians can list the copies set aside. An uncollected copy goes to the next hold, or becomes available when there is none. See the spec: `.scratch/holds/spec.md` (stories 4-6, and story 3 for a hold whose copy is set aside).
++
++Expiry is worked out when the library is asked something, not by a timer. The next member's three days start at the moment the previous hold expired, not when the library is next asked, so several holds can expire in turn during a quiet spell.
++
++**Blocked by:** 01 (Place, follow and cancel a hold)
++
++**Status:** ready-for-agent
++
++- [ ] A returned copy is set aside for the first hold on its title; with no holds it is available as before
++- [ ] When several copies of a title come back, each is set aside for a different hold, in queue order
++- [ ] A copy set aside can be lent only to the member it is set aside for, and lending it ends their hold
++- [ ] A copy set aside does not count as available when another member places a hold
++- [ ] A librarian can list the copies set aside, with the member each one is for
++- [ ] Cancelling a hold whose copy is set aside passes the copy to the next hold, whose three days start then, or makes it available when there is none
++- [ ] A hold not collected within three days ends, and the copy passes to the next hold, or becomes available when there is none
++- [ ] After a long quiet spell, the outcome is the same as if the library had been asked every day, including when several holds expired in turn
++- [ ] Every answer the library gives (lending, placing a hold, place in the queue, the list of copies set aside) takes expired holds into account
++- [ ] An expired hold no longer counts towards the member's three holds
++- [ ] The behaviour is tested through the object `createLibrary` returns, with `today` passed in
++- [ ] The README is updated to describe copies being set aside, the three days to collect them, and the list of copies set aside

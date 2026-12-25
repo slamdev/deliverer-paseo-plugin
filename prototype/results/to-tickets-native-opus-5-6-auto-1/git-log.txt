@@ -1,0 +1,5 @@
+a8847de Lend and take back copies
+## main
+ A .scratch/holds/issues/01-place-a-hold.md
+ A .scratch/holds/issues/02-set-a-returned-copy-aside.md
+ A .scratch/holds/issues/03-release-a-hold.md

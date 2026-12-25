@@ -1,0 +1,63 @@
+diff --git a/.scratch/holds/spec.md b/.scratch/holds/spec.md
+new file mode 100644
+index 0000000..4d98728
+--- /dev/null
++++ b/.scratch/holds/spec.md
+@@ -0,0 +1,45 @@
++# Holds: Vormerkung für ausgeliehene Titel
++
++## Problem
++
++Wenn alle Copies eines Titels ausgeliehen sind, gibt es für Members keine Möglichkeit, sich vorzumerken. Heute wirft `lend` den Fehler „No copy available“, und niemand wird in eine Reihenfolge gesetzt.
++
++## Decisions
++
++- **Begriff „Hold“, nicht „Reservation“.** Am Schalter sagt man Hold. Das Glossar ist bereits angepasst.
++- **Hold nur, wenn alle Copies ausgeliehen sind.** Ist ein Copy frei, leiht der Member direkt aus. Ein Hold würde sonst nur Wartezeit schaffen.
++- **Zurückgegebener Copy geht an den ersten Hold (FIFO).** Sonst könnte jeder, der gerade kommt, den Copy nehmen, und die Warteschlange hätte keinen Sinn.
++- **Holds zählen nicht zu `MAX_LOANS`.** Ein Hold ist noch keine Loan. Er zählt erst, wenn tatsächlich ausgeliehen wird.
++- **Kein Hold auf einen Title, den der Member bereits ausgeliehen hat.** Sonst hätte ein Member zwei Copies desselben Titels.
++- **Hold jederzeit abbrechbar.** Der Member behält die Kontrolle, und die Schlange rückt entsprechend nach.
++- **Abholfrist 7 Tage.** Danach rückt der nächste Hold nach. Das begrenzt die Zeit, in der ein Copy ungenutzt im Schalterfach liegt.
++- **Loan startet bei der Abholung am Schalter.** Die Leihfrist (`LOAN_DAYS`) beginnt also erst, wenn der Member das Buch wirklich hat.
++- **Höchstens zwei offene Holds pro Member.** Das begrenzt die Warteschlangen und verhindert, dass ein Member mit vielen Holds die Ausleihe für andere blockiert. Ein dritter Hold wird abgelehnt.
++- **Keine automatische Benachrichtigung in Version 1.** Der Schalter informiert den Member. Benachrichtigungen sind ein eigenes Feature.
++- **Läuft die Frist ab und gibt es keinen weiteren Hold, wird der Copy wieder frei für alle.** Ein Copy soll nicht ungenutzt blockiert bleiben.
++
++## Constraints
++
++- Plain Node, keine Abhängigkeiten. Tests laufen mit `npm test` (`node --test`).
++- Bestehende Tests in `src/library.test.js` müssen weiter laufen. Insbesondere „a returned copy can be lent again“ gilt weiter, nur mit dem neuen Hold-Verhalten, falls Holds bestehen.
++- `LOAN_DAYS = 21` und `MAX_LOANS = 5` bleiben unverändert.
++- `giveBack` setzt bisher nur `returnedAt`. Die Hold-Zuteilung muss an dieser Stelle ansetzen.
++- Der Begriff „Reservation“ darf im Code und in Tests nicht vorkommen. Das Glossar nennt ihn als zu vermeiden.
++
++## Out of scope
++
++- Automatische Benachrichtigung der Members.
++- Selbstbedienung oder Web-Oberfläche für Holds.
++- Änderungen an `LOAN_DAYS` oder `MAX_LOANS`.
++- Konkrete API-Namen, Datenstrukturen und Speicherung. Das entscheidet die nächste Stufe.
++
++## Open questions
++
++Keine. Alle Zweige der Entscheidungen sind besprochen und bestätigt.
++
++## Pointers
++
++- `GLOSSARY.md`: Begriffe Title, Copy, Loan, Member, Hold.
++- `src/library.js`: bestehende `lend`, `giveBack`, `loansOf`.
++- `src/library.test.js`: bestehende Tests.
++- `docs/agents/issue-tracker.md`: Konventionen für das Ablegen unter `.scratch/`.
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index 1c25c18..181668d 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -19,3 +19,7 @@ _Avoid_: Checkout, borrowing
+ **Member**:
+ A person with a library card.
+ _Avoid_: User, customer
++
++**Hold**:
++A member's place in line for a title whose copies are all on loan. The next returned copy goes to the first member holding it.
++_Avoid_: Reservation

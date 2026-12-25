@@ -1,0 +1,90 @@
+diff --git a/.scratch/holds/briefing.md b/.scratch/holds/briefing.md
+new file mode 100644
+index 0000000..63d8aec
+--- /dev/null
++++ b/.scratch/holds/briefing.md
+@@ -0,0 +1,64 @@
++# Briefing: holds on titles
++
++Confirmed by the human on 2026-12-26.
++
++## Problem
++
++When every copy of a title is out, a member has no way to get in line for it. Shelf records nothing about who is waiting, so a returned copy goes to whoever asks first. Members should be able to reserve such a title. The desk calls this a **hold**, never a "reservation".
++
++## Decisions
++
++### Placing a hold
++
++1. **The term is "hold", with two stages: waiting hold and ready hold.** Reason: "hold" is the word used at the desk, and staff must be able to tell the two stages apart.
++2. **A hold may be placed only when no copy of the title is available, meaning every copy is on loan or set aside.** It is refused if a copy is available or the title has no copies. Reason: a set-aside copy is not on loan, but others still cannot borrow it. If a copy is available, the member simply borrows it.
++3. **It is refused if the member has a copy of the title on loan, or already has an open hold on it.** Reason: this prevents queueing for a second turn. After returning the copy they may place a hold.
++4. **A member may have at most 2 open holds, waiting and ready together, separate from the 5-loan limit.** Reason: one member should not queue for everything, and waiting for a title is not the same as having it. (Changed from 5 to 2 by the human on 2026-12-26, after this briefing was first handed on.)
++5. **A member at the loan limit may still place a hold.** Reason: the wait may be weeks, and they may have returned something by then.
++
++### The line and returned copies
++
++6. **Holds on a title are served strictly first come, first served.** Reason: it is easy to explain at the desk, and the model does not distinguish between members.
++7. **A returned copy is set aside for the first waiting hold on its title, which becomes ready.** Nobody else can borrow it. With no waiting hold, it is available as usual. Reason: otherwise a member could make the trip and find the copy gone.
++8. **Returning a copy tells staff whose hold is now ready, if any.** Staff contact the member themselves. Reason: Shelf has no contact details and sends no messages.
++
++### Pickup, lapse and cancelling
++
++9. **A ready hold lapses after 7 calendar days, counted the same way as loan days. Pickup is still possible throughout the seventh day.** The member loses their place, and may place a new hold at the back of the line. Reason: an uncollected copy must not stay set aside forever.
++10. **Borrowing the title gives the member their set-aside copy and fulfils the hold.** It then stops counting towards the 2-hold limit.
++11. **At 5 loans the pickup is refused. The hold stays ready and keeps its original deadline.** Reason: the member can return something and come back, without extending the wait for others.
++12. **A member may cancel a hold at any time, waiting or ready, without penalty.** Those behind move up. Reason: copies should not be kept for people who no longer want them.
++13. **When a ready hold lapses or is cancelled, its copy passes to the next waiting hold, or becomes available if there is none.**
++14. **The next member's 7 days start the moment the previous hold lapses or is cancelled, even if staff notice later.** Reason: it needs no staff step. A clock started by staff was rejected because a forgotten confirmation would keep the copy set aside indefinitely.
++
++### Lookups
++
++15. **Two lookups: a member's holds (stage, with place in line or pickup deadline), and all ready holds (member, copy and deadline).** Reason: the first answers "where am I in line?". The second shows whom to contact, including after a copy passes on, and which copies are set aside.
++
++## Constraints
++
++- Plain Node with no dependencies. `npm test` runs the tests.
++- Use the vocabulary in `GLOSSARY.md`.
++- Existing behaviour stays: 21-day loans, at most 5 loans per member, and lending and returning titles that have no holds.
++- The library takes its clock as the injected `today`. There is no scheduler, so nothing runs by itself when a deadline passes. Results must still match decisions 9, 13 and 14 whenever staff next use the system, including when several deadlines have passed in between.
++
++## Out of scope
++
++- Automatic messages and member contact details
++- Priority groups and staff reordering of the line
++- Holds on a particular copy
++- Saving data between runs
++- A user interface
++- Changes to loan length or the loan limit
++
++## Open questions
++
++None.
++
++## Pointers
++
++- `src/library.js`: `createLibrary` with `lend`, `giveBack` and `loansOf`; state is held in memory. `giveBack` currently returns the loan.
++- `src/library.test.js`: existing tests.
++- `GLOSSARY.md`: Hold, Waiting Hold and Ready Hold were added in this stage. The change is uncommitted in the working tree.
++- `docs/agents/issue-tracker.md`: tracker conventions. This feature's directory is `.scratch/holds/`.
++- There are no ADRs; no decision here warranted one.
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index 1c25c18..a8d8125 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -19,3 +19,15 @@ _Avoid_: Checkout, borrowing
+ **Member**:
+ A person with a library card.
+ _Avoid_: User, customer
++
++**Hold**:
++A **Member**'s place in line for a **Title**, served in the order the holds were placed.
++_Avoid_: Reservation, request
++
++**Waiting Hold**:
++A **Hold** that has no **Copy** set aside for it yet.
++_Avoid_: Pending hold, queued hold
++
++**Ready Hold**:
++A **Hold** with a **Copy** set aside for its **Member** to pick up before a deadline.
++_Avoid_: Available hold, active hold

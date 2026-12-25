@@ -1,0 +1,4 @@
+9df2f95 Lend and take back copies
+## main
+ A .scratch/holds/briefing.md
+ M GLOSSARY.md

@@ -1,0 +1,105 @@
+diff --git a/.scratch/holds/briefing.md b/.scratch/holds/briefing.md
+new file mode 100644
+index 0000000..1f8eff3
+--- /dev/null
++++ b/.scratch/holds/briefing.md
+@@ -0,0 +1,80 @@
++# Briefing: Holds
++
++Confirmed by the human on 2026-12-26. Terms are used as defined in `GLOSSARY.md`.
++
++## Problem
++
++When every copy of a title is out on loan, a member who wants it can only be refused (`lend` throws "No copy available") and has to try again later. Whoever happens to be at the desk when a copy comes back gets it. Members should be able to place a hold on the title and get a copy in their turn.
++
++## Decisions
++
++### Language
++
++1. **The feature is called a "hold", never a "reservation".** Reason: it is the word used at the desk.
++2. **The copy set aside is a "ready copy"; a hold is *waiting*, then *ready*.** Reason: "hold" means the place in line, so "held copy" would blur the two.
++
++### Placing a hold
++
++3. **A hold is on a title, not on a particular copy.** Reason: members want the work; any copy will do.
++4. **A hold is allowed only when no copy is free to lend.** A ready copy set aside for someone else is not free, so a hold is allowed even if that is the only copy in the building. It is refused when a copy is free. Reason: a member can simply borrow a free copy, but cannot have someone else's ready copy.
++5. **Refused when the library has no copies of the title.** Reason: the hold could never be served.
++6. **Refused when the member has the title on loan.** Reason: they could otherwise queue behind themselves to get around the 21-day loan.
++7. **One open hold per member per title; a second is refused.** Reason: one place in line each.
++8. **At most 2 open holds per member, separate from the 5-loan limit.** (Changed from 5 by the human after this briefing was first handed on.) Holds do not count towards loans, so a member with 5 loans can still place holds. Reason: queueing for a title is not having it.
++9. **Refusals are thrown errors.** Reason: matches how `lend` and `giveBack` report problems.
++
++### The line and ready copies
++
++10. **Strictly first come, first served, with no priority groups.** The first copy to come back serves the next waiting hold.
++11. **A returned copy is set aside for the next member in line, and nobody else can borrow it.** Reason: without this a hold promises nothing.
++12. **A ready copy waits 7 calendar days, with the 7th day still valid.** Days are counted in calendar days, as loans are. Reason: gives the member time to come in without keeping the copy from others for long.
++13. **When the time runs out, the hold ends and the copy goes to the next member in line with a fresh 7 days, or back to general lending if nobody is waiting.** No penalty; the member may place a new hold at the back of the line.
++14. **The next member's 7 days start automatically when the previous member's run out, not when staff notice.** Example: if nobody touches the system for some time, several members' periods may have passed in turn, each counted from the end of the one before. Reason: staff never have to act to move the line along. Accepted downside: a member may lose a day or two before being told.
++
++### Collecting and ending
++
++15. **Lending the title to the member with the ready hold gives them the ready copy and completes the hold.** The loan is an ordinary one.
++16. **At 5 loans, collecting is refused as any loan is, but the hold stays ready until its time runs out.** Reason: the member can return something and then collect.
++17. **A member can cancel a hold at any time, waiting or ready, without penalty.** Those behind move up. Cancelling a ready hold passes the copy on exactly as expiry does.
++18. **A hold is open until collected, cancelled or expired.** A ready hold therefore still counts towards the cap of 2.
++
++### What staff can see
++
++19. **Staff can list all ready holds: title, copy, member, last day to collect.** Reason: the software cannot contact members, so staff do it as they do now and need to know whom to tell.
++20. **Staff can list one member's open holds.** Reason: the counterpart of `loansOf`.
++
++### Loans
++
++21. **A waiting hold does not change the current loan.** The due date stays at 21 days.
++
++No ADR was written: all of these decisions are easy to change later.
++
++## Constraints
++
++- Plain Node, no dependencies, ES modules. `npm test` runs `node --test`.
++- State lives in memory inside `createLibrary`; there is no background process, so expiry has to take effect without a timer or a staff action.
++- The current date comes from the injected `today` function.
++- Existing behaviour stays: 21-day loans, 5-loan limit, and a member may borrow a second copy of a title when one is free.
++- Use the vocabulary in `GLOSSARY.md`, including in names and tests.
++
++## Out of scope
++
++- Automatic messages to members, and storing contact details
++- Renewals
++- Priority groups
++- Holds on a particular copy
++- Saving data to disk
++- Any screen or command line
++- Penalties for uncollected holds
++
++## Open questions
++
++None for the human. Function names, error texts and the data structure were not discussed and are left to the next stage.
++
++## Pointers
++
++- `GLOSSARY.md`: **Hold** and **Ready Copy** were added in this stage (uncommitted at the time of writing).
++- `src/library.js`: `createLibrary` with `lend`, `giveBack`, `loansOf`; `LOAN_DAYS` and `MAX_LOANS`. `lend` picks any copy not on loan, and will need to respect ready copies.
++- `src/library.test.js`: existing tests and their style.
++- `docs/agents/issue-tracker.md`: where the spec and tickets go (`.scratch/holds/`).
++- `docs/agents/domain.md`: how to use the domain docs.
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index 1c25c18..1c574b6 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -16,6 +16,14 @@ _Avoid_: Item
+ A copy in a member's hands until it is returned.
+ _Avoid_: Checkout, borrowing
+ 
++**Hold**:
++A **Member**'s place in line for a **Title** with no **Copy** free to lend. It is waiting until a copy is set aside for it, then ready.
++_Avoid_: Reservation, request, booking
++
++**Ready Copy**:
++A **Copy** set aside for the **Member** whose **Hold** is next in line.
++_Avoid_: Held copy, reserved copy
++
+ **Member**:
+ A person with a library card.
+ _Avoid_: User, customer

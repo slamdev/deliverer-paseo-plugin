@@ -1,0 +1,48 @@
+diff --git a/src/library.js b/src/library.js
+index 9406543..0fc2193 100644
+--- a/src/library.js
++++ b/src/library.js
+@@ -26,5 +26,10 @@ export function createLibrary({ copies, today = () => new Date() }) {
+       return loan;
+     },
+     loansOf: (memberId) => loans.filter((loan) => loan.memberId === memberId && !loan.returnedAt),
++    overdue() {
++      const startOfToday = new Date(today());
++      startOfToday.setHours(0, 0, 0, 0);
++      return loans.filter((loan) => loan.dueAt < startOfToday && !loan.returnedAt);
++    },
+   };
+ }
+diff --git a/src/library.test.js b/src/library.test.js
+index ec68d04..56399de 100644
+--- a/src/library.test.js
++++ b/src/library.test.js
+@@ -16,3 +16,28 @@ test("a returned copy can be lent again", () => {
+   library.giveBack("c1");
+   assert.equal(library.lend("emma", "bob").copyId, "c1");
+ });
++
++test("a loan is overdue once its due date has passed", () => {
++  let now = new Date(2026, 0, 1, 10);
++  const library = createLibrary({ copies, today: () => now });
++  const loan = library.lend("emma", "ann");
++  now = new Date(2026, 0, 23, 9);
++  assert.deepEqual(library.overdue(), [loan]);
++});
++
++test("a loan is not overdue on the day it is due", () => {
++  let now = new Date(2026, 0, 1, 10);
++  const library = createLibrary({ copies, today: () => now });
++  library.lend("emma", "ann");
++  now = new Date(2026, 0, 22, 17);
++  assert.deepEqual(library.overdue(), []);
++});
++
++test("a returned loan is not overdue", () => {
++  let now = new Date(2026, 0, 1, 10);
++  const library = createLibrary({ copies, today: () => now });
++  library.lend("emma", "ann");
++  now = new Date(2026, 0, 23, 9);
++  library.giveBack("c1");
++  assert.deepEqual(library.overdue(), []);
++});

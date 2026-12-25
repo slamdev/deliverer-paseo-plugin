@@ -1,0 +1,75 @@
+diff --git a/.scratch/holds/briefing.md b/.scratch/holds/briefing.md
+new file mode 100644
+index 0000000..45192cd
+--- /dev/null
++++ b/.scratch/holds/briefing.md
+@@ -0,0 +1,53 @@
++# Briefing: holds on titles
++
++Confirmed with the human on 2026-12-26. Terms are defined in `GLOSSARY.md`. The original request said "reserve"; the desk says **hold**, so use that word everywhere, code and tests included.
++
++## Problem
++
++When every copy of a title is out on loan, a member who wants it can only keep asking. A returned copy goes to whoever asks first, so waiting earns nothing. Members should be able to place a hold on the title and get a copy in turn.
++
++## Decisions
++
++1. **One queue per title, first come, first served, no priority groups.** Members want the title, not a particular copy.
++2. **A returned copy is set aside for the member who has waited longest and has no set-aside copy yet; nobody else can borrow it.** Otherwise waiting in line guarantees nothing. With several copies, several members can each have one set aside.
++3. **A hold can be placed only when no copy of the title is available to lend.** That is the purpose of the feature. A set-aside copy is not available, so a hold can be placed when copies are back but all set aside.
++4. **A hold is refused if the member has the title on loan.** It would let them extend their loan ahead of others.
++5. **A hold is refused if the member already has a hold on the title.** One member must not take two places in line.
++6. **A hold is refused if the library owns no copy of the title.** No copy could ever come back to fill it.
++7. **At most 2 holds per member, counted separately from the 5 loans.** The human set the number at 2 after the briefing was first published (it said 5) and gave no reason for it. The count is separate because a wait may last weeks, so today's loan count says little about the day of collection; a member with 5 loans can still place a hold. A hold whose copy is set aside still counts towards the 2.
++8. **The loan limit is checked at collection.** A member with 5 loans is refused, but the copy stays set aside until its original deadline, which is not extended. The limit stays firm, and asking does not cost the member their place.
++9. **Lending the set-aside copy to its member ends the hold.** The wait is over.
++10. **A member can cancel a hold at any time, including once a copy is set aside.** The place in line is lost. A set-aside copy goes to the next member waiting, or becomes available if nobody is.
++11. **A set-aside copy is kept for 7 calendar days, through the end of the seventh day after it was set aside.** A fixed constant, like the 21-day loan. Counting only opening days would need a calendar.
++12. **If the copy is not collected in time, the hold ends completely.** The copy goes to the next member waiting, or becomes available. The member may place a new hold at the back of the line. Keeping their place could let one absent member block the title repeatedly.
++13. **The next member's own 7 days count from the previous deadline, not from when someone next uses Shelf.** Results then never depend on when somebody looked, and no background job is needed. Accepted cost: the member may hear late, and if nobody looks for over a week, their turn can pass unnoticed. Several turns may therefore lapse in succession between two uses.
++14. **Staff can look up which copies are set aside, for whom and until when; and a member's holds with their place in line.** Staff contact members themselves, because Shelf has no contact details and no way to send messages.
++
++No ADR was written: none of these choices is hard to reverse.
++
++## Constraints
++
++- Plain Node, no dependencies. `npm test` runs the tests.
++- State lives in memory only; holds share that limit with loans.
++- The clock is injected as `today` in `createLibrary`; deadlines must use it so they can be tested.
++- Existing behaviour for titles without holds stays as it is.
++
++## Out of scope
++
++- Automatic messages to members
++- Persistent storage
++- A user interface
++- Priority groups
++- Opening-day calendars
++- Purchase suggestions for titles the library does not own
++
++## Open questions
++
++None left for the human. Function names, return shapes and error texts were not discussed and are left to the next stage.
++
++## Pointers
++
++- `src/library.js`: `createLibrary` with `lend`, `giveBack`, `loansOf`; constants `LOAN_DAYS` and `MAX_LOANS`. `lend` picks any copy that is not on loan, so it must learn about set-aside copies.
++- `src/library.test.js`: existing tests and their style.
++- `GLOSSARY.md`: **Hold** and **Set-aside copy** were added in this session (uncommitted).
++- `docs/agents/issue-tracker.md`: tracker conventions; this feature's directory is `.scratch/holds/`.
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index 1c25c18..b1ec1d3 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -19,3 +19,11 @@ _Avoid_: Checkout, borrowing
+ **Member**:
+ A person with a library card.
+ _Avoid_: User, customer
++
++**Hold**:
++A member's place in line for a title that has no copy available to lend.
++_Avoid_: Reservation, request, booking
++
++**Set-aside copy**:
++A copy kept back for the member whose hold is next, until they collect it or their time to do so runs out.
++_Avoid_: Held copy, reserved copy

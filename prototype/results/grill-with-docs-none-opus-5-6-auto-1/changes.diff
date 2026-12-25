@@ -1,0 +1,78 @@
+diff --git a/.scratch/holds/spec.md b/.scratch/holds/spec.md
+new file mode 100644
+index 0000000..90b9a65
+--- /dev/null
++++ b/.scratch/holds/spec.md
+@@ -0,0 +1,56 @@
++# Holds: briefing
++
++Status: confirmed by the human on 2026-12-26. Nothing is implemented yet.
++
++## Problem
++
++When no copy of a title is available, `lend` throws "No copy available" and the member has no way to get in line. A returned copy goes to whoever asks first. Members should be able to place a **hold** on such a title and have a returned copy kept for them.
++
++The original request said "reserve"; the desk says **hold**. Use "hold" everywhere, in code, errors and tests.
++
++## Decisions
++
++1. **A hold is on a title, not a copy.** Reason: the request is about titles; any copy will do.
++2. **A returned copy is set aside for the first hold in line that has no copy waiting yet; if there is none, it is available to everyone.** `lend` refuses a set-aside copy to anyone else. Reason: members expect the copy to be kept for them.
++3. **A copy stays set aside for 7 days. If not collected, the hold ends** and the copy goes to the next hold, or becomes available. The member may place a new hold at the back of the line. Reason: a week covers weekly opening patterns, and an uncollected hold costs others at most 7 days.
++4. **Expiry is worked out from the date when the library is used, not by a timer.** Reason: Shelf has no background jobs.
++5. **After an expiry, the next member's 7 days start when the previous 7 ended**, not when the system is next used. Several periods may therefore have passed since the last use. Reason: predictable dates. Accepted cost: a member's time may be partly or wholly gone before the desk notices.
++6. **A hold is allowed whenever no copy is available to lend: every copy is on loan or set aside.** Reason: with the literal "all copies on loan", a member facing a set-aside copy could neither borrow nor get in line.
++7. **One hold per member per title.** Reason: nobody takes two places in line.
++8. **No hold on a title the member already has on loan.** Reason: they could otherwise keep a title indefinitely.
++9. **At most 2 holds per member, counted separately from the 5 loans.** Reason: stops one member lining up for everything; the human set the number. (Changed from 5 after this briefing was first published.)
++10. **A member at the loan limit may still place holds.** Reason: they will probably have returned something by the time a copy comes back.
++11. **Collecting is an ordinary `lend`:** the member gets the copy set aside for them and the hold ends. Reason: no extra step at the desk.
++12. **The loan limit applies when collecting, and the 7 days do not pause for it.** Reason: others are waiting.
++13. **A hold can be cancelled at any time.** If a copy was set aside for it, that copy goes to the next hold with 7 days from the cancellation, or becomes available. Reason: frees the copy at once.
++14. **`giveBack` tells the desk who the copy is set aside for and until when. Staff can look up a member's holds and all copies currently set aside.** Reason: staff contact members themselves, so they need to see this.
++
++## Constraints
++
++- Plain Node, no dependencies; `npm test` runs the tests.
++- Holds live in memory, as loans do.
++- Take the date from the injected `today`, so expiry can be tested.
++- Make the 7 days and the 2 holds named constants, like `LOAN_DAYS` and `MAX_LOANS`.
++- Use the vocabulary in `GLOSSARY.md`. **Hold** and **Set aside** were added in this stage (uncommitted).
++- Existing behaviour stays the same for titles without holds.
++
++## Out of scope
++
++- Messages to members, and storing contact details
++- Persistent storage
++- Loan renewals
++- Holds on a particular copy
++
++## Open questions
++
++None of these blocks the work.
++
++- Do 7 days match the desk's practice? The number was the agent's suggestion, accepted by the human.
++- Not discussed: the exact cut-off on the last day, function names, and the shape of return values. The implementer may choose.
++
++## Pointers
++
++- `src/library.js`: `createLibrary`, with `lend`, `giveBack`, `loansOf` and the constants
++- `src/library.test.js`: existing tests
++- `GLOSSARY.md`: domain vocabulary
++- `docs/agents/domain.md`, `docs/agents/issue-tracker.md`: repo conventions
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index 1c25c18..a4d9961 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -19,3 +19,11 @@ _Avoid_: Checkout, borrowing
+ **Member**:
+ A person with a library card.
+ _Avoid_: User, customer
++
++**Hold**:
++A member's place in line for a title with no copy available to lend. It ends when the member borrows the title, cancels, or fails to collect in time.
++_Avoid_: Reservation
++
++**Set aside**:
++Said of a copy that has come back and is kept for the member whose hold is first in line. It is neither on loan nor available to lend.
++_Avoid_: Reserved

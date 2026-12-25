@@ -1,0 +1,84 @@
+diff --git a/.scratch/holds/issues/01-place-a-hold.md b/.scratch/holds/issues/01-place-a-hold.md
+new file mode 100644
+index 0000000..8742867
+--- /dev/null
++++ b/.scratch/holds/issues/01-place-a-hold.md
+@@ -0,0 +1,19 @@
++# 01: Place a hold on a title and see your place in the queue
++
++**What to build:** A member places a hold on a title with no copy available, and can see their place in the queue for it. Holds are on the title, not on a copy, first come first served.
++
++**Blocked by:** None (can start immediately)
++
++**Status:** ready-for-agent
++
++- [ ] A member can place a hold on a title whose copies are all on loan
++- [ ] A member can see their place in the queue; the first hold placed is first
++- [ ] Queues for different titles are independent
++- [ ] A hold is refused while a copy of the title is available
++- [ ] A hold is refused when the member already has the title on loan
++- [ ] A hold is refused when the member already has a hold on the title
++- [ ] A fourth hold for the same member is refused
++- [ ] Holds do not count towards the limit on loans
++- [ ] Each refusal gives an error that states its reason
++- [ ] Tests go through the object `createLibrary` returns, as the existing library tests do
++- [ ] The README is updated to cover placing a hold, when a hold is refused, and seeing your place in the queue (the repo has no README yet, so create it if it is still missing)
+diff --git a/.scratch/holds/issues/02-set-a-returned-copy-aside.md b/.scratch/holds/issues/02-set-a-returned-copy-aside.md
+new file mode 100644
+index 0000000..c82678d
+--- /dev/null
++++ b/.scratch/holds/issues/02-set-a-returned-copy-aside.md
+@@ -0,0 +1,18 @@
++# 02: Set a returned copy aside for the first hold
++
++**What to build:** When a copy comes back and its title has holds, it is set aside for the first member in the queue. Nobody else can borrow it, that member collects it by borrowing the title, and the librarian can list the copies set aside.
++
++**Blocked by:** 01 (Place a hold on a title and see your place in the queue)
++
++**Status:** ready-for-agent
++
++- [ ] A returned copy of a title with holds is set aside for the first hold that has no copy set aside yet
++- [ ] When several copies of a title come back, each is set aside for a different hold, in queue order
++- [ ] A copy set aside is not available: lending the title to any other member does not hand it out
++- [ ] Lending the title to the member it is set aside for hands out that copy and completes the hold, so the members behind move up
++- [ ] A hold with a copy set aside still counts towards the member's three holds until it is completed
++- [ ] A member at the limit on loans cannot collect; the copy stays set aside for them
++- [ ] The librarian can list the copies set aside, with the title and the member each is for
++- [ ] Returning a copy of a title without holds makes it available, as today
++- [ ] Tests go through the object `createLibrary` returns
++- [ ] The README is updated to cover copies being set aside, how the member collects one, and listing the copies set aside
+diff --git a/.scratch/holds/issues/03-cancel-or-lapse-a-hold.md b/.scratch/holds/issues/03-cancel-or-lapse-a-hold.md
+new file mode 100644
+index 0000000..1b743a8
+--- /dev/null
++++ b/.scratch/holds/issues/03-cancel-or-lapse-a-hold.md
+@@ -0,0 +1,29 @@
++# 03: Cancel a hold, and pass an uncollected copy on after three days
++
++**What to build:** A hold can end without the member collecting a copy: the member cancels it, or a copy set aside for them goes uncollected for three days and the hold lapses. Either way the members behind move up, and a copy that was set aside goes to the next hold, or becomes available if there is none.
++
++**Blocked by:** 02 (Set a returned copy aside for the first hold)
++
++**Status:** ready-for-agent
++
++Cancelling:
++
++- [ ] A member can cancel their hold, and everyone behind them moves up
++- [ ] Cancelling a hold the member does not have is refused
++- [ ] Cancelling a hold with a copy set aside passes the copy to the next hold, whose three days start at the cancellation
++- [ ] If there is no next hold, the copy becomes available
++
++Lapsing:
++
++- [ ] A member can collect a copy set aside for them within three days
++- [ ] After three days without collection the hold lapses and the copy is set aside for the next hold
++- [ ] If there is no next hold, the copy becomes available
++- [ ] The next member's three days start when the previous member's three days end, even if nobody asked the library anything in between; several holds can lapse in a row this way
++- [ ] A member at the limit on loans gets no extra time
++- [ ] Expiry is worked out when the library is asked something, not by a timer, and every answer reflects it: lending, placing and cancelling holds, place in the queue, and the list of copies set aside
++
++Both:
++
++- [ ] A cancelled or lapsed hold no longer counts towards the member's three holds
++- [ ] Tests go through the object `createLibrary` returns, with `today` passed in to move time forward
++- [ ] The README is updated to cover cancelling a hold and the three days to collect a copy

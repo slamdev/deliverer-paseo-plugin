@@ -34,10 +34,8 @@ function startClaude(accessToken: string): void {
       ...process.env,
       // Only the access token. The refresh token works once, so using it here would sign out Claude everywhere else.
       CLAUDE_CODE_OAUTH_TOKEN: accessToken,
-      // These four would otherwise reach past the throwaway's home folder: the user's own instructions, found in a
-      // folder above the worktree, their claude.ai connectors, a shared folder in /tmp, and a download of Claude Code
-      // itself.
-      CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
+      // These three would otherwise reach past the throwaway: the user's claude.ai connectors, a shared folder in /tmp, and a
+      // download of Claude Code itself. PROTOTYPE: CLAUDE.md files are read, so the made-up projects live outside this repo.
       ENABLE_CLAUDEAI_MCP_SERVERS: "false",
       CLAUDE_CODE_TMPDIR: process.env.TMPDIR,
       DISABLE_AUTOUPDATER: "1",

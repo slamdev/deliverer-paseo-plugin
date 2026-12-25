@@ -1,0 +1,4 @@
+8b9a41b Lend and take back copies
+## main
+ A .scratch/holds/spec.md
+ M GLOSSARY.md

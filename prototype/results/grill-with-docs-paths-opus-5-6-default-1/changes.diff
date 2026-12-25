@@ -1,0 +1,101 @@
+diff --git a/.scratch/holds/briefing.md b/.scratch/holds/briefing.md
+new file mode 100644
+index 0000000..1899cce
+--- /dev/null
++++ b/.scratch/holds/briefing.md
+@@ -0,0 +1,72 @@
++# Holds: briefing
++
++Every decision below was confirmed by the human.
++
++## Problem
++
++When every copy of a title is out on loan, a member can only come back and try again. `lend` throws "No copy available", and a returned copy goes to whoever asks first. Members should be able to place a **hold** on such a title and be served in turn.
++
++## Decisions
++
++### Language
++
++1. **The word is "hold", never "reservation".** Reason: that is what staff say at the desk. Members *place* and *cancel* holds.
++2. **A hold is *waiting* until a copy is set aside for it, then *ready*.** The copy is "set aside", never "held". Reason: "hold" then always means the member's place in the queue, never the copy.
++
++### Placing a hold
++
++3. **A hold is for a title, not a copy, and holds are served strictly first come, first served.** Reason: any copy serves the member; there are no priority groups.
++4. **A hold can be placed only when the library owns the title but has no copy free to lend.** Copies set aside for other members are not free. Refuse if a copy is free or the library owns no copy of the title. Reason: with "all copies on loan" taken literally, a member could neither borrow nor queue while a copy is set aside for someone else.
++5. **Refuse a hold if the member already has a copy of that title on loan.** Reason: it would work as a hidden renewal.
++6. **Refuse a hold if the member already has an open hold for that title.** Reason: it would take two places in the queue.
++7. **A member may have at most 2 open holds; waiting and ready both count.** Picking up, cancelling or expiry frees a place. Reason: it stops one member queueing for everything and is simple to explain. *(Changed by the human after this briefing was first handed on; it said 5 before.)*
++8. **The hold cap is separate from the loan limit.** A member with 5 loans can still place a hold. Reason: copies usually arrive weeks later, so today's loan count says little.
++
++### When a copy comes back
++
++9. **A returned copy is set aside for the longest-waiting member, whose hold becomes ready.** Lending it to anyone else is refused. Reason: otherwise a hold guarantees nothing. It is not lent automatically, because a loan is a copy in a member's hands.
++10. **Taking a copy back tells staff straight away if it must be set aside, and for whom.** Reason: otherwise it may go back on the open shelf.
++11. **If nobody is waiting, the copy is free to lend.**
++
++### Pickup, expiry, cancelling
++
++12. **Pickup is the normal lend action.** Lending the title to a member with a ready hold gives them the copy set aside, starts the normal 21-day loan and closes the hold. Reason: staff have nothing new to learn.
++13. **The 5-loan limit applies at pickup.** At the limit the loan is refused, but the hold stays ready until its normal expiry. Reason: a hold is not a sixth loan, and the member can return something and then take the copy.
++14. **A ready hold lasts 7 days, as a fixed constant like `LOAN_DAYS`.** On expiry the member loses the place and the copy goes to the next waiting member, or becomes free. Reason: it covers a weekly visit without leaving copies idle for long.
++15. **The last pickup day is a whole day.** Set aside at any time on the 1st: pickup is possible through the end of the 8th, and the hold expires as the 9th begins. Reason: "until Monday" is easy to tell a member.
++16. **After an expiry, the next member's 7 days count from the day of expiry, not from when someone next uses Shelf.** Continuing the example, the next member's last pickup day is the 16th, even if staff first look on the 11th. Reason: dates never depend on when someone looked. Accepted cost: after a long closure, a ready hold may expire unseen, and several can expire in succession.
++17. **A hold can be cancelled at any time, waiting or ready.** If it was ready, the copy goes to the next waiting member, whose 7 days start that day, or becomes free. Reason: unwanted holds would otherwise block the queue.
++
++### What staff can see
++
++18. **All ready holds**, each with member, title, copy set aside and last pickup day. Reason: staff know whom to contact.
++19. **One member's open holds**, each with its stage (waiting or ready) and place in the queue. Reason: it answers "where am I in the queue?"
++
++## Constraints
++
++- Plain Node, no dependencies. `npm test` runs the tests.
++- Shelf has no scheduler; it only computes when called. Expiry must give the results in decisions 14 to 16 regardless of when or how often it is called.
++- The current time comes from the injected `today` function.
++- All state is in memory, so holds are lost on restart, as loans are.
++- Titles exist only as `titleId` on copies; there is no list of titles or members.
++- Use the terms in `GLOSSARY.md` in code, tests and messages.
++
++## Out of scope
++
++- Sending notifications (email, SMS). Shelf stores no contact details; staff contact members themselves.
++- Priority groups.
++- Renewals.
++- A view of the full queue for a title.
++- Permanent storage.
++
++## Open questions
++
++None on behaviour. Function names, return shapes (including how decision 10 is reported) and error texts were not discussed and are left to the next stage.
++
++## Pointers
++
++- `src/library.js`: `createLibrary`, with `lend`, `giveBack`, `loansOf`, `LOAN_DAYS`, `MAX_LOANS`. `lend` currently picks any copy not on loan; `giveBack` returns the closed loan.
++- `src/library.test.js`: existing tests, whose behaviour stays valid.
++- `GLOSSARY.md`: **Hold**, **Waiting hold** and **Ready hold** were added in this stage. The change is uncommitted in the working tree.
++- `docs/agents/issue-tracker.md`: where specs and issues for this feature go (`.scratch/holds/`).
++- No ADRs exist. None was written, because these decisions are easy to change later.
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index 1c25c18..69b8ed2 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -16,6 +16,18 @@ _Avoid_: Item
+ A copy in a member's hands until it is returned.
+ _Avoid_: Checkout, borrowing
+ 
++**Hold**:
++A **Member**'s place in the queue for a **Title** that has no **Copy** free to lend. It is for the title, never for a particular copy.
++_Avoid_: Reservation, request
++
++**Waiting hold**:
++A **Hold** with no **Copy** set aside for it yet.
++_Avoid_: Pending hold, queued hold
++
++**Ready hold**:
++A **Hold** with a **Copy** set aside for its **Member** to pick up. The copy is "set aside", never "held" or "on hold".
++_Avoid_: Held copy, available hold
++
+ **Member**:
+ A person with a library card.
+ _Avoid_: User, customer

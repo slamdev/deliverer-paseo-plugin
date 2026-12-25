@@ -1,0 +1,4 @@
+66515e6 Count the copies on loan
+971aeef Lend and take back copies
+## main
+ A .scratch/review.md

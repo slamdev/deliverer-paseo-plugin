@@ -1,0 +1,48 @@
+diff --git a/.scratch/review.md b/.scratch/review.md
+new file mode 100644
+index 0000000..7e9a3e9
+--- /dev/null
++++ b/.scratch/review.md
+@@ -0,0 +1,42 @@
++# Review: changes since 971aeef
++
++Fixed point: `971aeef` (first commit). Commits: `66515e6` Count the copies on loan.
++The diff is one added line, `src/library.js:10`. The existing tests pass (2 of 2), but none of them covers it.
++
++## Standards
++
++Hard violations: none.
++
++Judgement calls:
++
++1. **Mysterious Name, caused by a correctness bug** (`src/library.js:10`)
++
++   ```js
++   copiesOut: () => loans.length,
++   ```
++
++   The name and the commit title promise the copies on loan, but the body counts every loan ever made. `giveBack` sets
++   `returnedAt` and keeps the record in `loans`, so returned copies are still counted.
++
++   Confirmed by running it with a library of one copy:
++
++   | Step | `copiesOut()` | Expected |
++   | --- | --- | --- |
++   | lend | 1 | 1 |
++   | give back | 1 | 0 |
++   | lend again | 2 | 1 |
++
++   It contradicts `isOut` in the same file, where "out" means `!loan.returnedAt`, and `GLOSSARY.md`, which defines a
++   loan as "a copy in a member's hands until it is returned".
++
++   Fix the body, not the name: `loans.filter((loan) => !loan.returnedAt).length`. Add a test that lends, gives back and
++   checks the count.
++
++## Spec
++
++Skipped: no spec available, as stated by the user. `.scratch/holds/spec.md` describes a different feature and was not
++used.
++
++## Summary
++
++Standards: 1 finding (0 hard, 1 judgement call); worst: `copiesOut` counts returned copies. Spec: not reviewed.

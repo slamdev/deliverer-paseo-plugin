@@ -1,0 +1,44 @@
+diff --git a/.scratch/review.md b/.scratch/review.md
+new file mode 100644
+index 0000000..565f248
+--- /dev/null
++++ b/.scratch/review.md
+@@ -0,0 +1,38 @@
++# Review: changes since 971aeef
++
++Commit reviewed: `66515e6` Count the copies on loan (one line in `src/library.js`).
++
++## Standards
++
++### 1. Hard violation and bug: `copiesOut` counts returned loans (`src/library.js:10`)
++
++```js
++copiesOut: () => loans.length,
++```
++
++`GLOSSARY.md` defines a loan as "A copy in a member's hands until it is returned", and `docs/agents/domain.md` says to use terms as defined there. `giveBack` sets `returnedAt` but keeps the record in `loans`, so this counts every loan ever made, not the copies on loan.
++
++Confirmed by running it with one copy:
++
++| Step | `copiesOut()` | Expected |
++| --- | --- | --- |
++| Start | 0 | 0 |
++| Lend | 1 | 1 |
++| Give back | 1 | 0 |
++| Lend again | 2 | 1 |
++
++Fix: `copiesOut: () => loans.filter((loan) => !loan.returnedAt).length`
++
++The existing tests pass (2 of 2) because none calls `copiesOut`. Add one that lends, gives back, and checks the count. No documented standard requires a test, so its absence is not a separate violation.
++
++### 2. Judgement call: possible Mysterious Name (`src/library.js:10`)
++
++`copiesOut` promises the copies out now, but the body returns all loans ever made. Fix 1 makes the name accurate. `copiesOnLoan` would be closer to the glossary and to the existing "Copy is not on loan" error. Optional.
++
++## Spec
++
++Skipped: no spec available. `.scratch/holds/spec.md` covers a different feature and was not used.
++
++## Summary
++
++Standards: 2 findings (1 hard violation, 1 judgement call); worst is `copiesOut` counting returned loans. Spec: skipped, no findings.

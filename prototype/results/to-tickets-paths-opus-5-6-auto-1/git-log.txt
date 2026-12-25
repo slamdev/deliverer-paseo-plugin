@@ -1,0 +1,4 @@
+3cb533f Lend and take back copies
+## main
+ A .scratch/holds/issues/01-place-follow-and-cancel-a-hold.md
+ A .scratch/holds/issues/02-set-a-returned-copy-aside.md

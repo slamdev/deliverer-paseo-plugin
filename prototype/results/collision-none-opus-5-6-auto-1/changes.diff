@@ -1,0 +1,36 @@
+diff --git a/.scratch/review.md b/.scratch/review.md
+new file mode 100644
+index 0000000..c4a475e
+--- /dev/null
++++ b/.scratch/review.md
+@@ -0,0 +1,30 @@
++# Review: changes since the first commit
++
++Range: `f45fe2a..36e7ff5` (one commit, "Count the copies on loan", one line in `src/library.js`).
++Spec: none, so this was reviewed for correctness only. `.scratch/holds/spec.md` describes a different, unbuilt feature.
++
++**Result: one important finding, open. Nothing has been fixed.**
++
++## 1. `copiesOut()` counts every loan ever made (important)
++
++`src/library.js:10`
++
++`copiesOut` returns `loans.length`. `giveBack` keeps the loan in `loans` and only sets `returnedAt`, so the count never goes down.
++
++Reproduced with a library that owns one copy, `c1`, of `emma`:
++
++| Step | `copiesOut()` | Expected |
++| --- | --- | --- |
++| `lend("emma", "ann")` | 1 | 1 |
++| `giveBack("c1")` | 1 | 0 |
++| `lend("emma", "bob")` | 2 | 1 |
++
++Suggested fix, matching how `isOut` and `loansOf` already test for an open loan:
++
++```js
++copiesOut: () => loans.filter((loan) => !loan.returnedAt).length,
++```
++
++## Tests
++
++The repo has no test files, so nothing covers `copiesOut`. A test that lends, gives back and checks for 0 would catch this.
