@@ -2,12 +2,15 @@
   "name": "@slamdev/paseo-deliver",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "check": "npm run check:format && npm run check:lint && npm run check:types",
+    "check": "npm run check:format && npm run check:lint && npm run check:types && npm run check:unit",
     "check:format": "oxfmt --check",
     "check:lint": "oxlint",
     "check:types": "tsc -b",
-    "format": "oxfmt"
+    "check:unit": "vitest run",
+    "format": "oxfmt",
+    "sync-paseo": "node dev/sync-paseo.ts"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.22.4",
@@ -22,6 +25,7 @@
     "react-native": "0.86.3",
     "react-native-web": "0.21.2",
     "typescript": "7.1.2",
+    "vitest": "5.1.2",
     "zod": "4.6.7"
   }
 }

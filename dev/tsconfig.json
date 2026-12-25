@@ -3,7 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["."],
-  // Without this, tsc rejects the folder while it holds no code yet.
-  "references": []
+  "include": ["."]
 }

@@ -5,7 +5,5 @@
     "jsx": "react-jsx",
     "types": ["react", "node"]
   },
-  "include": ["."],
-  // Without this, tsc rejects the folder while it holds no code yet.
-  "references": []
+  "include": [".", "../vitest.config.ts"]
 }
