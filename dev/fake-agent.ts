@@ -48,9 +48,33 @@ agent({ name: "fake-agent" })
           await say(offered.tools.map(({ name }) => name).join("\n"));
           continue;
         }
+        // Probe: `tell <text>` echoes, and `question <JSON schema>` asks as a provider's own question tool does.
+        if (line.startsWith("tell ")) {
+          await say(`Got: ${line.slice(5)}`);
+          continue;
+        }
+        if (line.startsWith("question ")) {
+          const requestedSchema = JSON.parse(line.slice(9)) as never;
+          const answer = await paseo.request(methods.client.elicitation.create, {
+            sessionId,
+            mode: "form",
+            message: "Two questions",
+            requestedSchema,
+          });
+          await say(JSON.stringify(answer));
+          continue;
+        }
         const [, name, input] = /^(\w+) (\{.*\})$/.exec(line) ?? [];
-        if (!name || !input) throw new Error(`Neither "tools" nor "<tool> <JSON input>": ${line}`);
-        const result = await tools.callTool({ name, arguments: JSON.parse(input) as Record<string, unknown> });
+        // Probe: notices from child agents are prose, which a model reads and this only repeats.
+        if (!name || !input) {
+          await say(`Read: ${line}`);
+          continue;
+        }
+        const result = await tools.callTool(
+          { name, arguments: JSON.parse(input) as Record<string, unknown> },
+          undefined,
+          { timeout: 30 * 60_000 },
+        );
         await say(JSON.stringify(result.content));
       }
       return { stopReason: "end_turn" };

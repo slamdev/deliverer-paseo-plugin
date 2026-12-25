@@ -1,4 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { contributeAsk } from "./server/ask";
 import { createPings, createPingTool } from "./server/ping";
 import { listPingsRpc } from "./shared/ping";
 
@@ -10,5 +11,6 @@ export default function contribute(server: PluginServerContext) {
     if (request.labels["deliverer/ping"] !== "true") return;
     return { ...request, tools: [...request.tools, pingTool] };
   });
+  contributeAsk(server);
   return () => {};
 }
