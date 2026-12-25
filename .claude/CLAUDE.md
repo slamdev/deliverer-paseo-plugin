@@ -7,8 +7,16 @@
 Changes here are written and reviewed **blind**, by agents that cannot watch them run, so each leaves the evidence the
 next one needs:
 
-- **Machine-checkable**: a change is done when a test, a type or a lint rule proves it.
+- **Machine-checkable**: a change is done when a test, a type or a lint rule proves it. `npm run check` runs them all and
+  passes before every push.
 - **Visible UI**: a change to a UI attaches a screenshot of the rendered result to the change request.
+- **Draft until green**: a pull request stays a draft until its checks are green on the latest commit and its evidence is
+  attached.
+- **Throwaway Paseo only**: try changes in a private Paseo started for this worktree. The live Paseo, where the human's
+  agents work, runs releases only.
+- **The human merges and installs**: every merge to `main` is a release. The human merges it, and decides when the live
+  Paseo gets it.
+- **As if public**: write issues, pull requests and commits as if this repo were public.
 - **Boring tooling**: where a ticket or an ADR leaves the choice open, take the widely used, well-maintained option.
 - **Exactly the ticket**: every extra abstraction, option or file is scope no human reviewed.
 

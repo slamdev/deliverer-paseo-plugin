@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.base.json",
+  "include": ["."],
+  // Without this, tsc rejects the folder while it holds no code yet.
+  "references": []
+}

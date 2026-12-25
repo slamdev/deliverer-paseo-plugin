@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./client" },
+    { "path": "./server" },
+    { "path": "./shared" },
+    { "path": "./tests" },
+    { "path": "./dev" }
+  ]
+}
