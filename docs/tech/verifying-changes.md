@@ -17,8 +17,8 @@ stands in for the **live Paseo**, where the human's agents work. `node dev/paseo
    prompt literally, as `testing.md` describes, so this puts a ping in the panel:
 
    ```sh
-   node dev/paseo.ts cli run --provider fake --workspace <id> --label deliver/ping=true \
-     'deliver_ping {"message": "Login works"}'
+   node dev/paseo.ts cli run --provider fake --workspace <id> --label deliverer/ping=true \
+     'deliverer_ping {"message": "Login works"}'
    ```
 
 6. **`down`**, once the screenshots you want to keep are attached: it deletes them with everything else.
@@ -50,7 +50,7 @@ because it needs a login and costs a prompt.
 
    ```sh
    node dev/paseo.ts cli run --provider claude/claude-haiku-5-5 --mode default --workspace <id> \
-     --title Claude --label deliver/ping=true 'Send the ping "Login works".'
+     --title Claude --label deliverer/ping=true 'Send the ping "Login works".'
    ```
 
    `--mode default` is "Always Ask". The CLI takes it without `--mode` too, although `cli provider ls` names `auto` as
@@ -64,7 +64,7 @@ because it needs a login and costs a prompt.
 
 Report in the pull request: whether the ping arrived in the panel, whether a permission prompt appeared, the permission
 mode, the model, the versions of Paseo and Claude Code, and the screenshots, if any. For a tool other than
-`deliver_ping`, ask for what that tool does, and show where its result arrives.
+`deliverer_ping`, ask for what that tool does, and show where its result arrives.
 
 What surprises:
 

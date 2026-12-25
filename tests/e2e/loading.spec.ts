@@ -7,5 +7,5 @@ test("Paseo loads the plugin", async ({ page }) => {
   await page.getByRole("button", { name: "Plugins", exact: true }).click();
 
   // Everything the plugin's row says. A plugin that failed or is blocked has a badge and the error there.
-  await expect(page.getByRole("button", { name: "deliver", exact: true })).toHaveText(`Ddeliver${worktree}`);
+  await expect(page.getByRole("button", { name: "deliverer", exact: true })).toHaveText(`Ddeliverer${worktree}`);
 });

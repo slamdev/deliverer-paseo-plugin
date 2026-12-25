@@ -89,7 +89,7 @@ plugin does not know about it. All other providers stay off.
 
 Its prompt is its script, one step per line:
 
-- **`deliver_ping {"message": "Login works"}`** calls that tool with that input, and the agent says the result. A tool's
+- **`deliverer_ping {"message": "Login works"}`** calls that tool with that input, and the agent says the result. A tool's
   own error is a result too. A tool that it is not offered, or a line it cannot read, fails the turn.
 - **`tools`** makes it say the name of every tool it is offered. This shows from the agent's side which agent gets a
   tool. Compare two agents, because a list that is empty for another reason also lacks the tool.

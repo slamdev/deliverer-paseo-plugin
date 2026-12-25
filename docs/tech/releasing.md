@@ -23,10 +23,10 @@ asks an agent. The shells of agents in the live Paseo reach it with a bare `pase
 
 1. **Check that the newest commit of `main` has a release.** An update does not look at tags, so it also takes a commit
    whose check is still running or has failed.
-2. **`paseo plugin update deliver --yes`**, or once, for the first installation,
+2. **`paseo plugin update deliverer --yes`**, or once, for the first installation,
    `paseo plugin install git:slamdev/deliverer-paseo-plugin`. Without `--yes` the update stops, because an agent's shell
    cannot answer its question. Paseo uses the Git login the machine already has.
-3. **`paseo plugin ls deliver`** shows the commit that runs now, not a version. `git tag --points-at <commit>` names its
+3. **`paseo plugin ls deliverer`** shows the commit that runs now, not a version. `git tag --points-at <commit>` names its
    release.
 4. **After a release that changes UI**, ask the human to look at the panel in the phone's Paseo app. No test and no
    agent reaches it.
@@ -53,7 +53,7 @@ The normal way is a pull request that reverts it. Merging that makes a new relea
 If that cannot wait, and the human says so, go back at once:
 
 ```sh
-paseo plugin update deliver --ref <older tag>
+paseo plugin update deliverer --ref <older tag>
 ```
 
 This applies without asking. It needs the network, because Paseo keeps no copy of older versions. Paseo goes on offering

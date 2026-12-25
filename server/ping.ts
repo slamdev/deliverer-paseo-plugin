@@ -23,8 +23,8 @@ export function createPings() {
 
 export function createPingTool(pings: ReturnType<typeof createPings>) {
   return defineAgentTool({
-    name: "deliver_ping",
-    description: "Show the human a short message in this workspace's Deliver panel.",
+    name: "deliverer_ping",
+    description: "Show the human a short message in this workspace's Deliverer panel.",
     input: z.object({ message: z.string().min(1).max(200) }),
     execute({ message }, { agent }) {
       if (agent.workspaceId === null) {
@@ -34,7 +34,7 @@ export function createPingTool(pings: ReturnType<typeof createPings>) {
         };
       }
       pings.add({ workspaceId: agent.workspaceId, agent: { id: agent.id, title: agent.title }, message });
-      return { text: "Shown in the Deliver panel." };
+      return { text: "Shown in the Deliverer panel." };
     },
   });
 }

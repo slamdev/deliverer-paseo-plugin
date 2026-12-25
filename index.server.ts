@@ -7,7 +7,7 @@ export default function contribute(server: PluginServerContext) {
   const pingTool = createPingTool(pings);
   server.handle(listPingsRpc, ({ workspaceId }) => ({ pings: pings.list(workspaceId) }));
   server.addHook("agent.open.before", async ({ request }) => {
-    if (request.labels["deliver/ping"] !== "true") return;
+    if (request.labels["deliverer/ping"] !== "true") return;
     return { ...request, tools: [...request.tools, pingTool] };
   });
   return () => {};
