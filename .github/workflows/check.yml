@@ -1,5 +1,7 @@
 name: check
-on: pull_request
+on:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -17,3 +19,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+  # A dispatched run does not show on its commit until it posts a status there. This is a job of its own, so that no
+  # package's code runs with a token that can write.
+  report:
+    needs: check
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=check -f state="$STATE" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.check.result == 'success' && 'success' || 'failure' }}

@@ -25,6 +25,7 @@ next one needs:
 `/setup-matt-pocock-skills` has run: the issue tracker, triage labels and domain docs a skill asks for are below.
 
 - **An issue, spec or ticket**, read or written → `docs/tech/issue-tracker.md`, triage labels included.
+- **An update pull request that fails, or a Paseo update that breaks the plugin** → `docs/tech/paseo-updates.md`.
 - **An area of the codebase**, explored, changed or explained → read:
   - `GLOSSARY.md`, then name every domain concept by its term, in code and prose alike, honouring its `_Avoid_:` line.
   - every ADR in `docs/adrs/` whose filename touches the area. Output that contradicts one says so, with the grounds
