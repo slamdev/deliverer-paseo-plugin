@@ -1,0 +1,1 @@
+{ "id": "stop-probe", "requirements": { "paseo": ">=0.22.4" } }
