@@ -28,7 +28,8 @@ What surprises:
 - **The live Paseo's `PASEO_*` variables** are in every agent's shell, and a bare `paseo` command follows them to the
   live Paseo. `cli` drops them, so reach the throwaway through `cli` alone.
 - **It has a home folder of its own**, without your logins, Git identity or settings. All agent providers are
-  off, except those switched on with `up --with`, which stay on until `down`.
+  off, except those switched on with `up --with`, which stay on until `down`. Only Claude gets a login, as "The
+  real-Claude check" describes.
 - **`browser` runs in the screenshot folder** that `up` prints. The file names it prints, and relative ones you pass,
   are relative to that folder.
 - **It stops by itself** after an hour without a command, when the worktree is deleted, and when its Paseo workspace is
@@ -37,6 +38,47 @@ What surprises:
   files themselves are in the state folder, `.paseo-dev`.
 - **A second one in the same worktree**, such as a test run's, takes `--instance <name>` before the command. Each has
   its own state, so neither reuses or stops the other.
+
+## The real-Claude check
+
+A pull request that changes an agent tool, an agent hook or the Paseo version needs it. Paseo hands Claude its tools
+another way than the fake agent, and only a model shows whether a tool's description is understood. CI never runs it,
+because it needs a login and costs a prompt.
+
+1. **`up --with claude`**, then a workspace, as above.
+2. **Ask for the ping** in words, without the tool's name, on the cheapest model:
+
+   ```sh
+   node dev/paseo.ts cli run --provider claude/claude-haiku-5-5 --mode default --workspace <id> \
+     --title Claude --label deliver/ping=true 'Send the ping "Login works".'
+   ```
+
+   `--mode default` is "Always Ask". The CLI takes it without `--mode` too, although `cli provider ls` names `auto` as
+   Claude's default.
+
+3. **When it stops with the status `permission`**, Claude asked before the call. `cli permit ls --json` names the tool and
+   the request. If the tool is the plugin's, `cli permit allow <agent> <request>` lets it go on, and `cli logs <agent>`
+   shows the rest.
+4. **Open the panel** and take the two views of the ping.
+5. **`down`**, straight after the check: until then the throwaway can use the login.
+
+Report in the pull request: whether the ping arrived in the panel, whether a permission prompt appeared, the permission
+mode, the model, the versions of Paseo and Claude Code, and the screenshots. For a tool other than `deliver_ping`, ask
+for what that tool does, and show where its result arrives.
+
+What surprises:
+
+- **It uses the login this machine already has**, that of the user who runs it. `dev/claude-agent.ts` reads it each time
+  Claude starts, and passes on the access token alone, in the environment of that one process. It is written nowhere.
+- **Never copy the login file or point `CLAUDE_CONFIG_DIR` at the real folder.** A refresh token works once, so a copy
+  that renews itself signs out every other Claude on the machine. The real folder would bring the human's instructions,
+  hooks and MCP servers in, and keep the transcript after `down`.
+- **"The Claude login needs renewing"**: the access token lasts hours, and the throwaway cannot renew it. Any Claude
+  agent of the live Paseo does so when it next works.
+- **An agent in the status `error`** gives its reason in `cli logs <agent>`.
+- **This Claude reads no `CLAUDE.md`**, not even this repository's, and has no claude.ai connectors. "Bypass" is listed
+  but not available, because Claude Code refuses it to root.
+- **The login is only looked for in `~/.claude/.credentials.json`**, where Claude Code keeps it on Linux.
 
 ## Sharing it with the human
 
