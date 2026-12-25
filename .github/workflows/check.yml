@@ -1,12 +1,16 @@
 name: check
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: true
+  # Every merge gets a release of its own, so runs on main wait for each other instead of being cancelled.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  queue: ${{ github.ref == 'refs/heads/main' && 'max' || 'single' }}
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -42,3 +46,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STATE: ${{ needs.check.result == 'success' && 'success' || 'failure' }}
+  release:
+    needs: check
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # A commit that is already in a release gets no second one, for example when its run is started again.
+      - run: |
+          if [ -n "$(git tag --list 'v*' --contains "$GITHUB_SHA")" ]; then exit 0; fi
+          last=$(git tag --list 'v*' --sort=-version:refname | head -n 1)
+          next=v0.1.0
+          if [ -n "$last" ]; then next="${last%.*}.$((${last##*.} + 1))"; fi
+          gh release create "$next" --target "$GITHUB_SHA" --generate-notes ${last:+--notes-start-tag "$last"}
+        env:
+          GH_TOKEN: ${{ github.token }}
