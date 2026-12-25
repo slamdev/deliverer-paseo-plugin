@@ -1,5 +1,6 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { PingPanel } from "./client/ping";
+import { contributePrototypeAsk } from "./client/prototype-ask";
 
 export default function contribute(client: PluginClientContext) {
   client.addWorkspacePanel({ id: "ping", title: "Deliverer", icon: "Package", Component: PingPanel });
@@ -12,5 +13,6 @@ export default function contribute(client: PluginClientContext) {
       workspaceLayout.open({ panelId: "ping" });
     },
   });
+  contributePrototypeAsk(client);
   return () => {};
 }

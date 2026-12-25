@@ -7,6 +7,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 const sessions = new Map<string, McpServer[]>();
+// PROTOTYPE: what a prompt holds after a line `---` runs on later prompts, one part each.
+const later = new Map<string, string[]>();
 
 // Paseo serves its own tools and the plugins' through one MCP server, and its token there tells it which agent calls.
 async function connect(servers: McpServer[]): Promise<Client> {
@@ -39,7 +41,15 @@ agent({ name: "fake-agent" })
         sessionId,
         update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `${text}\n` } },
       });
-    const lines = prompt.flatMap((block) => (block.type === "text" ? block.text.split("\n") : []));
+    const parts = prompt
+      .flatMap((block) => (block.type === "text" ? [block.text] : []))
+      .join("\n")
+      .split("\n---\n");
+    const scripted = parts.some((part) => /^(\w+ \{.*\}|say .*|tools)$/m.test(part));
+    if (scripted) later.set(sessionId, parts.slice(1));
+    const isAnswer = parts[0]!.startsWith("Answers to round");
+    const next = isAnswer ? later.get(sessionId)?.shift() : undefined;
+    const lines = (scripted ? parts[0]! : (next ?? `say You wrote: ${parts[0]!.replaceAll("\n", " ")}`)).split("\n");
     const tools = await connect(sessions.get(sessionId) ?? []);
     try {
       for (const line of lines.map((text) => text.trim()).filter(Boolean)) {
@@ -48,10 +58,14 @@ agent({ name: "fake-agent" })
           await say(offered.tools.map(({ name }) => name).join("\n"));
           continue;
         }
+        if (line.startsWith("say ")) {
+          await say(line.slice(4).replaceAll("\\n", "\n"));
+          continue;
+        }
         const [, name, input] = /^(\w+) (\{.*\})$/.exec(line) ?? [];
         if (!name || !input) throw new Error(`Neither "tools" nor "<tool> <JSON input>": ${line}`);
         const result = await tools.callTool({ name, arguments: JSON.parse(input) as Record<string, unknown> });
-        await say(JSON.stringify(result.content));
+        if (name !== "deliverer_ask") await say(JSON.stringify(result.content));
       }
       return { stopReason: "end_turn" };
     } finally {
