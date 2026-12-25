@@ -1,0 +1,40 @@
+version: 2
+multi-ecosystem-groups:
+  everything-else:
+    schedule:
+      interval: weekly
+updates:
+  # The sync-paseo workflow recognises this pull request by its branch name, which starts with the group's name.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    allow:
+      - dependency-name: "@getpaseo/*"
+    groups:
+      paseo:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    multi-ecosystem-group: everything-else
+    patterns: ["*"]
+    cooldown:
+      default-days: 3
+    ignore:
+      # Raised by the entry above.
+      - dependency-name: "@getpaseo/*"
+      # `npm run sync-paseo` sets these to what Paseo ships.
+      - dependency-name: "@tanstack/react-query"
+      - dependency-name: react
+      - dependency-name: react-dom
+      - dependency-name: react-native
+      - dependency-name: react-native-web
+      - dependency-name: zod
+  - package-ecosystem: github-actions
+    directory: /
+    multi-ecosystem-group: everything-else
+    patterns: ["*"]
+    cooldown:
+      default-days: 3

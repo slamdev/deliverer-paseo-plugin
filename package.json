@@ -1,0 +1,41 @@
+{
+  "name": "@slamdev/deliverer-paseo-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "npm run check:format && npm run check:lint && npm run check:types && npm run check:unit && npm run check:e2e",
+    "check:format": "oxfmt --check",
+    "check:lint": "oxlint",
+    "check:types": "tsc -b",
+    "check:unit": "vitest run",
+    "format": "oxfmt",
+    "sync-paseo": "node dev/sync-paseo.ts",
+    "check:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@agentclientprotocol/sdk": "2.16.0",
+    "@getpaseo/cli": "0.22.4",
+    "@getpaseo/plugin": "0.22.4",
+    "@getpaseo/server": "0.22.4",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@playwright/cli": "0.1.27",
+    "@playwright/test": "1.66.1",
+    "@tanstack/react-query": "5.90.21",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.2.17",
+    "jsdom": "31.3.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-web": "0.21.2",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
+  }
+}

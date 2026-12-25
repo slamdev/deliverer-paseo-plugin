@@ -1,0 +1,6 @@
+{
+  "id": "deliverer",
+  "requirements": {
+    "paseo": ">=0.22.4"
+  }
+}

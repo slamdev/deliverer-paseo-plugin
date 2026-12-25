@@ -1,0 +1,70 @@
+# Releasing
+
+Every merge to `main` is a release, because Paseo's plain update and its Update buttons install the newest commit of
+`main`, whether it is released or not. So the human's merge is the approval, and there is no separate release step.
+
+## What a merge triggers
+
+The `check` workflow runs the full check again on the merged commit. If it passes, that commit gets the next version
+number as a tag and a GitHub release, with notes made from the titles of the merged pull requests.
+
+- **The title is the release note.** Write it as a plain description of the change, without a prefix.
+- **The number says nothing about the size of a change.** It counts up by one and exists only in the tag and the
+  release: the package version stays `0.0.0`, there is no changelog file, and no bot commits to `main`.
+- **Merges in quick succession wait for each other**, and each gets its own release.
+- **Starting a run again is safe.** A commit that is already in a release gets no second one.
+- **Keep every tag, also a bad release's.** The next number comes from the highest tag, so a deleted one can be given to
+  another commit.
+
+## Updating the live Paseo
+
+Only when the human says so: an update restarts the plugin's server part. The human presses Update in Paseo's app or
+asks an agent. The shells of agents in the live Paseo reach it with a bare `paseo` command.
+
+1. **Check that the newest commit of `main` has a release.** An update does not look at tags, so it also takes a commit
+   whose check is still running or has failed.
+2. **`paseo plugin update deliverer --yes`**, or once, for the first installation,
+   `paseo plugin install git:slamdev/deliverer-paseo-plugin`. Without `--yes` the update stops, because an agent's shell
+   cannot answer its question. Paseo uses the Git login the machine already has.
+3. **`paseo plugin ls deliverer`** shows the commit that runs now, not a version. `git tag --points-at <commit>` names its
+   release.
+4. **After a release that changes UI**, ask the human to look at the panel in the phone's Paseo app. No test and no
+   agent reaches it.
+
+An update that fails to start changes nothing: the version before it keeps running. When Paseo refuses the update with
+`requires Paseo >=…`, follow `paseo-updates.md`.
+
+Do not remove and install the plugin again to repair it: removing deletes its settings.
+
+## A red `main`
+
+The commit gets no tag and no release, and GitHub's own email is the only notice.
+
+1. **Do not update the live Paseo** until `main` is green, because the update would install the failed commit.
+2. **Repair it or revert it before any other merge**, in a pull request. The next green merge releases everything since
+   the last release.
+3. **Start the failed run again only when the cause was outside the repo**, for example an outage at GitHub. A test that
+   fails only sometimes gets fixed.
+
+## A bad release
+
+The normal way is a pull request that reverts it. Merging that makes a new release, which is installed like any other.
+
+If that cannot wait, and the human says so, go back at once:
+
+```sh
+paseo plugin update deliverer --ref <older tag>
+```
+
+This applies without asking. It needs the network, because Paseo keeps no copy of older versions. Paseo goes on offering
+the bad version until the revert is merged, and "Update all" installs it again.
+
+Going back swaps the code only. Data that the newer version stored stays as it left it.
+
+## Stored data
+
+The plugin stores nothing on disk yet. The first code that does follows this rule, so that going back stays possible:
+
+- **Every file carries a format number.**
+- **A version that changes the format** keeps a copy of the old file first.
+- **A version that meets a newer format** refuses with a clear message, and leaves the file alone.

@@ -1,0 +1,53 @@
+name: sync-paseo
+on: pull_request
+permissions: {}
+jobs:
+  sync:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.head_ref, 'dependabot/npm_and_yarn/paseo-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm run sync-paseo
+      # Without the marker in the commit message, Dependabot stops rebasing a pull request that others pushed to.
+      # GitHub holds the check of a commit pushed with this token until someone approves it, so it is started here,
+      # also by a rerun that finds the commit already pushed. Dependabot's own commit has its check already.
+      - run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "$EMAIL"
+            git commit --all --message "Follow the raised Paseo [dependabot skip]"
+            git push
+          fi
+          if [ "$(git log -1 --format=%ae)" = "$EMAIL" ]; then gh workflow run check.yml --ref "$BRANCH"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+  remind:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.head_ref, 'dependabot/npm_and_yarn/paseo-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      # Later runs edit the same comment, so there is only ever one.
+      - run: gh pr comment "$PR" --edit-last --create-if-none --body "$BODY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.html_url }}
+          BODY: >-
+            CI cannot run Claude. Before you merge this, ask an agent for the real-Claude check of this branch: it lets
+            a real Claude agent call the plugin's tool in a throwaway Paseo and writes the result here.

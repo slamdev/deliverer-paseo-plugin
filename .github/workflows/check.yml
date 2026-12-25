@@ -1,0 +1,79 @@
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  # Every merge gets a release of its own, so runs on main wait for each other instead of being cancelled.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  queue: ${{ github.ref == 'refs/heads/main' && 'max' || 'single' }}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Shorter than the job's limit, which would count as cancelled and keep nothing.
+      - run: npm run check
+        timeout-minutes: 8
+      # A check stopped at its limit never reaches the end-to-end teardown, which otherwise copies these logs.
+      - if: failure()
+        run: |
+          if [ -d .paseo-dev/e2e ]; then
+            mkdir -p test-results/paseo
+            cp .paseo-dev/e2e/keeper.log .paseo-dev/e2e/paseo/daemon.log test-results/paseo/
+          fi
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: test-results
+          retention-days: 7
+          if-no-files-found: ignore
+          # The trace of a test that was still running is in a hidden folder.
+          include-hidden-files: true
+  # A dispatched run does not show on its commit until it posts a status there. This is a job of its own, so that no
+  # package's code runs with a token that can write.
+  report:
+    needs: check
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context=check -f state="$STATE" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.check.result == 'success' && 'success' || 'failure' }}
+  release:
+    needs: check
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # A commit that is already in a release gets no second one, for example when its run is started again.
+      - run: |
+          if [ -n "$(git tag --list 'v*' --contains "$GITHUB_SHA")" ]; then exit 0; fi
+          last=$(git tag --list 'v*' --sort=-version:refname | head -n 1)
+          next=v0.1.0
+          if [ -n "$last" ]; then next="${last%.*}.$((${last##*.} + 1))"; fi
+          gh release create "$next" --target "$GITHUB_SHA" --generate-notes ${last:+--notes-start-tag "$last"}
+        env:
+          GH_TOKEN: ${{ github.token }}

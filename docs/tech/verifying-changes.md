@@ -1,0 +1,161 @@
+# Verifying a change
+
+## The throwaway Paseo
+
+A **throwaway Paseo** is a private, isolated Paseo started for one worktree or one test run, and deleted afterwards. It
+stands in for the **live Paseo**, where the human's agents work. `node dev/paseo.ts` runs it and lists its commands.
+
+1. **`up`**, after `npm ci`. The plugin runs from the worktree itself, so there is nothing to build or copy.
+2. **`cli workspace create --isolation local --path . --title "Made-up work"`**. A new Paseo has no workspace, and most
+   of what a plugin adds shows only inside one.
+3. **`browser open <url>`** with the URL from `up`. Answer "Allow plugin in this app?" with Allow: until then the
+   plugin's client part does not run. Each `browser open` starts a fresh profile, so the question comes back.
+4. **Edit, then `reload`.** It fails on build and load errors. It does not catch type errors, which `npm run check`
+   does. An error in the client part is in `browser console`, and one while it loads also under Settings, Plugins;
+   `logs` holds the server part's output.
+5. **To try what an agent does, switch on the fake agent with `up --with fake`**, on a running Paseo too. It takes its
+   prompt literally, as `testing.md` describes, so this puts a ping in the panel:
+
+   ```sh
+   node dev/paseo.ts cli run --provider fake --workspace <id> --label deliverer/ping=true \
+     'deliverer_ping {"message": "Login works"}'
+   ```
+
+6. **`down`**, once the screenshots you want to keep are attached: it deletes them with everything else.
+
+What surprises:
+
+- **The live Paseo's `PASEO_*` variables** are in every agent's shell, and a bare `paseo` command follows them to the
+  live Paseo. `cli` drops them, so reach the throwaway through `cli` alone.
+- **It has a home folder of its own**, without your logins, Git identity or settings. All agent providers are
+  off, except those switched on with `up --with`, which stay on until `down`. Only Claude gets a login, as "The
+  real-Claude check" describes.
+- **`browser` runs in the screenshot folder** that `up` prints. The file names it prints, and relative ones you pass,
+  are relative to that folder.
+- **It stops by itself** after an hour without a command, when the worktree is deleted, and when its Paseo workspace is
+  archived. After the hour its files stay until the next `up`, which starts empty.
+- **Its temporary files** go through a short link, `/tmp/paseo-dev-*`, because the path of a socket has to be short. The
+  files themselves are in the state folder, `.paseo-dev`.
+- **A second one in the same worktree**, such as a test run's, takes `--instance <name>` before the command. Each has
+  its own state, so neither reuses or stops the other.
+
+## The real-Claude check
+
+A pull request that changes an agent tool, an agent hook or the Paseo version needs it. Paseo hands Claude its tools
+another way than the fake agent, and only a model shows whether a tool's description is understood. CI never runs it,
+because it needs a login and costs a prompt.
+
+1. **`up --with claude`**, then a workspace, as above.
+2. **Ask for the ping** in words, without the tool's name, on the cheapest model:
+
+   ```sh
+   node dev/paseo.ts cli run --provider claude/claude-haiku-5-5 --mode default --workspace <id> \
+     --title Claude --label deliverer/ping=true 'Send the ping "Login works".'
+   ```
+
+   `--mode default` is "Always Ask". The CLI takes it without `--mode` too, although `cli provider ls` names `auto` as
+   Claude's default.
+
+3. **When it stops with the status `permission`**, Claude asked before the call. `cli permit ls --json` names the tool and
+   the request. If the tool is the plugin's, `cli permit allow <agent> <request>` lets it go on, and `cli logs <agent>`
+   shows the rest.
+4. **Open the panel** and take the two views of the ping, except for a Paseo update.
+5. **`down`**, straight after the check: until then the throwaway can use the login.
+
+Report in the pull request: whether the ping arrived in the panel, whether a permission prompt appeared, the permission
+mode, the model, the versions of Paseo and Claude Code, and the screenshots, if any. For a tool other than
+`deliverer_ping`, ask for what that tool does, and show where its result arrives.
+
+What surprises:
+
+- **It uses the login this machine already has**, that of the user who runs it. `dev/claude-agent.ts` reads it each time
+  Claude starts, and passes on the access token alone, in the environment of that one process. It is written nowhere.
+- **Never copy the login file or point `CLAUDE_CONFIG_DIR` at the real folder.** A refresh token works once, so a copy
+  that renews itself signs out every other Claude on the machine. The real folder would bring the human's instructions,
+  hooks and MCP servers in, and keep the transcript after `down`.
+- **"The Claude login needs renewing"**: the access token lasts hours, and the throwaway cannot renew it. Any Claude
+  agent of the live Paseo does so when it next works.
+- **An agent in the status `error`** gives its reason in `cli logs <agent>`.
+- **This Claude reads no `CLAUDE.md`**, not even this repository's, and has no claude.ai connectors. "Bypass" is listed
+  but not available, because Claude Code refuses it to root.
+- **The login is only looked for in `~/.claude/.credentials.json`**, where Claude Code keeps it on Linux.
+
+## Sharing it with the human
+
+Share when a screenshot cannot settle whether a change is right: how something feels to use, or a risky change the human
+should try before merging. Finish your own checks first, because the password applies to your `browser` too.
+
+`share` opens the running throwaway to the tailnet, next to its own URL, and keeps its workspaces and its plugin. The
+password is needed because every machine on the tailnet can reach the address, and an open Paseo is a shell on this
+machine. Give the human both printed lines in your reply, and put neither in a pull request, commit or issue.
+
+- **In a browser**: open the `page` address, choose Direct connection, then URI, paste the whole `connect` line and
+  press Connect. "Paste pairing link" is no way in: it needs Paseo's relay, which is off here. If the page asks for a
+  password, the line came without its end; the password is what follows `password=`. The page itself loads without it,
+  and shows nothing of the throwaway until the connection is made.
+- **In the phone's Paseo app**, with Tailscale on: Settings, Add host, Direct connection, then the same steps. This way
+  has not been tried yet.
+- **Then** answer "Allow plugin in this app?" with Allow.
+
+**Never share a throwaway that has Claude switched on.** The commands Claude runs may see its access token, and whoever
+is connected can have it run some. Run `down` first, then `up` without Claude.
+
+What surprises:
+
+- **It has the live Paseo's name** in the app, because both show the machine's name. The workspaces tell them apart. The
+  human removes the throwaway from the app's hosts afterwards.
+- **The human's use does not count as a command**, so it stops an hour after your last one. `up` starts the hour again.
+- **`share` again** makes a new address and password and closes the old ones. Nothing stores the password, so this is
+  also the way when it is lost.
+- **Only `down` ends the sharing** before that hour.
+
+## What the pull request says
+
+Every description says **what was run**, with its result, and **what was not proven**: what no test and no try
+covered, and what only the human or a real release can show. The human accepts both with the merge.
+
+## Screenshots
+
+A **visible change** is anything a person would see differently in Paseo, including loading, empty and error states.
+Without one, the pull request description says "no visible change".
+
+- **Two views per changed state**: wide in light, and phone width in dark. All four combinations when colours or the
+  theme change.
+- **A "before"** only when something existing is restyled or visually repaired.
+- **None on a Paseo update pull request**, also not from its real-Claude check.
+- **Made-up content only**, and from a throwaway Paseo. The machine's name shows on the New workspace screen, in Settings
+  and in the card that opens when the mouse rests on a workspace: keep it out of the picture. At phone width it is also
+  in a workspace's header, unless the name of the project's folder is long enough to push it out.
+
+`browser resize` and `browser set-color-scheme` switch the view; 1440 × 900 and 390 × 844 are wide and phone width.
+Switching resets the panel's state, so switch first, repeat the clicks, then take the screenshot.
+
+Attach them before `down`, under a "Screenshots" heading in the description. `gh pr edit --attach` uploads the files and
+rewrites the references to them in the body it is given; it needs `gh` 2.99 or newer. A later push that changes the look
+replaces them.
+
+## Reading a failed CI run
+
+The run's log names the step that failed. Format, lint, type and unit errors are complete there. For an end-to-end test
+the run also keeps an artifact for a while:
+
+1. **`gh run view <run id> --log-failed`** shows which test failed and what it expected.
+2. **`gh run download <run id> --name test-results --dir <empty folder>`** fetches the artifact. A folder per failed test
+   holds a screenshot of the last moment, the page as text in `error-context.md`, and the trace. The folder `paseo` holds
+   Paseo's logs, with the plugin's server output in them.
+3. **`npx playwright trace open <trace.zip>`** unpacks a trace for reading without a display. Then `trace actions` lists
+   what the test did, `trace console` shows the browser's messages, and `trace snapshot <action>` shows the page at that
+   moment. `trace close` cleans up.
+
+What surprises:
+
+- **No folder for a test, only `paseo`**: the plugin's server part did not load, so no test started. The error is in the
+  log.
+- **"has timed out" on `npm run check`**: the check hung and was stopped. The artifact has Paseo's logs and the folders
+  of the tests that had failed by then. The test that was still running has only an unfinished trace, in the hidden
+  folder `.playwright-artifacts-*/traces`. `trace open` takes the `.trace` file there that has no `recording` in its
+  name, and `trace actions` then shows the hanging step as `running`.
+- **No artifact**: an earlier step failed, Paseo itself did not start and its log is in the run's log, or the run was
+  cancelled, normally by a newer push.
+
+A run on your own machine leaves the same files in `test-results`, until the next run.

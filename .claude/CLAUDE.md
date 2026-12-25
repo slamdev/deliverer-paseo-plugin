@@ -7,8 +7,17 @@
 Changes here are written and reviewed **blind**, by agents that cannot watch them run, so each leaves the evidence the
 next one needs:
 
-- **Machine-checkable**: a change is done when a test, a type or a lint rule proves it.
-- **Visible UI**: a change to a UI attaches a screenshot of the rendered result to the change request.
+- **Machine-checkable**: a change is done when a test, a type or a lint rule proves it. `npm run check` runs them all and
+  passes before every push.
+- **Visible change**: anything a person would see differently in Paseo has its screenshots in the pull request
+  description.
+- **Draft until green**: a pull request stays a draft until its checks are green on the latest commit and its evidence is
+  attached.
+- **Throwaway Paseo only**: try changes in a private Paseo started for this worktree. The live Paseo, where the human's
+  agents work, runs releases only.
+- **The human merges and installs**: every merge to `main` is a release. The human merges it, and decides when the live
+  Paseo gets it.
+- **As if public**: write issues, pull requests and commits as if this repo were public.
 - **Boring tooling**: where a ticket or an ADR leaves the choice open, take the widely used, well-maintained option.
 - **Exactly the ticket**: every extra abstraction, option or file is scope no human reviewed.
 
@@ -17,11 +26,15 @@ next one needs:
 `/setup-matt-pocock-skills` has run: the issue tracker, triage labels and domain docs a skill asks for are below.
 
 - **An issue, spec or ticket**, read or written → `docs/tech/issue-tracker.md`, triage labels included.
+- **An update pull request that fails, or a Paseo update that breaks the plugin** → `docs/tech/paseo-updates.md`.
 - **An area of the codebase**, explored, changed or explained → read:
   - `GLOSSARY.md`, then name every domain concept by its term, in code and prose alike, honouring its `_Avoid_:` line.
   - every ADR in `docs/adrs/` whose filename touches the area. Output that contradicts one says so, with the grounds
     for reopening it.
   - the area's page in `docs/tech/`. A change that outdates the page updates it in the same change.
+- **Code or a test**, changed → `docs/tech/testing.md`.
+- **Trying a change, or getting a pull request ready** → `docs/tech/verifying-changes.md`.
+- **Releasing, installing or undoing** → `docs/tech/releasing.md`.
 
 ## Writing docs
 

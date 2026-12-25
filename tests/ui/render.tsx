@@ -1,0 +1,66 @@
+import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import { PluginRpcProvider } from "@getpaseo/plugin/client/host";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render } from "@testing-library/react";
+import { Profiler, type ReactElement } from "react";
+import { afterEach } from "vitest";
+
+type Answer = (method: string, input: unknown) => Promise<unknown>;
+
+afterEach(cleanup);
+
+function rejectLooseText() {
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const { data, parentElement } = texts.currentNode as Text;
+    // How react-native-web names the class of a <Text>, a nested <Text> and a <TextInput>.
+    if (!parentElement?.matches('[class*="css-text"]')) {
+      throw new Error(`Text outside <Text> crashes on a phone: "${data}"`);
+    }
+  }
+}
+
+export function renderInPaseo(ui: ReactElement, answer: Answer) {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PluginRpcProvider
+        invoke={answer}
+        subscribe={() => {
+          throw new Error("This helper has no answer for subscriptions");
+        }}
+      >
+        {/* Runs the check after every change of the page, not only the first. */}
+        <Profiler id="loose-text" onRender={rejectLooseText}>
+          {ui}
+        </Profiler>
+      </PluginRpcProvider>
+    </QueryClientProvider>,
+  );
+}
+
+export const panelProps: PluginWorkspacePanelProps = {
+  context: "workspace",
+  workspaceId: "workspace-1",
+  params: {},
+  revision: 0,
+  tab: { id: "tab-1", state: undefined, setModified() {}, setTitle() {}, setState() {} },
+  theme: {
+    colors: {
+      surface0: "#101010",
+      surface1: "#1a1a1a",
+      surface2: "#262626",
+      border: "#333333",
+      foreground: "#fafafa",
+      foregroundMuted: "#999999",
+      accent: "#2050ff",
+      accentForeground: "#ffffff",
+      statusSuccess: "#22c55e",
+      statusWarning: "#f59e0b",
+      statusDanger: "#ef4444",
+    },
+  },
+  host: { id: "host-1", label: "Test host" },
+  layout: { compact: false, platform: "web" },
+  navigation: { openAgent() {}, openWorkspace() {} },
+  openScreen() {},
+};
