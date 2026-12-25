@@ -1,0 +1,108 @@
+
+## tags: v1.0.0=9563cb1208e5 v1.1.0=b6941d2f7274 main=ca29af0e2b43
+
+## G1 Git, installed at --ref v1.0.0, plain update
+$ paseo plugin install git:file://$T/repo --ref v1.0.0
+  gitdemo running
+=> gitdemo: version=1.0.0 revision=9563cb1208e5 status=running
+$ paseo plugin update gitdemo --yes
+  gitdemo updated
+=> gitdemo: version=1.2.0-unreleased revision=ca29af0e2b43 status=running
+
+## G2 Git, explicit tag, forwards and backwards
+$ paseo plugin update gitdemo --ref v1.0.0
+  gitdemo updated
+=> gitdemo: version=1.0.0 revision=9563cb1208e5 status=running
+$ paseo plugin update gitdemo --ref v1.1.0
+  gitdemo updated
+=> gitdemo: version=1.1.0 revision=b6941d2f7274 status=running
+$ paseo plugin update gitdemo --ref v1.0.0
+  gitdemo updated
+=> gitdemo: version=1.0.0 revision=9563cb1208e5 status=running
+
+## G3 Git, a release branch as the fixed ref
+$ paseo plugin update gitdemo --ref release --check
+  gitdemo update
+$ paseo plugin update gitdemo --ref release
+  gitdemo updated
+=> gitdemo: version=1.1.0 revision=b6941d2f7274 status=running
+$ paseo plugin update gitdemo --ref release
+  gitdemo current
+
+## G4 Git, a release that does not start
+$ paseo plugin update gitdemo --ref v1.1.1
+  gitdemo error broken release
+=> gitdemo: version=1.1.0 revision=b6941d2f7274 status=running
+
+## G5 Git, history replaced before going public: old commits are gone from the remote
+=> gitdemo: version=1.1.0 revision=b6941d2f7274 status=running
+$ paseo plugin update gitdemo --yes
+  gitdemo updated
+=> gitdemo: version=2.0.0 revision=e4df03116857 status=running
+$ paseo plugin update gitdemo --ref v1.1.0
+  gitdemo error Git command failed: git rev-parse --verify v1.1.0^{commit} (exit code: 128, signal: none)
+fatal: Needed a single revision
+=> gitdemo: version=2.0.0 revision=e4df03116857 status=running
+
+## N1 npm private registry without credentials, then with
+$ paseo plugin install npm:@acme/npmdemo
+  Request failed: Command failed: npm install --ignore-scripts --legacy-peer-deps --no-audit --no-fund --package-lock=true --lockfile-version=3 --omit-lockfile-registry-resolved=false --include=prod --omit=dev --global=false --workspaces=false
+npm error code E401
+npm error Unable to authenticate, your authentication token seems to be invalid.
+npm error To correc
+$ paseo plugin install npm:@acme/npmdemo@1.0.0
+  npmdemo running
+=> npmdemo: version=1.0.0 revision=1.0.0 status=running
+
+## N2 npm, next release, prerelease ignored, rollback, and the update after a rollback
+$ paseo plugin update npmdemo --yes
+  npmdemo updated
+=> npmdemo: version=1.1.0 revision=1.1.0 status=running
+$ paseo plugin update npmdemo --version 1.0.0
+  npmdemo updated
+=> npmdemo: version=1.0.0 revision=1.0.0 status=running
+$ paseo plugin update npmdemo --yes
+  npmdemo updated
+=> npmdemo: version=1.1.0 revision=1.1.0 status=running
+
+## N3 npm, latest moved back to an older version
+$ paseo plugin update npmdemo --yes
+  npmdemo installed-newer
+=> npmdemo: version=1.1.0 revision=1.1.0 status=running
+
+## N4 npm, same package name moved to an open registry, no login left on the host
+$ paseo plugin update npmdemo --yes
+  npmdemo updated
+=> npmdemo: version=1.2.0 revision=1.2.0 status=running
+kept by update: plugin-data/npmdemo/marker plugin-settings/npmdemo/marker
+
+## S1 switching source kind, and what remove deletes
+$ paseo plugin update npmdemo --ref main
+  npmdemo error Update target does not match npm source: npmdemo
+$ paseo plugin install npm:@acme/npmdemo
+  Request failed: Plugin ID "npmdemo" is already configured; choose another ID with --id requestType=plugin.source.install.request code=handler_error
+$ paseo plugin remove npmdemo
+  npmdemo disabled
+kept by remove: plugin-data/npmdemo/marker
+
+## R1 own registry pinning commits of the Git source
+$ paseo plugin remove gitdemo
+  gitdemo disabled
+$ paseo plugin install acme/gitdemo
+  gitdemo running
+=> gitdemo: version=2.0.0 revision=e4df03116857 status=running
+$ paseo plugin update gitdemo --yes
+  gitdemo updated
+=> gitdemo: version=2.1.0 revision=6d027e6561bc status=running
+$ paseo plugin update gitdemo --yes
+  gitdemo installed-newer
+=> gitdemo: version=2.1.0 revision=6d027e6561bc status=running
+$ paseo plugin update gitdemo --ref v2.0.0
+  gitdemo error Registry updates use only the reviewed registry pin
+
+## P1 private GitHub repo through this user's gh login (no manifest there yet, so it stops after the clone)
+$ paseo plugin install git:slamdev/deliverer-paseo-plugin
+  Request failed: Plugin manifest is missing: $T/paseo/plugins/.staging/b00a6b42-18da-4506-aca5-90d112eee9ba/checkout/paseo-plugin.json requestType=plugin.source.install.request code=handler_error
+same clone without a login: fatal: could not read Username for 'https://github.com': terminal prompts disabled
+
+## done in 21s, Paseo 0.22.4
