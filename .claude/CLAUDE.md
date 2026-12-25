@@ -9,7 +9,8 @@ next one needs:
 
 - **Machine-checkable**: a change is done when a test, a type or a lint rule proves it. `npm run check` runs them all and
   passes before every push.
-- **Visible UI**: a change to a UI attaches a screenshot of the rendered result to the change request.
+- **Visible change**: anything a person would see differently in Paseo has its screenshots in the pull request
+  description.
 - **Draft until green**: a pull request stays a draft until its checks are green on the latest commit and its evidence is
   attached.
 - **Throwaway Paseo only**: try changes in a private Paseo started for this worktree. The live Paseo, where the human's
@@ -30,6 +31,7 @@ next one needs:
   - every ADR in `docs/adrs/` whose filename touches the area. Output that contradicts one says so, with the grounds
     for reopening it.
   - the area's page in `docs/tech/`. A change that outdates the page updates it in the same change.
+- **Trying a change, or getting a pull request ready** → `docs/tech/verifying-changes.md`.
 
 ## Writing docs
 

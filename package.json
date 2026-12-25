@@ -13,7 +13,9 @@
     "sync-paseo": "node dev/sync-paseo.ts"
   },
   "devDependencies": {
+    "@getpaseo/cli": "0.22.4",
     "@getpaseo/plugin": "0.22.4",
+    "@playwright/cli": "0.1.27",
     "@tanstack/react-query": "5.90.21",
     "@types/node": "26.6.12",
     "@types/react": "19.2.17",
