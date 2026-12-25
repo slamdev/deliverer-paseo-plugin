@@ -1,5 +1,10 @@
 version: 2
+# Paseo has a group here, although it is one ecosystem: GitHub makes an entry without one ignore every package that a
+# group for the same folder claims, which `everything-else` does with all of them.
 multi-ecosystem-groups:
+  paseo:
+    schedule:
+      interval: weekly
   everything-else:
     schedule:
       interval: weekly
@@ -7,15 +12,12 @@ updates:
   # The sync-paseo workflow recognises this pull request by its branch name, which starts with the group's name.
   - package-ecosystem: npm
     directory: /
-    schedule:
-      interval: weekly
+    multi-ecosystem-group: paseo
+    patterns: ["@getpaseo/*"]
     cooldown:
       default-days: 3
     allow:
       - dependency-name: "@getpaseo/*"
-    groups:
-      paseo:
-        patterns: ["*"]
   - package-ecosystem: npm
     directory: /
     multi-ecosystem-group: everything-else
