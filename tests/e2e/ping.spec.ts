@@ -2,8 +2,7 @@ import { expect, runFakeAgent, test } from "./test";
 
 const label = ["--label", "deliver/ping=true"];
 
-// An agent's ping reaches the human: a labelled agent calls the tool, and the panel, opened from the Command Center,
-// shows its message, its agent and its time.
+// An agent's ping reaches the human, who opens the panel from the Command Center.
 test("a labelled agent's ping shows up in the panel", async ({ page, workspace }) => {
   const before = Date.now();
   await runFakeAgent(workspace, 'deliver_ping {"message": "Login works"}', "--title", "Fix the login", ...label);
