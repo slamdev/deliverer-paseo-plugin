@@ -15,6 +15,7 @@ import {
 import { createServer, isIPv4, type AddressInfo } from "node:net";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { parseArgs } from "node:util";
 
 const IDLE_MS = 60 * 60_000;
 const START_TIMEOUT_MS = 30_000;
@@ -23,9 +24,19 @@ const KEEP = "_keep";
 // Off from the start, because Paseo launches an enabled provider's program as soon as it runs.
 const KNOWN_PROVIDERS = ["claude", "codex", "copilot", "opencode", "pi", "omp", "antigravity", "mistral-vibe", "muse"];
 
+// Paseo's own configuration for each agent that `up --with` can switch on.
+const AGENTS: Record<string, ProviderConfig> = {
+  fake: {
+    extends: "acp",
+    label: "Fake agent",
+    command: [process.execPath, path.join(import.meta.dirname, "fake-agent.ts")],
+  },
+};
+
 const USAGE = `node dev/paseo.ts [--instance <name>] <command>
 
-up                          start this worktree's Paseo with the plugin loaded, or reuse the running one
+up [--with <agent>] …       start this worktree's Paseo with the plugin loaded, or reuse the running one;
+                            --with switches an agent on: ${Object.keys(AGENTS).join(", ")}
 reload                      load edits, and fail on build and load errors
 logs                        show the plugin's output
 browser <playwright-cli …>  drive this worktree's headless Chrome
@@ -43,7 +54,14 @@ interface Instance {
 
 interface PaseoConfig {
   daemon: { listen: string; auth?: { password: string } };
-  agents: { providers: Record<string, { enabled: boolean }> };
+  agents: { providers: Record<string, ProviderConfig> };
+}
+
+interface ProviderConfig {
+  enabled?: boolean;
+  extends?: string;
+  label?: string;
+  command?: string[];
 }
 
 interface PluginEntry {
@@ -232,6 +250,13 @@ function disableNewProviders(instance: Instance): void {
   });
 }
 
+function switchOn(instance: Instance, agents: string[]): void {
+  if (agents.length === 0) return;
+  changeConfig(instance, (config) => {
+    for (const name of agents) config.agents.providers[name] = { ...AGENTS[name], enabled: true };
+  });
+}
+
 function changeConfig(instance: Instance, change: (config: PaseoConfig) => void): void {
   const config = JSON.parse(readFileSync(paseoConfig, "utf8")) as PaseoConfig;
   change(config);
@@ -367,7 +392,11 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
   if (existsSync(instanceFile)) utimesSync(instanceFile, new Date(), new Date());
   switch (command) {
     case "up": {
+      const { values } = parseArgs({ args, options: { with: { type: "string", multiple: true, default: [] } } });
+      const unknown = values.with.filter((name) => !Object.hasOwn(AGENTS, name));
+      if (unknown.length > 0) fail(`No such agent: ${unknown.join(", ")}\n\n${USAGE}`);
       const instance = runningInstance() ?? (await start());
+      switchOn(instance, values.with);
       if (!findPlugin(instance)) return loadPlugin(instance, ["install", worktree]);
       report(instance);
       return;

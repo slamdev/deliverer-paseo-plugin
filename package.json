@@ -14,9 +14,11 @@
     "check:e2e": "playwright test"
   },
   "devDependencies": {
+    "@agentclientprotocol/sdk": "2.16.0",
     "@getpaseo/cli": "0.22.4",
     "@getpaseo/plugin": "0.22.4",
     "@getpaseo/server": "0.22.4",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@playwright/cli": "0.1.27",
     "@playwright/test": "1.66.1",
     "@tanstack/react-query": "5.90.21",

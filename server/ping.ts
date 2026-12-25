@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { defineAgentTool } from "@getpaseo/plugin/server";
+import { z } from "zod";
 import type { Ping } from "../shared/ping";
 
 interface NewPing extends Pick<Ping, "agent" | "message"> {
@@ -17,4 +19,22 @@ export function createPings() {
       return byWorkspace.get(workspaceId) ?? [];
     },
   };
+}
+
+export function createPingTool(pings: ReturnType<typeof createPings>) {
+  return defineAgentTool({
+    name: "deliver_ping",
+    description: "Show the human a short message in this workspace's Deliver panel.",
+    input: z.object({ message: z.string().min(1).max(200) }),
+    execute({ message }, { agent }) {
+      if (agent.workspaceId === null) {
+        return {
+          isError: true,
+          text: "Not shown: this agent belongs to no workspace, and pings appear in a workspace's panel.",
+        };
+      }
+      pings.add({ workspaceId: agent.workspaceId, agent: { id: agent.id, title: agent.title }, message });
+      return { text: "Shown in the Deliver panel." };
+    },
+  });
 }

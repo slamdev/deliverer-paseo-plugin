@@ -18,6 +18,16 @@ async function cli<Result>(...args: string[]): Promise<Result> {
   return JSON.parse(stdout) as Result;
 }
 
+// Runs the fake agent in the workspace until its turn ends, and returns what it said.
+export async function runFakeAgent(workspace: Workspace, prompt: string, ...options: string[]): Promise<string> {
+  const target = ["--provider", "fake", "--workspace", workspace.id];
+  const { agentId, status } = await cli<{ agentId: string; status: string }>("run", ...target, ...options, prompt);
+  const { items } = await cli<{ items: { type: string; text?: string }[] }>("logs", agentId);
+  const said = items.filter(({ type }) => type === "assistant_message").map(({ text }) => text?.trim());
+  if (status !== "completed") throw new Error(`The fake agent ended as "${status}": ${said.join("\n")}`);
+  return said.join("\n");
+}
+
 function readJson<Content>(file: string): Content {
   return JSON.parse(readFileSync(file, "utf8")) as Content;
 }

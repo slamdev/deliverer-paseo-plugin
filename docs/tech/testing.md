@@ -72,12 +72,33 @@ fresh workspace of its own, in an empty Git repository:
 All tests of a run share the Paseo and the plugin's server part, and can run at the same time. So a test looks only at
 its own workspace, and one that restarts Paseo or reloads the plugin starts its own.
 
+`runFakeAgent` starts the fake agent in a workspace, waits for the end of its turn and returns what it said. It throws
+when the turn failed.
+
 `npm run check:e2e -- --repeat-each 20` shows whether a new test is steady.
+
+### The fake agent
+
+The **fake agent**, `dev/fake-agent.ts`, is a scripted agent that stands in for Claude and really calls tools, with no
+model and no credential. Paseo starts it as a provider of its own configuration, over the Agent Client Protocol, so the
+plugin does not know about it. All other providers stay off.
+
+Its prompt is its script, one step per line:
+
+- **`deliver_ping {"message": "Login works"}`** calls that tool with that input, and the agent says the result. A tool's
+  own error is a result too. A tool that it is not offered, or a line it cannot read, fails the turn.
+- **`tools`** makes it say the name of every tool it is offered. This shows from the agent's side which agent gets a
+  tool. Compare two agents, because a list that is empty for another reason also lacks the tool.
+
+It gets its tools as other ACP agents do: Paseo hands it the address and token of Paseo's MCP server, which serves
+Paseo's own tools and the plugin's together. It asks for them anew in each turn.
 
 ### What they do not prove
 
 - **Phones.** Chrome runs the plugin's client part through `react-native-web`. Code that only a phone rejects passes.
-- **Real agents.** All agent providers are off.
+- **Claude.** The plugin's hook and tool run as they would for Claude, but Paseo hands Claude its tools another way, in
+  its own process instead of over HTTP. Nor does the fake agent show whether a model understands the tool's description
+  and decides to call it, or whether Claude asks for permission first.
 - **Installing and updating.** The plugin runs from the worktree, not from a release.
 - **Errors nobody looks at.** The loading test covers both parts of the plugin while they load. What goes wrong later
   fails a test only where it changes what that test checks.

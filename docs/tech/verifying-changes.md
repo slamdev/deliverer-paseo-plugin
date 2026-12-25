@@ -13,13 +13,22 @@ stands in for the **live Paseo**, where the human's agents work. `node dev/paseo
 4. **Edit, then `reload`.** It fails on build and load errors. It does not catch type errors, which `npm run check`
    does. An error in the client part is in `browser console`, and one while it loads also under Settings, Plugins;
    `logs` holds the server part's output.
-5. **`down`**, once the screenshots you want to keep are attached: it deletes them with everything else.
+5. **To try what an agent does, switch on the fake agent with `up --with fake`**, on a running Paseo too. It takes its
+   prompt literally, as `testing.md` describes, so this puts a ping in the panel:
+
+   ```sh
+   node dev/paseo.ts cli run --provider fake --workspace <id> --label deliver/ping=true \
+     'deliver_ping {"message": "Login works"}'
+   ```
+
+6. **`down`**, once the screenshots you want to keep are attached: it deletes them with everything else.
 
 What surprises:
 
 - **The live Paseo's `PASEO_*` variables** are in every agent's shell, and a bare `paseo` command follows them to the
   live Paseo. `cli` drops them, so reach the throwaway through `cli` alone.
-- **It has a home folder of its own**, without your logins, Git identity or settings. All agent providers are off.
+- **It has a home folder of its own**, without your logins, Git identity or settings. All agent providers are
+  off, except those switched on with `up --with`, which stay on until `down`.
 - **`browser` runs in the screenshot folder** that `up` prints. The file names it prints, and relative ones you pass,
   are relative to that folder.
 - **It stops by itself** after an hour without a command, when the worktree is deleted, and when its Paseo workspace is

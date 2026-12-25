@@ -1,5 +1,6 @@
+import type { AgentToolContext } from "@getpaseo/plugin/server";
 import { afterEach, expect, test, vi } from "vitest";
-import { createPings } from "../../server/ping";
+import { createPings, createPingTool } from "../../server/ping";
 
 const agent = { id: "agent-1", title: "Fix the login" };
 
@@ -33,4 +34,15 @@ test("lists the newest ping first", () => {
     }),
     expect.objectContaining({ message: "Tests written", agent, sentAt: "2026-12-25T09:00:00.000Z" }),
   ]);
+});
+
+// Paseo knows agents that belong to no workspace. Such a ping has no panel to appear in, so the agent is told.
+test("refuses a ping from an agent without a workspace", async () => {
+  const caller = { ...agent, workspaceId: null };
+  const context = { agent: caller } as AgentToolContext;
+
+  expect(await createPingTool(createPings()).execute({ message: "Login works" }, context)).toEqual({
+    isError: true,
+    text: "Not shown: this agent belongs to no workspace, and pings appear in a workspace's panel.",
+  });
 });
