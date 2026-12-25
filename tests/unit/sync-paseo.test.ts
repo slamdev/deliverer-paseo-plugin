@@ -50,3 +50,9 @@ test("Dependabot ignores every library that follows Paseo", () => {
   const ignored = Array.from(ignoreList.matchAll(/dependency-name: "?([^"\n]+)/g), ([, name]) => name);
   expect(ignored).toEqual(expect.arrayContaining(Object.keys(followPaseo("0.18.2", paseo0182).libraries)));
 });
+
+// GitHub makes an entry without a group ignore every package that a group for the same folder claims.
+test("every Dependabot entry belongs to a group", () => {
+  const [, ...entries] = readFileSync(".github/dependabot.yml", "utf8").split("- package-ecosystem:");
+  expect(entries.filter((entry) => !entry.includes("multi-ecosystem-group:"))).toEqual([]);
+});
