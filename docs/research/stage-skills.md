@@ -9,7 +9,7 @@ what the text asks for, not what an agent does with it.
 
 **Answer.** The stage skills lean on five things that a bare prompt does not supply:
 
-1. **A Skill tool that finds eight more skills**, with eight reference files beside them.
+1. **A Skill tool that finds seven more skills**, with eight reference files beside them.
 2. **Subagents with a fresh context window**, in Refine, Chart, Work the map and Implement.
 3. **A tracker doc** that was "provided". Five of the skills tell the human to run a setup command if it was not.
 4. **A human who answers in chat.** All questions are prose. No skill names a question tool.
@@ -38,8 +38,8 @@ does not match either. The PR part was already so in 1.3.1.
 
 - "May start" is the absence of `disable-model-invocation: true`. Upstream's rule is that a user-invoked skill is "reachable
   **only by the human typing its name**" and no other skill can call it [invocation L5][inv5], [invocation L8][inv8].
-- By name, the stages reach seven other skills and `pr`, and a model may start each of the eight: `grilling`, `domain-modeling`,
-  `prototype`, `research`, `tdd`, `code-review`, `codebase-design` and `pr`. The briefing's list of chained skills misses
+- The calls reach seven other skills, and a model may start each: `grilling`, `domain-modeling`, `prototype`,
+  `research`, `tdd`, `code-review` and `codebase-design`. The briefing's list of chained skills misses
   `codebase-design`, and `pr` is the one stage skill that is not user-invoked only.
 - The list is not closed. A map's Notes can name any skill, also one outside the checkout [wayfinder L124][wf124].
 - `implement-spec` never names `pr`, but it does write a PR body [implement-spec L40][is40], which is what `pr`'s description triggers on.
@@ -69,7 +69,8 @@ The six stage skills link to no file. All the links are in the skills they lead 
   relative link resolvable. Text pasted as a prompt has neither property unless the plugin adds the path and
   removes the frontmatter.
 
-Whatever serves the skills must cover 8 `SKILL.md` files and 8 reference files.
+Whatever serves the skills must cover 7 `SKILL.md` files and 8 reference files, and an eighth `SKILL.md` if `pr`
+is to be available outside its own stage.
 
 ## Where a subagent is expected
 
@@ -257,8 +258,8 @@ What each choice for [#58] means, from this alone:
   which the briefing wanted to avoid.
 
 A suffix that names a behaviour ("do not start research subagents") survives rewording better than one that names a step
-number or quotes a sentence. All three choices need a way to notice changed text; comparing the 21 files (these 16
-and the other five stage skills) against the last tried commit would do it.
+number or quotes a sentence. All three choices need a way to notice changed text; comparing the 21 files (six
+stage skills, seven called skills, eight reference files) against the last tried commit would do it.
 
 ## Not verified
 
