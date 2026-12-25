@@ -12,7 +12,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { createServer, type AddressInfo } from "node:net";
+import { createServer, isIPv4, type AddressInfo } from "node:net";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -30,6 +30,7 @@ reload                      load edits, and fail on build and load errors
 logs                        show the plugin's output
 browser <playwright-cli …>  drive this worktree's headless Chrome
 cli <paseo …>               run any paseo command against this Paseo
+share                       open it to the tailnet too, behind a new one-off password
 down                        stop it and delete everything it wrote
 
 --instance <name>           a separate Paseo with its own state (default: "default")`;
@@ -38,6 +39,11 @@ interface Instance {
   url: string;
   keeper: number;
   tmpLink: string;
+}
+
+interface PaseoConfig {
+  daemon: { listen: string; auth?: { password: string } };
+  agents: { providers: Record<string, { enabled: boolean }> };
 }
 
 interface PluginEntry {
@@ -123,11 +129,11 @@ function passThrough(instance: Instance, command: string, args: string[], cwd: s
   return spawnSync(bin(command), args, { env: isolatedEnv(instance.tmpLink), cwd, stdio: "inherit" }).status ?? 1;
 }
 
-function freeLoopbackPort(): Promise<number> {
+function freePort(host: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
+    server.listen(0, host, () => {
       const { port } = server.address() as AddressInfo;
       server.close(() => resolve(port));
     });
@@ -197,7 +203,7 @@ async function start(): Promise<Instance> {
   // sockets, and all other temporary files, still end up in the state folder.
   const tmpLink = `/tmp/paseo-dev-${randomBytes(4).toString("hex")}`;
   symlinkSync(tmp, tmpLink);
-  const listen = `127.0.0.1:${await freeLoopbackPort()}`;
+  const listen = `127.0.0.1:${await freePort("127.0.0.1")}`;
   writeConfigs(listen);
   const instance = { url: `http://${listen}`, keeper: startKeeper(tmpLink), tmpLink };
   writeJson(instanceFile, instance);
@@ -221,11 +227,42 @@ function disableNewProviders(instance: Instance): void {
   const providers = JSON.parse(listed.stdout) as { provider: string; enabled: string }[];
   const enabled = providers.filter((entry) => entry.enabled !== "Disabled").map((entry) => entry.provider);
   if (enabled.length === 0) return;
-  const config = JSON.parse(readFileSync(paseoConfig, "utf8")) as Record<string, unknown>;
-  config.agents = { providers: providersOff([...KNOWN_PROVIDERS, ...enabled]) };
+  changeConfig(instance, (config) => {
+    config.agents = { providers: providersOff([...KNOWN_PROVIDERS, ...enabled]) };
+  });
+}
+
+function changeConfig(instance: Instance, change: (config: PaseoConfig) => void): void {
+  const config = JSON.parse(readFileSync(paseoConfig, "utf8")) as PaseoConfig;
+  change(config);
   writeJson(paseoConfig, config);
   const reloaded = paseo(instance, ["daemon", "reload"]);
-  if (reloaded.status !== 0) throw new Error(`Could not switch off ${enabled.join(", ")}: ${reloaded.stderr}`);
+  if (reloaded.status !== 0) throw new Error(`Paseo did not take the changed config: ${reloaded.stderr}`);
+}
+
+async function share(instance: Instance): Promise<void> {
+  const ip = spawnSync("tailscale", ["ip", "-4"], { encoding: "utf8" }).stdout?.trim() ?? "";
+  if (!isIPv4(ip)) fail("This machine has no tailnet address: `tailscale ip -4` gave none");
+
+  // Only the hash is stored. The password exists in this process and in what it prints.
+  const { hashDaemonPassword } = await import("@getpaseo/server");
+  const password = randomBytes(16).toString("base64url");
+  // Two reloads, because Paseo opens a new address before it takes a new password.
+  changeConfig(instance, ({ daemon }) => {
+    daemon.auth = { password: hashDaemonPassword(password) };
+  });
+  const { status } = await fetch(`${instance.url}/api/status`);
+  if (status !== 401) fail(`Not shared: Paseo answered ${status} without the password`);
+
+  const address = `${ip}:${await freePort(ip)}`;
+  changeConfig(instance, ({ daemon }) => {
+    daemon.listen = `${new URL(instance.url).host},${address}`;
+  });
+  if (!(await waitUntil(() => isHealthy(`http://${address}`), START_TIMEOUT_MS))) {
+    fail(`Paseo does not answer on ${address}`);
+  }
+  console.log(`page     http://${address}`);
+  console.log(`connect  tcp://${address}?password=${password}`);
 }
 
 async function stopAndDelete(): Promise<void> {
@@ -346,6 +383,8 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
     case "cli":
       process.exitCode = passThrough(requireRunning(), "paseo", args, process.cwd());
       return;
+    case "share":
+      return share(requireRunning());
     case "down":
       await stopAndDelete();
       console.log("Stopped and deleted");

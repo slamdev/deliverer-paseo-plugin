@@ -28,6 +28,30 @@ What surprises:
 - **A second one in the same worktree**, such as a test run's, takes `--instance <name>` before the command. Each has
   its own state, so neither reuses or stops the other.
 
+## Sharing it with the human
+
+Share when a screenshot cannot settle whether a change is right: how something feels to use, or a risky change the human
+should try before merging. Finish your own checks first, because the password applies to your `browser` too.
+
+`share` opens the running throwaway to the tailnet, next to its own URL, and keeps its workspaces and its plugin. The
+password is needed because every machine on the tailnet can reach the address, and an open Paseo is a shell on this
+machine. Give the human both printed lines in your reply, and put neither in a pull request, commit or issue.
+
+- **In a browser**: open the `page` address, choose Direct connection, then URI, paste the `connect` line and press
+  Connect. The page itself loads without the password; it shows nothing of the throwaway until the connection is made.
+- **In the phone's Paseo app**, with Tailscale on: Settings, Add host, Direct connection, then the same steps. This way
+  has not been tried yet.
+- **Then** answer "Allow plugin in this app?" with Allow.
+
+What surprises:
+
+- **It has the live Paseo's name** in the app, because both show the machine's name. The workspaces tell them apart. The
+  human removes the throwaway from the app's hosts afterwards.
+- **The human's use does not count as a command**, so it stops an hour after your last one. `up` starts the hour again.
+- **`share` again** makes a new address and password and closes the old ones. Nothing stores the password, so this is
+  also the way when it is lost.
+- **Only `down` ends the sharing** before that hour.
+
 ## Screenshots
 
 A **visible change** is anything a person would see differently in Paseo, including loading, empty and error states.
