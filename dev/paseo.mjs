@@ -96,7 +96,7 @@ const commands = {
     const s = need();
     if (args[0] === "open" && !args[1]?.startsWith("http")) args.splice(1, 0, `${s.url}${args[1]?.startsWith("/") ? args.splice(1, 1)[0] : "/"}`);
     if (args[0] === "open") args.push(`--config=${path.join(state, "browser.json")}`);
-    const r = spawnSync(bin("playwright-cli"), args, { env: { ...process.env, PLAYWRIGHT_CLI_SESSION: "dev" }, cwd: root, stdio: "inherit" });
+    const r = spawnSync(bin("playwright-cli"), args, { env: { ...env, PLAYWRIGHT_CLI_SESSION: "dev" }, cwd: root, stdio: "inherit" });
     process.exitCode = r.status;
   },
   // Reopens this Paseo on the tailnet behind a one-off password, so the human can look at it.
@@ -121,7 +121,7 @@ const commands = {
   async down() {
     const s = running();
     if (s) {
-      spawnSync(bin("playwright-cli"), ["-s=dev", "close"], { cwd: root, stdio: "ignore" });
+      spawnSync(bin("playwright-cli"), ["-s=dev", "close"], { env, cwd: root, stdio: "ignore" });
       process.kill(s.keeper, "SIGTERM");
       while (alive(s.keeper)) await sleep(100);
     }
@@ -132,7 +132,7 @@ const commands = {
   async _keeper() {
     const daemon = spawn(bin("paseo"), ["daemon", "run", "--home", home], { env: { ...env, ...(process.env.PASEO_PASSWORD && { PASEO_PASSWORD: process.env.PASEO_PASSWORD }) }, cwd: root, stdio: "inherit" });
     let stopping = false;
-    const stop = (why) => { if (!stopping) { stopping = true; console.log(`keeper: stopping, ${why}`); if (existsSync(bin("playwright-cli")) && why !== "asked to") spawnSync(bin("playwright-cli"), ["-s=dev", "close"], { cwd: root }); daemon.kill("SIGTERM"); setTimeout(() => daemon.kill("SIGKILL"), 10_000).unref(); } };
+    const stop = (why) => { if (!stopping) { stopping = true; console.log(`keeper: stopping, ${why}`); if (existsSync(bin("playwright-cli")) && why !== "asked to") spawnSync(bin("playwright-cli"), ["-s=dev", "close"], { env, cwd: root }); daemon.kill("SIGTERM"); setTimeout(() => daemon.kill("SIGKILL"), 10_000).unref(); } };
     process.on("SIGTERM", () => stop("asked to"));
     daemon.on("exit", (code) => { console.log(`keeper: daemon exited ${code}`); process.exit(0); });
     setInterval(() => {
