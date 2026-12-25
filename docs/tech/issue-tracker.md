@@ -14,8 +14,8 @@ shows.
 - **The spec** is a plain issue. Its body carries the spec; its number is what `/deliverer:build` is pointed at.
 - **Each ticket** is a sub-issue of the spec: `gh issue create --parent <spec> ...`, or
   `gh issue edit <spec> --add-sub-issue <ticket>` afterwards (`gh` 2.94+). On older `gh`:
-  `gh api --method POST repos/upkept-io/upkept/issues/<spec>/sub_issues -F sub_issue_id=<ticket-db-id>`. Where
-  sub-issues aren't enabled, put `Part of #<spec>` at the top of the ticket body.
+  `gh api --method POST repos/slamdev/deliverer-paseo-plugin/issues/<spec>/sub_issues -F sub_issue_id=<ticket-db-id>`.
+  Where sub-issues aren't enabled, put `Part of #<spec>` at the top of the ticket body.
 - **Ticket numbering.** Tickets are numbered in dependency order within the epic (`01`, `02`, …) in the title. That
   number is what a commit's `Ticket:` trailer refers to — the GitHub issue number is a separate thing.
 
@@ -42,7 +42,7 @@ fall back to `gh issue view 42`.
 
 - **"publish to the issue tracker"** → create a GitHub issue.
 - **"fetch the relevant ticket"** → `gh issue view <n> --json number,title,body,labels,comments`.
-- **"set the issue's status"** → apply the matching GitHub label from `docs/agents/triage-labels.md`.
+- **"set the issue's status"** → apply the matching GitHub label from [triage labels](#triage-labels).
 
 ## Triage labels
 
