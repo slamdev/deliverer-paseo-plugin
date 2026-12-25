@@ -1,5 +1,5 @@
 {
-  "name": "@slamdev/paseo-deliverer",
+  "name": "@slamdev/deliverer-paseo-plugin",
   "version": "0.0.0",
   "private": true,
   "type": "module",
