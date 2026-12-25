@@ -34,6 +34,7 @@ next one needs:
   - the area's page in `docs/tech/`. A change that outdates the page updates it in the same change.
 - **Code or a test**, changed → `docs/tech/testing.md`.
 - **Trying a change, or getting a pull request ready** → `docs/tech/verifying-changes.md`.
+- **Releasing, installing or undoing** → `docs/tech/releasing.md`.
 
 ## Writing docs
 
