@@ -11,7 +11,7 @@ shows.
 
 ## Spec and tickets
 
-- **The spec** is a plain issue. Its body carries the spec; its number is what `/deliverer:build` is pointed at.
+- **The spec** is a plain issue. Its body carries the spec; its number is what `implement-spec` is pointed at.
 - **Each ticket** is a sub-issue of the spec: `gh issue create --parent <spec> ...`, or
   `gh issue edit <spec> --add-sub-issue <ticket>` afterwards (`gh` 2.94+). On older `gh`:
   `gh api --method POST repos/slamdev/deliverer-paseo-plugin/issues/<spec>/sub_issues -F sub_issue_id=<ticket-db-id>`.
@@ -24,7 +24,7 @@ shows.
 GitHub's **native issue dependencies** are the canonical, UI-visible representation:
 
 ```sh
-gh api --method POST repos/upkept-io/upkept/issues/<ticket>/dependencies/blocked_by -F issue_id=<blocker-db-id>
+gh api --method POST repos/slamdev/deliverer-paseo-plugin/issues/<ticket>/dependencies/blocked_by -F issue_id=<blocker-db-id>
 ```
 
 GitHub then reports `issue_dependencies_summary.blocked_by`, counting open blockers only — the live gate on whether a
@@ -59,4 +59,4 @@ Used by `/wayfinder`.
 - **Blocking**: ([Blocking](#declaring-what-blocks-a-ticket)).
 - **Frontier**: the map's children ([sub issues](#spec-and-tickets) lists them), less the closed, the assigned and
   those whose blocked by an open issue; the lowest number goes first.
-- **Claim**: `gh issue update <n> --assignee @me`, the session's first write.
+- **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
