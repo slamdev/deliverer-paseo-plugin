@@ -1,6 +1,7 @@
 // PROTOTYPE, throwaway: one Paseo per worktree. See `node dev/paseo.mjs` for the commands.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import path from "node:path";
 
@@ -48,6 +49,8 @@ const commands = {
   async up() {
     let s = running();
     if (!s) {
+      // A killed keeper leaves its daemon running; Paseo's own pid file still finds it.
+      if (existsSync(home)) paseo(["daemon", "stop"]);
       rmSync(state, { recursive: true, force: true });
       for (const dir of [home, env.HOME, shots]) mkdirSync(dir, { recursive: true });
       const url = `http://127.0.0.1:${await freePort("127.0.0.1")}`;
@@ -96,6 +99,25 @@ const commands = {
     const r = spawnSync(bin("playwright-cli"), args, { env: { ...process.env, PLAYWRIGHT_CLI_SESSION: "dev" }, cwd: root, stdio: "inherit" });
     process.exitCode = r.status;
   },
+  // Reopens this Paseo on the tailnet behind a one-off password, so the human can look at it.
+  async share() {
+    let s = need();
+    const ip = execFileSync("tailscale", ["ip", "-4"], { encoding: "utf8" }).trim();
+    const config = JSON.parse(readFileSync(path.join(home, "config.json"), "utf8"));
+    const url = `http://${ip}:${await freePort(ip)}`;
+    config.daemon.listen = url.slice(7);
+    writeFileSync(path.join(home, "config.json"), JSON.stringify(config, null, 2));
+    const password = randomBytes(9).toString("base64url");
+    process.kill(s.keeper, "SIGTERM");
+    while (alive(s.keeper)) await sleep(100);
+    const log = openSync(path.join(state, "keeper.log"), "a");
+    const keeper = spawn(process.execPath, [import.meta.filename, "_keeper"], { env: { ...env, PASEO_DEV_IDLE_MS: IDLE_MS, PASEO_PASSWORD: password }, cwd: "/", detached: true, stdio: ["ignore", log, log] });
+    keeper.unref();
+    writeFileSync(file, JSON.stringify({ url, keeper: keeper.pid }));
+    while (!(await healthy(url))) await sleep(200);
+    console.log(`connect  tcp://${url.slice(7)}?password=${password}`);
+    report({ url });
+  },
   async down() {
     const s = running();
     if (s) {
@@ -108,9 +130,9 @@ const commands = {
   },
   // Parent of the daemon: outlives the agent's shell, and stops the daemon once nobody can want it.
   async _keeper() {
-    const daemon = spawn(bin("paseo"), ["daemon", "run", "--home", home], { env, cwd: root, stdio: "inherit" });
+    const daemon = spawn(bin("paseo"), ["daemon", "run", "--home", home], { env: { ...env, ...(process.env.PASEO_PASSWORD && { PASEO_PASSWORD: process.env.PASEO_PASSWORD }) }, cwd: root, stdio: "inherit" });
     let stopping = false;
-    const stop = (why) => { if (!stopping) { stopping = true; console.log(`keeper: stopping, ${why}`); daemon.kill("SIGTERM"); setTimeout(() => daemon.kill("SIGKILL"), 10_000).unref(); } };
+    const stop = (why) => { if (!stopping) { stopping = true; console.log(`keeper: stopping, ${why}`); if (existsSync(bin("playwright-cli")) && why !== "asked to") spawnSync(bin("playwright-cli"), ["-s=dev", "close"], { cwd: root }); daemon.kill("SIGTERM"); setTimeout(() => daemon.kill("SIGKILL"), 10_000).unref(); } };
     process.on("SIGTERM", () => stop("asked to"));
     daemon.on("exit", (code) => { console.log(`keeper: daemon exited ${code}`); process.exit(0); });
     setInterval(() => {
