@@ -4,19 +4,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "npm run check:format && npm run check:lint && npm run check:types && npm run check:unit",
+    "check": "npm run check:format && npm run check:lint && npm run check:types && npm run check:unit && npm run check:e2e",
     "check:format": "oxfmt --check",
     "check:lint": "oxlint",
     "check:types": "tsc -b",
     "check:unit": "vitest run",
     "format": "oxfmt",
-    "sync-paseo": "node dev/sync-paseo.ts"
+    "sync-paseo": "node dev/sync-paseo.ts",
+    "check:e2e": "playwright test"
   },
   "devDependencies": {
     "@getpaseo/cli": "0.22.4",
     "@getpaseo/plugin": "0.22.4",
     "@getpaseo/server": "0.22.4",
     "@playwright/cli": "0.1.27",
+    "@playwright/test": "1.66.1",
     "@tanstack/react-query": "5.90.21",
     "@types/node": "26.6.12",
     "@types/react": "19.2.17",

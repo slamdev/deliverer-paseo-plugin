@@ -11,7 +11,8 @@ stands in for the **live Paseo**, where the human's agents work. `node dev/paseo
 3. **`browser open <url>`** with the URL from `up`. Answer "Allow plugin in this app?" with Allow: until then the
    plugin's client part does not run. Each `browser open` starts a fresh profile, so the question comes back.
 4. **Edit, then `reload`.** It fails on build and load errors. It does not catch type errors, which `npm run check`
-   does. An error in the client part at run time is only in `browser console`; `logs` holds the server part's output.
+   does. An error in the client part is in `browser console`, and one while it loads also under Settings, Plugins;
+   `logs` holds the server part's output.
 5. **`down`**, once the screenshots you want to keep are attached: it deletes them with everything else.
 
 What surprises:
@@ -69,3 +70,25 @@ Switching resets the panel's state, so switch first, repeat the clicks, then tak
 Attach them before `down`, under a "Screenshots" heading in the description. `gh pr edit --attach` uploads the files and
 rewrites the references to them in the body it is given; it needs `gh` 2.99 or newer. A later push that changes the look
 replaces them.
+
+## Reading a failed CI run
+
+The run's log names the step that failed. Format, lint, type and unit errors are complete there. For an end-to-end test
+the run also keeps an artifact for 7 days:
+
+1. **`gh run view <run id> --log-failed`** shows which test failed and what it expected.
+2. **`gh run download <run id> --name test-results --dir <empty folder>`** fetches the artifact. A folder per failed test
+   holds a screenshot of the last moment, the page as text in `error-context.md`, and the trace. The folder `paseo` holds
+   Paseo's logs, with the plugin's server output in them.
+3. **`npx playwright trace open <trace.zip>`** unpacks a trace for reading without a display. Then `trace actions` lists
+   what the test did, `trace console` shows the browser's messages, and `trace snapshot <action>` shows the page at that
+   moment. `trace close` cleans up.
+
+What surprises:
+
+- **No folder for a test, only `paseo`**: the plugin's server part did not load, so no test started. The error is in the
+  log.
+- **No artifact**: an earlier step failed, Paseo itself did not start and its log is in the run's log, or the run was
+  cancelled, by a newer push or by the 10-minute limit.
+
+A run on your own machine leaves the same files in `test-results`, until the next run.

@@ -4,3 +4,5 @@
 node_modules/
 *.tsbuildinfo
 /.paseo-dev/
+/test-results/
+/.playwright-cli/
