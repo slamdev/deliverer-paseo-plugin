@@ -1,3 +1,6 @@
 /.idea/
 /.env
 /.claude/worktrees/
+node_modules/
+.paseo-dev/
+.playwright-cli/
