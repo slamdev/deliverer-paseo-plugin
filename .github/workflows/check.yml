@@ -17,3 +17,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: |
+          node dev/paseo.ts up
+          node dev/paseo.ts --instance e2e up
+          node dev/paseo.ts --instance e2e down
+          node dev/paseo.ts reload
+          node dev/paseo.ts cli provider ls
+          url=$(node -p 'JSON.parse(fs.readFileSync(".paseo-dev/default/instance.json")).url')
+          node dev/paseo.ts browser open "$url"
+          sleep 2
+          node dev/paseo.ts browser snapshot | grep "Allow plugin"
+          node dev/paseo.ts browser screenshot
+          node dev/paseo.ts down
+          test ! -e .paseo-dev
+          ls /tmp | grep paseo-dev && exit 1 || true
+          ps -eo args | grep -i "[c]hrome\|[P]aseo" && exit 1 || true
