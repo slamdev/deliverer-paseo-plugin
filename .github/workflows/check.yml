@@ -24,7 +24,7 @@ jobs:
       - run: npm ci
       # Shorter than the job's limit, which would count as cancelled and keep nothing.
       - run: npm run check
-        timeout-minutes: 8
+        timeout-minutes: 2
       # A check stopped at its limit never reaches the end-to-end teardown, which otherwise copies these logs.
       - if: failure()
         run: |
