@@ -62,7 +62,8 @@ Without one, the pull request description says "no visible change".
   theme change.
 - **A "before"** only when something existing is restyled or visually repaired.
 - **Made-up content only**, and from a throwaway Paseo. The machine's name shows on the New workspace screen, in Settings
-  and in the card that opens when the mouse rests on a workspace: keep it out of the picture.
+  and in the card that opens when the mouse rests on a workspace: keep it out of the picture. At phone width it is also
+  in a workspace's header, unless the name of the project's folder is long enough to push it out.
 
 `browser resize` and `browser set-color-scheme` switch the view; 1440 × 900 and 390 × 844 are wide and phone width.
 Switching resets the panel's state, so switch first, repeat the clicks, then take the screenshot.
