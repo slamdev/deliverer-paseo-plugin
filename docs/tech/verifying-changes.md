@@ -89,8 +89,10 @@ should try before merging. Finish your own checks first, because the password ap
 password is needed because every machine on the tailnet can reach the address, and an open Paseo is a shell on this
 machine. Give the human both printed lines in your reply, and put neither in a pull request, commit or issue.
 
-- **In a browser**: open the `page` address, choose Direct connection, then URI, paste the `connect` line and press
-  Connect. The page itself loads without the password; it shows nothing of the throwaway until the connection is made.
+- **In a browser**: open the `page` address, choose Direct connection, then URI, paste the whole `connect` line and
+  press Connect. "Paste pairing link" is no way in: it needs Paseo's relay, which is off here. If the page asks for a
+  password, the line came without its end; the password is what follows `password=`. The page itself loads without it,
+  and shows nothing of the throwaway until the connection is made.
 - **In the phone's Paseo app**, with Tailscale on: Settings, Add host, Direct connection, then the same steps. This way
   has not been tried yet.
 - **Then** answer "Allow plugin in this app?" with Allow.
