@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { followPaseo } from "../../dev/sync-paseo";
 
@@ -41,4 +42,11 @@ test("takes the app's own copy of a library over the shared one", () => {
 test("rejects a release that does not ship one of the libraries", () => {
   const { "node_modules/react-native-web": _, ...packages } = paseo0182.packages;
   expect(() => followPaseo("0.18.2", { packages })).toThrow("Paseo 0.18.2 does not ship react-native-web");
+});
+
+// Dependabot raising one of these by itself would take the plugin away from what Paseo ships.
+test("Dependabot ignores every library that follows Paseo", () => {
+  const [, ignoreList = ""] = readFileSync(".github/dependabot.yml", "utf8").split("ignore:");
+  const ignored = Array.from(ignoreList.matchAll(/dependency-name: "?([^"\n]+)/g), ([, name]) => name);
+  expect(ignored).toEqual(expect.arrayContaining(Object.keys(followPaseo("0.18.2", paseo0182).libraries)));
 });
