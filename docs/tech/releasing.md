@@ -29,7 +29,8 @@ asks an agent. The shells of agents in the live Paseo reach it with a bare `pase
 3. **`paseo plugin ls deliverer`** shows the commit that runs now, not a version. `git tag --points-at <commit>` names its
    release.
 4. **After a release that changes UI**, ask the human to look at the panel in the phone's Paseo app. No test and no
-   agent reaches it.
+   agent reaches it. The way there: open the workspace, then the menu at the top left, the magnifying glass at its
+   bottom, and "Open Deliverer". A panel opened on the desktop is not in the phone's tab list.
 
 An update that fails to start changes nothing: the version before it keeps running. When Paseo refuses the update with
 `requires Paseo >=…`, follow `paseo-updates.md`.
