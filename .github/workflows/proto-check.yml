@@ -1,0 +1,37 @@
+# PROTOTYPE, throwaway: cost of end-to-end tests on GitHub's runner, and what a failure leaves behind.
+name: proto-check
+on:
+  push:
+    branches: [prototype/ci-on-github]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: nproc; free -g; google-chrome --version; du -sh node_modules
+      - run: node dev/paseo.mjs up
+      - name: Passing browser tests
+        run: npx playwright test
+      - name: Failing browser test
+        continue-on-error: true
+        run: npx playwright test
+        env: { FAIL_ON_PURPOSE: "1" }
+      - run: cp .paseo-dev/keeper.log test-results/ && cp .paseo-dev/paseo-home/daemon.log test-results/ || true
+      - uses: actions/upload-artifact@v7
+        with: { name: failure, path: test-results, retention-days: 7, include-hidden-files: true }
+  fake-agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: node docs/research/fake-agent/proof.mjs

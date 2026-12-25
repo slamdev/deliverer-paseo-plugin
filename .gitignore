@@ -4,3 +4,4 @@
 node_modules/
 .paseo-dev/
 .playwright-cli/
+test-results/
