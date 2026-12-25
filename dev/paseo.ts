@@ -80,14 +80,14 @@ const instanceName = argv[0] === "--instance" ? (argv.splice(0, 2)[1] ?? "") : "
 if (!/^[a-z0-9-]+$/.test(instanceName)) fail("--instance takes a name of lowercase letters, digits and dashes");
 
 const allStates = path.join(worktree, ".paseo-dev");
-const state = path.join(allStates, instanceName);
-const instanceFile = path.join(state, "instance.json");
-const keeperLog = path.join(state, "keeper.log");
-const paseoHome = path.join(state, "paseo");
+const stateFolder = path.join(allStates, instanceName);
+const instanceFile = path.join(stateFolder, "instance.json");
+const keeperLog = path.join(stateFolder, "keeper.log");
+const paseoHome = path.join(stateFolder, "paseo");
 const paseoConfig = path.join(paseoHome, "config.json");
-const userHome = path.join(state, "home");
-const tmp = path.join(state, "tmp");
-const shots = path.join(state, "shots");
+const userHome = path.join(stateFolder, "home");
+const tmp = path.join(stateFolder, "tmp");
+const shots = path.join(stateFolder, "shots");
 
 function fail(message: string): never {
   console.error(message);
@@ -310,7 +310,7 @@ async function stopAndDelete(): Promise<void> {
 }
 
 function removeState(): void {
-  rmSync(state, { recursive: true, force: true, maxRetries: 5 });
+  rmSync(stateFolder, { recursive: true, force: true, maxRetries: 5 });
   removeIfEmpty(allStates);
 }
 
@@ -329,7 +329,7 @@ function closeBrowser(env: NodeJS.ProcessEnv): void {
 
 // The daemon's parent. It outlives the agent's shell and stops the daemon once nobody can want it any more.
 function keep(): void {
-  const daemon = spawn(bin("paseo"), ["daemon", "run"], { cwd: state, detached: true, stdio: "inherit" });
+  const daemon = spawn(bin("paseo"), ["daemon", "run"], { cwd: stateFolder, detached: true, stdio: "inherit" });
   let stopping = false;
   const stop = (reason: string) => {
     if (stopping) return;
@@ -368,7 +368,7 @@ async function removeDeletedWorktree(): Promise<void> {
 
 function loadPlugin(instance: Instance, args: string[]): void {
   const result = paseo(instance, ["plugin", ...args]);
-  const plugin = report(instance);
+  const plugin = printStatusAndSetExitCode(instance);
   if (result.status === 0) return;
   process.exitCode = 1;
   if (!plugin?.error) console.error(result.stderr || result.stdout);
@@ -380,7 +380,7 @@ function findPlugin(instance: Instance): PluginEntry | undefined {
   return (JSON.parse(listed.stdout) as PluginEntry[]).find(({ id }) => id === pluginId());
 }
 
-function report(instance: Instance): PluginEntry | undefined {
+function printStatusAndSetExitCode(instance: Instance): PluginEntry | undefined {
   const plugin = findPlugin(instance);
   console.log(`url     ${instance.url}`);
   console.log(`plugin  ${pluginId()}: ${plugin?.status ?? "not installed"}`);
@@ -401,7 +401,7 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
       const instance = runningInstance() ?? (await start());
       switchOn(instance, values.with);
       if (!findPlugin(instance)) return loadPlugin(instance, ["install", worktree]);
-      report(instance);
+      printStatusAndSetExitCode(instance);
       return;
     }
     case "reload":
