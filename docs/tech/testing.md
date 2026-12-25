@@ -98,7 +98,8 @@ Paseo's own tools and the plugin's together. It asks for them anew in each turn.
 - **Phones.** Chrome runs the plugin's client part through `react-native-web`. Code that only a phone rejects passes.
 - **Claude.** The plugin's hook and tool run as they would for Claude, but Paseo hands Claude its tools another way, in
   its own process instead of over HTTP. Nor does the fake agent show whether a model understands the tool's description
-  and decides to call it, or whether Claude asks for permission first.
+  and decides to call it, or whether Claude asks for permission first. The real-Claude check in `verifying-changes.md`
+  does.
 - **Installing and updating.** The plugin runs from the worktree, not from a release.
 - **Errors nobody looks at.** The loading test covers both parts of the plugin while they load. What goes wrong later
   fails a test only where it changes what that test checks.

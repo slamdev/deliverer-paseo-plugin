@@ -31,6 +31,9 @@ const AGENTS: Record<string, ProviderConfig> = {
     label: "Fake agent",
     command: [process.execPath, path.join(import.meta.dirname, "fake-agent.ts")],
   },
+  claude: {
+    command: [process.execPath, path.join(import.meta.dirname, "claude-agent.ts")],
+  },
 };
 
 const USAGE = `node dev/paseo.ts [--instance <name>] <command>
