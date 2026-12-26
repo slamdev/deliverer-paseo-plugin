@@ -1,10 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { reasonOf } from "../shared/reason-of";
 import { continueRunRpc } from "../shared/run";
-import type { settingsDocument } from "../shared/settings";
 import type { StageId } from "../shared/stages";
 import type { Start } from "./catch-up";
 import type { Messages } from "./messages";
+import type { Moving } from "./move-on";
+import type { Settings } from "./parts";
 import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
@@ -16,9 +18,9 @@ import {
   type StoredRun,
   withChildren,
 } from "./run-store";
-import type { Moving } from "./runs";
 import { findRowFaults } from "./start-checks";
 import { readOwnState, readState } from "./states";
+import type { Stopping } from "./stop-run";
 
 // Paseo tells an agent two seconds later that a turn of its child agent has ended, also when that was stopped.
 const NEWS_TAKES_MS = 2_500;
@@ -44,21 +46,20 @@ const startAnew = (branches: string[]) =>
     ? `The workspaces of your agents are gone. Their work is on these branches: ${branches.join(", ")}. Start new agents from them.`
     : "The workspaces of your agents are gone, and no work of theirs is left outside this branch. Start new agents.";
 
-interface Others {
+interface Others extends Pick<Stopping, "countStops" | "whenNotBeingStopped"> {
   clear: (workspaceId: string) => Promise<void>;
   messages: Messages;
   moving: Moving;
   start: Start;
-  whenNotBeingStopped: (agentId: string) => Promise<void>;
 }
 
 // Returns what continues a run, for the controls that do so too.
 export function continueRuns(
   server: PluginServerContext,
   runs: RunStore,
-  settings: PluginSettings<typeof settingsDocument.schema>,
+  settings: Settings,
   agents: PaseoAgents,
-  { clear, messages, moving, start, whenNotBeingStopped }: Others,
+  { clear, messages, moving, start, countStops, whenNotBeingStopped }: Others,
 ): (workspaceId: string) => Promise<void> {
   const { paseo } = server;
 
@@ -93,6 +94,7 @@ export function continueRuns(
   }
 
   async function continueRun(workspaceId: string): Promise<void> {
+    const stopsBefore = countStops(workspaceId);
     // An agent that is started sooner lacks the plugin's tools.
     await start.caughtUp;
     const before = runs.get(workspaceId);
@@ -106,6 +108,9 @@ export function continueRuns(
     for (const { stage, startFaults } of before.agents) {
       if (startFaults && !faults.has(stage)) faults.set(stage, await findRowFaults(paseo, stored, stage));
     }
+
+    // The human's last word counts. Nothing waits from here on.
+    if (countStops(workspaceId) !== stopsBefore) return;
 
     const texts = new Map<string, string>();
     const toSendAgain: string[] = [];
@@ -124,12 +129,12 @@ export function continueRuns(
 
     const isContinued = (agentId: string) => texts.has(agentId) || toSendAgain.includes(agentId);
 
-    function continueChild({ childWorkspaces = [] }: StoredRun, child: StoredChild): void {
+    function continueChild({ childWorkspaces = [] }: StoredRun, { finished }: StoredAgent, child: StoredChild): void {
       const { id, created, stoppedAtWork, notStopped, workspaceId: where } = child;
       if (!created || notStopped || gone.has(where ?? "")) return;
       const seen = agents.get(id);
       // The agent that started a failed one archives it when it is done with it.
-      const hasFailed = !seen.isGone && readOwnState(child, seen) === "failed";
+      const hasFailed = !finished && !seen.isGone && readOwnState(child, seen) === "failed";
       if (!stoppedAtWork && !hasFailed) return;
       write(child, carryOn(child));
       delete child.cleared;
@@ -140,8 +145,14 @@ export function continueRuns(
     }
 
     // Tells of the workspaces that are gone once.
-    function whatOfItsAgents(run: StoredRun, { id, children }: StoredAgent): string[] {
-      const lost = children.filter(({ cleared, workspaceId: where }) => cleared && gone.has(where ?? ""));
+    function whatOfItsAgents(run: StoredRun, { id, children, finished }: StoredAgent): string[] {
+      const lost = children.filter(
+        ({ cleared, stoppedAtWork, workspaceId: where }) =>
+          cleared &&
+          gone.has(where ?? "") &&
+          // The others of a finished one were cleared at the end of its stage, and nobody needs them again.
+          (!finished || stoppedAtWork),
+      );
       const branches = (run.childWorkspaces ?? [])
         .filter((workspace) => lost.some((child) => child.workspaceId === workspace.id))
         .flatMap(({ unmerged = [] }) => unmerged);
@@ -168,7 +179,7 @@ export function continueRuns(
         toStart.push(id);
         return;
       }
-      for (const child of agent.children) continueChild(run, child);
+      for (const child of agent.children) continueChild(run, agent, child);
       const hasFailed = readState(run, agent, agents).failure.length > 0;
       if (openRound(agent)) {
         // The answers bring it back, so it waits for them again.
@@ -182,9 +193,10 @@ export function continueRuns(
     const continued = runs.change(workspaceId, (run) => {
       // Before anything is sent, because turns in a stopped run are cancelled.
       delete run.stopped;
-      for (const agent of run.agents.filter(({ finished }) => !finished)) {
-        if (isLeftOut(agent)) continue;
-        if (!agent.report) continueAgent(run, agent);
+      for (const agent of run.agents) {
+        if (isLeftOut(agent) || (agent.finished && agent.dismissed)) continue;
+        // A finished one can have been stopped in an answer to the human.
+        if (!agent.report || agent.finished) continueAgent(run, agent);
         // A message to it that a restart cut off has nothing more to bring about.
         else if (agent.sending && !agent.inTurn) {
           delete agent.sending;
@@ -212,7 +224,7 @@ export function continueRuns(
     for (const [id, text] of texts) {
       messages.send(id, text).catch((error: unknown) => {
         // So that the human sees it and can try again.
-        const message = error instanceof Error ? error.message : String(error);
+        const message = reasonOf(error);
         runs.changeAnyAgent(id, (agent) => {
           agent.lastTurn = { kind: "failed", message };
         });

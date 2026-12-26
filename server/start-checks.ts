@@ -1,24 +1,15 @@
-import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { type Field, type Provider, readRow } from "../shared/choices";
+import { reasonOf } from "../shared/reason-of";
 import type { Reason } from "../shared/run";
-import { ROW_LABELS, type RowName, rowNameInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
+import { ROW_LABELS, type RowName, rowNameInEffect, type SettingsRow } from "../shared/settings";
 import { type Route, ROUTES, type StageId } from "../shared/stages";
 import { currentBranch, defaultBranches, git } from "./git";
+import type { StoredSettings } from "./parts";
+import { rowNamesOf } from "./stages";
 
 type Paseo = PluginServerContext["paseo"];
-type StoredSettings = Awaited<ReturnType<PluginSettings<typeof settingsDocument.schema>["read"]>>;
 type PaseoConfig = Awaited<ReturnType<Paseo["config"]["get"]>>["config"];
-
-// The settings rows of all agents that a stage can start.
-const ROWS: Record<StageId, RowName[]> = {
-  refine: ["refine"],
-  chart: ["chart"],
-  workTheMap: ["mapTicket"],
-  spec: ["spec"],
-  tickets: ["tickets"],
-  implement: ["implement", "implementer"],
-  pr: ["pr"],
-};
 
 const FIELD_NAMES: Record<Field, string> = {
   provider: "provider",
@@ -28,7 +19,7 @@ const FIELD_NAMES: Record<Field, string> = {
 };
 
 // Paseo's own tools that the handoff suffixes tell agents to use.
-const TOOLS_FOR_CHILD_AGENTS = ["create_agent", "create_workspace", "send_agent_prompt"];
+const TOOLS_FOR_CHILD_AGENTS = ["create_agent", "create_workspace", "archive_workspace", "send_agent_prompt"];
 
 const quoted = (names: string[]) => names.map((name) => `“${name}”`).join(", ");
 
@@ -55,7 +46,8 @@ function defaultRowReasons(settings: StoredSettings): Reason[] {
 // The rows whose values the agents of these stages get. `null` while the Default row is not set.
 function usedRows(settings: StoredSettings, stages: readonly StageId[]): Map<RowName, SettingsRow | null> {
   const rows = settings.status === "ready" ? settings.values.rows : null;
-  const names = stages.flatMap((stage) => ROWS[stage]).map((name) => (rows ? rowNameInEffect(rows, name) : name));
+  const all = stages.map(rowNamesOf).flatMap(({ agent, children }) => [agent, children]);
+  const names = all.map((name) => (rows ? rowNameInEffect(rows, name) : name));
   return new Map(names.map((name) => [name, rows?.[name] ?? null]));
 }
 
@@ -79,7 +71,7 @@ export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stag
     const { entries } = await paseo.providers.waitForReady();
     return [...used].flatMap(([name, row]) => (row ? rowReasons(name, row, entries) : []));
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = reasonOf(error);
     return [{ title: "The settings could not be checked", detail, inSettings: false }];
   }
 }

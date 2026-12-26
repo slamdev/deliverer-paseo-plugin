@@ -1,7 +1,15 @@
-import type { AgentState, Reason, StageState } from "../shared/run";
+import { type AgentState, agentStates, type Reason, type StageState } from "../shared/run";
 import { ROUTES, type StageId } from "../shared/stages";
 import type { PaseoAgents, Seen } from "./paseo-agents";
-import { isHalted, isLeftOut, openRound, type StoredAgent, type StoredChild, type StoredRun } from "./run-store";
+import {
+  isHalted,
+  isLeftOut,
+  isMapComplete,
+  openRound,
+  type StoredAgent,
+  type StoredChild,
+  type StoredRun,
+} from "./run-store";
 
 // Whether it has reported and that turn has ended, before the run has moved on. Without a last turn it is about to begin
 // one, for example because a restart cut that turn off. A result that the human set waits for no turn: its agent may
@@ -109,16 +117,14 @@ export const endsRun = ({ route }: StoredRun, { stage, finished }: StoredAgent) 
 
 export const isFinished = (run: StoredRun) => run.agents.some((agent) => endsRun(run, agent));
 
-// What needs the human most counts for the whole stage.
-const URGENCY: AgentState[] = ["failed", "waiting", "running", "stopped", "finished"];
-
 export function stageState(run: StoredRun, stage: StageId, agents: Pick<PaseoAgents, "get">): StageState {
   const states = run.agents
     .filter((agent) => agent.stage === stage && !isLeftOut(agent))
     .map((agent) => readState(run, agent, agents).state);
-  const state = URGENCY.find((urgent) => states.includes(urgent)) ?? "not started";
+  // What needs the human most counts for the whole stage.
+  const state = agentStates.find((urgent) => states.includes(urgent)) ?? "not started";
   // The end of its agents is not the end of the map.
-  const goesOn = stage === "workTheMap" && !run.agents.some(({ report }) => report?.complete);
+  const goesOn = stage === "workTheMap" && !isMapComplete(run);
   if (!goesOn || state !== "finished") return state;
   return run.stopped ? "stopped" : "running";
 }

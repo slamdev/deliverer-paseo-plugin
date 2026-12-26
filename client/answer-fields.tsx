@@ -1,7 +1,8 @@
-import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
-import { Pressable, Text, View } from "react-native";
+import { TextInput } from "@getpaseo/plugin/client/ui";
+import { Text, View } from "react-native";
 import type { Answer, Question } from "../shared/questions";
 import { type Look, useStyles } from "./look";
+import { OptionRow } from "./option-row";
 
 interface Props {
   look: Look;
@@ -27,42 +28,22 @@ export function AnswerFields({ look, question, answer, onChange }: Props) {
   return (
     <View style={{ gap: 10 }}>
       <View role={multiple ? "group" : "radiogroup"} aria-label={title} style={{ gap: 6 }}>
-        {options.map(({ label, detail }) => {
-          const picked = answer.picks.includes(label);
-          return (
-            <Pressable
-              key={label}
-              role={multiple ? "checkbox" : "radio"}
-              aria-checked={picked}
-              onPress={() => press(label)}
-              style={{
-                ...styles.field,
-                flexDirection: "row",
-                gap: 10,
-                borderColor: picked ? colors.accent : colors.border,
-                backgroundColor: picked ? colors.surface2 : colors.surface0,
-              }}
-            >
-              <View style={{ paddingTop: 2 }}>
-                <Icon
-                  name={multiple ? (picked ? "SquareCheck" : "Square") : picked ? "CircleDot" : "Circle"}
-                  size={16}
-                  color={picked ? colors.accent : colors.foregroundMuted}
-                />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.text}>
-                  {label}
-                  {label === recommended && (
-                    <Text style={{ ...styles.detail, color: colors.accent }}> Recommended</Text>
-                  )}
-                </Text>
-                {detail && <Text style={styles.detail}>{detail}</Text>}
-                {label === recommended && why && <Text style={styles.detail}>Why: {why}</Text>}
-              </View>
-            </Pressable>
-          );
-        })}
+        {options.map(({ label, detail }) => (
+          <OptionRow
+            key={label}
+            look={look}
+            role={multiple ? "checkbox" : "radio"}
+            picked={answer.picks.includes(label)}
+            onPress={() => press(label)}
+          >
+            <Text style={styles.text}>
+              {label}
+              {label === recommended && <Text style={{ ...styles.detail, color: colors.accent }}> Recommended</Text>}
+            </Text>
+            {detail && <Text style={styles.detail}>{detail}</Text>}
+            {label === recommended && why && <Text style={styles.detail}>Why: {why}</Text>}
+          </OptionRow>
+        ))}
       </View>
       <TextInput
         accessibilityLabel={`Own words: ${title}`}

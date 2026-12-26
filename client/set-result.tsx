@@ -1,13 +1,15 @@
 import { useRpc } from "@getpaseo/plugin/client";
-import { Icon, Modal, TextInput } from "@getpaseo/plugin/client/ui";
+import { Modal, TextInput } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { reasonOf } from "../shared/reason-of";
 import type { RunView, Settable } from "../shared/run";
 import { RESULT_FIELDS, type ResultField, setResultRpc, uncommittedFilesRpc } from "../shared/set-result";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 import { Button, type Look, useStyles } from "./look";
-import { reasonOf } from "./use-answers";
+import { OptionRow } from "./option-row";
+import { useSending } from "./use-sending";
 
 const ISSUE = "The web address of an issue, or the path of a file from the repository root";
 
@@ -43,16 +45,20 @@ interface Props {
 
 // Asks for what a stage's agent would report. To send it is the confirmation.
 export function SetResult({ look, workspaceId, run, stage, onClose }: Props) {
-  const [sending, setSending] = useState(false);
+  const call = useSending();
+  const close = () => {
+    call.setProblem(null);
+    onClose();
+  };
   return (
     <Modal
       title={stage ? `Set the result of ${STAGE_NAMES[stage]}` : ""}
       open={stage !== null}
-      onOpenChange={(open) => !open && !sending && onClose()}
+      onOpenChange={(open) => !open && !call.sending && close()}
     >
       {stage && (
         <Modal.Content>
-          <Form {...{ look, workspaceId, run, stage, onClose, sending, setSending }} />
+          <Form {...{ look, workspaceId, run, stage, call }} onClose={close} />
         </Modal.Content>
       )}
     </Modal>
@@ -63,11 +69,12 @@ const NOTHING: Omit<Settable, "stage"> = { working: [], tickets: [] };
 
 interface FormProps extends Props {
   stage: StageId;
-  sending: boolean;
-  setSending: (sending: boolean) => void;
+  // Kept outside, because the form stays open while a result is sent.
+  call: ReturnType<typeof useSending>;
 }
 
-function Form({ look, workspaceId, run, stage, onClose, sending, setSending }: FormProps) {
+function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
+  const { sending, problem, setProblem } = call;
   const styles = useStyles(look);
   const setResult = useRpc(setResultRpc);
   const listFiles = useRpc(uncommittedFilesRpc);
@@ -89,7 +96,6 @@ function Form({ look, workspaceId, run, stage, onClose, sending, setSending }: F
   const field = choices.length === 1 ? choices[0] : chosen;
   // Per kind of result, so that a look at another one loses nothing.
   const [values, setValues] = useState<Partial<Record<ResultField, string>>>({});
-  const [problem, setProblem] = useState<string | null>(null);
 
   const value = (field && values[field]) ?? "";
   const stopped = field === "ticket" ? (tickets.find(({ reference }) => reference === value)?.working ?? []) : working;
@@ -98,17 +104,7 @@ function Form({ look, workspaceId, run, stage, onClose, sending, setSending }: F
     setProblem(null);
   };
 
-  async function send(sent: ResultField) {
-    setSending(true);
-    try {
-      const { refused } = await setResult({ workspaceId, stage, field: sent, value });
-      setProblem(refused);
-      if (refused === null) onClose();
-    } catch (error) {
-      setProblem(reasonOf(error));
-    }
-    setSending(false);
-  }
+  const send = (sent: ResultField) => call.send(() => setResult({ workspaceId, stage, field: sent, value }), onClose);
 
   return (
     <>
@@ -168,6 +164,11 @@ function Form({ look, workspaceId, run, stage, onClose, sending, setSending }: F
           {files.data.files}
         </Notice>
       )}
+      {files.error && (
+        <Notice look={look} text="It could not be checked which files are not committed.">
+          {[reasonOf(files.error)]}
+        </Notice>
+      )}
       {problem !== null && (
         <Text accessibilityRole="alert" style={styles.danger}>
           {problem}
@@ -193,40 +194,15 @@ interface ChoicesProps<Id extends string> {
 }
 
 function Choices<Id extends string>({ look, label, options, chosen, onChoose }: ChoicesProps<Id>) {
-  const { colors, field, text, detail: small } = useStyles(look);
+  const { text, detail: small } = useStyles(look);
   return (
     <View role="radiogroup" aria-label={label} style={{ gap: 6 }}>
-      {options.map(({ id, label: name, detail }) => {
-        const picked = id === chosen;
-        return (
-          <Pressable
-            key={id}
-            role="radio"
-            aria-label={name}
-            aria-checked={picked}
-            onPress={() => onChoose(id)}
-            style={{
-              ...field,
-              flexDirection: "row",
-              gap: 10,
-              borderColor: picked ? colors.accent : colors.border,
-              backgroundColor: picked ? colors.surface2 : colors.surface0,
-            }}
-          >
-            <View style={{ paddingTop: 2 }}>
-              <Icon
-                name={picked ? "CircleDot" : "Circle"}
-                size={16}
-                color={picked ? colors.accent : colors.foregroundMuted}
-              />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={text}>{name}</Text>
-              {detail && <Text style={small}>{detail}</Text>}
-            </View>
-          </Pressable>
-        );
-      })}
+      {options.map(({ id, label: name, detail }) => (
+        <OptionRow key={id} look={look} role="radio" name={name} picked={id === chosen} onPress={() => onChoose(id)}>
+          <Text style={text}>{name}</Text>
+          {detail && <Text style={small}>{detail}</Text>}
+        </OptionRow>
+      ))}
     </View>
   );
 }

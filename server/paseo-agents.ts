@@ -49,6 +49,17 @@ function read(agent: Snapshot): Seen {
   };
 }
 
+// Every agent with these labels, in the order they were created.
+export async function listByLabels(paseo: Paseo, labels: Record<string, string>) {
+  const { entries } = await paseo.agents.list({
+    filter: { labels, includeBackground: true, includeArchived: true },
+    sort: [{ key: "created_at", direction: "asc" }],
+    // The most that Paseo gives at once.
+    page: { limit: 200 },
+  });
+  return entries.map(({ agent }) => agent);
+}
+
 // Never stored, so that it is also right after a restart.
 export interface PaseoAgents {
   get(agentId: string): Seen;

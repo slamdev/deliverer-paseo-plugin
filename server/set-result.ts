@@ -6,7 +6,7 @@ import type { Dismiss } from "./dismiss";
 import type { PaseoAgents } from "./paseo-agents";
 import { accept, lookAtWorktree } from "./report-tool";
 import {
-  isLeftOut,
+  isMapComplete,
   nameOf,
   nameOfChild,
   type Report,
@@ -15,21 +15,23 @@ import {
   type StoredRun,
   type StoredTicket,
 } from "./run-store";
-import { newAgent } from "./runs";
+import { newAgent } from "./start-agents";
 import { keepTriedSkills, type SkillCopies } from "./skills";
 import { findStage } from "./stages";
 import { isFinished, readChildState, readState, seenWithChildren } from "./states";
 
 const refuse = (refused: string) => ({ refused });
 
-const isOpen = (agent: StoredAgent) => !agent.report && !isLeftOut(agent);
+// The agents that setting the whole stage stops: also those that have reported and are still in that turn.
+const unfinishedIn = (run: StoredRun, stage: StageId) =>
+  run.agents.filter((agent) => agent.stage === stage && !agent.finished && !agent.dismissed);
 
 // The stage whose result the run waits for. None between a report and the start of the next stage.
 function openStage(run: StoredRun): StageId | null {
   const last = run.agents.at(-1);
   if (!last || isFinished(run)) return null;
   if (last.stage === "workTheMap" || (last.finished && last.report?.map !== undefined)) {
-    return run.agents.some(({ report }) => report?.complete) ? null : "workTheMap";
+    return isMapComplete(run) ? null : "workTheMap";
   }
   return last.report ? null : last.stage;
 }
@@ -49,14 +51,16 @@ function namesOfWorking(run: StoredRun, agent: StoredAgent, agents: PaseoAgents)
 export function toSettable(run: StoredRun, agents: PaseoAgents): Settable | null {
   const stage = openStage(run);
   if (!stage) return null;
-  const open = run.agents.filter((agent) => agent.stage === stage && isOpen(agent));
+  const unfinished = unfinishedIn(run, stage);
   const working = (some: StoredAgent[]) => some.flatMap((agent) => namesOfWorking(run, agent, agents));
   const waiting = stage === "workTheMap" ? (run.waitingTickets ?? []) : [];
   return {
     stage,
-    working: working(open),
+    working: working(unfinished),
     tickets: [
-      ...open.flatMap((agent) => (agent.ticket ? [{ ticket: agent.ticket, agents: [agent] }] : [])),
+      ...unfinished.flatMap((agent) =>
+        agent.ticket && !agent.report ? [{ ticket: agent.ticket, agents: [agent] }] : [],
+      ),
       ...waiting.map((ticket) => ({ ticket, agents: [] })),
     ].map(({ ticket: { reference, title }, agents }) => ({ reference, title, working: working(agents) })),
   };
@@ -124,8 +128,8 @@ export function handleSetResult(
     }
     if (fault) return refuse(fault);
 
-    const open = run.agents.filter((agent) => agent.stage === stage && isOpen(agent));
-    let affected = open;
+    let affected = unfinishedIn(run, stage);
+    const open = affected.filter(({ report: own }) => !own);
     let reporting = open.at(-1);
     let ticket: StoredTicket | undefined;
     if (field === "complete") {
@@ -150,6 +154,7 @@ export function handleSetResult(
         const agent = current.agents.find(({ id }) => id === stand.id);
         if (!agent) return;
         delete agent.startFaults;
+        agent.setByHand = true;
         accept(current, agent, report, branch, worktree);
         if (field === "complete") current.waitingTickets = [];
         if (ticket) current.waitingTickets = current.waitingTickets?.filter(({ reference }) => reference !== typed);

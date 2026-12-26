@@ -1,10 +1,11 @@
-import type { PluginServerContext, PluginSessionOpenRequest, PluginSettings } from "@getpaseo/plugin/server";
-import type { settingsDocument, SettingsRow } from "../shared/settings";
+import type { PluginServerContext, PluginSessionOpenRequest } from "@getpaseo/plugin/server";
+import type { SettingsRow } from "../shared/settings";
 import { agentSettings, providerAndModel } from "./agent-config";
 import { addChildWorkspace, readChildWorkspace } from "./child-workspaces";
 import { noLongerWaits } from "./dismiss";
 import { currentBranch } from "./git";
-import type { PaseoAgents } from "./paseo-agents";
+import type { Settings } from "./parts";
+import { listByLabels, type PaseoAgents } from "./paseo-agents";
 import {
   findAnyAgent,
   findStageAgent,
@@ -13,10 +14,9 @@ import {
   type StoredChild,
   type StoredRun,
 } from "./run-store";
-import { rowsFor } from "./runs";
+import { rowsFor } from "./settings-rows";
 
 type Paseo = PluginServerContext["paseo"];
-type Settings = PluginSettings<typeof settingsDocument.schema>;
 
 // Paseo's label for the agent that started this one. It removes the label when that agent is archived.
 export const PARENT = "paseo.parent-agent-id";
@@ -57,14 +57,8 @@ async function readChild(paseo: Paseo, run: StoredRun, { cwd, ...child }: Child)
 // Adds the child agents to their runs that Paseo created without the plugin, so without a look at their settings.
 export async function adoptChildren(paseo: Paseo, runs: RunStore, agents: PaseoAgents): Promise<void> {
   async function adopt(parentId: string): Promise<void> {
-    const { entries } = await paseo.agents.list({
-      filter: { labels: { [PARENT]: parentId }, includeBackground: true, includeArchived: true },
-      sort: [{ key: "created_at", direction: "asc" }],
-      // The most that Paseo gives at once.
-      page: { limit: 200 },
-    });
     // One at a time, because the workspace of one can be created by another.
-    for (const { agent } of entries) {
+    for (const agent of await listByLabels(paseo, { [PARENT]: parentId })) {
       const run = runs.findByAgent(parentId);
       if (!run) return;
       if (!findAnyAgent(run, agent.id)) {
@@ -114,10 +108,10 @@ export async function admitChild(
   const add = await readChild(paseo, run, { id: agentId, parentId, title, workspaceId, cwd });
   let isStopped = false;
   let dismissed: StoredAgent["dismissed"];
-  runs.changeAgent(stageAgent.id, (parent, current) => {
-    isStopped = current.stopped ?? false;
-    ({ dismissed } = parent);
-    if (!isStopped && !dismissed) add(parent.children, current);
+  runs.changeAgent(stageAgent.id, (current, currentRun) => {
+    isStopped = currentRun.stopped ?? false;
+    ({ dismissed } = current);
+    if (!isStopped && !dismissed) add(current.children, currentRun);
   });
   if (dismissed) throw new Error(`This agent was not created: ${noLongerWaits(dismissed)}`);
   if (isStopped) {

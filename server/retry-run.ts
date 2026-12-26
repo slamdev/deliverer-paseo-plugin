@@ -1,9 +1,10 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { retryRpc } from "../shared/run";
 import type { Dismiss } from "./dismiss";
+import type { Moving } from "./move-on";
 import { findFault } from "./references";
 import { findAgent, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
-import { type Moving, newAgent } from "./runs";
+import { newAgent } from "./start-agents";
 import { keepTriedSkills, type SkillCopies } from "./skills";
 import { findStage, type Input } from "./stages";
 
@@ -13,8 +14,8 @@ const GONE = { refused: "The run no longer waits for this agent, so it can't be 
 export const canBeReplaced = ({ report, dismissed, finished }: StoredAgent) => !report && !dismissed && !finished;
 
 // What is wrong with one of the corrections, in words for the human.
-async function whyNot(run: StoredRun, old: StoredAgent, corrected: Input[]): Promise<string | null> {
-  const others = run.agents.filter(({ id, report, dismissed }) => id !== old.id && !report && !dismissed);
+async function whyNot(run: StoredRun, replaced: StoredAgent, corrected: Input[]): Promise<string | null> {
+  const others = run.agents.filter(({ id, report, dismissed }) => id !== replaced.id && !report && !dismissed);
   const taken = [...(run.waitingTickets ?? []), ...others.map(({ ticket }) => ticket)];
   const twice = corrected.find(
     ({ id, value }) => id === "ticket" && taken.some((ticket) => ticket?.reference === value),
@@ -33,27 +34,27 @@ export function retryAgents(
 ): void {
   function find(agentId: string) {
     const run = runs.findByAgent(agentId);
-    const old = findAgent(run, agentId);
-    return run && old && canBeReplaced(old) ? { run, old } : null;
+    const replaced = findAgent(run, agentId);
+    return run && replaced && canBeReplaced(replaced) ? { run, replaced } : null;
   }
 
   server.handle(retryRpc, async ({ agentId, withAnswers, corrections }) => {
     const before = find(agentId);
     if (!before) return GONE;
-    const corrected = findStage(before.old)
-      .inputs(before.run, before.old)
+    const corrected = findStage(before.replaced)
+      .inputs(before.run, before.replaced)
       .flatMap((input) => {
         const value = corrections.find(({ id }) => id === input.id)?.value.trim();
         return value === undefined || value === input.value ? [] : [{ ...input, value }];
       });
-    const fault = await whyNot(before.run, before.old, corrected);
+    const fault = await whyNot(before.run, before.replaced, corrected);
     if (fault !== null) return { refused: fault };
     // Anew, because it can have reported or been replaced meanwhile. Nothing waits from here on.
     const found = find(agentId);
     if (!found) return GONE;
-    const { run, old } = found;
+    const { run, replaced } = found;
     const fresh: StoredAgent = {
-      ...newAgent(old.stage, run.skills ?? keepTriedSkills(copies), old.ticket && { ...old.ticket }),
+      ...newAgent(replaced.stage, run.skills ?? keepTriedSkills(copies), replaced.ticket && { ...replaced.ticket }),
       replaces: agentId,
       ...(withAnswers && { withAnswers }),
     };

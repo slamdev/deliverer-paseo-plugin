@@ -71,7 +71,7 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   Child agents in other workspaces go on. With `force` it plays a human who archives in spite of the warnings. The
   plugin itself must never force one, so the stand-in throws when it does. **`paseo.restoreWorkspace`** brings a
   workspace back with its agents.
-- **What the outside does** is a field to set before the call: `settings`, `providers`, `providersLate`, `config`,
+- **What the outside does** is a field to set before the call: `settings`, `settingsTake`, `providers`, `providersLate`, `config`,
   `cannotStart`, `createTakes`, `promptTakes`, `answerLost`, `cannotList`, `cannotSend`, `sendTakes`,
   `sendAnswerTakes`, `cannotStop`, `archiveTakes`, `tooManyNotifications`. `afterCancel` and `duringArchive` are functions that Paseo
   calls at that moment, for what comes in between or breaks off there.

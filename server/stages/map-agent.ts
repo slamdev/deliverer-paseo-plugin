@@ -3,7 +3,7 @@ import { RUN } from "../../shared/first-prompt";
 import { listHandedBack } from "../map-tickets";
 import { handedOn, type StoredAgent, type StoredRun } from "../run-store";
 import { mapInput } from "./inputs";
-import { COMMIT, PLAN, REPORT, SKILLS, subagents, TRACKER_LATER, USER, WORKABLE } from "./texts";
+import { COMMIT, PLAN, REPORT, SKILLS, childAgents, TRACKER_LATER, USER, WORKABLE } from "./texts";
 import { workable, workableReferences } from "./workable";
 import type { Stage } from "./index";
 
@@ -39,7 +39,7 @@ ${TRACKER_LATER}
 
 ${SKILLS}
 
-${subagents(childRow)}
+${childAgents(childRow)}
 
 ## Where this run differs from the skill
 

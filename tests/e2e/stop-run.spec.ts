@@ -1,10 +1,10 @@
 import type { Script } from "../../dev/fake-script";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { deliver, report } from "./play-run";
 import { cli, expect, goOn, test, writeScript } from "./test";
 
 const forge = "https://github.com/slamdev/booking/issues";
-const report = (input: object) => ({ tool: "deliverer_report", input: { ...input } });
 
 // Where the test finds it, whichever worktree the agent works in.
 const leave = (file: string) => ({ shell: `touch "$(git rev-parse --git-common-dir)/${file}"` });
@@ -63,9 +63,7 @@ test("Stop run stops a stage and its child agent, which then only answer the hum
   workspace,
 }) => {
   writeScript(workspace, script);
-  await page.keyboard.press("Control+Shift+A");
-  await page.getByRole("textbox").fill("/deliver simple Take bookings for tables");
-  await page.keyboard.press("Enter");
+  await deliver(page, "simple Take bookings for tables");
 
   const outline = runTab.getByRole("list", { name: "Run outline" });
   const implement = outline.getByRole("button", { name: /^Implement,/ });

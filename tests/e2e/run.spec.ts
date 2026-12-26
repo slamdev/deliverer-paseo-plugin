@@ -1,3 +1,4 @@
+import { deliver } from "./play-run";
 import { cli, expect, REMINDER, runFakeAgent, test, writeScript } from "./test";
 
 // The human types the command in a new agent's message box and ends up in the chat of the agent that the plugin started.
@@ -11,9 +12,7 @@ test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, run
     },
   ]);
 
-  await page.keyboard.press("Control+Shift+A");
-  await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
-  await page.keyboard.press("Enter");
+  await deliver(page, "simple Visitors book a table");
 
   await expect(runTab.getByText("Refine started with")).toBeVisible();
   const outline = runTab.getByRole("list", { name: "Run outline" });
@@ -49,9 +48,7 @@ test("the Run tab shows a permission prompt and a failed turn, and the human get
     { prompt: "The limit is gone", steps: [{ say: "Going on" }, { wait: "end" }] },
     { prompt: "Visitors book a table", steps: [{ permission: "Read the menu" }, { fail: limit }] },
   ]);
-  await page.keyboard.press("Control+Shift+A");
-  await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
-  await page.keyboard.press("Enter");
+  await deliver(page, "simple Visitors book a table");
 
   const refine = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem").first();
   await expect(refine).toHaveText(/^Refinewaits for you/);

@@ -1,0 +1,58 @@
+import { markForClearing } from "./child-workspaces";
+import { queueTickets } from "./map-tickets";
+import type { Parts } from "./parts";
+import { findAgent, withChildren } from "./run-store";
+import { rowsFor } from "./settings-rows";
+import { keepTriedSkills } from "./skills";
+import { stageAfter } from "./stages";
+import { createAgent, newAgent } from "./start-agents";
+import { findRowFaults } from "./start-checks";
+import { endsRun, isOver } from "./states";
+
+export interface Moving {
+  // To be called after a report, because the end of a turn that was cancelled during the call comes before the report.
+  moveOn(agentId: string): void;
+  // Starts an agent that has none in Paseo yet, with today's settings.
+  startAgain(workspaceId: string, agentId: string): void;
+}
+
+// Starts the next stage once an agent has reported and that turn has ended. Returns what looks whether that is so.
+export function moveRunsOn(parts: Parts): Moving["moveOn"] {
+  const { server, runs, copies, settings, clear, start } = parts;
+
+  async function moveOn(agentId: string): Promise<void> {
+    const run = runs.findByAgent(agentId);
+    const agent = findAgent(run, agentId);
+    if (!run || !agent || !isOver(agent)) return;
+    const stage = stageAfter(run.route, agent);
+    // The report counts, and what follows from it waits until the run is continued.
+    if (stage && run.stopped) return;
+    const stored = await settings.read();
+    const rows = stage ? rowsFor(stored, stage) : null;
+    const faults = stage ? await findRowFaults(server.paseo, stored, stage) : [];
+    const next = stage && newAgent(stage, run.skills ?? keepTriedSkills(copies));
+    if (next && faults.length > 0) next.startFaults = faults;
+    let started = false;
+    const changed = runs.change(run.workspaceId, (current) => {
+      const ended = findAgent(current, agentId);
+      if (!ended || !isOver(ended) || (stage && current.stopped)) return;
+      ended.finished = true;
+      // The report was all that the run needed of a turn that a stop cut off.
+      for (const one of withChildren(ended)) delete one.stoppedAtWork;
+      markForClearing(current, agentId);
+      queueTickets(current, ended);
+      if (next) current.agents.push(next);
+      // The human's stop came too late.
+      if (endsRun(current, ended)) delete current.stopped;
+      started = true;
+    });
+    if (started) void clear(run.workspaceId);
+    if (started && next && rows && faults.length === 0) createAgent(parts, changed, next, rows);
+  }
+
+  const check = (agentId: string) => {
+    moveOn(agentId).catch((error: unknown) => console.error(`Could not move on after agent ${agentId}:`, error));
+  };
+  void start.caughtUp.then(() => runs.all().forEach((run) => run.agents.forEach(({ id }) => check(id))));
+  return check;
+}

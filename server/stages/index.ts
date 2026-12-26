@@ -63,6 +63,12 @@ export function findStage({ stage, ticket }: Pick<StoredAgent, "stage" | "ticket
   return STAGES[stage];
 }
 
+// The settings rows of a stage's agent and of its child agents.
+export function rowNamesOf(stage: StageId): { agent: RowName; children: RowName } {
+  const { row, childRow = row } = findStage({ stage });
+  return { agent: row, children: childRow };
+}
+
 // The stage whose agent starts when this one has finished. None after the last stage of the route, and none before and on
 // Work the map, whose agents start round by round, until the map is complete.
 export function stageAfter(route: Route, { stage, report }: StoredAgent): StageId | undefined {

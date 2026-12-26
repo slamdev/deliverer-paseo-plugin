@@ -219,6 +219,60 @@ test("the whole map can be complete by hand while its tickets are worked and wai
   expect(paseo.notifications).toEqual([]);
 });
 
+// It has done its ticket, and only writes its last message.
+test("a ticket agent that has reported but is still in its turn is named and stopped too, and has finished", async ({
+  paseo,
+  start,
+  set,
+  run,
+  stage,
+}) => {
+  await workTheMap(await start("complex", "Chart"), [wording, law]);
+  const agent = await paseo.waitForAgent(wording.title);
+  const other = await paseo.waitForAgent(law.title);
+  const child = await agent.createChild({ title: "Explore", provider: "fake/large" });
+  await agent.callTool("deliverer_report", { outcome: "closed", workable: [form] });
+  expect(run()?.settable).toEqual({
+    stage: "workTheMap",
+    working: [wording.title, "Explore", law.title],
+    tickets: [{ reference: law.reference, title: law.title, working: [law.title] }],
+  });
+
+  expect(await set("workTheMap", "complete")).toBeNull();
+  const spec = await paseo.waitForAgent("Spec");
+  expect([agent, child, other].map(({ isInTurn }) => isInTurn)).toEqual([false, false, false]);
+  const [reported, stopped] = stage("Work the map")?.agents ?? [];
+  expect(reported).toMatchObject({ name: wording.title, state: "finished" });
+  expect(reported).not.toHaveProperty("setByHand");
+  expect(reported).not.toHaveProperty("replaced");
+  expect(stopped).toMatchObject({ name: law.title, state: "stopped" });
+  await aWhile();
+  expect(paseo.agents.at(-1)).toBe(spec);
+  expect(stage("Work the map")).toMatchObject({ state: "finished", waitingTickets: [] });
+  expect(run()?.settable).toMatchObject({ stage: "spec" });
+});
+
+test("no ticket starts once the map is complete, however late the agent that reported it ends its turn", async ({
+  paseo,
+  start,
+  set,
+  run,
+  stage,
+}) => {
+  await workTheMap(await start("complex", "Chart"), [wording]);
+  const agent = await paseo.waitForAgent(wording.title);
+  await agent.callTool("deliverer_report", { outcome: "closed", workable: [form] });
+  paseo.cannotStop = "The agent did not answer";
+  expect(await set("workTheMap", "complete")).toBeNull();
+  const spec = await paseo.waitForAgent("Spec");
+  expect(agent.isInTurn).toBe(true);
+  agent.endTurn();
+  await aWhile();
+  expect(paseo.agents.at(-1)).toBe(spec);
+  expect(stage("Work the map")).toMatchObject({ state: "finished", waitingTickets: [] });
+  expect(run()?.settable).toMatchObject({ stage: "spec" });
+});
+
 test("the map can be complete by hand instead of by its map agent", async ({ paseo, start, set, stage }) => {
   await workTheMap(await start("complex", "Chart"), []);
   const mapAgent = await paseo.waitForAgent("Map agent");
@@ -401,6 +455,24 @@ test("in a stopped run, closing one ticket continues the agents of the others", 
   expect(run()).not.toHaveProperty("stopped");
   await aWhile();
   expect(agent.messages).toEqual([]);
+});
+
+test("an agent whose stage was set by hand is not continued, also when the stop cut off its answer", async ({
+  paseo,
+  workspaceId,
+  start,
+  set,
+}) => {
+  const refine = await start("simple", "Refine");
+  expect(await set("refine", "briefing", issue(1))).toBeNull();
+  const spec = await paseo.waitForAgent("Spec");
+  await refine.hear("What did you find?");
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => paseo.agents.some(({ isInTurn }) => isInTurn)).toBe(false);
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => spec.messages.map(({ text }) => text)).toEqual([STOPPED]);
+  await aWhile();
+  expect(refine.messages).toEqual([]);
 });
 
 test("a stage that has reported can't be set, also while the run is stopped", async ({

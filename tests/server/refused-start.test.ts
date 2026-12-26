@@ -147,7 +147,7 @@ test("Paseo's tools have to be on for each provider that the route uses", async 
   ]);
 });
 
-test.for(["create_agent", "create_workspace", "send_agent_prompt", "deliverer_skill"])(
+test.for(["create_agent", "create_workspace", "archive_workspace", "send_agent_prompt", "deliverer_skill"])(
   "a provider has to have the tool %s",
   async (tool, { paseo }) => {
     paseo.config.providers = { fake: { paseoTools: { disabledTools: ["create_schedule", tool] } } };

@@ -241,6 +241,63 @@ test("a stage that has reported and answers the human moves on after the answer"
   await paseo.waitForAgent("Spec");
 });
 
+// The human has changed an answer, for example, and Refine reworks the briefing while Spec runs.
+test("an agent of a finished stage that was stopped in an answer goes on, and moves nothing", async ({
+  paseo,
+  refine,
+  stop,
+  goOn,
+  states,
+}) => {
+  const early = await refine.createChild({ ...explore, title: "Count" });
+  early.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
+  await refine.callTool("deliverer_report", { briefing });
+  refine.endTurn();
+  const spec = await paseo.waitForAgent("Spec");
+  await refine.hear("Look at the footer again");
+  const child = await refine.createChild(explore);
+  await stop();
+  await goOn();
+  await expect.poll(() => textsOf(refine)).toEqual([`${STOPPED}\n\n${AGENTS_CONTINUE}`]);
+  expect([spec, child, early].map(textsOf)).toEqual([[STOPPED], [STOPPED], []]);
+  expect(states()[0]).toBe("finished");
+
+  for (const agent of [child, refine]) {
+    agent.startTurn();
+    agent.endTurn();
+  }
+  await stop();
+  await goOn();
+  await expect.poll(() => textsOf(spec)).toHaveLength(2);
+  await aWhile();
+  expect(refine.messages).toHaveLength(1);
+  expect(paseo.agents).toEqual([refine, early, spec, child]);
+});
+
+test("a ticket agent that the stop cut off after its report hears nothing", async ({
+  paseo,
+  workspaceId,
+  stop,
+  goOn,
+}) => {
+  await paseo.plugin.call(startRunRpc, { workspaceId, route: "complex", work });
+  const chart = await paseo.waitForAgent("Chart");
+  const [law, page] = ["What does the law ask?", "Which pages are there?"].map((title, index) => ({
+    reference: `${forge}/${index + 2}`,
+    title,
+    type: "research",
+  }));
+  await chart.callTool("deliverer_report", { map: `${forge}/1`, workable: [law, page] });
+  chart.endTurn();
+  const agents = [await paseo.waitForAgent(law?.title ?? ""), await paseo.waitForAgent(page?.title ?? "")];
+  await agents[0]?.callTool("deliverer_report", { outcome: "closed", workable: [] });
+  await stop();
+  await goOn();
+  await expect.poll(() => agents.map(textsOf)).toEqual([[], [STOPPED]]);
+  await aWhile();
+  expect(agents.map(textsOf)).toEqual([[], [STOPPED]]);
+});
+
 // The settings name a model that the provider has withdrawn, and the human picks another.
 test("an agent that could not be started starts with today's settings", async ({ paseo, refine, goOn, stop, run }) => {
   paseo.settings = settings({ default: { ...fake, model: "gone" } });
@@ -293,6 +350,36 @@ test("an agent that Continue doesn't reach has failed, and Continue can be press
   await expect.poll(() => textsOf(refine)).toEqual([failedWith("The provider is not reachable")]);
 });
 
+// The human's last word is the stop, for example on another device.
+test.for<{ before: string; how: string }>([
+  { before: "failed", how: "is stopped" },
+  { before: "stopped", how: "is stopped" },
+  { before: "stopped", how: "has its workspace archived" },
+])(
+  "a $before run that $how while Continue is under way stays stopped, and nobody goes on",
+  async ({ before, how }, { paseo, workspaceId, refine, stop, goOn, run }) => {
+    const child = await refine.createChild(explore);
+    if (before === "stopped") await stop();
+    else refine.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
+    await expect.poll(() => run()?.stages[0]?.agents[0]?.state).toBe(before);
+
+    let release = () => {};
+    paseo.settingsTake = new Promise((resolve) => (release = resolve));
+    const continued = goOn();
+    if (how === "is stopped") await stop();
+    else await paseo.archiveWorkspace(workspaceId, { force: true });
+    release();
+    await continued;
+    await aWhile();
+    expect(run()?.stopped).toEqual({ notStopped: [] });
+    expect([refine, child].map(textsOf)).toEqual([[], []]);
+
+    paseo.settingsTake = undefined;
+    await goOn();
+    await expect.poll(() => textsOf(refine)).toHaveLength(1);
+  },
+);
+
 test("Continue pressed on two devices sends one message", async ({ refine, stop, goOn }) => {
   await stop();
   await Promise.all([goOn(), goOn()]);
@@ -316,8 +403,7 @@ test("Continue right after the stop reaches an agent once it has stopped", async
   expect(states()).toEqual(["running"]);
 });
 
-// Paseo says so two seconds later, and also when an agent has answered the human. An agent that hears it only after
-// Continue takes its child agents for ended and starts others.
+// Paseo says so two seconds later, and an agent that hears it only after Continue would start other child agents.
 test("the news that its child agents were stopped does not reach an agent that is continued soon after", async ({
   paseo,
   workspaceId,

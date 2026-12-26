@@ -76,7 +76,7 @@ const childRules = (row: SettingsRow) => `\`\`\`markdown
 - **Result**: your last message is all that the agent who started you gets.
 \`\`\``;
 
-export const subagents = (row: SettingsRow) => `## Subagents
+export const childAgents = (row: SettingsRow) => `## Subagents
 
 Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agent. Create it with Paseo's \`create_agent\` tool, not with a subagent tool of your own. It works in this workspace unless a rule below says otherwise.
 

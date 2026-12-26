@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { deliver } from "./play-run";
 import { expect, REMINDER, test, writeScript } from "./test";
 
 // The branch is the one reason that belongs to the test's own workspace and leaves the other tests alone.
@@ -11,9 +12,7 @@ test("a start that was refused on the default branch works on another one", asyn
     execFileSync("git", ["-C", workspace.path, "checkout", "-b", name], { stdio: "ignore" });
   newBranch("main");
 
-  await page.keyboard.press("Control+Shift+A");
-  await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
-  await page.keyboard.press("Enter");
+  await deliver(page, "simple Visitors book a table");
   await expect(runTab.getByText("The run did not start")).toBeVisible();
   await expect(runTab.getByText("This workspace is on the default branch")).toBeVisible();
   await expect(runTab.getByText("Visitors book a table", { exact: true })).toBeVisible();

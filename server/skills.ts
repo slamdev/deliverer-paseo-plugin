@@ -51,7 +51,7 @@ export function keepTriedSkills(copies: SkillCopies): StoredSkills {
   return { from: "tried", commit, date, copy: copies.keep(skills) };
 }
 
-// The skills in a directory of the human's own, which is laid out like the skills repository.
+// The skills in a directory of the human's own, which is laid out like Matt Pocock's repository.
 export function readOwnSkills(directory: string): { skills: Skills; reasons: Reason[] } {
   const refuse = (title: string, detail: string) => ({ skills: {}, reasons: [{ title, detail, inSettings: true }] });
   const isFolder = (folder: string) => statSync(folder, { throwIfNoEntry: false })?.isDirectory() ?? false;

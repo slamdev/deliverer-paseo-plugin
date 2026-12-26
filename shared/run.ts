@@ -19,8 +19,8 @@ export const reasonSchema = z.object({
 
 export type Reason = z.infer<typeof reasonSchema>;
 
-// "waiting" is waiting for the human.
-const agentStates = ["failed", "waiting", "running", "stopped", "finished"] as const;
+// "waiting" is waiting for the human. The one that needs them most comes first.
+export const agentStates = ["failed", "waiting", "running", "stopped", "finished"] as const;
 
 // Where an agent's skills came from.
 export const skillsSchema = z.discriminatedUnion("from", [
@@ -173,7 +173,7 @@ export const continueRunRpc = defineRpc({
 });
 
 // Replaces a stage agent that has not reported with a fresh one, which carries on from what is there. A run that was
-// stopped is continued with it. Returns before the old agent has stopped.
+// stopped is continued with it. Returns before the replaced agent has stopped.
 export const retryRpc = defineRpc({
   name: "run.retry",
   input: z.object({

@@ -1,3 +1,4 @@
+import { deliver } from "./play-run";
 import { expect, REMINDER, test, writeScript } from "./test";
 
 const questions = [
@@ -28,9 +29,7 @@ test("a question round is answered in the Run tab, and the agent goes on with th
     },
   ]);
 
-  await page.keyboard.press("Control+Shift+A");
-  await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
-  await page.keyboard.press("Enter");
+  await deliver(page, "simple Visitors book a table");
 
   await expect(runTab.getByText("1 of 2: How late a table can be cancelled")).toBeVisible();
   await expect(runTab.getByText("The kitchen buys fresh food in the morning.")).toBeVisible();

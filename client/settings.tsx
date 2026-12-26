@@ -9,7 +9,7 @@ import {
   TextInput,
 } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   choose,
@@ -314,25 +314,7 @@ interface StepperProps extends Pick<PluginSurfaceProps, "theme" | "layout"> {
 
 // Buttons instead of a text field, so that there is never a half-typed number that cannot be saved.
 function Stepper({ value, disabled, theme, layout, onChange }: StepperProps) {
-  const styles = useMemo(() => {
-    const size = layout.compact ? 44 : 32;
-    const text = { color: theme.colors.foreground, fontSize: theme.fontSize?.base ?? 14 };
-    return {
-      stepper: { flexDirection: "row", alignItems: "center", gap: 8 },
-      button: {
-        width: size,
-        height: size,
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-        borderRadius: 8,
-      },
-      text,
-      muted: { ...text, color: theme.colors.foregroundMuted },
-      value: { ...text, minWidth: 24, textAlign: "center" },
-    } as const;
-  }, [theme, layout.compact]);
+  const { colors, touch, text, muted } = useStyles({ theme, layout });
   const button = (label: string, sign: string, next: number) => {
     const blocked = disabled || next < 1;
     return (
@@ -341,16 +323,24 @@ function Stepper({ value, disabled, theme, layout, onChange }: StepperProps) {
         accessibilityLabel={label}
         disabled={blocked}
         onPress={() => onChange(next)}
-        style={styles.button}
+        style={{
+          width: touch,
+          height: touch,
+          alignItems: "center",
+          justifyContent: "center",
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 8,
+        }}
       >
-        <Text style={blocked ? styles.muted : styles.text}>{sign}</Text>
+        <Text style={blocked ? muted : text}>{sign}</Text>
       </Pressable>
     );
   };
   return (
-    <View style={styles.stepper}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       {button("Fewer parallel conversations", "−", value - 1)}
-      <Text style={styles.value}>{value}</Text>
+      <Text style={{ ...text, minWidth: 24, textAlign: "center" }}>{value}</Text>
       {button("More parallel conversations", "+", value + 1)}
     </View>
   );

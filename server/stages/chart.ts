@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
 import { ISSUE, issue } from "../references";
-import { BRIEFING, COMMIT, PLAN, REPORT, SKILLS, subagents, TRACKER_FIRST, USER, WORKABLE } from "./texts";
+import { BRIEFING, COMMIT, PLAN, REPORT, SKILLS, childAgents, TRACKER_FIRST, USER, WORKABLE } from "./texts";
 import { workable, workableReferences } from "./workable";
 import type { Stage } from "./index";
 
@@ -26,7 +26,7 @@ ${TRACKER_FIRST}
 
 ${SKILLS}
 
-${subagents(childRow)}
+${childAgents(childRow)}
 
 ## Where this run differs from the skill
 

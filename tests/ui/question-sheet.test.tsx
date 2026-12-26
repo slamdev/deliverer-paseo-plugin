@@ -238,8 +238,7 @@ test("Chat brings the message box back, and the questions stay within reach", as
   expect(screen.queryByRole("button", { name: "Back to the questions" })).toBeNull();
 });
 
-// The server's answer to an earlier save must not take back what was typed since, and two saves at once could arrive in
-// the wrong order.
+// The answer to an earlier save arrives after more was typed, and two saves at once could arrive in the wrong order.
 test("typing goes on while an answer is saved", async () => {
   server.ask("round-1");
   await openRunTab();

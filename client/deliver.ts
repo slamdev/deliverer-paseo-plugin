@@ -1,6 +1,7 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { useSyncExternalStore } from "react";
 import type { z } from "zod";
+import { reasonOf } from "../shared/reason-of";
 import { type Reason, startRunRpc } from "../shared/run";
 import { type Route, ROUTES } from "../shared/stages";
 
@@ -51,7 +52,7 @@ export function begin(startRun: StartRun, workspaceId: string, route: Route, wor
     // A start that worked stays until the tab has the run, which can come after this answer.
     ({ reasons }) => reasons.length > 0 && refuse(reasons),
     (error: unknown) => {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = reasonOf(error);
       refuse([{ title: "The plugin could not check or start the run", detail, inSettings: false }]);
     },
   );

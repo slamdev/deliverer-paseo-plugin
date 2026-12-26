@@ -1,10 +1,10 @@
-import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
-import type { settingsDocument } from "../shared/settings";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { createAskTool } from "./ask-tool";
 import { admitChild } from "./child-agents";
+import type { Settings } from "./parts";
 import { createReportTool } from "./report-tool";
 import { findStageAgent, type RunStore } from "./run-store";
-import { RUN_LABEL } from "./runs";
+import { RUN_LABEL } from "./start-agents";
 import { createSkillTool } from "./skill-tool";
 import type { SkillCopies } from "./skills";
 import { refusingTools } from "./unreadable-run";
@@ -13,7 +13,7 @@ export function offerAgentTools(
   server: PluginServerContext,
   runs: RunStore,
   copies: SkillCopies,
-  settings: PluginSettings<typeof settingsDocument.schema>,
+  settings: Settings,
   afterReport: (agentId: string) => void,
 ): void {
   const askTool = createAskTool(runs);

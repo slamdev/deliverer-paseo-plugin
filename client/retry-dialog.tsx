@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { type AgentView, retryRpc } from "../shared/run";
 import { Button, type Look, useStyles, Work } from "./look";
-import { reasonOf } from "./use-answers";
+import { useSending } from "./use-sending";
 
 interface Props {
   look: Look;
@@ -23,22 +23,10 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
   const { questions = 0, answers = 0, references = [] } = agent.retry ?? {};
   const [withAnswers, setWithAnswers] = useState(answers > 0);
   const [values, setValues] = useState(references.map(({ value }) => value));
-  const [isSending, setIsSending] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { sending, problem, setProblem, send } = useSending();
 
-  async function send(): Promise<void> {
-    setIsSending(true);
-    setProblem(null);
-    try {
-      const corrections = references.map(({ id }, index) => ({ id, value: values[index] ?? "" }));
-      const { refused } = await retry({ agentId: agent.id, withAnswers, corrections });
-      if (refused === null) return onClose();
-      setProblem(refused);
-    } catch (error) {
-      setProblem(reasonOf(error));
-    }
-    setIsSending(false);
-  }
+  const corrections = references.map(({ id }, index) => ({ id, value: values[index] ?? "" }));
+  const press = () => send(() => retry({ agentId: agent.id, withAnswers, corrections }), onClose);
 
   const consequences = [
     "A fresh agent takes over and carries on from what is there. This conversation is not carried over. Its chat stays, marked “replaced”, and so does everything the agent has made.",
@@ -48,7 +36,7 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
   ];
 
   return (
-    <Modal title={`Retry ${agent.name}?`} open onOpenChange={(open) => !open && !isSending && onClose()}>
+    <Modal title={`Retry ${agent.name}?`} open onOpenChange={(open) => !open && !sending && onClose()}>
       <Modal.Content>
         {consequences.map((consequence) => (
           <Text key={consequence} style={text}>
@@ -102,7 +90,7 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
             {problem}
           </Text>
         )}
-        <Button look={look} main label="Retry" disabled={isSending} onPress={() => void send()} />
+        <Button look={look} main label="Retry" disabled={sending} onPress={() => void press()} />
       </Modal.Content>
     </Modal>
   );

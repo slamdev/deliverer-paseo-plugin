@@ -1,4 +1,4 @@
-// The 13 skills that a run uses, each with its folder in the skills repository.
+// The 13 skills that a run uses, each with its folder in Matt Pocock's repository.
 const SKILLS = {
   "grill-with-docs": "engineering",
   wayfinder: "engineering",
@@ -35,7 +35,7 @@ function follow(link: string, from: string): string {
   return place.join("/");
 }
 
-// `read` gives the text of a file in the folder `skills` of the skills repository, or `null` when there is none.
+// `read` gives the text of a file in the folder `skills` of a checkout of that repository, or `null` when there is none.
 // `missing` names every file there that a run would need.
 export function readSkills(read: (file: string) => string | null): { skills: Skills; missing: string[] } {
   const skills: Skills = {};

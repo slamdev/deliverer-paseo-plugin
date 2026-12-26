@@ -2,6 +2,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { Icon, useToast } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { reasonOf } from "../shared/reason-of";
 import { type AgentView, continueRunRpc, type RunView, stopRunRpc } from "../shared/run";
 import type { StageId } from "../shared/stages";
 import { Header, type Look, useStyles } from "./look";
@@ -41,7 +42,7 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
     try {
       await act();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(reasonOf(error));
     }
   }
 

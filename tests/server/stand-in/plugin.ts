@@ -75,6 +75,7 @@ export class Plugin {
       registerSettings: (definition) => {
         type Handle = PluginSettings<typeof definition.schema>;
         const read: Handle["read"] = async () => {
+          await this.#paseo.settingsTake;
           const { data, error } = definition.schema.safeParse(wire(this.#paseo.settings));
           if (error) return { status: "invalid", revision: "1", error: error.message };
           return { status: "ready", revision: "1", values: data };

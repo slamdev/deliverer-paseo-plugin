@@ -12,10 +12,11 @@ export function useStyles({ theme, layout }: Look) {
   const base = fontSize?.base ?? 14;
   // A finger needs more room than a mouse.
   const touch = layout.compact ? 44 : 32;
+  const padding = layout.compact ? 16 : 24;
   return {
     colors,
     touch,
-    padding: layout.compact ? 16 : 24,
+    padding,
     title: { color: colors.foreground, fontSize: base, fontWeight: "600" },
     text: { color: colors.foreground, fontSize: base },
     muted: { color: colors.foregroundMuted, fontSize: base },
@@ -29,6 +30,13 @@ export function useStyles({ theme, layout }: Look) {
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 8,
+    },
+    // Above a chat, from edge to edge.
+    band: {
+      paddingHorizontal: padding,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface1,
     },
     card: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, backgroundColor: colors.surface1 },
   } as const;

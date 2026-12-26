@@ -1,5 +1,5 @@
 import { currentBranch, git } from "./git";
-import type { KnownBranch } from "./run-store";
+import type { KnownBranch, StoredRun } from "./run-store";
 
 interface Branch {
   created: string | null;
@@ -75,6 +75,10 @@ export function currentNameOf(branches: Branches, { name, created }: Pick<KnownB
   }
   return null;
 }
+
+// The same for the run's own branch. `null` too before the first report.
+export const currentRunBranch = (branches: Branches, { branch, branchCreated }: StoredRun): string | null =>
+  branch === undefined ? null : currentNameOf(branches, { name: branch, created: branchCreated ?? null });
 
 // When a worktree was created, in seconds.
 export const worktreeBegan = async (root: string) => (await readLog(root, "HEAD"))?.[0]?.time;

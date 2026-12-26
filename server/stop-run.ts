@@ -32,6 +32,9 @@ export function endTurnUnheard(agent: StoredAgent | StoredChild, { endedTurnId }
 
 export interface Stopping {
   whenNotBeingStopped(agentId: string): Promise<void>;
+  // How often this run was stopped since the plugin started, counting also a stop of a run that was stopped already. So
+  // it tells whether a stop came in meanwhile.
+  countStops(workspaceId: string): number;
   // Stops a run whose workspace was archived while the plugin was away.
   stopArchived(workspaceId: string): void;
   // Stops these stage agents with their child agents, and stores in the same step what `edit` does to the run. Returns
@@ -43,6 +46,8 @@ export interface Stopping {
 // when that was stopped.
 export function stopRuns(server: PluginServerContext, runs: RunStore, agents: PaseoAgents): Stopping {
   const beingStopped = new Map<string, Promise<void>>();
+  const stops = new Map<string, number>();
+  const countStops = (workspaceId: string) => stops.get(workspaceId) ?? 0;
 
   // Whether its turn, or the one about to begin, answers the human.
   function isAnswering(agentId: string): boolean {
@@ -131,7 +136,9 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
 
   function stop(workspaceId: string, options?: { archived: boolean }): void {
     const run = runs.get(workspaceId);
-    if (!run || run.stopped || isFinished(run)) return;
+    if (!run || isFinished(run)) return;
+    stops.set(workspaceId, countStops(workspaceId) + 1);
+    if (run.stopped) return;
     const all = run.agents.map(({ id }) => id);
     const edit = (current: StoredRun) => {
       current.stopped = true;
@@ -169,6 +176,7 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
 
   return {
     stopAgents,
+    countStops,
     async whenNotBeingStopped(agentId) {
       const givesUp = Date.now() + LONGEST_WAIT_MS;
       while (beingStopped.has(agentId) && Date.now() < givesUp) {

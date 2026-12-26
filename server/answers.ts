@@ -10,6 +10,7 @@ import {
   sendAnswersRpc,
   sentHeading,
 } from "../shared/questions";
+import { reasonOf } from "../shared/reason-of";
 import type { Messages } from "./messages";
 import {
   findAgent,
@@ -26,8 +27,6 @@ const GONE = { refused: "These questions are no longer open." };
 const NOT_SENT = { refused: "This answer can no longer be changed." };
 
 const whileStopped = (what: string) => ({ refused: `This run is stopped. ${what} once it is continued.` });
-
-const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const answered = ({ title }: Question, answer: Answer) => `**${title}**\n${answerText(answer)}`;
 

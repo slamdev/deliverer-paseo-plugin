@@ -2,7 +2,7 @@ import { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
 import { handedOn, type StoredAgent } from "../run-store";
 import { mapInput } from "./inputs";
-import { COMMIT, PLAN, REPORT, SKILLS, subagents, TRACKER_LATER, USER, WORKABLE } from "./texts";
+import { COMMIT, PLAN, REPORT, SKILLS, childAgents, TRACKER_LATER, USER, WORKABLE } from "./texts";
 import { workable, workableReferences } from "./workable";
 import type { Input, Stage } from "./index";
 
@@ -40,7 +40,7 @@ ${TRACKER_LATER}
 
 ${SKILLS}
 
-${subagents(childRow)}
+${childAgents(childRow)}
 
 ## Where this run differs from the skill
 
