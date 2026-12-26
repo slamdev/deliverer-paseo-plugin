@@ -21,6 +21,8 @@ export class Paseo {
   settings: unknown = {};
   // Why no agent can start, for example because its provider's program is missing.
   cannotStart: string | undefined;
+  // What the plugin's call fails with although the agent has started, for example after its time limit.
+  answerLost: string | undefined;
   #plugin: Plugin | undefined;
 
   constructor(dataDir: string) {

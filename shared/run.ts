@@ -8,6 +8,8 @@ const agentSchema = z.object({
   id: z.string(),
   // What the stage began with: the typed work, or what the stage before it reported.
   startedWith: z.string(),
+  // Whether Paseo has it, so that there is a chat to show.
+  created: z.boolean(),
   // Why the agent could not be started.
   error: z.string().nullable(),
 });
@@ -26,12 +28,12 @@ const runSchema = z.object({
 });
 
 export type RunView = z.infer<typeof runSchema>;
-export type StageView = z.infer<typeof stageSchema>;
 
 export const startRunRpc = defineRpc({
   name: "run.start",
   input: z.object({ workspaceId: z.string(), route: routeSchema, work: z.string().min(1) }),
-  output: z.object({}),
+  // Why nothing was started. Not an error, because Paseo wraps the message of one in details of the call.
+  output: z.object({ refused: z.string().nullable() }),
 });
 
 export const runSubscription = defineSubscription({

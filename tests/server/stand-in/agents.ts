@@ -95,5 +95,6 @@ export async function createAgent(paseo: Paseo, workspaceId: string, options: Cr
   paseo.agents.push(agent);
   paseo.plugin.emit("agent.create.after", { agent: agent.forHooks });
   if (created.prompt) paseo.plugin.emit("agent.turn.before", { agent: agent.forHooks, turnId: crypto.randomUUID() });
+  if (paseo.answerLost) throw new Error(paseo.answerLost);
   return only<AgentHandle>("agent", { id: agent.id });
 }

@@ -15,6 +15,8 @@ const storedRunSchema = z.looseObject({
     z.looseObject({
       id: z.string(),
       stage: z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]),
+      // Whether Paseo has it. The run knows its agent first.
+      created: z.boolean(),
       // Why it could not be started.
       error: z.string().optional(),
     }),
@@ -22,6 +24,7 @@ const storedRunSchema = z.looseObject({
 });
 
 export type StoredRun = z.infer<typeof storedRunSchema>;
+export type StoredAgent = StoredRun["agents"][number];
 
 export interface RunStore {
   // By its workspace, because a workspace has one run at most.
@@ -31,6 +34,8 @@ export interface RunStore {
   // Stores what `edit` does to the run, and returns the run after it. `edit` cannot wait, so no other change comes in
   // between.
   change(workspaceId: string, edit: (run: StoredRun) => void): StoredRun;
+  // The same for one agent. Does nothing for an agent of no run, because Paseo's events tell of every agent.
+  changeAgent(agentId: string, edit: (agent: StoredAgent) => void): void;
   // Calls back after every change that is stored.
   subscribe(listener: (workspaceId: string) => void): () => void;
 }
@@ -57,19 +62,28 @@ export function openRunStore(dataDir: string): RunStore {
     for (const listener of listeners) listener(run.workspaceId);
   }
 
+  const findByAgent = (agentId: string) =>
+    [...runs.values()].find(({ agents }) => agents.some(({ id }) => id === agentId));
+
+  function change(workspaceId: string, edit: (run: StoredRun) => void): StoredRun {
+    const run = structuredClone(runs.get(workspaceId));
+    if (!run) throw new Error(`Workspace ${workspaceId} has no run`);
+    edit(run);
+    save(run);
+    return run;
+  }
+
   return {
     get: (workspaceId) => runs.get(workspaceId),
-    findByAgent: (agentId) => [...runs.values()].find(({ agents }) => agents.some(({ id }) => id === agentId)),
+    findByAgent,
     add(run) {
       if (runs.has(run.workspaceId)) throw new Error(`Workspace ${run.workspaceId} already has a run`);
       save(run);
     },
-    change(workspaceId, edit) {
-      const run = structuredClone(runs.get(workspaceId));
-      if (!run) throw new Error(`Workspace ${workspaceId} has no run`);
-      edit(run);
-      save(run);
-      return run;
+    change,
+    changeAgent(agentId, edit) {
+      const run = findByAgent(agentId);
+      if (run) change(run.workspaceId, ({ agents }) => agents.filter(({ id }) => id === agentId).forEach(edit));
     },
     subscribe(listener) {
       listeners.add(listener);

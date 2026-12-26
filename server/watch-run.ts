@@ -11,7 +11,12 @@ function toView(run: StoredRun): RunView {
       name: STAGE_NAMES[stage],
       agents: run.agents
         .filter((agent) => agent.stage === stage)
-        .map(({ id, error = null }) => ({ id, startedWith: findStage(stage).startedWith(run), error })),
+        .map(({ id, created, error = null }) => ({
+          id,
+          startedWith: findStage(stage).startedWith(run),
+          created,
+          error,
+        })),
     })),
   };
 }

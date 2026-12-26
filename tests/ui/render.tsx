@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import { Profiler, type ReactElement } from "react";
 import { afterEach } from "vitest";
+import { Subscriptions } from "./subscriptions";
 
 type Answer = (method: string, input: unknown) => Promise<unknown>;
 
@@ -12,7 +13,7 @@ interface Paseo {
   providers: Pick<PluginPaseoApi["providers"], "waitForReady">;
 }
 
-const noPaseo: Paseo = {
+export const noPaseo: Paseo = {
   providers: { waitForReady: () => Promise.reject(new Error("This test gives no answer for Paseo's providers")) },
 };
 
@@ -29,15 +30,11 @@ function rejectLooseText() {
   }
 }
 
-export function renderInPaseo(ui: ReactElement, answer: Answer, paseo = noPaseo) {
+// `subscriptions` plays the server's side of what the screen subscribes to. Without it, a subscription never hears a word.
+export function renderInPaseo(ui: ReactElement, answer: Answer, paseo = noPaseo, { subscribe } = new Subscriptions()) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <PluginRpcProvider
-        invoke={answer}
-        subscribe={() => {
-          throw new Error("This helper has no answer for subscriptions");
-        }}
-      >
+      <PluginRpcProvider invoke={answer} subscribe={subscribe}>
         <PaseoApiProvider paseo={paseo as PluginPaseoApi}>
           {/* Runs the check after every change of the page, not only the first. */}
           <Profiler id="loose-text" onRender={rejectLooseText}>

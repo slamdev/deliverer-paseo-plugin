@@ -15,7 +15,7 @@ stands in for the **live Paseo**, where the human's agents work. `node dev/paseo
    does. An error in the client part is in `browser console`, and one while it loads also under Settings, Plugins;
    `logs` holds the server part's output.
 5. **To try what an agent does, switch on the fake agent with `up --with fake`**, on a running Paseo too. It takes its
-   prompt literally, as `testing.md` describes, so this puts a ping in the panel:
+   prompt literally, as `testing.md` describes, so this puts a ping in the panel that "Open the pings" opens:
 
    ```sh
    node dev/paseo.ts cli run --provider fake --workspace <id> --label deliverer/ping=true \
@@ -34,6 +34,8 @@ What surprises:
   off, except those switched on with `up --with`, which stay on until `down`. Two logins can be lent to it, each only
   through its switch: Claude's, as "The real-Claude check" describes, and GitHub's, as "A whole run with a real Claude"
   does.
+- **"Cannot read the run in …" when the plugin loads**: a throwaway still holds a run from before a change of the stored
+  form. `down` and `up` start without it.
 - **`browser` runs in the screenshot folder** that `up` prints. The file names it prints, and relative ones you pass,
   are relative to that folder.
 - **It stops by itself** after an hour without a command, when the worktree is deleted, and when its Paseo workspace is
@@ -63,7 +65,7 @@ because it needs a login and costs a prompt.
 3. **When it stops with the status `permission`**, Claude asked before the call. `cli permit ls --json` names the tool and
    the request. If the tool is the plugin's, `cli permit allow <agent> <request>` lets it go on, and `cli logs <agent>`
    shows the rest.
-4. **Open the panel** and take the two views of the ping, except for a Paseo update.
+4. **Open the panel** with "Open the pings" and take the two views of the ping, except for a Paseo update.
 5. **`down`**, straight after the check: until then the throwaway can use the login.
 
 Report in the pull request: whether the ping arrived in the panel, whether a permission prompt appeared, the permission

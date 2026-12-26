@@ -9,8 +9,8 @@ test("a labelled agent's ping shows up in the panel", async ({ page, workspace }
   const after = Date.now();
 
   await page.keyboard.press("Control+K");
-  await page.keyboard.type("Open Deliverer");
-  await page.getByRole("button", { name: "Open Deliverer" }).click();
+  await page.keyboard.type("Open the pings");
+  await page.getByRole("button", { name: "Open the pings" }).click();
 
   await expect(page.getByText("Login works", { exact: true })).toBeVisible();
   const detail = await page.getByText("Fix the login · ").textContent();
