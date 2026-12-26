@@ -1,0 +1,45 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test as base } from "vitest";
+import type { Settings, SettingsRow } from "../../shared/settings";
+import { Paseo } from "./stand-in/paseo";
+
+export const fake: SettingsRow = { provider: "fake", model: "large", thinking: null, mode: "auto" };
+
+export function settings(rows: Partial<Settings["rows"]>): unknown {
+  return { rows };
+}
+
+function makeRepository(folder: string): void {
+  mkdirSync(folder, { recursive: true });
+  const git = (...args: string[]) => execFileSync("git", ["-C", folder, ...args]);
+  git("init", "--quiet", "--initial-branch", "newsletter");
+  git("config", "user.name", "Test");
+  git("config", "user.email", "test@example.com");
+  git("commit", "--quiet", "--allow-empty", "--message", "Start");
+}
+
+export const test = base.extend<{ paseo: Paseo; workspaceId: string }>({
+  // Runs the plugin, with the Default row set.
+  // oxlint-disable-next-line no-empty-pattern -- Vitest insists on a destructured first argument.
+  paseo: async ({}, use) => {
+    const folder = mkdtempSync(path.join(tmpdir(), "stand-in-"));
+    const dataDir = path.join(folder, "data");
+    mkdirSync(dataDir);
+    const paseo = new Paseo(dataDir);
+    paseo.settings = settings({ default: fake });
+    const directory = path.join(folder, "project");
+    makeRepository(directory);
+    paseo.workspaces.push({ id: "wks_1", directory });
+    await paseo.startPlugin();
+    await use(paseo);
+    await paseo.stopPlugin();
+    rmSync(folder, { recursive: true });
+  },
+  // A workspace on the branch `newsletter` of a Git repository.
+  workspaceId: async ({ paseo }, use) => use(paseo.workspaces[0]?.id ?? ""),
+});
+
+export { expect } from "vitest";

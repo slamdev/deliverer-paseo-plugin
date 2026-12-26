@@ -9,6 +9,7 @@ that can show the behaviour.
 ## Which tests a change must bring
 
 - **Logic**: a unit test.
+- **What a run does** (which agents start, with what, and what the Run tab is told): a server test.
 - **Anything a panel shows or does**: a UI test, including its loading and error states.
 - **Each connection to Paseo** (a panel, a server call, an agent tool, a lifecycle hook): one end-to-end test that it
   works.
@@ -29,6 +30,50 @@ The fake agent has end-to-end tests, because a mistake in it would look like one
 no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`, and so proves it. A
 change to what no run uses, such as `share` or the stop after an idle hour, is tried by hand and reported in the pull
 request.
+
+## Server tests
+
+They load the plugin's real server entry, `index.server.ts`, into a hand-written stand-in for Paseo, with a temporary data
+folder and a temporary Git repository. A test plays everyone around the plugin: the client part that calls it, Paseo and
+the agents. It checks only what comes out: the agents that were created and with what, what their tools answer, and
+what the Run tab is sent. They prove what a run does in each situation, in milliseconds.
+
+### Writing one
+
+Import `test` and `expect` from `tests/server/test.ts`, not from Vitest. `paseo` is the stand-in with the plugin running
+and the Default row set, `workspaceId` a workspace on a Git branch:
+
+```ts
+test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
+  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work: "Visitors book a table" });
+  const refine = await paseo.waitForAgent("Refine");
+  expect(await refine.callTool("deliverer_skill", { name: "tdd" })).toMatchObject({ text: expect.any(String) });
+});
+```
+
+- **`paseo.plugin.call`** plays a call of the client part, and **`paseo.plugin.watch`** a subscription, whose `events`
+  hold everything it was sent. Both check input and output against the contract, as Paseo does.
+- **`paseo.waitForAgent`** waits for the newest agent with that title: the plugin starts agents without letting its caller
+  wait. `created` on the agent holds what the plugin passed to Paseo, and `callTool` calls a tool that it was offered.
+- **What the outside does** is a field to set before the call: `settings`, `cannotStart`, `answerLost`.
+- **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
+  test watches anew.
+- **"The stand-in for Paseo has no …"** means that the plugin uses a part of Paseo for the first time. Add it in
+  `tests/server/stand-in`, after looking up in Paseo's code what the real one does, in which order, and how it fails.
+  Its types are Paseo's published ones, so an update that changes them fails `npm run check:types`.
+- **A first prompt** is compared with a file in `tests/server/prompts`. Its text comes from the spec, never from the
+  plugin's output: a copy of the output would agree with any mistake in it.
+
+What a run remembers shows in what it does after `reloadPlugin()`, so a test doesn't read its file. The one exception is
+the test of the file's format.
+
+### What they do not prove
+
+- **Paseo.** The types keep the stand-in's shape, not its behaviour. That Paseo really calls a hook, accepts a
+  create or keeps an agent hidden takes an end-to-end test.
+- **Time.** The stand-in answers at once. In Paseo a create returns only when the agent's first turn has begun, which can take
+  a minute.
+- **An agent's own decisions.** The test calls the tools, whether or not a model would.
 
 ## UI tests
 
@@ -54,8 +99,13 @@ a panel and a settings screen.
 - **`useSettings`** is one of the hooks that the published package declares without code. Its stand-in in
   `tests/ui/paseo-client.ts` makes the calls that Paseo's own makes, `settings.<id>.read` and `settings.<id>.write`, so the
   answer plays the store too. "is not a function" means that another such hook is missing there.
-- **Other hooks**, such as `useWorkspace` and `useSubscription`, need more of Paseo around the panel, which the helper
-  does not set up yet.
+- **What the server pushes** comes from a `Subscriptions` in `tests/ui/subscriptions.ts`, passed as the fourth argument.
+  `send` gives a contract's event to every open subscription, and to later ones as their first. `fail` ends them with an
+  error. As in Paseo, an event that breaks the contract ends the subscription too.
+- **What the client entry adds to Paseo**, such as a panel, a slash command or a card in the chat, comes from
+  `loadClientPart` in `tests/ui/client-part.tsx`, which runs the real `index.client.tsx`. `submit` beside it types a
+  command.
+- **Other hooks**, such as `useWorkspace`, need more of Paseo around the panel, which the helper does not set up yet.
 
 The helper imports `@getpaseo/plugin/client/host`, which Paseo calls private and may change in any release. Keep that
 import in this one file.
@@ -86,8 +136,9 @@ fresh workspace of its own, in an empty Git repository:
 - **`workspace`** holds the workspace's id, title and folder, for a test that also needs them outside the browser.
 
 All tests of a run share the Paseo and the plugin's server part, and can run at the same time. So a test looks only at
-its own workspace, and one that restarts Paseo or reloads the plugin starts its own. The plugin's settings are shared too:
-a test must not count on finding them unset.
+its own workspace, and one that restarts Paseo or reloads the plugin starts its own. The plugin's settings are shared too.
+The run begins with the Default row set to the fake agent, so that `/deliver` works, and the settings test changes its
+model at some point: a test must not count on a particular model or mode.
 
 `runFakeAgent` starts the fake agent in a workspace, waits for the end of its turn and returns what it said. It throws
 when the turn failed. `startFakeAgent` returns the agent's id instead, and with `--no-wait` it doesn't wait. An agent

@@ -8,3 +8,7 @@ interface TriedSkills {
 }
 
 export const triedSkills: TriedSkills = bundled;
+
+export function withoutFrontmatter(text: string): string {
+  return text.replace(/^---\n.*?\n---\n/s, "").trim();
+}

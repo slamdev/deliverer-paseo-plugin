@@ -1,0 +1,151 @@
+import type { PluginRpcContract, PluginSubscriptionContract } from "@getpaseo/plugin";
+import type {
+  PluginAccount,
+  PluginHandlerContext,
+  PluginHookPayload,
+  PluginHookRequests,
+  PluginHooks,
+  PluginServerContext,
+  PluginServerContribution,
+  PluginSettings,
+  PluginSubscriptionContext,
+} from "@getpaseo/plugin/server";
+import type { input as ZodInput, output as ZodOutput, ZodType } from "zod";
+import contribute from "../../../index.server";
+import { only } from "../../only";
+import type { Paseo } from "./paseo";
+
+type Api = PluginServerContext["paseo"];
+type Hook = (payload: unknown, context: unknown) => Promise<unknown>;
+const entry: PluginServerContribution = contribute;
+type Handler = (input: unknown, context: PluginSubscriptionContext) => unknown;
+
+const account: PluginAccount = { id: "account-1", service: false, label: "Human", permissions: [], metadata: {} };
+
+// What crosses the border between Paseo and the plugin's process is a copy.
+const wire = <Value>(value: Value): Value => JSON.parse(JSON.stringify(value)) as Value;
+
+// The plugin's process: what the server entry has registered, from its start until its stop.
+export class Plugin {
+  readonly #paseo: Paseo;
+  readonly #hooks = new Map<string, Hook[]>();
+  readonly #handlers = new Map<string, Handler>();
+  readonly #stopped = new AbortController();
+  #cleanup: () => void | Promise<void> = () => {};
+
+  private constructor(paseo: Paseo) {
+    this.#paseo = paseo;
+  }
+
+  static async start(paseo: Paseo): Promise<Plugin> {
+    const plugin = new Plugin(paseo);
+    const cleanup = await entry(plugin.#context());
+    if (typeof cleanup !== "function") throw new Error("The server entry has to return its cleanup");
+    plugin.#cleanup = cleanup;
+    return plugin;
+  }
+
+  async stop(): Promise<void> {
+    this.#stopped.abort();
+    await this.#cleanup();
+  }
+
+  #context(): PluginServerContext {
+    return only<PluginServerContext>("server", {
+      host: { id: "host-1", label: "Test host" },
+      dataDir: this.#paseo.dataDir,
+      paseo: this.#revocable(this.#stopped.signal),
+      addHook: (name, handler) => {
+        const handlers = this.#hooks.get(name) ?? [];
+        this.#hooks.set(name, [...handlers, handler as unknown as Hook]);
+        return () => this.#hooks.set(name, this.#hooks.get(name)?.filter((other) => other !== handler) ?? []);
+      },
+      handle: (contract: { name: string }, handler: unknown) => {
+        if (this.#handlers.has(contract.name)) throw new Error(`Two handlers for ${contract.name}`);
+        this.#handlers.set(contract.name, handler as Handler);
+      },
+      registerSettings: (definition) =>
+        only<PluginSettings<typeof definition.schema>>("settings", {
+          read: async () => {
+            const { data, error } = definition.schema.safeParse(wire(this.#paseo.settings));
+            if (error) return { status: "invalid", revision: "1", error: error.message };
+            return { status: "ready", revision: "1", values: data };
+          },
+        }),
+    });
+  }
+
+  #revocable(end: AbortSignal): Api {
+    const { proxy, revoke } = Proxy.revocable(this.#paseo.api, {});
+    end.addEventListener("abort", revoke, { once: true });
+    return proxy;
+  }
+
+  #hookContext() {
+    return { paseo: this.#revocable(this.#stopped.signal), signal: this.#stopped.signal, account, origin: {} };
+  }
+
+  // A hook that Paseo waits for, and that may change the request.
+  async before<Name extends keyof PluginHookRequests>(
+    name: Name,
+    request: PluginHookRequests[Name],
+  ): Promise<PluginHookRequests[Name]> {
+    let current = request;
+    for (const hook of this.#hooks.get(name) ?? []) {
+      const result = (await hook({ request: current }, this.#hookContext())) as PluginHookRequests[Name] | undefined;
+      current = { ...current, ...result };
+    }
+    return current;
+  }
+
+  // An event that Paseo doesn't wait for: the next one can come before the plugin is done with this one.
+  emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>): void {
+    for (const hook of this.#hooks.get(name) ?? []) void hook(wire(payload), this.#hookContext());
+  }
+
+  // A call of the client part.
+  async call<Input extends ZodType, Output extends ZodType>(
+    contract: PluginRpcContract<Input, Output>,
+    input: ZodInput<Input>,
+  ): Promise<ZodOutput<Output>> {
+    const answered = new AbortController();
+    const context: PluginHandlerContext = { paseo: this.#revocable(answered.signal), account, origin: {} };
+    try {
+      const output = await this.#handler(contract.name)(
+        contract.input.parse(wire(input)),
+        context as PluginSubscriptionContext,
+      );
+      return contract.output.parse(wire(output));
+    } finally {
+      answered.abort();
+    }
+  }
+
+  // A subscription of the client part. `events` holds everything it was sent so far.
+  watch<Input extends ZodType, Event extends ZodType>(
+    contract: PluginSubscriptionContract<Input, Event>,
+    input: ZodInput<Input>,
+  ): { events: ZodOutput<Event>[]; close(): void } {
+    const events: ZodOutput<Event>[] = [];
+    const closed = new AbortController();
+    this.#stopped.signal.addEventListener("abort", () => closed.abort(), { once: true });
+    const result = this.#handler(contract.name)(contract.input.parse(wire(input)), {
+      paseo: this.#revocable(closed.signal),
+      account,
+      origin: {},
+      signal: closed.signal,
+      push: async (event) => {
+        if (!closed.signal.aborted) events.push(contract.event.parse(wire(event)));
+      },
+    });
+    if (typeof result === "function") closed.signal.addEventListener("abort", () => void result(), { once: true });
+    if (result instanceof Promise) throw new Error("The stand-in for Paseo has no subscriptions with an async handler");
+    return { events, close: () => closed.abort() };
+  }
+
+  #handler(name: string): Handler {
+    const handler = this.#handlers.get(name);
+    if (!handler) throw new Error(`The plugin has no handler for ${name}`);
+    return handler;
+  }
+}

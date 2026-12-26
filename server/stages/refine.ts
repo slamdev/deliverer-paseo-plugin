@@ -1,0 +1,40 @@
+import { RUN } from "../../shared/first-prompt";
+import { BRIEFING, COMMIT, PLAN, REPORT, SKILLS, subagents, TRACKER_FIRST, USER } from "./texts";
+import type { Stage } from "./index";
+
+export const refine: Stage = {
+  row: "refine",
+  skill: "grill-with-docs",
+  startedWith: ({ work }) => work,
+  suffix: ({ work }, row) => `${RUN}
+
+${PLAN}
+
+## The work
+
+The user submitted this. If it names an issue, read that with its comments first.
+
+${work}
+
+${USER}
+
+${TRACKER_FIRST}
+
+${SKILLS}
+
+${subagents(row)}
+
+## What you hand on: a briefing
+
+The skill does not say what happens at the end. Here, the user's confirmation that you have a shared understanding is the go-ahead to publish a briefing, as a new issue without a triage label, or as \`briefing.md\` in the feature's folder. The next agent writes the spec from it and cannot ask about it, so whatever is missing will be guessed. Its title names the work. Its body is:
+
+${BRIEFING}
+
+${COMMIT}
+
+## Reporting
+
+When the briefing is published and everything is committed, report it as \`briefing\`.
+
+${REPORT}`,
+};

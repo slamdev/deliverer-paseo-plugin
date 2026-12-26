@@ -1,5 +1,9 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { offerAgentTools } from "./server/agent-tools";
 import { createPings, createPingTool } from "./server/ping";
+import { openRunStore } from "./server/run-store";
+import { handleStartRun, noteCreatedAgents } from "./server/runs";
+import { handleWatchRun } from "./server/watch-run";
 import { listPingsRpc } from "./shared/ping";
 import { settingsDocument } from "./shared/settings";
 
@@ -11,6 +15,11 @@ export default function contribute(server: PluginServerContext) {
     if (request.labels["deliverer/ping"] !== "true") return;
     return { ...request, tools: [...request.tools, pingTool] };
   });
-  server.registerSettings(settingsDocument);
+  const settings = server.registerSettings(settingsDocument);
+  const runs = openRunStore(server.dataDir);
+  offerAgentTools(server, runs);
+  noteCreatedAgents(server, runs);
+  handleStartRun(server, runs, settings);
+  handleWatchRun(server, runs);
   return () => {};
 }
