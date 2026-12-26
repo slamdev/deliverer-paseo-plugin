@@ -55,6 +55,7 @@ class Server {
       failure: [],
       round,
       sentRounds: [],
+      children: [],
     };
     const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({
       name,

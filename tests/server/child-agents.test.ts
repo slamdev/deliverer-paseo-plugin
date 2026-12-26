@@ -1,0 +1,264 @@
+import { allRunsSubscription, runSubscription, type RunView, startRunRpc } from "../../shared/run";
+import type { Agent } from "./stand-in/agents";
+import { expect, fake, settings, test as base } from "./test";
+
+const work = "Visitors leave their address to get the newsletter";
+const forge = "https://github.com/slamdev/newsletter/issues";
+
+// `startStage` plays the run up to a stage and gives its agent.
+const test = base.extend<{ startStage: (stage: "Refine" | "Implement") => Promise<Agent> }>({
+  startStage: async ({ paseo, workspaceId }, use) =>
+    use(async (stage) => {
+      await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+      let agent = await paseo.waitForAgent("Refine");
+      if (stage === "Refine") return agent;
+      const reports = [
+        ["Spec", { briefing: `${forge}/1` }],
+        ["Tickets", { spec: `${forge}/2` }],
+        ["Implement", { tickets: [{ reference: `${forge}/3`, title: "Visitors sign up" }] }],
+      ] as const;
+      for (const [next, report] of reports) {
+        await agent.callTool("deliverer_report", report);
+        agent.endTurn();
+        agent = await paseo.waitForAgent(next);
+      }
+      return agent;
+    }),
+});
+
+const refusal = (provider: string, chosen: string) =>
+  `This agent was not created. Agents here use provider \`${provider}\` with settings \`${chosen}\`. Create it again with exactly these.`;
+
+test("a child with other settings than its row's is refused, and the refusal names them", async ({
+  paseo,
+  startStage,
+}) => {
+  paseo.settings = settings({ default: { ...fake, model: "small", thinking: "high" } });
+  const refine = await startStage("Refine");
+  const right = { title: "Explore", provider: "fake/small", settings: { modeId: "auto", thinkingOptionId: "high" } };
+  const wrong = [
+    { ...right, provider: "claude/small" },
+    { ...right, provider: "fake/large" },
+    { ...right, settings: { ...right.settings, modeId: "default" } },
+    { ...right, settings: { modeId: "auto" } },
+  ];
+  for (const options of wrong) {
+    await expect(refine.createChild(options)).rejects.toThrow(
+      refusal("fake/small", '{"modeId":"auto","thinkingOptionId":"high"}'),
+    );
+  }
+  expect(paseo.agents).toEqual([refine]);
+  const child = await refine.createChild(right);
+  expect(paseo.agents).toEqual([refine, child]);
+});
+
+// The implementers' row is on, so that a stage's own row and theirs differ.
+const rows = { default: fake, implementer: { ...fake, model: "small" } };
+const implementer = { provider: "fake/small", settings: { modeId: "auto" } };
+
+test("every child under Implement gets the Implementer row, in whatever workspace and at any depth", async ({
+  paseo,
+  startStage,
+}) => {
+  paseo.settings = settings(rows);
+  const implement = await startStage("Implement");
+  paseo.workspaces.push({ id: "wks_2", directory: paseo.workspace("wks_1").directory });
+  await expect(implement.createChild({ title: "Sign up", provider: "fake/large" })).rejects.toThrow(
+    refusal("fake/small", '{"modeId":"auto"}'),
+  );
+  const child = await implement.createChild({ title: "Sign up", ...implementer, workspaceId: "wks_2" });
+  await expect(child.createChild({ title: "Explore", provider: "fake/large" })).rejects.toThrow(
+    refusal("fake/small", '{"modeId":"auto"}'),
+  );
+  const grandchild = await child.createChild({ title: "Explore", ...implementer });
+  await expect(grandchild.createChild({ title: "Look", provider: "fake/large" })).rejects.toThrow("not created");
+});
+
+test("a child of another stage gets that stage's own row", async ({ paseo, startStage }) => {
+  paseo.settings = settings({ ...rows, refine: { ...fake, mode: "default" } });
+  const refine = await startStage("Refine");
+  await expect(refine.createChild({ title: "Explore", ...implementer })).rejects.toThrow(
+    refusal("fake/large", '{"modeId":"default"}'),
+  );
+  await refine.createChild({ title: "Explore", provider: "fake/large", settings: { modeId: "default" } });
+});
+
+test('a field set to "Provider\'s choice" is not compared', async ({ paseo, startStage }) => {
+  paseo.settings = settings({ default: { provider: "fake", model: null, thinking: null, mode: null } });
+  const refine = await startStage("Refine");
+  await expect(refine.createChild({ title: "Explore", provider: "claude/default" })).rejects.toThrow(
+    refusal("fake/default", "{}"),
+  );
+  for (const provider of ["fake/default", "fake/small"]) {
+    const chosen = { modeId: "default", thinkingOptionId: "high" };
+    await refine.createChild({ title: "Explore", provider, settings: chosen });
+  }
+});
+
+test("a child that cannot be checked is refused", async ({ paseo, startStage }) => {
+  const refine = await startStage("Refine");
+  paseo.settings = { rows: "damaged" };
+  await expect(refine.createChild({ title: "Explore", provider: "fake/large" })).rejects.toThrow(
+    "This agent was not created. The settings of its run cannot be read. Tell the user.",
+  );
+});
+
+// Paseo also opens an agent like a new one when the human hands its chat to another provider.
+test("a child that runs is not refused after a change of the settings", async ({ paseo, startStage }) => {
+  const refine = await startStage("Refine");
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
+  paseo.settings = settings({ default: { ...fake, model: "small" } });
+  await child.open("create");
+  await paseo.reloadPlugin();
+  expect(child.tools).toEqual(["deliverer_skill"]);
+});
+
+test("an agent of no run starts children as it likes", async ({ paseo, workspaceId, startStage }) => {
+  await startStage("Refine");
+  const config = { provider: "claude/claude-opus-5-6" };
+  await paseo.api.workspaces.ref(workspaceId).agents.create({ title: "Everyday", prompt: "Fix the login", config });
+  const everyday = await paseo.waitForAgent("Everyday");
+  const child = await everyday.createChild({ title: "Explore", provider: "fake/small" });
+  expect(child.tools).toEqual([]);
+});
+
+test("a child gets the skills of its stage agent, and no tool that reaches the human or moves the run", async ({
+  paseo,
+  startStage,
+}) => {
+  const refine = await startStage("Refine");
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
+  const grandchild = await child.createChild({ title: "Look", provider: "fake/large" });
+  await paseo.reloadPlugin();
+  for (const agent of [child, grandchild]) {
+    expect(agent.tools).toEqual(["deliverer_skill"]);
+    expect(await agent.callTool("deliverer_skill", { name: "tdd" })).toEqual(
+      await refine.callTool("deliverer_skill", { name: "tdd" }),
+    );
+  }
+});
+
+test("a child's own question tool is declined with the way to ask", async ({ startStage }) => {
+  const refine = await startStage("Refine");
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
+  expect(await child.askPermission({ kind: "question", name: "AskUserQuestion" })).toEqual({
+    type: "deny",
+    message: "Not shown to the user. End your turn with the question as your last message.",
+  });
+});
+
+type ChildView = RunView["stages"][number]["agents"][number]["children"][number];
+
+const shownChildren = (run: RunView | null | undefined, stage: string): ChildView[] =>
+  run?.stages.find(({ name }) => name === stage)?.agents.flatMap(({ children }) => children) ?? [];
+
+test("the Run tab lists each child under the one that started it, also after a reload", async ({
+  paseo,
+  workspaceId,
+  startStage,
+}) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const implement = await startStage("Implement");
+  const start = (agent: Agent, title: string) => agent.createChild({ title, provider: "fake/large" });
+  const signUp = await start(implement, "Sign up");
+  const leave = await start(implement, "Leave");
+  const explore = await start(signUp, "Explore");
+  const look = await start(explore, "Look");
+  const list = [
+    { id: signUp.id, name: "Sign up", depth: 1, state: "running" },
+    { id: explore.id, name: "Explore", depth: 2, state: "running" },
+    { id: look.id, name: "Look", depth: 3, state: "running" },
+    { id: leave.id, name: "Leave", depth: 1, state: "running" },
+  ];
+  await expect.poll(() => shownChildren(events.at(-1)?.run, "Implement")).toEqual(list);
+  expect(shownChildren(events.at(-1)?.run, "Refine")).toEqual([]);
+
+  await paseo.reloadPlugin();
+  const again = paseo.plugin.watch(runSubscription, { workspaceId });
+  expect(shownChildren(again.events[0]?.run, "Implement")).toEqual(list);
+});
+
+test("a refused child fails nothing and leaves nothing in the Run tab", async ({ paseo, workspaceId, startStage }) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const refine = await startStage("Refine");
+  await expect.poll(() => events.at(-1)?.run?.stages[0]?.agents[0]?.created).toBe(true);
+  const before = events.at(-1);
+  await expect(refine.createChild({ title: "Explore", provider: "fake/small" })).rejects.toThrow("not created");
+  expect(events.at(-1)).toEqual(before);
+});
+
+// Its program is missing, for example. Its parent hears of it from the tool.
+test("a child that Paseo could not start is not shown", async ({ paseo, workspaceId, startStage }) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const refine = await startStage("Refine");
+  paseo.cannotStart = "spawn fake-agent ENOENT";
+  await expect(refine.createChild({ title: "Explore", provider: "fake/large" })).rejects.toThrow("ENOENT");
+  expect(events.at(-1)?.run?.stages[0]).toMatchObject({ state: "running", agents: [{ children: [] }] });
+});
+
+const limit = { kind: "failed", error: { message: "You've hit your limit" } } as const;
+
+test("a child is running until its turn is over and nothing it waits for is left", async ({
+  paseo,
+  workspaceId,
+  startStage,
+}) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const refine = await startStage("Refine");
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
+  refine.waitFor({ childAgents: 1 });
+  refine.endTurn();
+  const becomes = (state: string, stage: string) =>
+    expect
+      .poll(() => events.at(-1)?.run?.stages[0])
+      .toMatchObject({ state: stage, agents: [{ state: stage, children: [{ state }] }] });
+
+  await becomes("running", "running");
+  child.waitFor({ commands: 1 });
+  child.endTurn();
+  await becomes("running", "running");
+  child.waitFor({});
+  await becomes("finished", "running");
+  // The stage agent answers its question, for example.
+  child.startTurn();
+  await becomes("running", "running");
+  // The stage agent hears of it and deals with it.
+  child.endTurn(limit);
+  await becomes("failed", "running");
+  await child.hear("Go on");
+  await becomes("running", "running");
+  child.endTurn({ kind: "canceled", reason: "Interrupted" });
+  await becomes("waiting", "running");
+  child.archive();
+  await becomes("finished", "running");
+  expect(refine.messages).toEqual([]);
+  expect(child.messages).toEqual([]);
+});
+
+test("a permission prompt of a child, at any depth, makes its stage wait for the human", async ({
+  paseo,
+  workspaceId,
+  startStage,
+}) => {
+  const refine = await startStage("Refine");
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
+  const grandchild = await child.createChild({ title: "Look", provider: "fake/large" });
+  refine.waitFor({ childAgents: 1 });
+  refine.endTurn();
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const shows = (stage: string, ...children: string[]) =>
+    expect
+      .poll(() => events.at(-1)?.run?.stages[0])
+      .toMatchObject({
+        state: stage,
+        agents: [{ state: stage, children: children.map((state) => ({ state })) }],
+      });
+
+  await shows("running", "running", "running");
+  await grandchild.askPermission({ kind: "tool", name: "Bash" });
+  await shows("waiting", "running", "waiting");
+  const badges = paseo.plugin.watch(allRunsSubscription, {});
+  expect(badges.events).toMatchObject([{ runs: [{ stage: "Refine", state: "waiting" }] }]);
+  grandchild.allow();
+  await shows("running", "running", "running");
+});

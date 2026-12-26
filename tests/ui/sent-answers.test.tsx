@@ -72,6 +72,7 @@ function tell(...sentRounds: RoundView[]): void {
     created: true,
     round: null,
     sentRounds,
+    children: [],
   };
   server.send(runSubscription, {
     run: { work: "", stages: [{ name: "Refine", state, agents: [agent] }], summary: null },

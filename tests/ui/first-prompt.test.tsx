@@ -38,6 +38,7 @@ test("folds the first prompt into a card with the stage and the typed work", asy
     created: true,
     round: null,
     sentRounds: [],
+    children: [],
   };
   server.send(runSubscription, { run: { work, stages: [{ name: "Refine", state, agents: [agent] }], summary: null } });
   expect(showMessage(prompt)).toBe(true);

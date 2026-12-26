@@ -1,11 +1,11 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { RoundView } from "../shared/questions";
-import { type RunView, runSubscription, type Summary } from "../shared/run";
+import { type ChildView, type RunView, runSubscription, type Summary } from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import { handedOn, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
-import { endsRun, readState, stageState } from "./states";
+import { endsRun, readChildState, readState, stageState } from "./states";
 
 function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
   const rounds = agent.rounds.map(({ id, questions, answers }, index) => ({
@@ -35,6 +35,23 @@ function toSummary(run: StoredRun): Summary | null {
   };
 }
 
+function toChildren(agent: StoredAgent, seen: PaseoAgents): ChildView[] {
+  const startedBy = (parentId: string, depth: number): ChildView[] =>
+    agent.children
+      // The others are about to start, or never did.
+      .filter((child) => child.parentId === parentId && child.created)
+      .flatMap((child) => [
+        {
+          id: child.id,
+          name: child.title ?? "Child agent",
+          state: readChildState(child, seen.get(child.id)),
+          depth,
+        },
+        ...startedBy(child.id, depth + 1),
+      ]);
+  return startedBy(agent.id, 1);
+}
+
 function toView(run: StoredRun, seen: PaseoAgents): RunView {
   return {
     work: run.work,
@@ -44,11 +61,12 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
         .map((agent) => ({
           id: agent.id,
           name: STAGE_NAMES[stage],
-          ...readState(agent, seen.get(agent.id)),
+          ...readState(agent, seen),
           startedWith: findStage(stage).startedWith(run),
           skills: agent.skills,
           created: agent.created,
           ...toRounds(agent),
+          children: toChildren(agent, seen),
         }));
       return { name: STAGE_NAMES[stage], state: stageState(agents), agents };
     }),

@@ -2,9 +2,9 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { countQuestions } from "../shared/questions";
 import type { NotificationData } from "../shared/run";
 import { STAGE_NAMES } from "../shared/stages";
-import type { PaseoAgents, Seen } from "./paseo-agents";
-import { findAgent, openRound, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
-import { endsRun, readState } from "./states";
+import type { PaseoAgents } from "./paseo-agents";
+import { findAgent, findStageAgent, openRound, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
+import { endsRun, promptsOf, readState } from "./states";
 
 // When a background command ends, Paseo says that the agent waits for nothing, and begins its next turn within the same
 // millisecond.
@@ -20,13 +20,13 @@ interface Call {
   why?: string;
 }
 
-function callsOf(run: StoredRun, agent: StoredAgent, seen: Seen): Call[] {
+function callsOf(run: StoredRun, agent: StoredAgent, agents: PaseoAgents): Call[] {
   const name = STAGE_NAMES[agent.stage];
   const calls: Call[] = [];
   const round = openRound(agent);
   if (round) calls.push({ key: round.id, title: `${name} · ${countQuestions(round.questions.length)}` });
-  for (const key of seen.prompts) calls.push({ key, title: `${name} needs a permission` });
-  const { state, failure } = readState(agent, seen);
+  for (const key of promptsOf(agent, agents)) calls.push({ key, title: `${name} needs a permission` });
+  const { state, failure } = readState(agent, agents);
   if (state === "failed") {
     const why = failure.map(({ title, detail }) => (detail ? `${title}: ${detail}` : title)).join("\n");
     calls.push({ key: "failed", title: `${name} failed`, why });
@@ -45,7 +45,7 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
     const run = runs.findByAgent(agentId);
     const agent = findAgent(run, agentId);
     if (!run || !agent) return undefined;
-    const calls = callsOf(run, agent, agents.get(agentId));
+    const calls = callsOf(run, agent, agents);
     const { told = [] } = agent;
     return { run, agent, calls, told, untold: calls.filter(({ key }) => !told.includes(key)) };
   }
@@ -105,7 +105,14 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
   }
 
   const checkRun = (run: StoredRun | undefined) => run?.agents.forEach(({ id }) => check(id));
-  const stops = [runs.subscribe((workspaceId) => checkRun(runs.get(workspaceId))), agents.subscribe(check)];
+  const stops = [
+    runs.subscribe((workspaceId) => checkRun(runs.get(workspaceId))),
+    // What a child agent needs, its stage agent calls for.
+    agents.subscribe((agentId) => {
+      const stageAgent = findStageAgent(runs.findByAgent(agentId), agentId);
+      if (stageAgent) check(stageAgent.id);
+    }),
+  ];
   // Also what came up while the plugin was not running.
   runs.all().forEach(checkRun);
   return () => {

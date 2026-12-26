@@ -27,6 +27,14 @@ export const skillsSchema = z.discriminatedUnion("from", [
 
 export type SkillsView = z.infer<typeof skillsSchema>;
 
+const childSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  state: z.enum(agentStates),
+  // 1 for one that the stage agent started, 2 for a child agent of that one, and so on.
+  depth: z.number(),
+});
+
 const agentSchema = z.object({
   id: z.string(),
   // What the Run tab calls it: a stage agent has the name of its stage.
@@ -43,6 +51,8 @@ const agentSchema = z.object({
   round: roundSchema.nullable(),
   // Those whose answers it was sent, in order.
   sentRounds: z.array(roundSchema),
+  // Its child agents and theirs, each after the one that started it.
+  children: z.array(childSchema),
 });
 
 const stageSchema = z.object({
@@ -76,6 +86,7 @@ const runSchema = z.object({
 export type RunView = z.infer<typeof runSchema>;
 export type Summary = z.infer<typeof summarySchema>;
 export type AgentView = z.infer<typeof agentSchema>;
+export type ChildView = z.infer<typeof childSchema>;
 export type AgentState = AgentView["state"];
 export type StageView = RunView["stages"][number];
 export type StageState = StageView["state"];

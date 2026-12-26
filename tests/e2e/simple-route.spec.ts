@@ -22,8 +22,18 @@ const publish = (...files: string[]) => ({
 
 const report = (input: object) => ({ tool: "deliverer_report", input: { ...input } });
 
+const createChild = (settings: object) => ({
+  tool: "create_agent",
+  input: { title: "Booking form", workspaceId: "{{child.workspaceId}}", initialPrompt: "Build the form", ...settings },
+});
+
 // Answers are recognised by the question's title, which their message repeats.
 const script: Script = [
+  {
+    prompt: 'source-agent-title="Booking form" event="finished"',
+    steps: [{ shell: "git merge --quiet booking-form" }, report({ pr })],
+  },
+  { prompt: "Build the form", steps: [{ tools: true }, { wait: "build" }, publish("booking.txt")] },
   {
     prompt: "**Do visitors pay a deposit?**",
     steps: [publish(briefing), report({ briefing }), { wait: "end Refine's turn" }],
@@ -37,7 +47,20 @@ const script: Script = [
   { prompt: `The spec is ${spec}. Read it`, steps: [ask("Are these two tickets right?")] },
   {
     prompt: `The spec is ${spec}. Its tickets are:\n\n- ${tickets[0]?.reference}: ${tickets[0]?.title}`,
-    steps: [publish("booking.txt"), report({ pr })],
+    steps: [
+      {
+        tool: "create_workspace",
+        input: {
+          isolation: "worktree",
+          branchName: "booking-form",
+          baseBranch: "refs/heads/work",
+          background: true,
+        },
+        save: "child",
+      },
+      createChild({ provider: "fake/large" }),
+      createChild({ provider: "fake/small", settings: { modeId: "auto" } }),
+    ],
   },
   { prompt: `Implement handed on the draft PR ${pr}.`, steps: [{ say: "The PR has its body" }, report({ pr })] },
   { prompt: "Why is there a deposit?", steps: [{ say: "You wanted one" }] },
@@ -82,12 +105,25 @@ test("a Simple run goes from /deliver to its summary", async ({ page, runTab, wo
   await runTab.getByRole("button", { name: "Open Tickets" }).click();
   await answerRound(runTab, "Are these two tickets right?");
 
-  // Nothing is asked after the tickets, so these two may be over before the test looks.
+  await expect(runTab.getByText("Implement started with")).toBeVisible();
+  await expect(runTab.getByText(/This agent was not created\. Agents here use provider/)).toBeVisible();
+  // One, because the other was refused.
+  const child = outline.filter({ hasText: "Booking form" });
+  await expect(child).toHaveText("Booking formrunning");
+  await child.getByRole("button").click();
+  await expect(runTab.getByText(/deliverer_skill/)).toBeVisible();
+  await expect(runTab.getByText(/deliverer_(ask|report)/)).toHaveCount(0);
+  await runTab.getByRole("button", { name: "Implement, running" }).click();
+  await expect(outline.nth(3)).toHaveText(/^Implementrunning/);
+  goOn(workspace, "build");
+
+  // Nothing is asked from here on, so the last stage may be over before the test looks.
   await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 20_000 });
   await expect(runTab.getByText("PR started with")).toBeVisible();
   await expect(runTab.getByText("The PR has its body")).toBeVisible();
   await expect(outline).toContainText(["Refine", "Spec", "Tickets", "Implement", "PR"]);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
+  await expect(child).toHaveText("Booking formfinished");
 
   await runTab.getByRole("textbox", { name: "Message agent..." }).fill("Why is there a deposit?");
   await page.keyboard.press("Enter");

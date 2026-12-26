@@ -1,12 +1,12 @@
 import type { AgentState, Reason, StageState } from "../shared/run";
 import { ROUTES } from "../shared/stages";
-import type { Seen } from "./paseo-agents";
-import { openRound, type StoredAgent, type StoredRun } from "./run-store";
+import type { PaseoAgents, Seen } from "./paseo-agents";
+import { openRound, type StoredAgent, type StoredChild, type StoredRun } from "./run-store";
 
 // Also between the end of that turn and the moment the run has moved on.
 const hasFinished = ({ report, inTurn, finished }: StoredAgent) => finished || (report !== undefined && !inTurn);
 
-const isInTurn = ({ inTurn }: StoredAgent, seen: Seen) => inTurn || seen.inTurn;
+const isInTurn = ({ inTurn }: Pick<StoredAgent, "inTurn">, seen: Seen) => inTurn || seen.inTurn;
 
 function whyFailed(agent: StoredAgent, seen: Seen): Reason[] {
   if (agent.startFaults) return agent.startFaults;
@@ -20,7 +20,7 @@ function whyFailed(agent: StoredAgent, seen: Seen): Reason[] {
 }
 
 function waitsForHuman(agent: StoredAgent, seen: Seen): boolean {
-  if (openRound(agent) || seen.prompts.length > 0) return true;
+  if (openRound(agent)) return true;
   if (isInTurn(agent, seen) || !agent.lastTurn) return false;
   if (agent.lastTurn.kind === "canceled") return true;
   return !seen.waitsForAgents && !seen.waitsForCommands && !needsReminder(agent, seen);
@@ -41,12 +41,31 @@ export function needsReminder(agent: StoredAgent, seen: Seen): boolean {
   );
 }
 
+// The open permission prompts that keep this agent from going on: its own and those of its child agents.
+export const promptsOf = (agent: StoredAgent, agents: Pick<PaseoAgents, "get">): string[] =>
+  [agent, ...agent.children].flatMap(({ id }) => agents.get(id).prompts);
+
 // Worked out each time and never stored. The first one that fits applies.
-export function readState(agent: StoredAgent, seen: Seen): { state: AgentState; failure: Reason[] } {
+export function readState(
+  agent: StoredAgent,
+  agents: Pick<PaseoAgents, "get">,
+): { state: AgentState; failure: Reason[] } {
   if (hasFinished(agent)) return { state: "finished", failure: [] };
+  const seen = agents.get(agent.id);
   const failure = whyFailed(agent, seen);
   if (failure.length > 0) return { state: "failed", failure };
-  return { state: waitsForHuman(agent, seen) ? "waiting" : "running", failure };
+  const waits = promptsOf(agent, agents).length > 0 || waitsForHuman(agent, seen);
+  return { state: waits ? "waiting" : "running", failure };
+}
+
+// The same for a child agent. It never reports: it is finished when its last message has gone to its parent. Its stage
+// takes nothing from this, because the parent hears how a child ended and deals with it.
+export function readChildState(child: StoredChild, seen: Seen): AgentState {
+  if (seen.prompts.length > 0) return "waiting";
+  if (isInTurn(child, seen) || seen.waitsForAgents || seen.waitsForCommands || !child.lastTurn) return "running";
+  if (child.lastTurn.kind === "failed") return "failed";
+  // The human stopped it in its chat. Clearing it away ends its turn the same way.
+  return child.lastTurn.kind === "canceled" && !seen.isGone ? "waiting" : "finished";
 }
 
 // Whether this agent has finished the last stage, and with it the whole run.

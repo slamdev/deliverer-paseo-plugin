@@ -16,6 +16,19 @@ type CreateOptions = Parameters<Handle["agents"]["create"]>[0];
 type AgentHandle = Awaited<ReturnType<Handle["agents"]["create"]>>;
 type SendOptions = Parameters<AgentHandle["send"]>[1];
 type Snapshot = NonNullable<Awaited<ReturnType<AgentHandle["refresh"]>>>["agent"];
+// Paseo's label for the agent that started this one.
+const PARENT = "paseo.parent-agent-id";
+
+// What an agent passes to Paseo's tool `create_agent`, as far as the plugin has a say in it.
+interface ChildOptions {
+  title: string;
+  // In the form "provider/model".
+  provider: string;
+  settings?: { modeId?: string; thinkingOptionId?: string };
+  // Its parent's, unless given.
+  workspaceId?: string;
+}
+
 type Prompt = Pick<PluginHookPayload<"agent.permission.before">["request"], "kind" | "name">;
 
 // An agent as Paseo runs it. A test plays its part: it calls the tools it was offered.
@@ -74,7 +87,7 @@ export class Agent {
     return {
       id: this.id,
       workspaceId: this.workspaceId,
-      parentAgentId: null,
+      parentAgentId: this.created.labels?.[PARENT] ?? null,
       provider: this.created.config.provider.split("/")[0] ?? "",
       cwd: this.#paseo.workspace(this.workspaceId).directory,
       title: this.created.title ?? null,
@@ -115,6 +128,23 @@ export class Agent {
       notifications: only("notifications", {}),
       signal: new AbortController().signal,
     });
+  }
+
+  // Calls Paseo's tool `create_agent`. Rejects with what the tool answers when no agent was created.
+  async createChild({ title, provider, settings = {}, workspaceId = this.workspaceId }: ChildOptions): Promise<Agent> {
+    const { modeId: ownMode, provider: own } = this.created.config;
+    // Paseo passes the parent's mode on to a child of the same provider.
+    const inherited = provider.split("/")[0] === own.split("/")[0] ? ownMode : undefined;
+    const { id } = await createAgent(this.#paseo, workspaceId, {
+      title,
+      background: this.created.background,
+      labels: { [PARENT]: this.id },
+      config: { provider, modeId: settings.modeId ?? inherited, thinkingOptionId: settings.thinkingOptionId },
+      prompt: `Do what "${title}" says`,
+    });
+    const child = this.#paseo.agents.find((agent) => agent.id === id);
+    if (!child) throw new Error(`Paseo has no agent ${id}`);
+    return child;
   }
 
   // Paseo starts one for each message, and also for news of a child agent.
@@ -206,7 +236,14 @@ export async function createAgent(paseo: Paseo, workspaceId: string, options: Cr
   const created = structuredClone(options);
   const [, provider, model] = /^([^/]+)\/(.+)$/.exec(created.config.provider) ?? [];
   if (!provider || !model) throw new Error('Expected config.provider in "provider/model" format');
-  const agent = new Agent(paseo, workspaceId, created);
+  const { modeId, thinkingOptionId } = created.config;
+  // The agent it is for isn't known here: neither its id nor its labels.
+  const { metadata } = await paseo.plugin.before("agent.create.before", {
+    config: { provider, model, modeId, thinkingOptionId, cwd: paseo.workspace(workspaceId).directory },
+    metadata: created.metadata ?? {},
+    workspaceId,
+  });
+  const agent = new Agent(paseo, workspaceId, { ...created, metadata });
   if (paseo.agents.some(({ id }) => id === agent.id)) throw new Error(`Agent ${agent.id} exists already`);
   if (created.prompt) {
     await paseo.plugin.admitMessage({ agent: agent.forHooks, text: created.prompt, source: "user" });

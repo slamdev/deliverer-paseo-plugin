@@ -27,6 +27,7 @@ test("the Run tab gets the whole run at first and after every change", async ({ 
         created: true,
         round: null,
         sentRounds: [],
+        children: [],
       },
     ],
   };

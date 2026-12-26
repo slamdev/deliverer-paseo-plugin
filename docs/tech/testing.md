@@ -62,6 +62,8 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   human.
 - **What an agent's state depends on**: `waitFor` says how many child agents and background commands it waits for after
   its turn. `hear` is a message that the human types in its chat, `archive` and `unarchive` what they do to it there.
+- **`createChild`** on an agent plays Paseo's tool `create_agent`: it returns the child agent, or rejects with the text
+  that the tool answers when the plugin refuses it.
 - **What the outside does** is a field to set before the call: `settings`, `providers`, `providersLate`, `config`,
   `cannotStart`, `answerLost`, `cannotSend`, `sendTakes`, `tooManyNotifications`.
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
@@ -133,7 +135,7 @@ import in this one file.
 
 They prove in a real Paseo, in headless Chrome, that a connection between the plugin and Paseo works. Each connection
 gets one, and its variations go into faster tests. Besides, one test plays the whole Simple route, from `/deliver` to
-the finished run's summary, with question rounds: `simple-route.spec.ts`. A change of the stages goes into it.
+the finished run's summary, with question rounds and a child agent: `simple-route.spec.ts`. A change of the stages goes into it.
 
 A run starts one throwaway Paseo for all its tests, the instance `e2e`, and deletes it at the end, also when a test
 fails. It leaves an agent's own throwaway in the same worktree alone. Two runs at once in one worktree stop each other.
@@ -153,7 +155,9 @@ All tests of a run share the Paseo and the plugin's server part, and can run at 
 its own workspace, and one that restarts Paseo or reloads the plugin starts its own. The plugin's settings are shared too.
 The run begins with the Default row set to the fake agent, so that `/deliver` works, and the settings test changes its
 model at some point: a test must not count on a particular model or mode, and never make the settings such that a start
-is refused. A test that wants one brings about a reason of its own workspace, such as its branch.
+is refused. A test that wants one brings about a reason of its own workspace, such as its branch. The Implementer row
+has the model `small` and the mode `auto`, and no test changes it, because a child agent under Implement must be created
+with exactly that.
 
 **`testWithOwnPaseo`** gives the tests of one file a Paseo of their own, which costs about five seconds. Notifications
 need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many.
