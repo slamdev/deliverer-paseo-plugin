@@ -50,12 +50,13 @@ function rejectLooseText() {
   }
 }
 
-// `subscriptions` plays the server's side of what the screen subscribes to. Without it, a subscription never hears a word.
-export function renderInPaseo(ui: ReactElement, answer: Answer, paseo = noPaseo, { subscribe } = new Subscriptions()) {
+// `server` plays the server's side of what the screen subscribes to. Without it, a subscription never hears a word.
+export function renderInPaseo(ui: ReactElement, answer: Answer, paseo = noPaseo, server = new Subscriptions()) {
+  const { subscribe, observeEvents } = server;
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <PluginRpcProvider invoke={answer} subscribe={subscribe}>
-        <PaseoApiProvider paseo={paseo as PluginPaseoApi}>
+        <PaseoApiProvider paseo={{ ...paseo, observeEvents } as PluginPaseoApi}>
           <PluginClientStateProvider source={clientState}>
             {/* Runs the check after every change of the page, not only the first. */}
             <Profiler id="loose-text" onRender={rejectLooseText}>

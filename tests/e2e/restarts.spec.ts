@@ -1,7 +1,7 @@
 import type { Script } from "../../dev/fake-script";
-import { restartPaseo } from "./paseo";
+import { reloadPlugin, restartPaseo } from "./paseo";
 import { ask, deliver, report } from "./play-run";
-import { cliOf, expect, testWithOwnPaseo, writeScript } from "./test";
+import { cliOf, expect, goOn, testWithOwnPaseo, writeScript } from "./test";
 
 const test = testWithOwnPaseo("restarts");
 
@@ -89,5 +89,37 @@ for (const [who, resume, text] of [
       }),
     );
     expect(Object.fromEntries(continued)).toMatchObject({ Refine: [true], "Look at the menu": [true] });
+  });
+}
+
+for (const [what, interrupt] of [
+  ["a restart of Paseo", (instance: string) => restartPaseo(instance, { resume: false })],
+  ["a reload of the plugin", reloadPlugin],
+] as const) {
+  test(`a page that stays open follows its run through ${what}`, async ({ page, runTab, workspace, instance }) => {
+    writeScript(workspace, [
+      // Only a restart cuts the turn off that waits.
+      { prompt: "A restart of Paseo cut off your last turn.", steps: [ask(...titles)] },
+      { prompt: "Visitors book a table", steps: [{ say: "I read" }, { wait: "ask" }, ask(...titles)] },
+    ]);
+    await deliver(page, "simple Visitors book a table");
+    const row = page.getByRole("button", { name: workspace.title, exact: true });
+    await expect(row.getByText("Refine", { exact: true })).toBeVisible();
+    await expect(runTab.getByText("I read")).toBeVisible();
+    // Also one that shows for a moment only.
+    const errors = await page.evaluateHandle(() => {
+      const seen: string[] = [];
+      new MutationObserver(() => {
+        const { innerText } = document.body;
+        if (innerText.includes("Could not load the run")) seen.push(innerText);
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+      return seen;
+    });
+
+    interrupt(instance);
+    goOn(workspace, "ask");
+    await expect(runTab.getByText(`Settle this: ${titles[0]}`)).toBeVisible();
+    await expect(row.getByText("Refine · 2 questions", { exact: true })).toBeVisible();
+    expect(await errors.jsonValue()).toEqual([]);
   });
 }

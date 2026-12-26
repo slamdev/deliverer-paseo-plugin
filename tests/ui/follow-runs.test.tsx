@@ -1,5 +1,5 @@
 import type { PluginHostNavigationActions, PluginNotificationOpenContext } from "@getpaseo/plugin/client";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { allRunsSubscription, type Standing } from "../../shared/run";
 import { only } from "../only";
@@ -67,6 +67,18 @@ test("only a workspace with a run has the header button, which opens the Run tab
   if (behavior?.kind !== "action") throw new Error("The button opens something of its own");
   await behavior.onPress();
   expect(client.open).toHaveBeenCalledExactlyOnceWith("workspace-2", { panelId: "run" });
+});
+
+test("goes on after a restart of Paseo", async () => {
+  stand(standing);
+  drawBadge();
+  await act(async () => server.stopPlugin());
+  expect(screen.getByText("Refine")).toBeTruthy();
+
+  stand({ ...standing, stage: "Spec" }, { ...standing, workspaceId: "workspace-2" });
+  await act(async () => server.reconnect());
+  expect(screen.getByText("Spec")).toBeTruthy();
+  expect([...client.headerButtons.keys()]).toEqual(["workspace-1", "workspace-2"]);
 });
 
 function tap(data: PluginNotificationOpenContext["event"]["data"]) {
