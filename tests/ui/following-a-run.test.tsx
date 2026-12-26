@@ -260,6 +260,39 @@ test("names a child agent that waits for the human, and leads to it", async () =
   expect(stripLines()).toEqual(["Implement: waits for youOpen", "Explore: waits for youOpen"]);
 });
 
+const replaced = (id: string, more: Partial<AgentView> = {}) =>
+  agent("Implement", "stopped", { id, replaced: true, ...more });
+
+test("lists a replaced agent under its stage, which stays one line with the fresh one", async () => {
+  const old = replaced("Old", { children: children.slice(0, 1) });
+  tell({ name: "Implement", state: "running", agents: [old, agent("Implement", "running")] });
+  await openRunTab();
+  expect(lines()).toEqual(["Implementrunning0123456 · 2026-12-24", "Implementreplaced", "Sign uprunning"]);
+  expect(shownChat()).toBe("Chat of Implement");
+
+  press(outline().getByRole("button", { name: "Implement, replaced" }));
+  expect(shownChat()).toBe("Chat of Old");
+  // It still answers the human, and the run goes on elsewhere.
+  expect(screen.getByPlaceholderText("Message Implement")).toBeTruthy();
+  expect(stripLines()).toEqual(["Implement: runningOpen"]);
+  tell({ name: "Implement", state: "running", agents: [{ ...old, state: "running" }, agent("Implement", "running")] });
+  expect(shownChat()).toBe("Chat of Old");
+  expect(lines()[1]).toBe("Implementreplaced · running");
+  press(strip().getByRole("button", { name: "Open Implement" }));
+  expect(shownChat()).toBe("Chat of Implement");
+});
+
+test("moves on from an agent that was opened once a fresh one takes its place", async () => {
+  const before = agent("Implement", "failed", { id: "Old" });
+  tell({ name: "Implement", state: "failed", agents: [before] }, later("PR"));
+  await openRunTab();
+  pressLine("Implement");
+  expect(shownChat()).toBe("Chat of Old");
+  tell({ name: "Implement", state: "running", agents: [replaced("Old"), agent("Implement", "running")] }, later("PR"));
+  expect(shownChat()).toBe("Chat of Implement");
+  expect(stripLines()).toEqual([]);
+});
+
 const phone = { layout: { compact: true, platform: "ios" as const } };
 const outlineIsShown = () => screen.queryByRole("list", { name: "Run outline" }) !== null;
 const backToRun = () => press(screen.getByRole("button", { name: "Back to the run" }));
@@ -292,6 +325,16 @@ test("a phone opens on the outline when the active stage has several agents", as
   // The outline is out of sight, and a ticket's title doesn't say which stage it belongs to.
   expect(screen.getByText(worth)).toBeTruthy();
   expect(screen.getByText("Work the map · waits for you")).toBeTruthy();
+});
+
+test("a phone opens on the chat of a fresh agent, and says that another one was replaced", async () => {
+  tell({ name: "Implement", state: "running", agents: [replaced("Old"), agent("Implement", "running")] });
+  await openRunTab(phone);
+  expect(shownChat()).toBe("Chat of Implement");
+  backToRun();
+  press(outline().getByRole("button", { name: "Implement, replaced" }));
+  expect(shownChat()).toBe("Chat of Old");
+  expect(screen.getByText("replaced")).toBeTruthy();
 });
 
 test("a phone names the stage of the child agent that it shows", async () => {

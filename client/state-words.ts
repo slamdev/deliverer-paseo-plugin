@@ -17,6 +17,14 @@ export const STATES: Record<StageState, Shown> = {
   "not started": { words: "not started", icon: "Circle", color: "foregroundMuted", needsHuman: false },
 };
 
+// The state of one agent, where that can have been replaced.
+export function describeAgent(agent: AgentView): string {
+  const words = describe(agent.state, [agent]);
+  if (!agent.replaced) return words;
+  // It answers the human all the same.
+  return agent.state === "running" ? `replaced · ${words}` : "replaced";
+}
+
 // The state of a stage with all its agents, or of one agent, with the number of open questions.
 export function describe(state: StageState, agents: AgentView[]): string {
   const { words } = STATES[state];
