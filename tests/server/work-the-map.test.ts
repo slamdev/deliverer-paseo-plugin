@@ -353,14 +353,16 @@ test("only a complete map starts Spec, and each round of tickets ends with a fre
 }) => {
   const [first] = await working(form);
   await finish(first!, { outcome: "handed back", reason: "Nobody can judge this yet", workable: [] });
-  await finish(await paseo.waitForAgent("Map agent"), { workable: [form, law] });
-  expect(await started(paseo)).toEqual([form.title, "Map agent", form.title, law.title]);
+  await finish(await paseo.waitForAgent("Map agent"), { workable: [law, measure] });
+  expect(await started(paseo)).toEqual([form.title, "Map agent", law.title, measure.title]);
 
-  await finish(paseo.agents.at(-2)!, closed());
   await finish(paseo.agents.at(-1)!, closed());
+  await finish(paseo.agents.at(-2)!, { outcome: "handed back", reason: "The site is down", workable: [] });
   expect((await started(paseo)).slice(4)).toEqual(["Map agent"]);
-  // The one that was handed back is closed by now.
-  expect(paseo.agents.at(-1)?.created.prompt).toBe(promptWithoutTickets);
+  // The first ticket was settled in the round before. A real Claude asked the human about such a ticket again.
+  expect(paseo.agents.at(-1)?.created.prompt).toContain(
+    `Tickets that were handed back:\n\n- ${law.reference} (${law.title}): The site is down\n\n## The user`,
+  );
   expect(shown()).toMatchObject({ state: "running", waitingTickets: [] });
   // What it started with stays, whatever became of the tickets since.
   expect(shown()?.agents[1]?.startedWith).toContain(`Handed back: ${form.reference}`);

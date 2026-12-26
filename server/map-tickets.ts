@@ -35,19 +35,25 @@ interface HandedBack {
   reason: string;
 }
 
-// The tickets that were handed back before this agent started, except those that another agent has closed since.
+// The tickets that were handed back to this map agent, except those that another agent has closed since. Those before the
+// last report of a map agent are left out, because that one has settled them with the human.
 export function listHandedBack({ agents }: StoredRun, { id }: StoredAgent): HandedBack[] {
-  const last = new Map<string, HandedBack | null>();
-  for (const { ticket, report } of agents.slice(
+  const earlier = agents.slice(
     0,
     agents.findIndex((agent) => agent.id === id),
-  )) {
-    if (!ticket || !report) continue;
+  );
+  const last = new Map<string, HandedBack | null>();
+  for (const { ticket, report } of earlier) {
+    if (!report) continue;
+    if (!ticket) {
+      last.clear();
+      continue;
+    }
     const { reference, title } = ticket;
     const { outcome, reason = "" } = report;
     last.set(reference, outcome === "handed back" ? { reference, title, reason } : null);
   }
-  return [...last.values()].filter((ticket) => ticket !== null);
+  return [...last.values()].filter((entry) => entry !== null);
 }
 
 // Whether none of the map's tickets is waiting, being worked or failed, so that somebody has to read the whole map. An
