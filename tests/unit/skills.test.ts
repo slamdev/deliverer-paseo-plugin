@@ -70,6 +70,7 @@ const run: StoredRun = {
     {
       id: "agent-1",
       stage: "implement",
+      ticket: { reference: "02.md", title: "What a table costs", type: "grilling", needsHuman: true },
       skills: { from: "tried", commit: "", date: "", copy: "" },
       created: true,
       rounds: [],
@@ -78,6 +79,7 @@ const run: StoredRun = {
       children: [],
       report: {
         briefing: "briefing.md",
+        map: "map.md",
         spec: "spec.md",
         tickets: [{ reference: "01.md", title: "Visitors choose a time" }],
         pr: "https://github.com/slamdev/booking/pull/1",
@@ -88,7 +90,8 @@ const run: StoredRun = {
 
 // `[...]` stands for words that the suffix leaves out.
 function quotes({ suffix }: Stage): string[] {
-  const text = suffix(run, { provider: "claude", model: null, thinking: null, mode: null });
+  const [agent] = run.agents;
+  const text = agent ? suffix(run, { provider: "claude", model: null, thinking: null, mode: null }, agent) : "";
   // A sentence in bold can have quotation marks of its own.
   const sentences = /\*\*"(.+?)"\*\*/g;
   const found = [...text.matchAll(sentences), ...text.replaceAll(sentences, "").matchAll(/"([^"\n]+)"/g)];

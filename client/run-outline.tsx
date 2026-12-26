@@ -12,6 +12,8 @@ const nameSkills = (skills: SkillsView) =>
 const nameAllSkills = ({ agents }: StageView) =>
   [...new Set(agents.map(({ skills }) => nameSkills(skills)))].join(", ");
 
+const withType = (words: string, type?: string) => (type ? `${type} · ${words}` : words);
+
 interface Props {
   look: Look;
   run: RunView;
@@ -38,8 +40,9 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
     <ScrollView contentContainerStyle={{ padding: 8 }}>
       <View role="list" aria-label="Run outline" style={{ gap: 2 }}>
         {run.stages.map((stage) => {
-          const { name, state, agents } = stage;
-          const [only, ...more] = agents;
+          const { name, state, agents, waitingTickets = [] } = stage;
+          const [only, ...others] = agents;
+          const several = others.length > 0 || waitingTickets.length > 0;
           return (
             <Fragment key={name}>
               <Line
@@ -48,10 +51,10 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
                 state={state}
                 words={describe(state, agents)}
                 detail={nameAllSkills(stage)}
-                {...(only && more.length === 0 && chatOf(only))}
+                {...(only && !several && chatOf(only))}
               />
-              {only && more.length === 0 && childLines(only, 0)}
-              {more.length > 0 &&
+              {only && !several && childLines(only, 0)}
+              {several &&
                 agents.map((agent) => (
                   <Fragment key={agent.id}>
                     <Line
@@ -59,12 +62,22 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
                       under={1}
                       name={agent.name}
                       state={agent.state}
-                      words={describe(agent.state, [agent])}
+                      words={withType(describe(agent.state, [agent]), agent.ticketType)}
                       {...chatOf(agent)}
                     />
                     {childLines(agent, 1)}
                   </Fragment>
                 ))}
+              {waitingTickets.map(({ reference, title, type }) => (
+                <Line
+                  key={reference}
+                  look={look}
+                  under={1}
+                  name={title}
+                  state="not started"
+                  words={withType("waits to start", type)}
+                />
+              ))}
             </Fragment>
           );
         })}

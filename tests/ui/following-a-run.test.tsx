@@ -120,6 +120,29 @@ test("lists the agents of a stage under it only when there are several", async (
   expect(outline().getByRole("button", { current: true })).toBe(buttons[2]);
 });
 
+// The cap on parallel conversations holds them back, or a ticket agent that has failed.
+test("lists the tickets that wait to start after the ticket agents, also after a single one", async () => {
+  const waitingTickets = [
+    { reference: "issues/04.md", title: page, type: "prototype" as const },
+    { reference: "issues/02.md", title: worth, type: "grilling" as const },
+  ];
+  const one = map("running", agent(provider, "running", { ticketType: "research" }));
+  tell({ ...one, waitingTickets });
+  await openRunTab();
+  expect(lines()).toEqual([
+    "Work the maprunning0123456 · 2026-12-24",
+    `${provider}research · running`,
+    `${page}prototype · waits to start`,
+    `${worth}grilling · waits to start`,
+  ]);
+  // There is no chat to open yet.
+  expect(outline().getAllByRole("button")).toHaveLength(1);
+  expect(shownChat()).toBe(`Chat of ${provider}`);
+
+  tell({ ...one, waitingTickets: [] });
+  expect(lines()).toEqual(["Work the maprunning0123456 · 2026-12-24"]);
+});
+
 test("shows the first of several agents that needs the human", async () => {
   tell(map("failed", agent(provider, "running"), agent(worth, "failed"), agent(page, "waiting")));
   await openRunTab();

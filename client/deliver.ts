@@ -2,7 +2,7 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { useSyncExternalStore } from "react";
 import type { z } from "zod";
 import { type Reason, startRunRpc } from "../shared/run";
-import { type Route, ROUTE_NAMES, ROUTES } from "../shared/stages";
+import { type Route, ROUTES } from "../shared/stages";
 
 export const USAGE = "/deliver simple <work> or /deliver complex <work>";
 
@@ -57,7 +57,7 @@ export function begin(startRun: StartRun, workspaceId: string, route: Route, wor
   );
 }
 
-export const isRoute = (word: string): word is Route => Object.hasOwn(ROUTES, word);
+const isRoute = (word: string): word is Route => Object.hasOwn(ROUTES, word);
 
 export function addDeliverCommand(client: PluginClientContext): void {
   client.addSlashCommand({
@@ -70,7 +70,7 @@ export function addDeliverCommand(client: PluginClientContext): void {
       const [, word = "", rest = ""] = /^(\S*)\s*([^]*)$/.exec(typed) ?? [];
       const route = word.toLowerCase();
       // Another first word belongs to the work.
-      const work = Object.hasOwn(ROUTE_NAMES, route) ? rest : typed;
+      const work = isRoute(route) ? rest : typed;
       // Paseo has emptied the message box by now and shows an error as a toast, so only a command without a text may end
       // in one.
       if (!work) throw new Error(`Say what to deliver: ${USAGE}`);

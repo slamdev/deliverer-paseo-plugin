@@ -35,10 +35,17 @@ const childSchema = z.object({
   depth: z.number(),
 });
 
+export const ticketTypeSchema = z.enum(["research", "prototype", "grilling", "task"]);
+
+// A ticket of the map.
+const ticketSchema = z.object({ reference: z.string(), title: z.string(), type: ticketTypeSchema });
+
 const agentSchema = z.object({
   id: z.string(),
-  // What the Run tab calls it: a stage agent has the name of its stage.
+  // What the Run tab calls it: a stage agent has the name of its stage, and a ticket agent the title of its ticket.
   name: z.string(),
+  // Only for a ticket agent.
+  ticketType: ticketTypeSchema.optional(),
   state: z.enum(agentStates),
   // What the stage began with: the typed work, or what the stage before it reported.
   startedWith: z.string(),
@@ -60,6 +67,8 @@ const stageSchema = z.object({
   state: z.enum([...agentStates, "not started"]),
   // None as long as the stage has not started.
   agents: z.array(agentSchema),
+  // Only on Work the map: the workable tickets without an agent so far, in the order they will start.
+  waitingTickets: z.array(ticketSchema).optional(),
 });
 
 // What a run has produced. A reference is the web address of an issue or the path of a file.

@@ -32,6 +32,7 @@ export class Plugin {
   readonly #paseo: Paseo;
   readonly #hooks = new Map<string, Hook[]>();
   readonly #handlers = new Map<string, Handler>();
+  readonly #settingsListeners = new Set<() => Promise<void>>();
   readonly #stopped = new AbortController();
   #cleanup: () => void | Promise<void> = () => {};
 
@@ -69,14 +70,22 @@ export class Plugin {
         if (this.#handlers.has(contract.name)) throw new Error(`Two handlers for ${contract.name}`);
         this.#handlers.set(contract.name, handler as Handler);
       },
-      registerSettings: (definition) =>
-        only<PluginSettings<typeof definition.schema>>("settings", {
-          read: async () => {
-            const { data, error } = definition.schema.safeParse(wire(this.#paseo.settings));
-            if (error) return { status: "invalid", revision: "1", error: error.message };
-            return { status: "ready", revision: "1", values: data };
+      registerSettings: (definition) => {
+        type Handle = PluginSettings<typeof definition.schema>;
+        const read: Handle["read"] = async () => {
+          const { data, error } = definition.schema.safeParse(wire(this.#paseo.settings));
+          if (error) return { status: "invalid", revision: "1", error: error.message };
+          return { status: "ready", revision: "1", values: data };
+        };
+        return only<Handle>("settings", {
+          read,
+          subscribe: (listener) => {
+            const tell = async () => listener(await read());
+            this.#settingsListeners.add(tell);
+            return () => void this.#settingsListeners.delete(tell);
           },
-        }),
+        });
+      },
     });
   }
 
@@ -127,6 +136,11 @@ export class Plugin {
   // An event that Paseo doesn't wait for: the next one can come before the plugin is done with this one.
   emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>): void {
     for (const hook of this.#hooks.get(name) ?? []) void hook(wire(payload), this.#hookContext());
+  }
+
+  // After every change of the plugin's settings.
+  tellOfSettings(): void {
+    for (const tell of this.#settingsListeners) void tell();
   }
 
   // A call of the client part.

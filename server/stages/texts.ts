@@ -29,6 +29,8 @@ export const COMMIT = `## Before you report
 
 Stay on the branch that is checked out here. It is the run's branch, and other agents use this worktree too. Commit every file you changed for this stage, such as the glossary, ADRs and issues kept as files, and only those. Leave pushing this branch to a later stage: until then, issues name files by their path from the repository root, not by a link.`;
 
+export const WORKABLE = `A ticket is **workable** when it is open, unblocked and unclaimed. Give each with its reference, its title and its type (\`research\`, \`prototype\`, \`grilling\` or \`task\`). For a \`task\`, also say whether an agent can do it without the user.`;
+
 export const REPORT = `Call the tool \`deliverer_report\` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
 
 - **References**: an issue or PR is its full web address, a file is its path from the repository root, a branch is its name. Add nothing to them.

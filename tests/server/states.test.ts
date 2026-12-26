@@ -259,7 +259,7 @@ test("a reminder is still the only one after a reload", async ({ paseo, workspac
   expect(heard(refine)).toEqual([REMINDER]);
 });
 
-// No stage starts several agents yet, so a stored run brings the second one.
+// Refine never has two, but here only their states count. A stored run brings the second one.
 test("a stage with several agents takes the state that needs the human most", async ({
   paseo,
   workspaceId,

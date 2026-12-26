@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
-import { reasonSchema, routeSchema, skillsSchema } from "../shared/run";
+import { reasonSchema, routeSchema, skillsSchema, ticketTypeSchema } from "../shared/run";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 
 // Loose, so that a field which only a newer version of the plugin knows survives when this one writes the run.
@@ -17,6 +17,22 @@ const storedRoundSchema = z.looseObject({
 // What an agent reported. Each stage has fields of its own among these. Loose for the same reason.
 const reportSchema = z.looseObject({
   briefing: z.string().optional(),
+  map: z.string().optional(),
+  // The tickets of the map that can be worked now.
+  workable: z
+    .array(
+      z.looseObject({
+        reference: z.string(),
+        title: z.string(),
+        type: ticketTypeSchema,
+        // Only for a task: whether an agent can do it alone.
+        withoutUser: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+  // What became of an agent's ticket, and why if it was not closed.
+  outcome: z.enum(["closed", "handed back"]).optional(),
+  reason: z.string().optional(),
   spec: z.string().optional(),
   tickets: z.array(z.looseObject({ reference: z.string(), title: z.string() })).optional(),
   pr: z.string().optional(),
@@ -52,6 +68,15 @@ const storedChildSchema = z.looseObject({
   branch: z.string().nullable(),
 });
 
+// A ticket of the run's map. Loose for the same reason.
+const storedTicketSchema = z.looseObject({
+  reference: z.string(),
+  title: z.string(),
+  type: ticketTypeSchema,
+  // Whether it counts towards the cap on parallel conversations.
+  needsHuman: z.boolean(),
+});
+
 // Loose for the same reason.
 const storedRunSchema = z.looseObject({
   format: z.literal(1),
@@ -64,11 +89,15 @@ const storedRunSchema = z.looseObject({
   branch: z.string().optional(),
   // The repository's folder on this machine, where reported paths start. From the first report on too.
   root: z.string().optional(),
+  // Workable tickets of the map that wait for their start, in the order they were reported.
+  waitingTickets: z.array(storedTicketSchema).optional(),
   // Stage agents, in the order they were started. A stage without one has not started.
   agents: z.array(
     z.looseObject({
       ...anyAgentShape,
       stage: z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]),
+      // What a ticket agent works on.
+      ticket: storedTicketSchema.optional(),
       // What it started with, and works with until its end.
       skills: storedSkillsSchema,
       // Why it could not be started.
@@ -96,9 +125,13 @@ const storedRunSchema = z.looseObject({
 export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
 export type StoredChild = StoredAgent["children"][number];
+export type StoredTicket = z.infer<typeof storedTicketSchema>;
 export type StoredSkills = z.infer<typeof storedSkillsSchema>;
 export type Report = z.infer<typeof reportSchema>;
 export type StoredRound = StoredAgent["rounds"][number];
+
+// What the human knows an agent by.
+export const nameOf = ({ stage, ticket }: StoredAgent) => ticket?.title ?? STAGE_NAMES[stage];
 
 export function openRound({ rounds }: StoredAgent): StoredRound | undefined {
   const last = rounds.at(-1);
