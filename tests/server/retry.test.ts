@@ -315,6 +315,21 @@ test("Retry goes on with a stopped run", async ({ refine, stop, retry, freshAfte
   expect(refine.isInTurn).toBe(false);
 });
 
+test("the child agents of a replaced agent stay stopped when the run goes on", async ({
+  implement,
+  stop,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  await startChild(implement, "left");
+  await stop();
+  await retry(implement);
+  await freshAfter(implement);
+  await aWhile();
+  expect(shown("Implement")?.agents[0]?.children.map(({ state }) => state)).toEqual(["stopped"]);
+});
+
 test("Stop run during Retry holds the fresh agent back until Continue", async ({
   paseo,
   workspaceId,
