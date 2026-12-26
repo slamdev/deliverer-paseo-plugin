@@ -64,6 +64,7 @@ function tell(...sentRounds: RoundView[]): void {
   const state = "running";
   const agent: AgentView = {
     id: "agent-1",
+    name: "Refine",
     state,
     failure: [],
     startedWith: "",

@@ -2,7 +2,7 @@ import type { PluginPaseoApi, PluginSurfaceProps, PluginWorkspacePanelProps } fr
 import { PaseoApiProvider, PluginRpcProvider } from "@getpaseo/plugin/client/host";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
-import { Profiler, type ReactElement } from "react";
+import { type ComponentType, Profiler, type ReactElement, useState } from "react";
 import { afterEach } from "vitest";
 import { Subscriptions } from "./subscriptions";
 
@@ -76,3 +76,16 @@ export const panelProps: PluginWorkspacePanelProps = {
   tab: { id: "tab-1", state: undefined, setModified() {}, setTitle() {}, setState() {} },
   openScreen() {},
 };
+
+interface OpenPanelProps extends Partial<PluginWorkspacePanelProps> {
+  Component: ComponentType<PluginWorkspacePanelProps>;
+  // What the tab remembers, for a test that opens it again.
+  kept?: { state?: unknown };
+}
+
+// A panel in a tab that keeps its state, as Paseo's do.
+export function OpenPanel({ Component, kept = {}, ...props }: OpenPanelProps) {
+  const [state, show] = useState(kept.state);
+  const setState = (next: unknown) => show((kept.state = next));
+  return <Component {...panelProps} {...props} tab={{ ...panelProps.tab, state, setState }} />;
+}

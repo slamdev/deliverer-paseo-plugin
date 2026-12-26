@@ -7,6 +7,7 @@ import { openRound, type Report, type RunStore, type StoredAgent, type StoredRun
 import { findStage } from "./stages";
 
 interface Worktree {
+  root: string;
   branch: string | null;
   // Whether that is the run's branch.
   isRunBranch: boolean;
@@ -18,6 +19,7 @@ async function look(directory: string, runBranch: string | undefined, references
   const root = (await git(directory, "rev-parse", "--show-toplevel")) ?? directory;
   const branch = await currentBranch(root);
   return {
+    root,
     branch,
     isRunBranch: branch !== null && (!runBranch || branch === runBranch || (await wasRenamed(root, runBranch, branch))),
     fault: await findFault(references, root),
@@ -43,7 +45,7 @@ function answer(
       `this stage already reported ${first.join(", ")} and the run has moved on. Tell the user what changed. They can pass it on to the next stage or retry that stage.`,
     );
   }
-  const { branch, isRunBranch, fault, uncommitted } = worktree;
+  const { root, branch, isRunBranch, fault, uncommitted } = worktree;
   if (branch === null || !isRunBranch) {
     const other = run.branch ? `, but the run's branch is ${run.branch}` : "";
     return refuse(
@@ -67,6 +69,7 @@ function answer(
   }
   agent.report = report;
   run.branch = branch;
+  run.root = root;
   return { text: "Accepted. The run moves on without you. End your turn." };
 }
 

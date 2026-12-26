@@ -1,0 +1,229 @@
+import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import type { ComponentType } from "react";
+import { beforeEach, expect, test } from "vitest";
+import type { RoundView } from "../../shared/questions";
+import { type AgentView, runSubscription, type StageView } from "../../shared/run";
+import { loadClientPart } from "./client-part";
+import { noPaseo, OpenPanel, renderInPaseo } from "./render";
+import { Subscriptions, triedSkills } from "./subscriptions";
+
+const work = "Customers collect points with every order";
+
+const agent = (name: string, state: AgentView["state"], more: Partial<AgentView> = {}): AgentView => ({
+  id: name,
+  name,
+  state,
+  failure: [],
+  startedWith: work,
+  skills: triedSkills,
+  created: true,
+  round: null,
+  sentRounds: [],
+  ...more,
+});
+
+const round = (count: number): RoundView => ({
+  id: `round of ${count}`,
+  number: 1,
+  questions: Array.from({ length: count }, (_, index) => ({ title: `Q${index}`, body: "?", recommended: "Yes" })),
+  answers: Array.from({ length: count }, () => ({ picks: [], text: "" })),
+});
+
+// A stage with one agent, which has its name.
+const stage = (name: string, state: AgentView["state"], more?: Partial<AgentView>): StageView => ({
+  name,
+  state,
+  agents: [agent(name, state, more)],
+});
+
+const later = (name: string): StageView => ({ name, state: "not started", agents: [] });
+
+let server: Subscriptions;
+
+beforeEach(() => {
+  server = new Subscriptions();
+});
+
+const tell = (...stages: StageView[]) => server.send(runSubscription, { run: { work, stages, summary: null } });
+
+async function openRunTab(props: Partial<PluginWorkspacePanelProps> & { kept?: { state?: unknown } } = {}) {
+  const RunTab = loadClientPart().panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
+  const answer = () => Promise.reject(new Error("The tab makes no calls"));
+  await act(async () => renderInPaseo(<OpenPanel Component={RunTab} {...props} />, answer, noPaseo, server));
+}
+
+const shownChat = () => screen.queryByLabelText(/^Chat of /)?.getAttribute("aria-label");
+const outline = () => within(screen.getByRole("list", { name: "Run outline" }));
+const press = (button: HTMLElement) => fireEvent.click(button);
+const pressLine = (name: string) => press(outline().getByRole("button", { name: new RegExp(`^${name},`) }));
+const strip = () => within(screen.getByRole("list", { name: "Elsewhere in this run" }));
+const stripLines = () =>
+  screen.queryByRole("list", { name: "Elsewhere in this run" })
+    ? strip()
+        .getAllByRole("listitem")
+        .map(({ textContent }) => textContent)
+    : [];
+
+// The human reads why something was decided while the run goes on.
+test("stays on an earlier stage when the run moves on, until the human goes back", async () => {
+  tell(stage("Refine", "finished"), stage("Spec", "running"), later("Tickets"));
+  await openRunTab();
+  expect(shownChat()).toBe("Chat of Spec");
+  expect(stripLines()).toEqual([]);
+
+  pressLine("Refine");
+  expect(shownChat()).toBe("Chat of Refine");
+  expect(stripLines()).toEqual(["Spec: runningOpen"]);
+
+  tell(stage("Refine", "finished"), stage("Spec", "finished"), stage("Tickets", "waiting", { round: round(2) }));
+  expect(shownChat()).toBe("Chat of Refine");
+  expect(stripLines()).toEqual(["Tickets: 2 questionsOpen"]);
+
+  press(strip().getByRole("button", { name: "Open Tickets" }));
+  expect(shownChat()).toBe("Chat of Tickets");
+  expect(stripLines()).toEqual([]);
+});
+
+const map = (state: StageView["state"], ...agents: AgentView[]): StageView => ({ name: "Work the map", state, agents });
+const [provider, worth, page] = ["What the provider allows", "What a point is worth", "How the page looks"] as const;
+
+const lines = () =>
+  outline()
+    .getAllByRole("listitem")
+    .map(({ textContent }) => textContent);
+
+// A stage with one agent is that agent, so the two share a line.
+test("lists the agents of a stage under it only when there are several", async () => {
+  const older = { ...triedSkills, commit: "f".repeat(40) };
+  tell(
+    stage("Chart", "finished"),
+    map("waiting", agent(provider, "running", { skills: older }), agent(worth, "waiting", { round: round(2) })),
+    later("Spec"),
+  );
+  await openRunTab();
+  expect(lines()).toEqual([
+    "Chartfinished0123456 · 2026-12-24",
+    // It names both skills, because an update came between its agents.
+    "Work the map2 questionsfffffff · 2026-12-24, 0123456 · 2026-12-24",
+    `${provider}running`,
+    `${worth}2 questions`,
+    "Specnot started",
+  ]);
+  const buttons = outline().getAllByRole("button");
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+    "Chart, finished",
+    `${provider}, running`,
+    `${worth}, 2 questions`,
+  ]);
+  expect(outline().getByRole("button", { current: true })).toBe(buttons[2]);
+});
+
+test("shows the first of several agents that needs the human", async () => {
+  tell(map("failed", agent(provider, "running"), agent(worth, "failed"), agent(page, "waiting")));
+  await openRunTab();
+  expect(shownChat()).toBe(`Chat of ${worth}`);
+  expect(screen.getByPlaceholderText(`Message ${worth}`)).toBeTruthy();
+});
+
+test("shows an agent that still works when none of several needs the human", async () => {
+  tell(map("running", agent(provider, "finished"), agent(worth, "running"), agent(page, "running")));
+  await openRunTab();
+  expect(shownChat()).toBe(`Chat of ${worth}`);
+});
+
+// An agent earlier in the list must not take the chat away from under the human's answer.
+test("stays with an agent while it needs the human, and then shows the next one that does", async () => {
+  tell(map("waiting", agent(provider, "running"), agent(worth, "waiting"), agent(page, "running")));
+  await openRunTab();
+  tell(map("waiting", agent(provider, "waiting"), agent(worth, "waiting"), agent(page, "running")));
+  expect(shownChat()).toBe(`Chat of ${worth}`);
+  expect(stripLines()).toEqual([`${provider}: waits for youOpen`]);
+
+  tell(map("waiting", agent(provider, "waiting"), agent(worth, "running"), agent(page, "running")));
+  expect(shownChat()).toBe(`Chat of ${provider}`);
+  expect(stripLines()).toEqual([]);
+
+  tell(map("running", agent(provider, "finished"), agent(worth, "running"), agent(page, "running")));
+  expect(shownChat()).toBe(`Chat of ${provider}`);
+});
+
+test("stays with the agent that the human opened, and names the others that need them", async () => {
+  tell(map("waiting", agent(provider, "running"), agent(worth, "waiting", { round: round(1) }), agent(page, "failed")));
+  await openRunTab();
+  pressLine(provider);
+  expect(shownChat()).toBe(`Chat of ${provider}`);
+  expect(stripLines()).toEqual([`${worth}: 1 questionOpen`, `${page}: failedOpen`]);
+
+  press(strip().getByRole("button", { name: `Open ${page}` }));
+  expect(shownChat()).toBe(`Chat of ${page}`);
+  expect(stripLines()).toEqual([`${worth}: 1 questionOpen`]);
+});
+
+// The stage's button leads to the first one, so only the second has a line of its own.
+test("names on an earlier stage the active one and every other agent that needs the human", async () => {
+  const asks = agent(worth, "waiting", { round: round(1) });
+  tell(stage("Chart", "finished"), map("waiting", agent(provider, "running"), asks, agent(page, "waiting")));
+  await openRunTab();
+  pressLine("Chart");
+  expect(stripLines()).toEqual(["Work the map: 1 questionOpen", `${page}: waits for youOpen`]);
+
+  press(strip().getByRole("button", { name: "Open Work the map" }));
+  expect(shownChat()).toBe(`Chat of ${worth}`);
+});
+
+// Only an earlier stage holds the tab: the human who opened one of several agents was following the run.
+test("moves on with the run from an agent that was opened in the active stage", async () => {
+  tell(map("running", agent(provider, "running"), agent(worth, "running")), later("Spec"));
+  await openRunTab();
+  pressLine(worth);
+  tell(map("finished", agent(provider, "finished"), agent(worth, "finished")), stage("Spec", "running"));
+  expect(shownChat()).toBe("Chat of Spec");
+});
+
+const phone = { layout: { compact: true, platform: "ios" as const } };
+const outlineIsShown = () => screen.queryByRole("list", { name: "Run outline" }) !== null;
+const backToRun = () => press(screen.getByRole("button", { name: "Back to the run" }));
+
+test("a phone opens on the chat, and the outline takes turns with it", async () => {
+  tell(stage("Refine", "finished"), stage("Spec", "waiting"), later("Tickets"));
+  await openRunTab(phone);
+  expect(shownChat()).toBe("Chat of Spec");
+  expect(outlineIsShown()).toBe(false);
+
+  backToRun();
+  expect(outlineIsShown()).toBe(true);
+  expect(shownChat()).toBeUndefined();
+
+  pressLine("Refine");
+  expect(outlineIsShown()).toBe(false);
+  expect(shownChat()).toBe("Chat of Refine");
+  press(strip().getByRole("button", { name: "Open Spec" }));
+  expect(shownChat()).toBe("Chat of Spec");
+});
+
+test("a phone opens on the outline when the active stage has several agents", async () => {
+  tell(stage("Chart", "finished"), map("waiting", agent(provider, "running"), agent(worth, "waiting")));
+  await openRunTab(phone);
+  expect(outlineIsShown()).toBe(true);
+  expect(shownChat()).toBeUndefined();
+
+  pressLine(worth);
+  expect(shownChat()).toBe(`Chat of ${worth}`);
+  // The outline is out of sight, and a ticket's title doesn't say which stage it belongs to.
+  expect(screen.getByText(worth)).toBeTruthy();
+  expect(screen.getByText("Work the map · waits for you")).toBeTruthy();
+});
+
+// A phone closes the app in the background, and Paseo closes a tab that is out of sight.
+test("a tab that opens again shows the chat that the human had opened", async () => {
+  const kept = {};
+  tell(stage("Chart", "finished"), map("waiting", agent(provider, "running"), agent(worth, "waiting")));
+  await openRunTab({ ...phone, kept });
+  pressLine("Chart");
+  cleanup();
+
+  await openRunTab({ ...phone, kept });
+  expect(shownChat()).toBe("Chat of Chart");
+  expect(stripLines()).toEqual(["Work the map: waits for youOpen"]);
+});

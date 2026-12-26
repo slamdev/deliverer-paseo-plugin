@@ -72,6 +72,14 @@ test("a Simple run goes from /deliver to its summary", async ({ page, runTab, wo
   await answerRound(runTab, "Test it at the booking form?");
 
   await expect(runTab.getByText("Tickets started with")).toBeVisible();
+
+  // The human looks up an earlier answer, and the tab is still there after the app was closed.
+  await runTab.getByRole("button", { name: "Refine, finished" }).click();
+  await expect(runTab.getByText("Refine started with")).toBeVisible();
+  await page.reload();
+  await expect(runTab.getByText("Refine started with")).toBeVisible();
+  await expect(runTab.getByText("Tickets: 1 question")).toBeVisible();
+  await runTab.getByRole("button", { name: "Open Tickets" }).click();
   await answerRound(runTab, "Are these two tickets right?");
 
   // Nothing is asked after the tickets, so these two may be over before the test looks.
