@@ -1,9 +1,9 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { changeAnswerRpc, sendAnswersRpc, saveAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
-import { expect, git, test as base } from "./test";
+import { commit, expect, git, test as base, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const briefing = ".scratch/newsletter/briefing.md";
@@ -15,17 +15,10 @@ const test = base.extend<{ directory: string; refine: Agent }>({
   refine: async ({ paseo, workspaceId, directory }, use) => {
     await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
     const refine = await paseo.waitForAgent("Refine");
-    write(directory, briefing);
-    git(directory, "add", ".");
-    git(directory, "commit", "--quiet", "--message", "Add the briefing");
+    commit(directory, briefing);
     await use(refine);
   },
 });
-
-function write(directory: string, file: string): void {
-  mkdirSync(path.dirname(path.join(directory, file)), { recursive: true });
-  writeFileSync(path.join(directory, file), "Written by an agent\n");
-}
 
 // Time for an agent that must not start.
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -228,18 +221,14 @@ test("the address of an issue is taken without a look at it", async ({ paseo, re
 
 // The workspace can be a folder further down, and a path still begins at the root.
 test("a file is looked for from the repository root", async ({ paseo, workspaceId, directory, refine }) => {
-  write(directory, "web/index.html");
-  git(directory, "add", ".");
-  git(directory, "commit", "--quiet", "--message", "Add the page");
+  commit(directory, "web/index.html");
   paseo.workspace(workspaceId).directory = path.join(directory, "web");
   expect(await report(refine, briefing)).toEqual(ACCEPTED);
 });
 
 // The files may be the human's own, so the agent can go on without them.
 test("uncommitted files refuse a report once, with their names", async ({ paseo, directory, refine }) => {
-  write(directory, "README.md");
-  git(directory, "add", ".");
-  git(directory, "commit", "--quiet", "--message", "Add the README");
+  commit(directory, "README.md");
   writeFileSync(path.join(directory, briefing), "Changed\n");
   git(directory, "mv", "README.md", "READ ME.md");
   write(directory, "docs/adrs/0001-mail.md");

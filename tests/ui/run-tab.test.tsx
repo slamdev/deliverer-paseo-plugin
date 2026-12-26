@@ -2,7 +2,7 @@ import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { act, fireEvent, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { type RunView, runSubscription, type SkillsView } from "../../shared/run";
+import { type RunView, runSubscription, type SkillsView, type Summary } from "../../shared/run";
 import { loadClientPart, submit } from "./client-part";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
@@ -20,7 +20,7 @@ const refine = {
 
 function run(...agents: RunView["stages"][number]["agents"]): RunView {
   const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, agents: [] }));
-  return { work, stages: [{ name: "Refine", agents }, ...later] };
+  return { work, stages: [{ name: "Refine", agents }, ...later], summary: null };
 }
 
 let client: ReturnType<typeof loadClientPart>;
@@ -92,7 +92,7 @@ test("lists every stage beside the chat of Refine's agent", async () => {
 test("names for each stage the skills it used", async () => {
   const sendSpecWith = (skills: SkillsView) => {
     const spec = { name: "Spec", agents: [{ ...refine, id: "agent-2", skills }] };
-    server.send(runSubscription, { run: { work, stages: run(refine).stages.with(1, spec) } });
+    server.send(runSubscription, { run: { work, stages: run(refine).stages.with(1, spec), summary: null } });
   };
   sendSpecWith({ from: "tried", commit: "f".repeat(40), date: "2027-01-02" });
   openRunTab();
@@ -110,7 +110,11 @@ test("moves on to Spec when Refine has reported", async () => {
   const spec = { ...refine, id: "agent-2", startedWith: ".scratch/newsletter/briefing.md" };
   const moved = (agent: typeof spec): RunView => {
     const [first, , ...later] = run(refine).stages;
-    return { work, stages: [first ?? { name: "", agents: [] }, { name: "Spec", agents: [agent] }, ...later] };
+    return {
+      work,
+      stages: [first ?? { name: "", agents: [] }, { name: "Spec", agents: [agent] }, ...later],
+      summary: null,
+    };
   };
   server.send(runSubscription, { run: run(refine) });
   openRunTab();
@@ -124,6 +128,58 @@ test("moves on to Spec when Refine has reported", async () => {
   server.send(runSubscription, { run: moved(spec) });
   expect(screen.getByLabelText("Chat of agent-2")).toBeTruthy();
   expect(screen.getByPlaceholderText("Message Spec")).toBeTruthy();
+});
+
+const forge = "https://github.com/slamdev/newsletter";
+
+function finished(summary: Partial<Summary>): RunView {
+  const stages = run(refine).stages.map(({ name }, index) => ({
+    name,
+    agents: [{ ...refine, id: `agent-${index + 1}` }],
+  }));
+  const produced = { pr: null, branch: null, briefing: "", spec: "", tickets: [] };
+  return { work, stages, summary: { ...produced, ...summary } };
+}
+
+const links = () => screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
+
+// Everything can be looked up without reading chats, and there is nothing left to do but to talk.
+test("a finished run has a summary with links above its outline and chat, and no controls", async () => {
+  const tickets = [
+    { reference: `${forge}/issues/3`, title: "Visitors sign up" },
+    { reference: `${forge}/issues/4`, title: "[Admin] `leave` *again*" },
+  ];
+  const produced = { pr: `${forge}/pull/5`, briefing: `${forge}/issues/1`, spec: `${forge}/issues/2`, tickets };
+  server.send(runSubscription, { run: finished(produced) });
+  openRunTab();
+  expect(await screen.findByText("The run is finished")).toBeTruthy();
+  expect(links()).toEqual([
+    [`${forge}/pull/5`, `${forge}/pull/5`],
+    [`${forge}/issues/1`, `${forge}/issues/1`],
+    [`${forge}/issues/2`, `${forge}/issues/2`],
+    ["Visitors sign up", `${forge}/issues/3`],
+    ["[Admin] `leave` *again*", `${forge}/issues/4`],
+  ]);
+  expect(screen.queryByText(/Branch/)).toBeNull();
+  expect(screen.getByRole("list", { name: "Run outline" })).toBeTruthy();
+  expect(screen.getByLabelText("Chat of agent-5")).toBeTruthy();
+  expect(screen.getByPlaceholderText("Message PR")).toBeTruthy();
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
+// Without a forge there is no PR, and the issues are files.
+test("the summary of a run without a forge names the branch and links files", async () => {
+  const folder = ".scratch/news letter";
+  const tickets = [{ reference: `${folder}/issues/01-sign-up.md`, title: "Visitors sign up" }];
+  const produced = { branch: "news_letter_2", briefing: `${folder}/briefing.md`, spec: `${folder}/spec.md`, tickets };
+  server.send(runSubscription, { run: finished(produced) });
+  openRunTab();
+  expect(await screen.findByText(/Branch.*news_letter_2/)).toBeTruthy();
+  expect(links()).toEqual([
+    [`${folder}/briefing.md`, `${folder}/briefing.md`],
+    [`${folder}/spec.md`, `${folder}/spec.md`],
+    ["Visitors sign up", `${folder}/issues/01-sign-up.md`],
+  ]);
 });
 
 // Before the first answer, nothing claims that there is no run.

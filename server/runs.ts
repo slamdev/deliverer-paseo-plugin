@@ -29,6 +29,21 @@ const newAgent = (stage: StageId, skills: StoredSkills): StoredAgent => ({
   finished: false,
 });
 
+interface Rows {
+  agent: SettingsRow;
+  children: SettingsRow;
+}
+
+// The settings of a stage's agent and of its child agents. None while the Default row is not set.
+function rowsFor(settings: Awaited<ReturnType<Settings["read"]>>, id: StageId): Rows | null {
+  if (settings.status !== "ready") return null;
+  const { rows } = settings.values;
+  const { row, childRow = row } = findStage(id);
+  const agent = rowInEffect(rows, row);
+  const children = rowInEffect(rows, childRow);
+  return agent && children && { agent, children };
+}
+
 // Returns before the agent runs: Paseo can take longer for that than the client part may wait for its call.
 function createAgent(
   paseo: Paseo,
@@ -36,7 +51,7 @@ function createAgent(
   copies: SkillCopies,
   run: StoredRun,
   { id, stage, skills }: StoredAgent,
-  row: SettingsRow,
+  rows: Rows,
 ): void {
   const create = async () =>
     paseo.workspaces.ref(run.workspaceId).agents.create({
@@ -45,8 +60,8 @@ function createAgent(
       // Paseo would open a tab for it on every device.
       background: true,
       labels: { "deliverer/run": run.workspaceId, "deliverer/stage": stage },
-      config: { provider: providerAndModel(row), ...agentSettings(row) },
-      prompt: firstPrompt(findStage(stage), copies.read(skills.copy), run, row),
+      config: { provider: providerAndModel(rows.agent), ...agentSettings(rows.agent) },
+      prompt: firstPrompt(findStage(stage), copies.read(skills.copy), run, rows.children),
     });
   create().catch((error: unknown) => {
     runs.changeAgent(id, (agent) => {
@@ -81,10 +96,9 @@ export function moveRunsOn(
     const agent = findAgent(run, agentId);
     if (!run || !agent || !isOver(agent)) return;
     const stage = stageAfter(run.route, agent.stage);
-    const stored = await settings.read();
-    const row = stage && stored.status === "ready" ? rowInEffect(stored.values.rows, findStage(stage).row) : null;
+    const rows = stage && rowsFor(await settings.read(), stage);
     const next = stage && newAgent(stage, run.skills ?? keepTriedSkills(copies));
-    if (next && !row) next.error = "The settings name no provider for this stage, or cannot be read.";
+    if (next && !rows) next.error = "The settings name no provider for this stage, or cannot be read.";
     let started = false;
     const changed = runs.change(run.workspaceId, (current) => {
       const ended = findAgent(current, agentId);
@@ -93,7 +107,7 @@ export function moveRunsOn(
       if (next) current.agents.push(next);
       started = true;
     });
-    if (started && next && row) createAgent(server.paseo, runs, copies, changed, next, row);
+    if (started && next && rows) createAgent(server.paseo, runs, copies, changed, next, rows);
   }
 
   const check = (agentId: string) => {
@@ -130,13 +144,13 @@ export function handleStartRun(
     // After everything that takes time, because another start can come in meanwhile.
     if (runs.get(workspaceId)) return { reasons: [HAS_A_RUN] };
     const stage = ROUTES[route][0];
-    const row = stored.status === "ready" ? rowInEffect(stored.values.rows, findStage(stage).row) : null;
-    if (!row || reasons.length > 0) return { reasons };
+    const rows = rowsFor(stored, stage);
+    if (!rows || reasons.length > 0) return { reasons };
     const skills = own && { from: "directory" as const, directory: own.directory, copy: copies.keep(own.skills) };
     const agent = newAgent(stage, skills ?? keepTriedSkills(copies));
     const run: StoredRun = { format: 1, workspaceId, route, work, ...(skills && { skills }), agents: [agent] };
     runs.add(run);
-    createAgent(paseo, runs, copies, run, agent, row);
+    createAgent(paseo, runs, copies, run, agent, rows);
     return { reasons: [] };
   });
 }

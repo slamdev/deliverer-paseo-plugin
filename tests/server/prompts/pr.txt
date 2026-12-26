@@ -1,0 +1,204 @@
+Use this template for writing the PR body:
+
+```markdown
+## Summary
+
+<diagram, diff-sketch, or tree>
+
+## Evidence
+
+- **Before:** <screenshot/output/failing test run>
+  **After:** <screenshot/output/passing test run>
+
+## Merge Danger
+
+**Door:** <one-way or two-way>
+
+<optional: description>
+
+**Blast Radius:** <one-word description>
+
+<optional: potential ramifications of merge>
+```
+
+## Sections
+
+Skip all preambles and keep prose brief. Use the user's domain language from `GLOSSARY.md`.
+
+### Summary
+
+Pick the smallest view that makes the key point clear.
+
+- Show logic or an algorithm as pseudocode:
+
+```text
+on(save)
+  if content is unchanged
+    return cached result
+  write new content
+  return fresh result
+```
+
+- Show runtime control flow as a call tree:
+
+```text
+submitForm
+  createSession
+    persistPrompt
+    launchAgent
+  navigateToSession
+```
+
+- Show UI structure as a component tree, including state and module boundaries that matter:
+
+```text
+<SessionPage> (apps/example/src/routes/session.tsx)
+  useSessionEvents()
+  <SessionToolbar>
+    <RunSkillButton> (packages/ui)
+```
+
+- Show file responsibility or a broad refactor as a shallow file tree:
+
+```text
+src/
+├── commands/       # parses user actions
+├── sessions/       # owns session state
+└── transport/      # sends API requests
+```
+
+- Show component interaction, control flow, or data flow with Mermaid:
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant UI
+    participant Daemon
+    User->>UI: choose command
+    UI->>Daemon: send expanded prompt
+    Daemon-->>UI: stream result
+```
+
+- Use `diff` when the point is what changes and the surrounding shape already exists. Match the diff shape to the topic.
+
+For a component change:
+
+```diff
+ <SessionPage>
+   useSessionEvents()
+   <SessionToolbar>
++    <RunSkillButton />
+   <SessionTimeline>
++    <SkillResultCard />
+```
+
+For a file-layout change:
+
+```diff
+ src/
+ ├── commands/
++│   └── show-me.ts       # expands the slash command
+ ├── sessions/
+-└── transport.ts
++└── transport/
++    ├── client.ts
++    └── stream.ts
+```
+
+For a call-tree or call-stack change:
+
+```diff
+ submitForm
+   createSession
+     persistPrompt
++    expandSkillMention
+     launchAgent
+-  navigateToSession
++  navigateToSession
++    subscribeToEvents
+```
+
+For a state or control-flow change:
+
+```diff
+ on(save)
+-  write content
++  if content is unchanged
++    return cached result
++  write new content
++  invalidate cache
+```
+
+- Show the whole block when most of it is new, when omitted context would hide ownership or order, or when the user needs a copyable target shape:
+
+```ts
+function expandSkill(command: string): string {
+  const skillName = command.slice(1);
+  return `use the ${skillName} skill`;
+}
+```
+
+#### Guidance
+
+Place each visual next to the short text it supports. Keep only the calls, files, props, states, and boundaries needed to answer the user's current question or the options to resolve the current discussion point.
+
+You may use one of these, you may use several, it is unlikely you will use all of them. Use your judgement and don't overwhelm the user.
+
+### Evidence
+
+Concrete evidence that the change works. Show a before and after.
+
+Screenshots are S-tier - when the environment is set up for it and the change is visual.
+
+Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
+
+### Merge Danger
+
+Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
+
+The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+
+---
+
+# This run
+
+You are one stage of an automatic run. A fresh agent does each stage, and the next one sees only the artifact you hand on, nothing of this conversation. The text above is a skill. Where the rules below differ from it, the rules below hold.
+
+## Your input
+
+Implement handed on the draft PR https://github.com/slamdev/newsletter/pull/9. The spec is .scratch/newsletter/spec.md. Read both with their comments, and follow the spec's source line back to the briefing or map and to the submitted issue.
+
+## The user
+
+The user reads this chat and may answer hours later.
+
+- **Ask with the tool `deliverer_ask`**, one call per round, each question with your recommended answer and everything the user needs to decide it. It takes the place of any format the skill gives for questions, and of a question tool of your own. After the call, end your turn. The answers arrive as your next message.
+- **A confirmation or an approval is a question too**, so it goes through the same tool.
+
+## The tracker
+
+The repository's tracker doc says where issues live and how to work with them. `CLAUDE.md` or `AGENTS.md` points to it. If there is none, do not send the user to a setup command, even if a skill says so. Publish where your input is: as issues on the same forge, or as Markdown files beside it.
+
+## What this stage does
+
+The skill covers only the PR's body. "PR" also means a GitLab merge request. The target branch is the one the PR merges into.
+
+1. **Have a PR.** If there is none and the repository has a forge, push the branch and open one as a draft.
+2. **Bring it up to date.** If it conflicts with the target branch, merge that and resolve the conflict.
+3. **Write the body** with the skill's template. Gather the evidence yourself, by running the change. Name the test seams that implementers added under Evidence.
+4. **Closing references**: keep those that are there, and make sure they cover the tickets, the spec, the briefing or map, and the submitted issue if this work is that issue. If the tracker doc has its own rule about closing issues, follow that and only mention them. If the target is not the default branch, say that the issues stay open after the merge.
+5. **Mark it ready for review**, at once unless the repository's own rules ask for more first, such as green checks. Then wait for that, and repair what is red.
+
+Change code only for a conflict or for a check you have to wait for, and commit and push that. If a repair would change what the spec asks for, or the forge refuses you, ask the user.
+
+Without a forge there is no PR: write the body as a message in this chat.
+
+## Reporting
+
+When the PR is ready for review, report it as `pr`. Without a forge, report the `branch`. This ends the run, so do not watch checks or reviews afterwards.
+
+Call the tool `deliverer_report` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
+
+- **References**: an issue or PR is its full web address, a file is its path from the repository root, a branch is its name. Add nothing to them.
+- **A refused report** says why. Put it right and call again.
+- **After an accepted report**, you can still talk with the user and change what you published. Do not report again. Tell the user that the next stage has already started and does not know of the change.

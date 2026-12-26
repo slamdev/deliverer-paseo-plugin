@@ -8,7 +8,7 @@ export const refine: Stage = {
   row: "refine",
   skill: "grill-with-docs",
   startedWith: ({ work }) => work,
-  suffix: ({ work }, row) => `${RUN}
+  suffix: ({ work }, childRow) => `${RUN}
 
 ${PLAN}
 
@@ -24,7 +24,7 @@ ${TRACKER_FIRST}
 
 ${SKILLS}
 
-${subagents(row)}
+${subagents(childRow)}
 
 ## What you hand on: a briefing
 

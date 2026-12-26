@@ -70,7 +70,7 @@ function tell(...sentRounds: RoundView[]): void {
     round: null,
     sentRounds,
   };
-  server.send(runSubscription, { run: { work: "", stages: [{ name: "Refine", agents: [agent] }] } });
+  server.send(runSubscription, { run: { work: "", stages: [{ name: "Refine", agents: [agent] }], summary: null } });
 }
 
 function showMessage(): void {

@@ -56,6 +56,8 @@ test("the server part has the tried skills with their commit and its date", () =
 
 // Quotation marks in a suffix that quote no skill: the block of child rules, and words of the briefing template.
 const OWN_WORDS = ["Rules for this agent", "submitted as text", "None"];
+// The spec's heading, and the input of a tool.
+const OWN_WORDS_OF: Partial<Record<string, string[]>> = { implement: ["Testing Decisions", "refs/heads/work"] };
 
 // Every stage has reported all there is, and nothing that is filled in has quotation marks.
 const run: StoredRun = {
@@ -63,16 +65,22 @@ const run: StoredRun = {
   workspaceId: "wks_1",
   route: "simple",
   work: "Visitors book a table",
+  branch: "work",
   agents: [
     {
       id: "agent-1",
-      stage: "refine",
+      stage: "implement",
       skills: { from: "tried", commit: "", date: "", copy: "" },
       created: true,
       rounds: [],
       inTurn: false,
       finished: true,
-      report: { briefing: "briefing.md", spec: "spec.md" },
+      report: {
+        briefing: "briefing.md",
+        spec: "spec.md",
+        tickets: [{ reference: "01.md", title: "Visitors choose a time" }],
+        pr: "https://github.com/slamdev/booking/pull/1",
+      },
     },
   ],
 };
@@ -89,11 +97,10 @@ function quotes({ suffix }: Stage): string[] {
 const withoutEmphasis = (text: string) => text.replace(/[*`]/g, "");
 
 // A suffix overrules sentences of its skill by quoting them, so the agent has to find them there.
-test.each(Object.entries(STAGES))("the skill of %s still says what its suffix quotes", (_id, stage) => {
+test.each(Object.entries(STAGES))("the skill of %s still says what its suffix quotes", (id, stage) => {
   const skill = withoutEmphasis(triedSkills.skills[stage.skill]?.["SKILL.md"] ?? "");
-  const missing = quotes(stage).filter(
-    (quote) => !OWN_WORDS.includes(quote) && !skill.includes(withoutEmphasis(quote)),
-  );
+  const ownWords = [...OWN_WORDS, ...(OWN_WORDS_OF[id] ?? [])];
+  const missing = quotes(stage).filter((quote) => !ownWords.includes(quote) && !skill.includes(withoutEmphasis(quote)));
   expect(missing).toEqual([]);
 });
 
