@@ -206,7 +206,7 @@ test("names what clearing the child workspaces left, under the run outline", asy
   await screen.findByRole("list", { name: "Run outline" });
   expect(screen.queryByText("Left by child agents")).toBeNull();
   server.send(runSubscription, { run: { ...run(refine), leftovers } });
-  for (const text of ["Left by child agents", "leave", "admin", directory, /could not be committed/]) {
+  for (const text of ["Left by child agents", "leave", "admin", "sign-up", directory, /could not be committed/]) {
     expect(screen.getByText(text)).toBeTruthy();
   }
 });
