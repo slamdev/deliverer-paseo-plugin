@@ -63,7 +63,9 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **What an agent's state depends on**: `waitFor` says how many child agents and background commands it waits for after
   its turn. `hear` is a message that the human types in its chat, `archive` and `unarchive` what they do to it there.
 - **What the outside does** is a field to set before the call: `settings`, `providers`, `providersLate`, `config`,
-  `cannotStart`, `answerLost`, `cannotSend`, `sendTakes`.
+  `cannotStart`, `answerLost`, `cannotSend`, `sendTakes`, `tooManyNotifications`.
+- **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
+  none has to wait longer than that.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
   test watches anew.
@@ -113,7 +115,7 @@ a panel and a settings screen. `OpenPanel` puts a panel in a tab that remembers 
   error. As in Paseo, an event that breaks the contract ends the subscription too.
 - **What the client entry adds to Paseo**, such as a panel, a slash command or a card in the chat, comes from
   `loadClientPart` in `tests/ui/client-part.tsx`, which runs the real `index.client.tsx`. `submit` beside it types a
-  command.
+  command. What the entry itself subscribes to, for the badges, comes from the `Subscriptions` that it is given.
 - **Other hooks**, such as `useWorkspace`, need more of Paseo around the panel, which the helper does not set up yet.
 
 The helper imports `@getpaseo/plugin/client/host`, which Paseo calls private and may change in any release. Keep that
@@ -152,6 +154,9 @@ its own workspace, and one that restarts Paseo or reloads the plugin starts its 
 The run begins with the Default row set to the fake agent, so that `/deliver` works, and the settings test changes its
 model at some point: a test must not count on a particular model or mode, and never make the settings such that a start
 is refused. A test that wants one brings about a reason of its own workspace, such as its branch.
+
+**`testWithOwnPaseo`** gives the tests of one file a Paseo of their own, which costs about five seconds. Notifications
+need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many.
 
 `runFakeAgent` starts the fake agent in a workspace, waits for the end of its turn and returns what it said. It throws
 when the turn failed. `startFakeAgent` returns the agent's id instead, and with `--no-wait` it doesn't wait. An agent
@@ -244,6 +249,7 @@ restart of Paseo, but not other agents. Results of Paseo's own tools have fields
 
 ### What they do not prove
 
+- **Notifications on a device.** The test puts a stand-in in the place of the browser's own, and presses that.
 - **Phones.** Chrome runs the plugin's client part through `react-native-web`. Code that only a phone rejects passes.
 - **Claude.** The plugin's hook and tool run as they would for Claude, but Paseo hands Claude its tools another way, in
   its own process instead of over HTTP. Nor does the fake agent show whether a model understands the tool's description

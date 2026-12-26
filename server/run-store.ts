@@ -64,6 +64,8 @@ const storedRunSchema = z.looseObject({
       byHuman: z.enum(["next turn", "last turn"]).optional(),
       // Whether it was reminded since the human last wrote or answered.
       reminded: z.boolean().optional(),
+      // What it calls the human for at the moment, as far as they were notified of it.
+      told: z.array(z.string()).optional(),
       report: reportSchema.optional(),
       // Whether a report was refused because of uncommitted files, which happens once.
       heardOfFiles: z.boolean().optional(),

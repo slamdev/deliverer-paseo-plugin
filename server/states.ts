@@ -1,6 +1,7 @@
 import type { AgentState, Reason, StageState } from "../shared/run";
+import { ROUTES } from "../shared/stages";
 import type { Seen } from "./paseo-agents";
-import { openRound, type StoredAgent } from "./run-store";
+import { openRound, type StoredAgent, type StoredRun } from "./run-store";
 
 // Also between the end of that turn and the moment the run has moved on.
 const hasFinished = ({ report, inTurn, finished }: StoredAgent) => finished || (report !== undefined && !inTurn);
@@ -19,7 +20,7 @@ function whyFailed(agent: StoredAgent, seen: Seen): Reason[] {
 }
 
 function waitsForHuman(agent: StoredAgent, seen: Seen): boolean {
-  if (openRound(agent) || seen.showsPrompt) return true;
+  if (openRound(agent) || seen.prompts.length > 0) return true;
   if (isInTurn(agent, seen) || !agent.lastTurn) return false;
   if (agent.lastTurn.kind === "canceled") return true;
   return !seen.waitsForAgents && !seen.waitsForCommands && !needsReminder(agent, seen);
@@ -35,7 +36,7 @@ export function needsReminder(agent: StoredAgent, seen: Seen): boolean {
     !agent.reminded &&
     !agent.byHuman &&
     !seen.isGone &&
-    !seen.showsPrompt &&
+    seen.prompts.length === 0 &&
     !seen.waitsForAgents
   );
 }
@@ -47,6 +48,10 @@ export function readState(agent: StoredAgent, seen: Seen): { state: AgentState; 
   if (failure.length > 0) return { state: "failed", failure };
   return { state: waitsForHuman(agent, seen) ? "waiting" : "running", failure };
 }
+
+// Whether this agent has finished the last stage, and with it the whole run.
+export const endsRun = ({ route }: StoredRun, { stage, finished }: StoredAgent) =>
+  finished && stage === ROUTES[route].at(-1);
 
 // What needs the human most counts for the whole stage.
 const URGENCY: AgentState[] = ["failed", "waiting", "running", "finished"];

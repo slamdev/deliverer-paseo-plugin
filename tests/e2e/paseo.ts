@@ -1,11 +1,39 @@
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-const instance = "e2e";
-
 export const worktree = path.resolve(import.meta.dirname, "../..");
-export const state = path.join(worktree, ".paseo-dev", instance);
 
-// Arguments for Node that run a dev/paseo.ts command against the test run's own Paseo.
-export function devPaseo(...command: string[]): string[] {
+// The one that all tests share, unless they start their own.
+export const SHARED = "e2e";
+
+export const stateOf = (instance: string) => path.join(worktree, ".paseo-dev", instance);
+
+// Arguments for Node that run a dev/paseo.ts command against one of the test run's own Paseos.
+export function devPaseo(instance: string, ...command: string[]): string[] {
   return [path.join(worktree, "dev/paseo.ts"), "--instance", instance, ...command];
+}
+
+const run = (instance: string, ...command: string[]) =>
+  execFileSync(process.execPath, devPaseo(instance, ...command), { stdio: "inherit" });
+
+export function startPaseo(instance: string): void {
+  // An interrupted run can have left its Paseo behind.
+  run(instance, "down");
+  run(instance, "up", "--with", "fake");
+  // Where Paseo keeps what the settings screen saves. Every run needs the Default row.
+  const settings = path.join(stateOf(instance), "paseo/plugin-settings/deliverer/settings.json");
+  mkdirSync(path.dirname(settings), { recursive: true });
+  const fake = { provider: "fake", model: "large", thinking: null, mode: "default" };
+  writeFileSync(settings, JSON.stringify({ version: 1, values: { rows: { default: fake } } }));
+}
+
+// Keeps its logs beside the results of the tests.
+export function stopPaseo(instance: string): void {
+  const logs = path.join(worktree, "test-results", instance === SHARED ? "paseo" : `paseo-${instance}`);
+  for (const log of ["keeper.log", "paseo/daemon.log"]) {
+    const from = path.join(stateOf(instance), log);
+    if (existsSync(from)) cpSync(from, path.join(logs, path.basename(log)));
+  }
+  run(instance, "down");
 }

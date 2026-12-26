@@ -1,4 +1,4 @@
-import { runSubscription, startRunRpc } from "../../shared/run";
+import { allRunsSubscription, runSubscription, startRunRpc } from "../../shared/run";
 import { triedSkills } from "../../server/skills";
 import { expect, test } from "./test";
 
@@ -80,4 +80,37 @@ test("a workspace gets one run only", async ({ paseo, workspaceId }) => {
   await paseo.waitForAgent("Refine");
   expect(paseo.agents).toHaveLength(1);
   expect(events.at(-1)?.run?.work).toBe(winner?.text);
+});
+
+const question = { title: "By mail?", body: "Decide this", recommended: "Yes" };
+
+// The badges and header buttons of all workspaces live on it.
+test("the workspace list gets where every run stands, whenever that changes", async ({ paseo, workspaceId }) => {
+  const { events } = paseo.plugin.watch(allRunsSubscription, {});
+  expect(events).toEqual([{ runs: [] }]);
+  const stands = async (standing: object) =>
+    expect.poll(() => events.at(-1)).toEqual({ runs: [{ workspaceId, stage: "Refine", questions: 0, ...standing }] });
+
+  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  const refine = await paseo.waitForAgent("Refine");
+  await stands({ state: "running" });
+  await refine.callTool("deliverer_ask", { questions: [question, question] });
+  await stands({ state: "waiting", questions: 2 });
+  refine.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+  await stands({ state: "failed", questions: 2 });
+  await refine.hear("Close the questions");
+  await refine.callTool("deliverer_ask", { questions: [] });
+  await stands({ state: "running" });
+  refine.endTurn();
+  await stands({ state: "waiting" });
+
+  await refine.hear("Go on");
+  await refine.callTool("deliverer_report", { briefing: "https://github.com/slamdev/newsletter/issues/7" });
+  refine.endTurn();
+  await paseo.waitForAgent("Spec");
+  await stands({ stage: "Spec", state: "running" });
+  // Never "finished" between two stages, and nothing is said twice.
+  expect(events.flatMap(({ runs }) => runs).map(({ state }) => state)).not.toContain("finished");
+  events.forEach((event, index) => expect(event).not.toEqual(events[index - 1]));
+  expect(paseo.plugin.watch(allRunsSubscription, {}).events).toEqual([events.at(-1)]);
 });
