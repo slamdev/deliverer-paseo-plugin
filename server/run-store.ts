@@ -195,7 +195,7 @@ const storedRunSchema = z.looseObject({
       // What it calls the human for at the moment, as far as they were notified of it.
       told: z.array(z.string()).optional(),
       report: reportSchema.optional(),
-      // There while it has not fully answered what the human wrote or changed after its report.
+      // There while it has not fully answered what the human wrote, answered or changed. Only counts after its report.
       openAnswer: byHumanSchema.optional(),
       // References of workable tickets in its report that were closed before its turn ended.
       closedSince: z.array(z.string()).optional(),

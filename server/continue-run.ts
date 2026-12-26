@@ -229,6 +229,8 @@ export function continueRuns(
         runs.changeAnyAgent(id, (agent) => {
           agent.lastTurn = { kind: "failed", message };
         });
+        // The run doesn't wait for the answer of one that has reported.
+        moving.moveOn(id);
       });
     }
   }
