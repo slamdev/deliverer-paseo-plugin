@@ -1,3 +1,4 @@
+import { countQuestions } from "../shared/questions";
 import type { AgentView, StageState } from "../shared/run";
 
 interface Shown {
@@ -20,6 +21,6 @@ export function describe(state: StageState, agents: AgentView[]): string {
   const { words } = STATES[state];
   const open = agents.reduce((sum, { round }) => sum + (round?.questions.length ?? 0), 0);
   if (open === 0) return words;
-  const questions = open === 1 ? "1 question" : `${open} questions`;
+  const questions = countQuestions(open);
   return state === "waiting" ? questions : `${words} · ${questions}`;
 }

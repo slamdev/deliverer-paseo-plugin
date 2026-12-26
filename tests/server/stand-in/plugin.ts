@@ -57,6 +57,9 @@ export class Plugin {
       host: { id: "host-1", label: "Test host" },
       dataDir: this.#paseo.dataDir,
       paseo: this.#revocable(this.#stopped.signal),
+      notifications: only<PluginServerContext["notifications"]>("notifications", {
+        send: async (input) => this.#paseo.notify(wire(input)),
+      }),
       addHook: (name, handler) => {
         const handlers = this.#hooks.get(name) ?? [];
         this.#hooks.set(name, [...handlers, handler as unknown as Hook]);

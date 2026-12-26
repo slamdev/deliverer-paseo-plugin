@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { runSubscription, startRunRpc } from "../../shared/run";
+import { allRunsSubscription, runSubscription, startRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import { commit, expect, fake, settings, test as base } from "./test";
 
@@ -147,6 +147,7 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   ticketsAgent,
 }) => {
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const all = paseo.plugin.watch(allRunsSubscription, {});
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const prAgent = await play(implement, { pr }, "PR");
   expect(await report(prAgent, { pr })).toEqual(ACCEPTED);
@@ -169,6 +170,7 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(paseo.agents).toHaveLength(5);
   expect(events.at(-1)).toEqual(finished);
+  expect(all.events.at(-1)).toEqual({ runs: [{ workspaceId, stage: "PR", state: "finished", questions: 0 }] });
 
   await paseo.reloadPlugin();
   expect(paseo.plugin.watch(runSubscription, { workspaceId }).events).toEqual([finished]);

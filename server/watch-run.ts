@@ -5,7 +5,7 @@ import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import { handedOn, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
-import { readState, stageState } from "./states";
+import { endsRun, readState, stageState } from "./states";
 
 function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
   const rounds = agent.rounds.map(({ id, questions, answers }, index) => ({
@@ -21,9 +21,9 @@ function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: Ro
 }
 
 function toSummary(run: StoredRun): Summary | null {
-  const last = ROUTES[run.route].at(-1);
-  if (!last || !run.agents.some(({ stage, finished }) => stage === last && finished)) return null;
-  const { pr, branch } = reportOf(run, last);
+  const last = run.agents.find((agent) => endsRun(run, agent));
+  if (!last) return null;
+  const { pr, branch } = reportOf(run, last.stage);
   if (run.root === undefined) throw new Error("No agent of this run has reported where its paths start");
   return {
     root: run.root,
