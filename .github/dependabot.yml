@@ -1,8 +1,11 @@
 version: 2
-# Paseo has a group here, although it is one ecosystem: GitHub makes an entry without one ignore every package that a
-# group for the same folder claims, which `everything-else` does with all of them.
+# Paseo and the tried skills have a group here, although each is one ecosystem: GitHub makes an entry without one ignore
+# every package that a group for the same folder claims, which `everything-else` does with all of them.
 multi-ecosystem-groups:
   paseo:
+    schedule:
+      interval: weekly
+  tried-skills:
     schedule:
       interval: weekly
   everything-else:
@@ -40,3 +43,8 @@ updates:
     patterns: ["*"]
     cooldown:
       default-days: 3
+  # No cooldown: nothing of the submodule runs before a human has merged it, with its text compared to the suffixes.
+  - package-ecosystem: gitsubmodule
+    directory: /
+    multi-ecosystem-group: tried-skills
+    patterns: ["*"]

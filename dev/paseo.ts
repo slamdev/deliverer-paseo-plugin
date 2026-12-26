@@ -16,6 +16,7 @@ import { createServer, isIPv4, type AddressInfo } from "node:net";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { bundleSkills } from "./bundle-skills.ts";
 
 const IDLE_MS = 60 * 60_000;
 const START_TIMEOUT_MS = 30_000;
@@ -408,6 +409,8 @@ async function removeDeletedWorktree(): Promise<void> {
 }
 
 function loadPlugin(instance: Instance, args: string[]): void {
+  // Paseo runs the manifest's build step for an installation from Git only, not for a worktree.
+  bundleSkills();
   const result = paseo(instance, ["plugin", ...args]);
   const plugin = printStatusAndSetExitCode(instance);
   if (result.status === 0) return;

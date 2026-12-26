@@ -5,7 +5,8 @@
 A **throwaway Paseo** is a private, isolated Paseo started for one worktree or one test run, and deleted afterwards. It
 stands in for the **live Paseo**, where the human's agents work. `node dev/paseo.ts` runs it and lists its commands.
 
-1. **`up`**, after `npm ci`. The plugin runs from the worktree itself, so there is nothing to build or copy.
+1. **`up`**, after `npm ci`. The plugin runs from the worktree itself, so there is nothing to build or copy: `up` and
+   `reload` bundle the tried skills themselves.
 2. **`cli workspace create --isolation local --path . --title "Made-up work"`**. A new Paseo has no workspace, and most
    of what a plugin adds shows only inside one.
 3. **`browser open <url>`** with the URL from `up`. Answer "Allow plugin in this app?" with Allow: until then the
