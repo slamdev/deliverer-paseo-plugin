@@ -52,6 +52,7 @@ export function loadClientPart(server = new Subscriptions()) {
         renderers.push(renderer as unknown as PluginTimelineRendererContribution);
         return () => {};
       },
+      paseo: only<PluginClientContext["paseo"]>("paseo", { observeEvents: server.observeEvents }),
       subscribe: (contract, input, onEvent, options) =>
         subscribePluginRpc(contract, server.subscribe, input, onEvent, options),
       addWorkspaceRowBadgeItem: (badge) => {

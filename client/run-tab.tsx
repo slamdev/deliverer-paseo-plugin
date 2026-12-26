@@ -1,6 +1,5 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { Loading } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
 import { Text, View } from "react-native";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import { USAGE, useStart } from "./deliver";
@@ -17,19 +16,13 @@ interface Props extends PluginWorkspacePanelProps {
   openRun: (workspaceId: string) => void;
 }
 
-export function RunTab(props: Props) {
-  const [attempt, setAttempt] = useState(0);
-  // A subscription that has ended begins again only with a new component.
-  return <Tab key={attempt} {...props} tryAgain={() => setAttempt(attempt + 1)} />;
-}
-
-function Tab({ theme, layout, workspaceId, tab, openSettings, openRun, tryAgain }: Props & { tryAgain: () => void }) {
+export function RunTab({ theme, layout, workspaceId, tab, openSettings, openRun }: Props) {
   const look = { theme, layout };
   const styles = useStyles(look);
   const start = useStart(workspaceId);
   // A start without a route waits for the human too.
   const refused = start && (start.route === null || start.reasons !== null) ? start : null;
-  const { run, unreadable, error } = useRun(workspaceId);
+  const { run, unreadable, error, tryAgain } = useRun(workspaceId);
 
   function content() {
     // Also before the first answer about the run, because this page has the typed work.

@@ -9,6 +9,7 @@ import { WorkspaceRowBadge, type WorkspaceRowBadgeProps } from "@getpaseo/plugin
 import { useEffect, useSyncExternalStore } from "react";
 import { countQuestions } from "../shared/questions";
 import { allRunsSubscription, notificationDataSchema, type Standing } from "../shared/run";
+import { onReconnect } from "./plugin-away";
 import { STATES } from "./state-words";
 
 function badgeOf({ stage, state, questions }: Standing): WorkspaceRowBadgeProps {
@@ -81,11 +82,21 @@ export function followRuns(client: PluginClientContext): void {
     }
   }
 
-  client.subscribe(allRunsSubscription, {}, ({ runs }) => {
-    standings = new Map(runs.map((standing) => [standing.workspaceId, standing]));
-    runOfChild = new Map(runs.flatMap((run) => (run.childWorkspaces ?? []).map((id) => [id, run.workspaceId])));
-    addMissingButtons();
-    for (const listener of listeners) listener();
+  function followStandings() {
+    const subscription = client.subscribe(allRunsSubscription, {}, ({ runs }) => {
+      standings = new Map(runs.map((standing) => [standing.workspaceId, standing]));
+      runOfChild = new Map(runs.flatMap((run) => (run.childWorkspaces ?? []).map((id) => [id, run.workspaceId])));
+      addMissingButtons();
+      for (const listener of listeners) listener();
+    });
+    // Refused while the plugin is away.
+    subscription.ready.catch(() => {});
+    return subscription;
+  }
+  let unfollow = followStandings();
+  onReconnect(client.paseo, () => {
+    unfollow();
+    unfollow = followStandings();
   });
 
   function subscribe(listener: () => void) {
