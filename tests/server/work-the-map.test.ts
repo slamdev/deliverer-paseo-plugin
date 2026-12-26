@@ -435,7 +435,7 @@ test("a cap that was raised while the plugin was not running counts at its start
   await paseo.stopPlugin();
   paseo.settings = parallel(3);
   await paseo.startPlugin();
-  expect(await started(paseo)).toEqual(titles(wording, form, rhythm));
+  await expect.poll(() => started(paseo)).toEqual(titles(wording, form, rhythm));
 });
 
 // Paseo refuses an agent whose title is longer than 200 characters.
@@ -561,6 +561,19 @@ test("a finished Complex run links its map", async ({ paseo, workspaceId, chart,
   for (const [name, value] of Object.entries(reports)) await finish(await paseo.waitForAgent(name), value);
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ map, briefing: null, spec, pr });
   expect(events.at(-1)?.run?.stages.map(({ state }) => state)).toEqual(Array(6).fill("finished"));
+});
+
+test("a ticket that was closed while the plugin was not running is followed by one map agent", async ({
+  paseo,
+  working,
+}) => {
+  const [agent] = await working(law);
+  await report(agent as Agent, closed());
+  await paseo.reloadPlugin(() => agent?.endTurn());
+  await expect.poll(() => started(paseo)).toEqual([law.title, "Map agent"]);
+  await paseo.reloadPlugin();
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  expect(await started(paseo)).toEqual([law.title, "Map agent"]);
 });
 
 test("a workspace that two ticket agents share is cleared once both have finished", async ({

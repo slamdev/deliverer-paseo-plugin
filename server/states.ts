@@ -3,15 +3,20 @@ import { ROUTES, type StageId } from "../shared/stages";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import { openRound, type StoredAgent, type StoredChild, type StoredRun } from "./run-store";
 
-// Also between the end of that turn and the moment the run has moved on.
-const hasFinished = ({ report, inTurn, finished }: StoredAgent) => finished || (report !== undefined && !inTurn);
+// Whether it has reported and that turn has ended, before the run has moved on. Without a last turn it is about to begin
+// one, for example because a restart cut that turn off.
+export const isOver = ({ report, inTurn, lastTurn, finished }: StoredAgent) =>
+  report !== undefined && !inTurn && lastTurn !== undefined && !finished;
+
+const hasFinished = (agent: StoredAgent) => agent.finished || isOver(agent);
 
 const isInTurn = ({ inTurn }: Pick<StoredAgent, "inTurn">, seen: Seen) => inTurn || seen.inTurn;
 
 function whyFailed(agent: StoredAgent, seen: Seen): Reason[] {
   if (agent.startFaults) return agent.startFaults;
   if (isInTurn(agent, seen)) return [];
-  if (seen.isGone)
+  // One that is still being started is not known to Paseo yet.
+  if (agent.created && seen.isGone)
     return [
       { title: "This agent was archived", detail: "Unarchive it in its chat, then write to it.", inSettings: false },
     ];
@@ -24,6 +29,19 @@ function waitsForHuman(agent: StoredAgent, seen: Seen): boolean {
   if (isInTurn(agent, seen) || !agent.lastTurn) return false;
   if (agent.lastTurn.kind === "canceled") return true;
   return !seen.waitsForAgents && !seen.waitsForCommands && !needsReminder(agent, seen);
+}
+
+// What Paseo says about an agent, with the child agents that it will wait for again: Paseo doesn't count one whose turn
+// a restart cut off until that goes on.
+export function seenWithChildren(agents: Pick<PaseoAgents, "get">, agentId: string, children: StoredChild[]): Seen {
+  const seen = agents.get(agentId);
+  const waitsForAgents = children
+    .filter(({ parentId, created }) => parentId === agentId && created)
+    .some((child) => {
+      const own = seenWithChildren(agents, child.id, children);
+      return !own.isGone && !own.inTurn && (child.inTurn || !child.lastTurn || own.waitsForAgents);
+    });
+  return { ...seen, waitsForAgents: seen.waitsForAgents || waitsForAgents };
 }
 
 // Whether it has stopped as if by a slip. An agent that only replied to the human has not.
@@ -52,7 +70,7 @@ export function readState(
   agents: Pick<PaseoAgents, "get">,
 ): { state: AgentState; failure: Reason[] } {
   if (hasFinished(agent)) return { state: "finished", failure: [] };
-  const seen = agents.get(agent.id);
+  const seen = seenWithChildren(agents, agent.id, agent.children);
   const failure = whyFailed(agent, seen);
   if (run.stopped) return { state: "stopped", failure };
   if (failure.length > 0) return { state: "failed", failure };

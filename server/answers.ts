@@ -10,8 +10,16 @@ import {
   sendAnswersRpc,
   sentHeading,
 } from "../shared/questions";
-import { sendMessage } from "./messages";
-import { findAgent, openRound, type RunStore, type StoredAgent, type StoredRound } from "./run-store";
+import type { Messages } from "./messages";
+import {
+  findAgent,
+  isStageAgent,
+  openRound,
+  type RunStore,
+  type StoredAgent,
+  type StoredChild,
+  type StoredRound,
+} from "./run-store";
 
 const GONE = { refused: "These questions are no longer open." };
 
@@ -37,48 +45,40 @@ function answersMessage(number: number, { questions, answers }: StoredRound): st
   return parts.join("\n\n");
 }
 
-export function handleAnswers(server: PluginServerContext, runs: RunStore): void {
-  // Checked and changed in one step, so that of two devices that send at once only one does. Returns whether the round
-  // was open.
-  function changeOpenRound(
-    agentId: string,
-    roundId: string,
-    edit: (round: StoredRound, number: number, agent: StoredAgent) => void,
-  ) {
-    let found = false;
+// Changes one round of an agent as part of a message about it.
+const inRound = (roundId: string, edit: (round: StoredRound) => void) => (agent: StoredAgent | StoredChild) => {
+  if (!isStageAgent(agent)) return;
+  const round = agent.rounds.find(({ id }) => id === roundId);
+  if (round) edit(round);
+  agent.reminded = false;
+};
+
+export function handleAnswers(server: PluginServerContext, runs: RunStore, messages: Messages): void {
+  server.handle(saveAnswersRpc, ({ agentId, roundId, answers }) => {
+    let saved = false;
     runs.changeAgent(agentId, (agent) => {
       const round = openRound(agent);
       if (round?.id !== roundId) return;
-      found = true;
-      edit(round, agent.rounds.length, agent);
-    });
-    return found;
-  }
-
-  server.handle(saveAnswersRpc, ({ agentId, roundId, answers }) => {
-    const saved = changeOpenRound(agentId, roundId, (round) => {
+      saved = true;
       round.answers = round.answers.map((old, index) => answers[index] ?? old);
     });
     return saved ? { refused: null } : GONE;
   });
 
   server.handle(sendAnswersRpc, async ({ agentId, roundId }, { paseo }) => {
-    if (runs.findByAgent(agentId)?.stopped) return whileStopped("The answers can be sent");
-    let message = "";
-    const sent = changeOpenRound(agentId, roundId, (round, number, agent) => {
-      round.sent = true;
-      agent.reminded = false;
-      message = answersMessage(number, round);
+    const run = runs.findByAgent(agentId);
+    if (run?.stopped) return whileStopped("The answers can be sent");
+    const agent = findAgent(run, agentId);
+    const round = agent && openRound(agent);
+    if (!round || round.id !== roundId) return GONE;
+    const note = inRound(roundId, (open) => {
+      open.sent = true;
     });
-    if (!sent) return GONE;
     try {
-      await sendMessage(paseo, runs, agentId, message);
+      // Nothing waits in between, so that of two devices that send at once only one does.
+      await messages.send(agentId, answersMessage(agent.rounds.length, round), { paseo, roundId, note });
       return { refused: null };
     } catch (error) {
-      runs.changeAgent(agentId, ({ rounds }) => {
-        const round = rounds.find(({ id }) => id === roundId);
-        if (round) round.sent = false;
-      });
       return { refused: `The answers did not reach the agent: ${reasonOf(error)}` };
     }
   });
@@ -96,17 +96,14 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore): void
       answered(question, answer),
       "This replaces the earlier answer. Rework what followed from it, and ask again where that opens a decision.",
     ].join("\n\n");
+    const note = inRound(roundId, ({ answers }) => {
+      answers[at] = answer;
+    });
     try {
-      await sendMessage(paseo, runs, agentId, message);
+      await messages.send(agentId, message, { paseo, roundId, note });
+      return { refused: null };
     } catch (error) {
       return { refused: `The change did not reach the agent: ${reasonOf(error)}` };
     }
-    // Only now, so that the run never holds an answer that the agent was not told.
-    runs.changeAgent(agentId, (agent) => {
-      const round = agent.rounds.find(({ id }) => id === roundId);
-      if (round) round.answers[at] = answer;
-      agent.reminded = false;
-    });
-    return { refused: null };
   });
 }

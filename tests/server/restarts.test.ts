@@ -1,0 +1,353 @@
+import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
+import { type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
+import type { Agent } from "./stand-in/agents";
+import type { Paseo } from "./stand-in/paseo";
+import { expect, test as base } from "./test";
+
+const work = "Visitors leave their address to get the newsletter";
+const explore = { title: "Explore", provider: "fake/large" };
+
+// Time for what must not happen, longer than the plugin takes to catch up.
+const aWhile = () => new Promise((resolve) => setTimeout(resolve, 800));
+
+// Longer than the plugin takes to catch up.
+const SOON = { timeout: 4000 };
+
+const CARRY_ON =
+  "A restart of Paseo cut off your last turn. Carry on where you left off. A command that was cut off has to be started again.";
+// From the first comment of the spec.
+const REMINDER =
+  "Your turn ended without a question and without a report. If you need the user, ask with `deliverer_ask`. If this stage is finished, call `deliverer_report`. Otherwise carry on, or end your turn again if you are only waiting for a command that still runs.";
+
+const heard = (...agents: Agent[]) => agents.map(({ messages }) => messages.map(({ text }) => text));
+
+// The agent of a run's first stage in its first turn, and what the Run tab shows.
+const test = base.extend<{ refine: Agent; run: () => RunView | null | undefined; states: () => unknown[] }>({
+  refine: async ({ paseo, workspaceId }, use) => {
+    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    await use(await paseo.waitForAgent("Refine"));
+  },
+  run: async ({ paseo, workspaceId }, use) =>
+    use(() => {
+      const { events, close } = paseo.plugin.watch(runSubscription, { workspaceId });
+      close();
+      return events[0]?.run;
+    }),
+  // Of the first stage's agent and its child agents.
+  states: async ({ run }, use) =>
+    use(() => {
+      const [agent] = run()?.stages[0]?.agents ?? [];
+      return [agent?.state, ...(agent?.children.map(({ state }) => state) ?? [])];
+    }),
+});
+
+test("without Paseo's own setting, every agent that a restart cut off is continued once", async ({
+  paseo,
+  refine,
+  states,
+}) => {
+  const child = await refine.createChild(explore);
+  const done = await refine.createChild({ ...explore, title: "Look" });
+  done.endTurn();
+
+  await paseo.restart();
+  await expect.poll(() => heard(refine, child, done)).toEqual([[CARRY_ON], [CARRY_ON], []]);
+  expect(states()).toEqual(["running", "running", "finished"]);
+  // Paseo starts their turns a moment later. Another start of the plugin comes before that.
+  await paseo.reloadPlugin();
+  await aWhile();
+  refine.startTurn();
+  child.startTurn();
+  await aWhile();
+  expect(heard(refine, child, done)).toEqual([[CARRY_ON], [CARRY_ON], []]);
+  expect(states()).toEqual(["running", "running", "finished"]);
+});
+
+test("with Paseo's own setting, Paseo continues them and the plugin sends nothing", async ({
+  paseo,
+  refine,
+  states,
+}) => {
+  paseo.config.resumeOnStartup = true;
+  const child = await refine.createChild(explore);
+  await paseo.restart();
+  await aWhile();
+  expect([refine.resumed, child.resumed]).toEqual([1, 1]);
+  expect(heard(refine, child)).toEqual([[], []]);
+  expect(states()).toEqual(["running", "running"]);
+});
+
+test("a reload of the plugin continues nobody", async ({ paseo, refine, states }) => {
+  const child = await refine.createChild(explore);
+  await paseo.reloadPlugin();
+  await aWhile();
+  expect(heard(refine, child)).toEqual([[], []]);
+  expect(states()).toEqual(["running", "running"]);
+});
+
+for (const resumeOnStartup of [false, true]) {
+  test(`agents of a stopped run stay stopped, with Paseo's own setting ${resumeOnStartup ? "on" : "off"}`, async ({
+    paseo,
+    workspaceId,
+    refine,
+    states,
+  }) => {
+    paseo.config.resumeOnStartup = resumeOnStartup;
+    const child = await refine.createChild(explore);
+    paseo.cannotStop = "The agent did not answer";
+    await paseo.plugin.call(stopRunRpc, { workspaceId });
+    await expect.poll(() => paseo.cannotStop && states()).toEqual(["stopped", "stopped"]);
+    paseo.cannotStop = undefined;
+    await paseo.restart();
+    await aWhile();
+    expect(heard(refine, child)).toEqual([[], []]);
+    expect([refine.isInTurn, child.isInTurn]).toEqual([false, false]);
+    expect(states()).toEqual(["stopped", "stopped"]);
+
+    await refine.hear("What were you doing?");
+    await aWhile();
+    expect(refine.isInTurn).toBe(true);
+  });
+}
+
+// Paseo says that it waits for nothing, until the child agent works again.
+test("an agent whose child agent was cut off goes on waiting for it", async ({ paseo, refine, states }) => {
+  const child = await refine.createChild(explore);
+  const grandchild = await child.createChild({ ...explore, title: "Look" });
+  child.waitFor({ childAgents: 1 });
+  child.endTurn();
+  refine.waitFor({ childAgents: 1 });
+  refine.endTurn();
+  await paseo.restart();
+  await expect.poll(() => heard(refine, child, grandchild)).toEqual([[], [], [CARRY_ON]]);
+  await aWhile();
+  expect(heard(refine, child, grandchild)).toEqual([[], [], [CARRY_ON]]);
+  expect(states()).toEqual(["running", "running", "running"]);
+  expect(paseo.notifications).toEqual([]);
+});
+
+test("an agent that waited for a background command is reminded, also if it was before", async ({
+  paseo,
+  refine,
+  states,
+}) => {
+  refine.waitFor({ commands: 1 });
+  refine.endTurn();
+  await expect.poll(() => heard(refine)).toEqual([[REMINDER]]);
+  refine.startTurn();
+  refine.endTurn();
+  await paseo.restart();
+  await expect.poll(() => heard(refine), SOON).toEqual([[REMINDER, REMINDER]]);
+  expect(states()).toEqual(["running"]);
+  expect(paseo.notifications).toEqual([]);
+
+  refine.startTurn();
+  refine.endTurn();
+  await paseo.restart();
+  await aWhile();
+  expect(heard(refine)).toEqual([[REMINDER, REMINDER]]);
+  expect(states()).toEqual(["waiting"]);
+});
+
+const briefing = "https://github.com/slamdev/newsletter/issues/7";
+const ACCEPTED = { text: "Accepted. The run moves on without you. End your turn." };
+const AGAIN = { text: "This was already accepted. End your turn." };
+const TOOLS = ["deliverer_skill", "deliverer_ask", "deliverer_report"];
+
+test("a stage that finished while the plugin was away starts the next one, once", async ({ paseo, refine }) => {
+  expect(await refine.callTool("deliverer_report", { briefing })).toEqual(ACCEPTED);
+  await paseo.reloadPlugin(() => refine.endTurn());
+  const spec = await paseo.waitForAgent("Spec");
+  await paseo.reloadPlugin();
+  await aWhile();
+  expect(paseo.agents).toEqual([refine, spec]);
+  expect(spec.tools.toSorted()).toEqual(TOOLS.toSorted());
+});
+
+// Paseo already knows how it ended, and calls no hook yet.
+test("a turn that ends between the plugin's first look and its first hook counts", async ({ paseo, refine }) => {
+  await refine.callTool("deliverer_report", { briefing });
+  await paseo.reloadPlugin(undefined, () => refine.endTurn());
+  expect((await paseo.waitForAgent("Spec")).tools.toSorted()).toEqual(TOOLS.toSorted());
+});
+
+test("a report whose answer was cut off is accepted again, and the run moves on once", async ({ paseo, refine }) => {
+  await refine.callTool("deliverer_report", { briefing });
+  await paseo.restart();
+  await expect.poll(() => heard(refine)).toEqual([[CARRY_ON]]);
+  // The run waits for the turn in which it goes on.
+  await aWhile();
+  expect(paseo.agents).toEqual([refine]);
+
+  refine.startTurn();
+  expect(await refine.callTool("deliverer_report", { briefing })).toEqual(AGAIN);
+  refine.endTurn();
+  const spec = await paseo.waitForAgent("Spec");
+  await aWhile();
+  expect(paseo.agents).toEqual([refine, spec]);
+});
+
+test("a turn that failed while the plugin was away fails its stage", async ({ paseo, refine, run }) => {
+  const message = "You've hit your limit";
+  await paseo.reloadPlugin(() => refine.endTurn({ kind: "failed", error: { message } }));
+  expect(run()?.stages[0]).toMatchObject({ state: "failed", agents: [{ failure: [{ detail: message }] }] });
+});
+
+test("an agent that stopped without a question while the plugin was away is reminded", async ({ paseo, refine }) => {
+  await paseo.reloadPlugin(() => {
+    refine.endTurn();
+    refine.startTurn();
+    refine.endTurn();
+  });
+  await expect.poll(() => heard(refine)).toEqual([[REMINDER]]);
+});
+
+// Paseo names no turn to the hook for some that an agent began by itself.
+test("a turn whose id only Paseo knows doesn't count twice", async ({ paseo, refine, states }) => {
+  await aWhile();
+  refine.endTurn({ kind: "canceled", reason: "Interrupted" }, { withoutId: true });
+  await expect.poll(states).toEqual(["waiting"]);
+  await aWhile();
+  await paseo.reloadPlugin();
+  await aWhile();
+  expect(states()).toEqual(["waiting"]);
+  expect(heard(refine)).toEqual([[]]);
+});
+
+const question = (title: string) => ({ title, body: "Decide this", recommended: "Yes" });
+
+// Asks two questions, answers the first one, and returns what names the round.
+async function askTwo(paseo: Paseo, agent: Agent, run: () => RunView | null | undefined) {
+  await agent.callTool("deliverer_ask", { questions: [question("By mail?"), question("In the footer?")] });
+  const target = { agentId: agent.id, roundId: run()?.stages[0]?.agents[0]?.round?.id ?? "" };
+  await paseo.plugin.call(saveAnswersRpc, { ...target, answers: [{ picks: [], text: "By post" }, null] });
+  return target;
+}
+
+test("an open question round and its drafts are there after a restart", async ({ paseo, refine, run, states }) => {
+  const target = await askTwo(paseo, refine, run);
+  refine.endTurn();
+  const before = run()?.stages[0]?.agents[0]?.round;
+  await paseo.restart();
+  await aWhile();
+  expect(run()?.stages[0]?.agents[0]?.round).toEqual(before);
+  expect(before?.answers[0]).toEqual({ picks: [], text: "By post" });
+  expect(states()).toEqual(["waiting"]);
+  expect(heard(refine)).toEqual([[]]);
+  expect(await paseo.plugin.call(sendAnswersRpc, target)).toEqual({ refused: null });
+  expect(heard(refine)).toEqual([[expect.stringContaining("By post")]]);
+});
+
+const never = new Promise<void>(() => {});
+
+for (const [when, field] of [
+  ["before Paseo had them", "sendTakes"],
+  ["before Paseo could confirm them", "sendAnswerTakes"],
+] as const) {
+  test(`answers that a reload cut off ${when} reach the agent once`, async ({ paseo, refine, run }) => {
+    const target = await askTwo(paseo, refine, run);
+    refine.endTurn();
+    paseo[field] = never;
+    const sending = paseo.plugin.call(sendAnswersRpc, target).catch(() => {});
+    await expect.poll(() => run()?.stages[0]?.agents[0]?.round).toBeNull();
+    await paseo.reloadPlugin(() => (paseo[field] = undefined));
+    await sending;
+    await expect.poll(() => heard(refine)).toEqual([[expect.stringContaining("By post")]]);
+    await paseo.reloadPlugin();
+    await aWhile();
+    expect(heard(refine)).toEqual([[expect.stringContaining("By post")]]);
+    expect(run()?.stages[0]?.agents[0]?.round).toBeNull();
+  });
+}
+
+test("answers that still don't arrive after a restart can be sent again", async ({ paseo, refine, run, states }) => {
+  const target = await askTwo(paseo, refine, run);
+  refine.endTurn();
+  paseo.sendTakes = never;
+  const sending = paseo.plugin.call(sendAnswersRpc, target).catch(() => {});
+  await paseo.restart(() => {
+    paseo.sendTakes = undefined;
+    paseo.cannotSend = "The provider is switched off";
+  });
+  await sending;
+  await expect.poll(() => run()?.stages[0]?.agents[0]?.round).toMatchObject({ id: target.roundId });
+  expect(states()).toEqual(["waiting"]);
+});
+
+for (const how of ["reload of the plugin", "restart of Paseo"]) {
+  test(`a stage whose agent was being created during a ${how} gets one agent`, async ({ paseo, refine, states }) => {
+    await refine.callTool("deliverer_report", { briefing });
+    let start = () => {};
+    paseo.createTakes = new Promise((resolve) => (start = resolve));
+    refine.endTurn();
+    await expect.poll(() => paseo.creations.size).toBe(2);
+    if (how === "restart of Paseo") {
+      paseo.createTakes = undefined;
+      await paseo.restart();
+    } else {
+      await paseo.reloadPlugin();
+      start();
+    }
+    const spec = await paseo.waitForAgent("Spec");
+    await aWhile();
+    expect(paseo.agents).toEqual([refine, spec]);
+    expect(spec.isInTurn).toBe(true);
+    expect(spec.tools.toSorted()).toEqual(TOOLS.toSorted());
+    expect(states()).toEqual(["finished"]);
+    expect(paseo.notifications).toEqual([]);
+  });
+}
+
+// Whether Paseo still knows it or not, the human sees no second one.
+test("an agent that Paseo created without giving it its first prompt is replaced after a restart", async ({
+  paseo,
+  refine,
+  run,
+}) => {
+  await refine.callTool("deliverer_report", { briefing });
+  paseo.promptTakes = never;
+  refine.endTurn();
+  const unused = await paseo.waitForAgent("Spec");
+  paseo.promptTakes = undefined;
+  await paseo.restart();
+  await expect.poll(() => paseo.agents, SOON).toHaveLength(3);
+  const spec = await paseo.waitForAgent("Spec");
+  expect(spec.isInTurn).toBe(true);
+  expect(unused.snapshot.archivedAt).not.toBeNull();
+  expect(run()?.stages[1]?.agents.map(({ id }) => id)).toEqual([spec.id]);
+});
+
+test("a child agent that was created while the plugin was away belongs to the run", async ({
+  paseo,
+  workspaceId,
+  refine,
+  states,
+}) => {
+  await paseo.reloadPlugin(async () => {
+    const workspace = refine.createWorkspace("sign-up");
+    const child = await refine.createChild({ ...explore, workspaceId: workspace.id });
+    await child.createChild({ ...explore, title: "Look" });
+  });
+  expect(states()).toEqual(["running", "running", "running"]);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
+  await expect.poll(() => paseo.workspaces).toEqual([]);
+});
+
+test("a workspace that was archived while the plugin was away stops its run and is cleared", async ({
+  paseo,
+  workspaceId,
+  refine,
+  run,
+}) => {
+  const workspace = refine.createWorkspace("sign-up");
+  const child = await refine.createChild({ ...explore, workspaceId: workspace.id });
+  const elsewhere = { id: "wks_2", directory: paseo.workspace(workspaceId).directory };
+  paseo.workspaces.push(elsewhere);
+  const other = await child.createChild({ ...explore, title: "Look", workspaceId: "wks_2" });
+  await paseo.restart(() => paseo.archiveWorkspace(workspaceId, { force: true }));
+  await expect.poll(() => paseo.workspaces).toEqual([elsewhere]);
+  await aWhile();
+  expect(run()?.stopped).toEqual({ notStopped: [] });
+  expect(heard(refine, child, other)).toEqual([[], [], []]);
+  expect(paseo.notifications).toEqual([]);
+});

@@ -15,7 +15,7 @@ import {
   type StoredRun,
 } from "./run-store";
 import { findStage } from "./stages";
-import { endsRun, readChildState, readState, stageState } from "./states";
+import { endsRun, readChildState, readState, seenWithChildren, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
 
 function toRounds({ stopped }: StoredRun, agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
@@ -56,7 +56,7 @@ function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): Chil
         {
           id: child.id,
           name: nameOfChild(child),
-          state: readChildState(run, child, seen.get(child.id)),
+          state: readChildState(run, child, seenWithChildren(seen, child.id, agent.children)),
           depth,
         },
         ...startedBy(child.id, depth + 1),

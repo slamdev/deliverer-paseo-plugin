@@ -1,8 +1,16 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { stopRunRpc } from "../shared/run";
-import type { PaseoAgents } from "./paseo-agents";
-import type { RunStore, StoredAgent, StoredChild } from "./run-store";
+import type { PaseoAgents, Seen } from "./paseo-agents";
+import {
+  findAnyAgent,
+  isStageAgent,
+  type RunStore,
+  type StoredAgent,
+  type StoredChild,
+  type StoredRun,
+  withChildren,
+} from "./run-store";
 import { isFinished } from "./states";
 
 // An agent that hangs takes Paseo long to stop, and Paseo refuses the human's message if a hook takes 30 seconds.
@@ -10,30 +18,30 @@ const LONGEST_WAIT_MS = 25_000;
 
 // A stage agent works in the workspace of its run.
 const isIn = (agent: StoredAgent | StoredChild, runWorkspaceId: string) =>
-  !("parentId" in agent) || agent.workspaceId === runWorkspaceId;
+  isStageAgent(agent) || agent.workspaceId === runWorkspaceId;
 
 // Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.
-export function endTurnUnheard(agent: StoredAgent | StoredChild): void {
+export function endTurnUnheard(agent: StoredAgent | StoredChild, { endedTurnId }: Seen): void {
   agent.inTurn = false;
+  agent.endedTurnId = endedTurnId;
   agent.lastTurn = { kind: "canceled" };
   delete agent.notStopped;
 }
 
-const withChildren = (agent: StoredAgent) => [agent, ...agent.children];
+interface Stopping {
+  whenNotBeingStopped(agentId: string): Promise<void>;
+  // Stops a run whose workspace was archived while the plugin was away.
+  stopArchived(workspaceId: string): void;
+}
 
 // Stops a run, and keeps its agents stopped: Paseo starts a turn in an agent whose child agent or command has ended, also
-// when that was stopped. The result waits until an agent is not being stopped.
-export function stopRuns(
-  server: PluginServerContext,
-  runs: RunStore,
-  agents: PaseoAgents,
-): (agentId: string) => Promise<void> {
+// when that was stopped.
+export function stopRuns(server: PluginServerContext, runs: RunStore, agents: PaseoAgents): Stopping {
   const beingStopped = new Map<string, Promise<void>>();
 
   // Whether its turn, or the one about to begin, answers the human.
   function isAnswering(agentId: string): boolean {
-    const known = runs.findByAgent(agentId)?.agents.flatMap(withChildren);
-    const agent = known?.find(({ id }) => id === agentId);
+    const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
     return agent?.byHuman === "next turn" || (agent?.byHuman === "last turn" && agent.inTurn);
   }
 
@@ -63,14 +71,14 @@ export function stopRuns(
 
   // Without the plugin, a turn can have begun that nobody cancelled, and a restart of Paseo can have ended one.
   async function catchUp(agentId: string): Promise<void> {
-    const { inTurn } = await agents.look(agentId);
-    if (inTurn) {
+    const seen = await agents.look(agentId);
+    if (seen.inTurn) {
       if (!isAnswering(agentId)) await cancel(agentId);
       return;
     }
     runs.changeAnyAgent(agentId, (agent) => {
       if (!agent.inTurn) return;
-      endTurnUnheard(agent);
+      endTurnUnheard(agent, seen);
       delete agent.byHuman;
     });
   }
@@ -100,7 +108,7 @@ export function stopRuns(
         // A message from before the stop doesn't let a turn go on after it.
         delete agent.byHuman;
         if (atWork.has(agent.id)) agent.stoppedAtWork = true;
-        if (archived && agent.inTurn && isIn(agent, workspaceId)) endTurnUnheard(agent);
+        if (archived && agent.inTurn && isIn(agent, workspaceId)) endTurnUnheard(agent, agents.get(agent.id));
       }
     });
     for (const { id, created } of stopped.agents.flatMap(withChildren)) if (created) cancelTurn(id);
@@ -123,15 +131,24 @@ export function stopRuns(
     cancelTurn(id);
   });
 
-  for (const { stopped, agents: stageAgents } of runs.all()) {
-    if (!stopped) continue;
+  function catchUpAll({ stopped, agents: stageAgents }: StoredRun): void {
+    if (!stopped) return;
     for (const { id, created } of stageAgents.flatMap(withChildren)) if (created) track(id, catchUp(id));
   }
+  runs.all().forEach(catchUpAll);
 
-  return async (agentId) => {
-    const givesUp = Date.now() + LONGEST_WAIT_MS;
-    while (beingStopped.has(agentId) && Date.now() < givesUp) {
-      await Promise.race([beingStopped.get(agentId), sleep(givesUp - Date.now())]);
-    }
+  return {
+    async whenNotBeingStopped(agentId) {
+      const givesUp = Date.now() + LONGEST_WAIT_MS;
+      while (beingStopped.has(agentId) && Date.now() < givesUp) {
+        await Promise.race([beingStopped.get(agentId), sleep(givesUp - Date.now())]);
+      }
+    },
+    stopArchived(workspaceId) {
+      const run = runs.get(workspaceId);
+      if (!run || run.stopped || isFinished(run)) return;
+      stop(workspaceId, { archived: true });
+      catchUpAll(runs.get(workspaceId) ?? run);
+    },
   };
 }

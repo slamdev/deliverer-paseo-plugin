@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginHookPayload, PluginHookRequests, PluginHooks, PluginServerContext } from "@getpaseo/plugin/server";
 import { vi } from "vitest";
 import { type Agent, agentHandle, createAgent } from "./agents";
 import { only } from "../../only";
@@ -36,6 +36,14 @@ const modes = [
   { id: "default", label: "Always Ask" },
   { id: "auto", label: "Auto" },
 ];
+
+// Something that will fail, whether or not anyone waits for it then.
+function failure(): { promise: Promise<never>; reject: (error: Error) => void } {
+  let reject: (error: Error) => void = () => {};
+  const promise = new Promise<never>((_resolve, rejects) => (reject = rejects));
+  promise.catch(() => {});
+  return { promise, reject };
+}
 
 // Stands in for Paseo's daemon. It outlives the plugin's process, as Paseo does.
 export class Paseo {
@@ -80,11 +88,14 @@ export class Paseo {
   config: Partial<Config> = {
     tools: { enabled: true, groups: { orchestration: true, schedules: true, changeRequests: true, browser: false } },
     providers: {},
+    resumeOnStartup: false,
   };
   // Why no agent can start, for example because its provider's program is missing.
   cannotStart: string | undefined;
   // What a new agent waits for before it runs.
   createTakes: Promise<void> | undefined;
+  // What a new agent waits for between its session's start and its first turn.
+  promptTakes: Promise<void> | undefined;
   // What the plugin's call fails with although the agent has started, for example after its time limit.
   answerLost: string | undefined;
   // Why no message reaches an agent.
@@ -95,6 +106,8 @@ export class Paseo {
   cannotList: string | undefined;
   // What a message waits for before it reaches its agent or fails.
   sendTakes: Promise<void> | undefined;
+  // What the plugin's call waits for after its message has reached the agent.
+  sendAnswerTakes: Promise<void> | undefined;
   // What an agent does right after it was stopped.
   afterCancel: ((agent: Agent) => void) | undefined;
   // What happens to a workspace that is being archived: before Paseo looks at it, or before it deletes its folder.
@@ -103,7 +116,11 @@ export class Paseo {
   tooManyNotifications = false;
   // What reached the human, in order.
   readonly notifications: Notification[] = [];
+  // By their idempotency keys.
+  readonly creations = new Map<string, ReturnType<typeof createAgent>>();
   #plugin: Plugin | undefined;
+  #pluginStops = failure();
+  #restarts = failure();
   // What the plugin does with news of agents, once it has also asked for them.
   readonly #agentListeners = new Set<Parameters<Api["agents"]["subscribe"]>[0]>();
   #tellsOfAgents = false;
@@ -125,6 +142,31 @@ export class Paseo {
   get plugin(): Plugin {
     if (!this.#plugin) throw new Error("The plugin isn't running");
     return this.#plugin;
+  }
+
+  // Without the plugin, nobody hears of it.
+  emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>): void {
+    this.#plugin?.emit(name, payload);
+  }
+
+  async before<Name extends keyof PluginHookRequests>(
+    name: Name,
+    request: PluginHookRequests[Name],
+  ): Promise<PluginHookRequests[Name]> {
+    return this.#plugin ? this.#plugin.before(name, request) : request;
+  }
+
+  async admitMessage(request: Parameters<Plugin["admitMessage"]>[0]): Promise<void> {
+    await this.#plugin?.admitMessage(request);
+  }
+
+  // What the plugin's call waits for. The end of its process ends the call too, but not what Paseo does for it.
+  untilPluginStops<Value>(value: Value | Promise<Value>): Promise<Value> {
+    return Promise.race([value, this.#pluginStops.promise]);
+  }
+
+  untilRestart<Value>(value: Value | Promise<Value>): Promise<Value> {
+    return Promise.race([value, this.#restarts.promise]);
   }
 
   workspace(id: string): Workspace {
@@ -189,7 +231,7 @@ export class Paseo {
     await new Promise(setImmediate);
     this.workspaces.splice(this.workspaces.indexOf(workspace), 1);
     const archivedAt = new Date().toISOString();
-    this.plugin.emit("workspace.archive.after", { workspace: { ...forHooks, archivedAt } });
+    this.emit("workspace.archive.after", { workspace: { ...forHooks, archivedAt } });
     this.duringArchive?.(workspace, "before deletion");
     if (isWorktree && !isShared) {
       try {
@@ -264,7 +306,7 @@ export class Paseo {
             if (options && typeof options === "object" && options.force) throw new Error("The plugin never forces it");
             return { requestId: "request-1", workspaceId: id, ...(await this.archiveWorkspace(id)) };
           },
-          agents: { create: (options) => createAgent(this, this.workspace(id).id, options) },
+          agents: { create: (options) => this.untilPluginStops(createAgent(this, this.workspace(id).id, options)) },
         });
       },
     }),
@@ -309,19 +351,44 @@ export class Paseo {
     });
   }
 
-  async startPlugin(): Promise<void> {
-    this.#plugin = await Plugin.start(this);
+  // Between the plugin's start and its first hook, `unheard` happens.
+  async startPlugin(unheard?: () => unknown): Promise<void> {
+    this.#pluginStops = failure();
+    const plugin = await Plugin.start(this);
+    // Paseo calls the hooks only a moment after the entry has returned.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    unheard?.();
+    this.#plugin = plugin;
   }
 
-  // A reload or an update: agents stay, and Paseo asks again what the plugin adds to each.
-  async reloadPlugin(): Promise<void> {
+  // A reload or an update: agents stay, and Paseo asks again what the plugin adds to each. `meanwhile` happens without
+  // the plugin.
+  async reloadPlugin(meanwhile?: () => unknown, unheard?: () => unknown): Promise<void> {
     await this.stopPlugin();
-    await this.startPlugin();
+    await meanwhile?.();
+    await this.startPlugin(unheard);
     for (const agent of this.agents) await agent.open("refresh");
+  }
+
+  // Paseo itself starts again, and keeps its data. It continues the agents whose turn this cut off only if its own
+  // setting says so.
+  async restart(meanwhile?: () => unknown): Promise<void> {
+    const cutOff = this.agents.filter(({ isInTurn }) => isInTurn);
+    this.agents.forEach((agent) => agent.close());
+    await this.stopPlugin();
+    this.#restarts.reject(new Error("agent_request_outcome_unknown"));
+    this.#restarts = failure();
+    await meanwhile?.();
+    await this.startPlugin();
+    for (const agent of this.agents) await agent.open("resume");
+    if (this.config.resumeOnStartup) cutOff.forEach((agent) => agent.resume());
   }
 
   async stopPlugin(): Promise<void> {
     await this.#plugin?.stop();
+    this.#pluginStops.reject(new Error("Daemon client is disposed"));
+    // The plugin can still react to that before its process ends.
+    await new Promise(setImmediate);
     this.#agentListeners.clear();
     this.#tellsOfAgents = false;
     this.#plugin = undefined;
