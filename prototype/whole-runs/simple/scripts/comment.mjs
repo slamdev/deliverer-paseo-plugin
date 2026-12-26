@@ -1,0 +1,10 @@
+import { readFileSync, writeFileSync } from "node:fs"; import path from "node:path"; import { OUT } from "./lib.mjs";
+const j = (f) => JSON.parse(readFileSync(path.join(OUT, f), "utf8")); const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ").replace(/</g, "&lt;").replace(/\*\*/g, "\\*\\*");
+const steps = readFileSync(path.join(OUT, "steps.jsonl"), "utf8").trim().split("\n").map(JSON.parse);
+const stepRows = steps.map((s, i) => `| ${i + 1} | ${s.at.slice(11, 19)} | ${s.kind} | ${cell(s.did)} | ${cell(s.sawDone)} | ${s.judgement ? cell(s.why) : ""} |`).join("\n");
+const rounds = j("rounds.json").map((r) => r.questions.map((q, i) => `| ${i ? "" : `${r.round}, ${r.stage}`} | ${cell(q.title)} | ${cell(q.recommended)} | ${cell([q.answer.pick === q.recommended ? "the recommended one" : q.answer.pick, q.answer.text].filter(Boolean).join(". "))} | ${cell(q.answer.source)} |`).join("\n")).join("\n");
+const n = j("numbers.json"); const k = (x) => `${Math.round(x / 1000)}k`;
+const names = { refine: "**Refine**", spec: "**Spec**", tickets: "**Tickets**", implement: "**Implement**", pr: "**PR**" };
+const nums = n.agents.map((a) => `| ${names[a.name] ?? a.name} | ${a.model.replace("claude-", "")} | ${a.start.slice(11, 19)} | ${Math.floor((Date.parse(a.end) - Date.parse(a.start)) / 60000)}:${String(Math.round((Date.parse(a.end) - Date.parse(a.start)) / 1000) % 60).padStart(2, "0")} | ${a.calls} | ${k(a.cacheWrite)} | ${k(a.cacheRead)} | ${(a.output / 1000).toFixed(1)}k | $${a.cost.toFixed(2)} |`).join("\n");
+const text = readFileSync(path.join(OUT, "comment.template.md"), "utf8").replace("{{STEPS}}", () => stepRows).replace("{{ROUNDS}}", () => rounds).replace("{{NUMBERS}}", () => nums);
+writeFileSync(path.join(OUT, "comment.md"), text);
