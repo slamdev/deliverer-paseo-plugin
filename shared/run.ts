@@ -53,6 +53,8 @@ const agentSchema = z.object({
   // Only while a fresh agent can take its place: what the human decides about that.
   retry: z
     .object({
+      // How many open questions this closes, also while the run is stopped and so hides them.
+      questions: z.number(),
       // How many answers of the human can be handed over.
       answers: z.number(),
       // What it starts from and can be corrected. The typed work can't, so it is not among them.

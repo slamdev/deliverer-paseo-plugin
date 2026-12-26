@@ -25,7 +25,7 @@ test("the Run tab gets the whole run at first and after every change", async ({ 
         startedWith: work,
         skills: { from: "tried", commit, date },
         created: true,
-        retry: { answers: 0, references: [] },
+        retry: { questions: 0, answers: 0, references: [] },
         round: null,
         sentRounds: [],
         children: [],

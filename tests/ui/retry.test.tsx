@@ -8,7 +8,7 @@ import { noPaseo, OpenPanel, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const work = "Customers collect points with every order";
-const nothing = { answers: 0, references: [] };
+const nothing = { questions: 0, answers: 0, references: [] };
 
 const agent = (name: string, state: AgentView["state"], more: Partial<AgentView> = {}): AgentView => ({
   id: name,
@@ -80,9 +80,8 @@ test("asks first, says what is lost, and sends nothing until the human agrees", 
 
 test("says what else it brings about", async () => {
   const children = [{ id: "child", name: "Sign up", state: "stopped" as const, depth: 1 }];
-  const question = { title: "By mail?", body: "?", recommended: "Yes" };
-  const round = { id: "round", number: 1, questions: [question], answers: [{ picks: [], text: "" }] };
-  tell([agent("Implement", "stopped", { retry: nothing, children, round })], { stopped: { notStopped: [] } });
+  const offered = { ...nothing, questions: 1 };
+  tell([agent("Implement", "stopped", { retry: offered, children })], { stopped: { notStopped: [] } });
   await openRunTab();
   const asked = await ask();
   expect(asked.getByText("Its child agents are stopped, and their workspaces are cleared.")).toBeTruthy();
@@ -91,7 +90,7 @@ test("says what else it brings about", async () => {
 });
 
 test("hands over the answers unless the human switches that off", async () => {
-  tell([agent("Implement", "running", { retry: { answers: 3, references: [] } })]);
+  tell([agent("Implement", "running", { retry: { questions: 0, answers: 3, references: [] } })]);
   const answer = await openRunTab();
   const asked = await ask();
   expect(asked.getByText("The 3 that you have sent")).toBeTruthy();
@@ -112,7 +111,7 @@ const references = [
 ];
 
 test("shows the references, and says what is wrong with a correction", async () => {
-  tell([agent("Implement", "failed", { retry: { answers: 0, references } })]);
+  tell([agent("Implement", "failed", { retry: { questions: 0, answers: 0, references } })]);
   const why = "docs/spce.md does not exist in this worktree.";
   const answer = await openRunTab(vi.fn(async () => ({ refused: why })));
   const asked = await ask();

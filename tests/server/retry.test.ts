@@ -174,13 +174,15 @@ test("the replaced agent answers the human, and nobody else wakes or calls for i
   expect(paseo.notifications).toEqual([]);
 });
 
-test("Retry closes the open question round", async ({ paseo, workspaceId, refine, retry, freshAfter, shown }) => {
+test("Retry closes the open question round", async ({ paseo, workspaceId, refine, retry, freshAfter, shown, stop }) => {
   await refine.callTool("deliverer_ask", { questions: [question("By mail?")] });
   refine.endTurn();
   const { events } = paseo.plugin.watch(allRunsSubscription, {});
   await expect
     .poll(() => events.at(-1)?.runs)
     .toEqual([{ workspaceId, stage: "Refine", state: "waiting", questions: 1 }]);
+  await stop();
+  expect(shown("Refine")).toMatchObject({ agents: [{ round: null, retry: { questions: 1 } }] });
   await retry(refine);
   await freshAfter(refine);
   await expect

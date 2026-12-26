@@ -89,6 +89,7 @@ const namesOfNotStopped = ({ agents }: StoredRun) =>
   ]);
 
 const toRetry = (run: StoredRun, agent: StoredAgent): AgentView["retry"] => ({
+  questions: openRound(agent)?.questions.length ?? 0,
   answers: answersKnownTo(run, agent).length,
   references: findStage(agent)
     .inputs(run, agent)

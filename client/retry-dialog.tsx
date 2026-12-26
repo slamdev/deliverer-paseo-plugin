@@ -20,7 +20,7 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
   const styles = useStyles(look);
   const { colors, text, detail, title, field, danger } = styles;
   const retry = useRpc(retryRpc);
-  const { answers = 0, references = [] } = agent.retry ?? {};
+  const { questions = 0, answers = 0, references = [] } = agent.retry ?? {};
   const [withAnswers, setWithAnswers] = useState(answers > 0);
   const [values, setValues] = useState(references.map(({ value }) => value));
   const [isSending, setIsSending] = useState(false);
@@ -43,7 +43,7 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
   const consequences = [
     "A fresh agent takes over and carries on from what is there. This conversation is not carried over. Its chat stays, marked “replaced”, and so does everything the agent has made.",
     ...(agent.children.length > 0 ? ["Its child agents are stopped, and their workspaces are cleared."] : []),
-    ...(agent.round ? ["Its open questions are closed, with the answers that you have not sent."] : []),
+    ...(questions > 0 ? ["Its open questions are closed, with the answers that you have not sent."] : []),
     ...(isStopped ? ["This run is stopped. Retry also continues its other agents."] : []),
   ];
 

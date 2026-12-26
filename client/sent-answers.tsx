@@ -60,6 +60,7 @@ function SentAnswers({ item, agentId, workspaceId, ...look }: PluginTimelineItem
                     target={{ agentId, roundId: round.id, question: index }}
                     question={question}
                     answer={answer}
+                    canChange={!agent?.replaced}
                   />
                 ) : (
                   <Text style={styles.muted}>not answered</Text>
@@ -86,9 +87,10 @@ interface SentAnswerProps {
   target: { agentId: string; roundId: string; question: number };
   question: Question;
   answer: Answer;
+  canChange: boolean;
 }
 
-function SentAnswer({ look, workspaceId, target, question, answer }: SentAnswerProps) {
+function SentAnswer({ look, workspaceId, target, question, answer, canChange }: SentAnswerProps) {
   const styles = useStyles(look);
   const change = useRpc(changeAnswerRpc);
   // The new answer, while the human works on it.
@@ -119,7 +121,9 @@ function SentAnswer({ look, workspaceId, target, question, answer }: SentAnswerP
       <Text style={{ ...styles.text, flex: 1 }} selectable>
         {answerText(answer)}
       </Text>
-      <Button look={look} label="Change" name={`Change: ${question.title}`} onPress={() => edit(answer)} />
+      {canChange && (
+        <Button look={look} label="Change" name={`Change: ${question.title}`} onPress={() => edit(answer)} />
+      )}
       {/* Not in the chat itself: at its end, a chat follows whatever grows in it, and would push this out of sight. */}
       <Modal title={question.title} open={draft !== null} onOpenChange={(open) => !open && !sending && edit(null)}>
         {draft && (
