@@ -1,4 +1,6 @@
+import { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
+import { ISSUE, issue } from "../references";
 import { BRIEFING, COMMIT, PLAN, REPORT, SKILLS, subagents, TRACKER_FIRST, USER } from "./texts";
 import type { Stage } from "./index";
 
@@ -37,4 +39,8 @@ ${COMMIT}
 When the briefing is published and everything is committed, report it as \`briefing\`.
 
 ${REPORT}`,
+  report: {
+    fields: z.object({ briefing: z.string().describe(`The briefing: ${ISSUE}`) }),
+    references: ({ briefing }) => issue(briefing),
+  },
 };

@@ -1,7 +1,6 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { addDeliverCommand } from "./client/deliver";
 import { foldFirstPrompts } from "./client/first-prompt";
-import { PingPanel } from "./client/ping";
 import { RunTab } from "./client/run-tab";
 import { SettingsScreen } from "./client/settings";
 
@@ -23,16 +22,6 @@ export default function contribute(client: PluginClientContext) {
   });
   addDeliverCommand(client);
   foldFirstPrompts(client);
-  client.addWorkspacePanel({ id: "ping", title: "Pings", icon: "Package", Component: PingPanel });
-  client.addCommandCenterItem({
-    id: "ping",
-    title: "Open the pings",
-    icon: "Package",
-    context: "workspace",
-    onSelect({ workspaceLayout }) {
-      workspaceLayout.open({ panelId: "ping" });
-    },
-  });
   client.addSettingsScreen({ id: "settings", title: "Settings", icon: "Settings", Component: SettingsScreen });
   return () => {};
 }

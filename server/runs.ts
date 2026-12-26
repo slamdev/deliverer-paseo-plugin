@@ -4,11 +4,12 @@ import { type Reason, startRunRpc } from "../shared/run";
 import { rowInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
 import { ROUTES, STAGE_NAMES, type StageId } from "../shared/stages";
 import { agentSettings, providerAndModel } from "./agent-config";
-import type { RunStore } from "./run-store";
-import { findStage, firstPrompt } from "./stages";
+import { findAgent, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
+import { findStage, firstPrompt, stageAfter } from "./stages";
 import { findReasons } from "./start-checks";
 
 type Paseo = PluginServerContext["paseo"];
+type Settings = PluginSettings<typeof settingsDocument.schema>;
 
 const HAS_A_RUN: Reason = {
   title: "This workspace already has a run",
@@ -16,24 +17,31 @@ const HAS_A_RUN: Reason = {
   inSettings: false,
 };
 
+// It is stored before Paseo knows it, because Paseo asks for its tools while it creates it.
+const newAgent = (stage: StageId): StoredAgent => ({
+  id: randomUUID(),
+  stage,
+  created: false,
+  rounds: [],
+  inTurn: false,
+  finished: false,
+});
+
 // Returns before the agent runs: Paseo can take longer for that than the client part may wait for its call.
-function startStageAgent(paseo: Paseo, runs: RunStore, workspaceId: string, stage: StageId, row: SettingsRow): void {
-  const agentId = randomUUID();
-  // Before Paseo knows the agent, because it asks for the agent's tools while it creates it.
-  const run = runs.change(workspaceId, ({ agents }) => agents.push({ id: agentId, stage, created: false, rounds: [] }));
+function createAgent(paseo: Paseo, runs: RunStore, run: StoredRun, { id, stage }: StoredAgent, row: SettingsRow): void {
   paseo.workspaces
-    .ref(workspaceId)
+    .ref(run.workspaceId)
     .agents.create({
-      agentId,
+      agentId: id,
       title: STAGE_NAMES[stage],
       // Paseo would open a tab for it on every device.
       background: true,
-      labels: { "deliverer/run": workspaceId, "deliverer/stage": stage },
+      labels: { "deliverer/run": run.workspaceId, "deliverer/stage": stage },
       config: { provider: providerAndModel(row), ...agentSettings(row) },
       prompt: firstPrompt(findStage(stage), run, row),
     })
     .catch((error: unknown) => {
-      runs.changeAgent(agentId, (agent) => {
+      runs.changeAgent(id, (agent) => {
         // The call can also fail, for example time out, after the agent has started.
         if (!agent.created) agent.error = error instanceof Error ? error.message : String(error);
       });
@@ -50,11 +58,49 @@ export function noteCreatedAgents(server: PluginServerContext, runs: RunStore): 
   });
 }
 
-export function handleStartRun(
-  server: PluginServerContext,
-  runs: RunStore,
-  settings: PluginSettings<typeof settingsDocument.schema>,
-): void {
+// Starts the next stage once an agent has reported and that turn has ended. Returns what to call after a report, because
+// the end of a turn that was cancelled during the call comes before the report.
+export function moveRunsOn(server: PluginServerContext, runs: RunStore, settings: Settings): (agentId: string) => void {
+  const isOver = ({ report, inTurn, finished }: StoredAgent) => report !== undefined && !inTurn && !finished;
+
+  async function moveOn(agentId: string): Promise<void> {
+    const run = runs.findByAgent(agentId);
+    const agent = findAgent(run, agentId);
+    if (!run || !agent || !isOver(agent)) return;
+    const stage = stageAfter(run.route, agent.stage);
+    const stored = await settings.read();
+    const row = stage && stored.status === "ready" ? rowInEffect(stored.values.rows, findStage(stage).row) : null;
+    const next = stage && newAgent(stage);
+    if (next && !row) next.error = "The settings name no provider for this stage, or cannot be read.";
+    let started = false;
+    const changed = runs.change(run.workspaceId, (current) => {
+      const ended = findAgent(current, agentId);
+      if (!ended || !isOver(ended)) return;
+      ended.finished = true;
+      if (next) current.agents.push(next);
+      started = true;
+    });
+    if (started && next && row) createAgent(server.paseo, runs, changed, next, row);
+  }
+
+  const check = (agentId: string) => {
+    moveOn(agentId).catch((error: unknown) => console.error(`Could not move on after agent ${agentId}:`, error));
+  };
+  server.addHook("agent.turn.before", async ({ agent }) => {
+    runs.changeAgent(agent.id, (current) => {
+      current.inTurn = true;
+    });
+  });
+  server.addHook("agent.turn.after", async ({ agent }) => {
+    runs.changeAgent(agent.id, (current) => {
+      current.inTurn = false;
+    });
+    check(agent.id);
+  });
+  return check;
+}
+
+export function handleStartRun(server: PluginServerContext, runs: RunStore, settings: Settings): void {
   server.handle(startRunRpc, async ({ workspaceId, route, work }) => {
     const stored = await settings.read();
     // Not the caller's client, which ends with this call.
@@ -65,8 +111,10 @@ export function handleStartRun(
     const stage = ROUTES[route][0];
     const row = stored.status === "ready" ? rowInEffect(stored.values.rows, findStage(stage).row) : null;
     if (!row || reasons.length > 0) return { reasons };
-    runs.add({ format: 1, workspaceId, route, work, agents: [] });
-    startStageAgent(paseo, runs, workspaceId, stage, row);
+    const agent = newAgent(stage);
+    const run: StoredRun = { format: 1, workspaceId, route, work, agents: [agent] };
+    runs.add(run);
+    createAgent(paseo, runs, run, agent, row);
     return { reasons: [] };
   });
 }

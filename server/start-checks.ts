@@ -4,7 +4,7 @@ import type { Reason } from "../shared/run";
 import { ROW_LABELS, type RowName, rowNameInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
 import { SKILLS } from "../shared/skills";
 import { type Route, ROUTES, type StageId } from "../shared/stages";
-import { git } from "./git";
+import { currentBranch, git } from "./git";
 import { triedSkills } from "./skills";
 
 type Paseo = PluginServerContext["paseo"];
@@ -152,7 +152,7 @@ async function branchReasons(paseo: Paseo, workspaceId: string): Promise<Reason[
   if ((await git(directory, "rev-parse", "--git-dir")) === null) {
     return refuse("This folder is not a Git repository", why);
   }
-  const branch = (await git(directory, "symbolic-ref", "--quiet", "HEAD"))?.slice("refs/heads/".length);
+  const branch = await currentBranch(directory);
   if (!branch) return refuse("No branch is checked out here", why);
   if (!(await defaultBranches(directory)).includes(branch)) return [];
   return refuse(

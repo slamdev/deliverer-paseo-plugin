@@ -49,5 +49,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.html_url }}
           BODY: >-
-            CI cannot run Claude. Before you merge this, ask an agent for the real-Claude check of this branch: it lets
-            a real Claude agent call the plugin's tool in a throwaway Paseo and writes the result here.
+            CI cannot run Claude. Before you merge this, ask an agent for the first-stage check of this branch: a real
+            Claude does the first stage of a run in a throwaway Paseo, and the agent writes the result here.

@@ -14,15 +14,10 @@ stands in for the **live Paseo**, where the human's agents work. `node dev/paseo
 4. **Edit, then `reload`.** It fails on build and load errors. It does not catch type errors, which `npm run check`
    does. An error in the client part is in `browser console`, and one while it loads also under Settings, Plugins;
    `logs` holds the server part's output.
-5. **To try what an agent does, switch on the fake agent with `up --with fake`**, on a running Paseo too. It takes its
-   prompt literally, as `testing.md` describes, so this puts a ping in the panel that "Open the pings" opens:
-
-   ```sh
-   node dev/paseo.ts cli run --provider fake --workspace <id> --label deliverer/ping=true \
-     'deliverer_ping {"message": "Login works"}'
-   ```
-
-   An agent whose prompt you don't write follows a script file, which `testing.md` describes too.
+5. **To try what an agent does, switch on the fake agent with `up --with fake`**, on a running Paseo too. The agents of a
+   run follow a script file, which `testing.md` describes. Then choose the fake agent for the Default row in the
+   plugin's settings, and type `/deliver simple <work>` in a new agent's message box. The workspace must not be on
+   `main` or `master`.
 
 6. **`down`**, once the screenshots you want to keep are attached: it deletes them with everything else.
 
@@ -32,7 +27,7 @@ What surprises:
   live Paseo. `cli` drops them, so reach the throwaway through `cli` alone.
 - **It has a home folder of its own**, without your logins, Git identity or settings. All agent providers are
   off, except those switched on with `up --with`, which stay on until `down`. Two logins can be lent to it, each only
-  through its switch: Claude's, as "The real-Claude check" describes, and GitHub's, as "A whole run with a real Claude"
+  through its switch: Claude's, as "The first-stage check" describes, and GitHub's, as "A whole run with a real Claude"
   does.
 - **"Cannot read the run in …" when the plugin loads**: a throwaway still holds a run from before a change of the stored
   form. `down` and `up` start without it.
@@ -45,32 +40,48 @@ What surprises:
 - **A second one in the same worktree**, such as a test run's, takes `--instance <name>` before the command. Each has
   its own state, so neither reuses or stops the other.
 
-## The real-Claude check
+## The first-stage check
 
-A pull request that changes an agent tool, an agent hook or the Paseo version needs it. Paseo hands Claude its tools
-another way than the fake agent, and only a model shows whether a tool's description is understood. CI never runs it,
-because it needs a login and costs a prompt.
+A real Claude does the first stage of a run in a made-up project that keeps its issues as files. A pull request that
+changes an agent tool, an agent hook or the Paseo version needs it. Paseo hands Claude its tools another way than the
+fake agent, and only a model shows whether the tools and the handoff suffix are understood. CI never runs it, because it
+needs a login and costs about five minutes of a small model.
 
-1. **`up --with claude`**, then a workspace, as above.
-2. **Ask for the ping** in words, without the tool's name, on the cheapest model:
+1. **`up --with claude`**.
+2. **Make the project**, on a branch that is not the default one, with a tracker doc and a cheap model in the Default
+   row:
 
    ```sh
-   node dev/paseo.ts cli run --provider claude/claude-haiku-5-5 --mode default --workspace <id> \
-     --title Claude --label deliverer/ping=true 'Send the ping "Login works".'
+   project="$PWD/.paseo-dev/default/home/projects/plant-care" && mkdir -p "$project/docs/agents"
+   cp vendor/skills/skills/engineering/setup-matt-pocock-skills/issue-tracker-local.md \
+     "$project/docs/agents/issue-tracker.md"
+   echo 'Issues are Markdown files, as `docs/agents/issue-tracker.md` describes.' > "$project/CLAUDE.md"
+   echo '`plant-care add <name> <days>`, `water <name>`, `list` and `due` say which plants need water.' \
+     > "$project/README.md"
+   git init --initial-branch rooms "$project"
+   git -C "$project" config user.name "Throwaway Paseo"
+   git -C "$project" config user.email throwaway@example.com
+   git -C "$project" add . && git -C "$project" commit --message "Start"
+   node dev/paseo.ts cli workspace create --isolation local --path "$project" --title "Plants"
+
+   settings=.paseo-dev/default/paseo/plugin-settings/deliverer && mkdir -p "$settings"
+   row='{"provider":"claude","model":"claude-haiku-5-5","thinking":null,"mode":"auto"}'
+   echo "{\"version\":1,\"values\":{\"rows\":{\"default\":$row}}}" > "$settings/settings.json"
    ```
 
-   `--mode default` is "Always Ask". The CLI takes it without `--mode` too, although `cli provider ls` names `auto` as
-   Claude's default.
+3. **Submit the Simple work** from [the sheet](whole-run-sheet.md) in a new agent's message box, and answer Refine's
+   questions in the Run tab from there. Approve the briefing.
+4. **It has passed when Spec starts by itself**: the Run tab moves on to Spec's chat, whose card names the briefing. The
+   briefing is committed and holds your answers, and nothing but plans was written.
+5. **`down`**, straight after that: until then the throwaway can use the login, and Spec goes on working.
 
-3. **When it stops with the status `permission`**, Claude asked before the call. `cli permit ls --json` names the tool and
-   the request. If the tool is the plugin's, `cli permit allow <agent> <request>` lets it go on, and `cli logs <agent>`
-   shows the rest.
-4. **Open the panel** with "Open the pings" and take the two views of the ping, except for a Paseo update.
-5. **`down`**, straight after the check: until then the throwaway can use the login.
+Report in the pull request: whether it passed, how many question rounds there were, every permission prompt, refused
+report and question outside the question sheet, the permission mode, the model, and the versions of Paseo and Claude
+Code. If the change is to a tool or a hook that this stage does not use, also have an agent use that, and show the
+result.
 
-Report in the pull request: whether the ping arrived in the panel, whether a permission prompt appeared, the permission
-mode, the model, the versions of Paseo and Claude Code, and the screenshots, if any. For a tool other than
-`deliverer_ping`, ask for what that tool does, and show where its result arrives.
+A change to a handoff suffix, or to a skill's text where a suffix relies on it, needs the same for every stage whose text
+changed, each until the next stage starts.
 
 What surprises:
 
@@ -81,14 +92,17 @@ What surprises:
   hooks and MCP servers in, and keep the transcript after `down`.
 - **"The Claude login needs renewing"**: the access token lasts hours, and the throwaway cannot renew it. Any Claude
   agent of the live Paseo does so when it next works.
-- **An agent in the status `error`** gives its reason in `cli logs <agent>`.
+- **`cli ls` leaves out the agents of a run**, because they are hidden. `--background` shows them, `cli logs <agent>`
+  what one did, and why it is in the status `error`.
+- **A permission prompt** shows in the chat. `cli permit ls --json` names its tool too. In "Always Ask" there is one
+  before every call, also of the plugin's own tools, and in Auto there was none.
 - **This Claude reads no `CLAUDE.md`**, not even this repository's, and has no claude.ai connectors. "Bypass" is listed
   but not available, because Claude Code refuses it to root.
 - **The login is only looked for in `~/.claude/.credentials.json`**, where Claude Code keeps it on Linux.
 
 ## A whole run with a real Claude
 
-A run needs more than the real-Claude check: a GitHub login, a repository it may fill with issues and pull requests, and
+A run needs more than the first-stage check: a GitHub login, a repository it may fill with issues and pull requests, and
 someone who answers. All three are ready. A whole run costs dollars and up to an hour, so it is started only where a
 ticket asks for one, and stopped and reported at $15 or after one hour.
 
@@ -131,7 +145,7 @@ before the second would take the issues of the first.
   inside picks it up.
 - **Commits are by "Throwaway Paseo"**, a made-up Git identity that comes with the switch. Issues and pull requests are
   by you.
-- **Claude does not load the test repository's `CLAUDE.md` by itself**, as in the real-Claude check. An agent of a run
+- **Claude does not load the test repository's `CLAUDE.md` by itself**, as in the first-stage check. An agent of a run
   meets it when it looks up the tracker doc there.
 
 ## Sharing it with the human
@@ -177,7 +191,7 @@ Without one, the pull request description says "no visible change".
 - **Two views per changed state**: wide in light, and phone width in dark. All four combinations when colours or the
   theme change.
 - **A "before"** only when something existing is restyled or visually repaired.
-- **None on a Paseo update pull request**, also not from its real-Claude check.
+- **None on a Paseo update pull request**, also not from its first-stage check.
 - **Made-up content only**, and from a throwaway Paseo. The machine's name shows on the New workspace screen, in Settings
   and in the card that opens when the mouse rests on a workspace: keep it out of the picture. At phone width it is also
   in a workspace's header, unless the name of the project's folder is long enough to push it out.
