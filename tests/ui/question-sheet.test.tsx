@@ -32,6 +32,7 @@ class Server {
   readonly subscriptions = new Subscriptions();
   round: RoundView | null = null;
   sent: Answer[] | undefined;
+  calls = 0;
   // Why it does nothing at the moment, or a call that it doesn't answer yet.
   refused: string | null = null;
   hold: Promise<void> | undefined;
@@ -51,6 +52,7 @@ class Server {
   }
 
   readonly answer = async (method: string, input: unknown): Promise<unknown> => {
+    this.calls += 1;
     await this.hold;
     const { agentId, roundId, answers } = input as { agentId: string; roundId: string; answers: (Answer | null)[] };
     const { round, refused } = this;
@@ -221,7 +223,8 @@ test("Chat brings the message box back, and the questions stay within reach", as
   expect(screen.queryByRole("button", { name: "Back to the questions" })).toBeNull();
 });
 
-// The server's answer to an earlier save must not take back what was typed since.
+// The server's answer to an earlier save must not take back what was typed since, and two saves at once could arrive in
+// the wrong order.
 test("typing goes on while an answer is saved", async () => {
   server.ask("round-1");
   await openRunTab();
@@ -232,6 +235,7 @@ test("typing goes on while an answer is saved", async () => {
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Until noon");
   press("tab", "Review");
   press("button", "Send 1 of 3");
+  expect(server.calls).toBe(1);
   answerNow();
   await waitFor(() => expect(server.sent).toEqual([{ picks: [], text: "Until noon" }, nothing, nothing]));
 });
