@@ -153,9 +153,9 @@ export class Agent {
     return child;
   }
 
-  // Calls Paseo's tool `create_workspace` for a worktree with a new branch that starts at the agent's own.
-  createWorkspace(branch: string): Workspace {
-    return this.#paseo.addWorktree(this.workspaceId, branch);
+  // Calls Paseo's tool `create_workspace` for a worktree. Its new branch starts at the agent's own, unless it exists.
+  createWorkspace(branch: string, { exists = false } = {}): Workspace {
+    return this.#paseo.addWorktree(this.workspaceId, branch, { exists });
   }
 
   // Paseo starts one for each message, and also for news of a child agent. Nobody hears of it without the plugin.

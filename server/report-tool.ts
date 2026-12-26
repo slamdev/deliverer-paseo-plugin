@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { type AgentToolDefinition, type AgentToolResult, defineAgentTool } from "@getpaseo/plugin/server";
+import { readBranches } from "./branches";
 import { currentBranch, git, uncommittedFiles, wasRenamed } from "./git";
 import { findFault, type Reference } from "./references";
 import { openRound, type Report, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
@@ -8,6 +9,7 @@ import { findStage } from "./stages";
 interface Worktree {
   root: string;
   branch: string | null;
+  branchCreated: string | null;
   // Whether that is the run's branch.
   isRunBranch: boolean;
   fault: string | null;
@@ -20,6 +22,7 @@ async function look(directory: string, runBranch: string | undefined, references
   return {
     root,
     branch,
+    branchCreated: (branch !== null && (await readBranches(root)).get(branch)?.created) || null,
     isRunBranch: branch !== null && (!runBranch || branch === runBranch || (await wasRenamed(root, runBranch, branch))),
     fault: await findFault(references, root),
     uncommitted: await uncommittedFiles(root),
@@ -54,7 +57,7 @@ function answer(
       "the user stopped this run. Leave everything as it is, tell the user that you are ready to report, and end your turn. Report again when the run is continued.",
     );
   }
-  const { root, branch, isRunBranch, fault, uncommitted } = worktree;
+  const { root, branch, branchCreated, isRunBranch, fault, uncommitted } = worktree;
   if (branch === null || !isRunBranch) {
     const other = run.branch ? `, but the run's branch is ${run.branch}` : "";
     return refuse(
@@ -78,6 +81,8 @@ function answer(
   }
   agent.report = report;
   run.branch = branch;
+  if (branchCreated === null) delete run.branchCreated;
+  else run.branchCreated = branchCreated;
   run.root = root;
   return { text: "Accepted. The run moves on without you. End your turn." };
 }

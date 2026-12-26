@@ -26,6 +26,7 @@ export interface Workspace {
   parentWorkspaceId?: string;
   // Whether Paseo created its folder, and so deletes it when the workspace is archived.
   isWorktree?: boolean;
+  createdAt?: string;
 }
 
 const git = (folder: string, ...args: string[]) =>
@@ -132,10 +133,19 @@ export class Paseo {
     return workspace;
   }
 
-  addWorktree(parentWorkspaceId: string, branch: string): Workspace {
+  addWorktree(parentWorkspaceId: string, branch: string, { exists = false } = {}): Workspace {
     const directory = path.join(this.dataDir, "worktrees", branch);
-    git(this.workspace(parentWorkspaceId).directory, "worktree", "add", "--quiet", "-b", branch, directory);
-    const workspace = { id: `wks_${branch}`, directory, name: branch, parentWorkspaceId, isWorktree: true };
+    git(
+      this.workspace(parentWorkspaceId).directory,
+      "worktree",
+      "add",
+      "--quiet",
+      directory,
+      ...(exists ? [] : ["-b"]),
+      branch,
+    );
+    const createdAt = new Date().toISOString();
+    const workspace = { id: `wks_${branch}`, directory, name: branch, parentWorkspaceId, isWorktree: true, createdAt };
     this.workspaces.push(workspace);
     return workspace;
   }
@@ -240,6 +250,7 @@ export class Paseo {
               name: known.name ?? id,
               workspaceDirectory: known.directory,
               parentWorkspaceId: known.parentWorkspaceId,
+              createdAt: known.createdAt,
               worktreeSlug: known.isWorktree ? path.basename(known.directory) : undefined,
             });
           },

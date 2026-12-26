@@ -562,3 +562,21 @@ test("a finished Complex run links its map", async ({ paseo, workspaceId, chart,
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ map, briefing: null, spec, pr });
   expect(events.at(-1)?.run?.stages.map(({ state }) => state)).toEqual(Array(6).fill("finished"));
 });
+
+test("a workspace that two ticket agents share is cleared once both have finished", async ({
+  paseo,
+  working,
+  finish,
+}) => {
+  const [first, second] = await working(law, measure);
+  const workspace = first!.createWorkspace("numbers");
+  await first!.createChild({ title: "Read", provider: "fake/large", workspaceId: workspace.id });
+  const child = await second!.createChild({ title: "Count", provider: "fake/large", workspaceId: workspace.id });
+  await finish(first!, closed());
+  await aWhile();
+  await aWhile();
+  expect(paseo.workspaces).toContain(workspace);
+  expect(child.isInTurn).toBe(true);
+  await finish(second!, closed());
+  await expect.poll(() => paseo.workspaces).not.toContain(workspace);
+});
