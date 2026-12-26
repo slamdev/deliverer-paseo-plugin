@@ -28,7 +28,7 @@ const FIELD_NAMES: Record<Field, string> = {
 };
 
 // Paseo's own tools that the handoff suffixes tell agents to use.
-const TOOLS_FOR_CHILD_AGENTS = ["create_agent", "create_workspace", "send_agent_prompt"];
+const TOOLS_FOR_CHILD_AGENTS = ["create_agent", "create_workspace", "archive_workspace", "send_agent_prompt"];
 
 const quoted = (names: string[]) => names.map((name) => `“${name}”`).join(", ");
 
