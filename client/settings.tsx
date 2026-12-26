@@ -19,7 +19,14 @@ import {
   type Provider,
   readRow,
 } from "../shared/choices";
-import { type RowName, rowInEffect, type Settings, settingsDocument, type SettingsRow } from "../shared/settings";
+import {
+  ROW_LABELS,
+  type RowName,
+  rowInEffect,
+  type Settings,
+  settingsDocument,
+  type SettingsRow,
+} from "../shared/settings";
 
 const FIELDS: [Field, string][] = [
   ["provider", "Provider"],
@@ -29,17 +36,16 @@ const FIELDS: [Field, string][] = [
 ];
 
 const SAME_AS_DEFAULT = "Same as Default";
-const OPTIONAL_ROWS: { name: RowName; label: string; off: string; on?: string }[] = [
-  { name: "refine", label: "Refine", off: SAME_AS_DEFAULT },
-  { name: "chart", label: "Chart", off: SAME_AS_DEFAULT },
-  { name: "mapTicket", label: "Map ticket", off: SAME_AS_DEFAULT },
-  { name: "spec", label: "Spec", off: SAME_AS_DEFAULT },
-  { name: "tickets", label: "Tickets", off: SAME_AS_DEFAULT },
-  { name: "implement", label: "Implement", off: SAME_AS_DEFAULT },
-  { name: "pr", label: "PR", off: SAME_AS_DEFAULT },
+const OPTIONAL_ROWS: { name: RowName; off: string; on?: string }[] = [
+  { name: "refine", off: SAME_AS_DEFAULT },
+  { name: "chart", off: SAME_AS_DEFAULT },
+  { name: "mapTicket", off: SAME_AS_DEFAULT },
+  { name: "spec", off: SAME_AS_DEFAULT },
+  { name: "tickets", off: SAME_AS_DEFAULT },
+  { name: "implement", off: SAME_AS_DEFAULT },
+  { name: "pr", off: SAME_AS_DEFAULT },
   {
     name: "implementer",
-    label: "Implementer",
     off: "Same as Implement. Applies to every child agent under Implement.",
     on: "Applies to every child agent under Implement.",
   },
@@ -114,14 +120,14 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       {saveError !== null && (
         <Problem title="The last change was not saved" reason={saveError} action="Reload" onPress={reload} />
       )}
-      <SettingsSection title="Default">
+      <SettingsSection title={ROW_LABELS.default}>
         <SettingsCard testID="settings-row-default">{fieldsOf("default")}</SettingsCard>
       </SettingsSection>
       <SettingsSection title="Stages and implementers">
-        {OPTIONAL_ROWS.map(({ name, label, off, on }) => (
+        {OPTIONAL_ROWS.map(({ name, off, on }) => (
           <SettingsCard key={name} testID={`settings-row-${name}`}>
             <SettingsSwitch
-              label={label}
+              label={ROW_LABELS[name]}
               hint={rows[name] ? on : off}
               value={rows[name] !== null}
               disabled={saving || rows.default === null}
