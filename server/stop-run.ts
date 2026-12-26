@@ -30,6 +30,12 @@ export function endTurnUnheard(agent: StoredAgent | StoredChild, { endedTurnId }
   delete agent.notStopped;
 }
 
+// Whether its turn, or the one about to begin, answers the human.
+const isAnswering = ({ byHuman, inTurn }: StoredAgent | StoredChild) =>
+  byHuman === "next turn" || (byHuman === "last turn" && inTurn);
+
+const isFinishedStageAgent = (agent: StoredAgent | StoredChild) => isStageAgent(agent) && agent.finished;
+
 export interface Stopping {
   whenNotBeingStopped(agentId: string): Promise<void>;
   // How often this run was stopped since the plugin started, counting also a stop of a run that was stopped already. So
@@ -49,10 +55,9 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
   const stops = new Map<string, number>();
   const countStops = (workspaceId: string) => stops.get(workspaceId) ?? 0;
 
-  // Whether its turn, or the one about to begin, answers the human.
-  function isAnswering(agentId: string): boolean {
+  function answersHuman(agentId: string): boolean {
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
-    return agent?.byHuman === "next turn" || (agent?.byHuman === "last turn" && agent.inTurn);
+    return agent !== undefined && isAnswering(agent);
   }
 
   // Leaves an agent alone that is in no turn.
@@ -83,7 +88,7 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
   async function catchUp(agentId: string): Promise<void> {
     const seen = await agents.look(agentId);
     if (seen.inTurn) {
-      if (!isAnswering(agentId)) await cancel(agentId);
+      if (!answersHuman(agentId)) await cancel(agentId);
       return;
     }
     runs.changeAnyAgent(agentId, (agent) => {
@@ -119,10 +124,13 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     const stopped = runs.change(workspaceId, (current) => {
       edit(current);
       for (const agent of chosen(current).flatMap(withChildren)) {
+        // One that has finished would work beside the active stage, in the same worktree. So only its answer to the human
+        // counts. Without a last turn, that is to an answer from a question sheet, which begins or has begun a turn.
+        const isCutOff = isFinishedStageAgent(agent) ? isAnswering(agent) || !agent.lastTurn : atWork.has(agent.id);
+        if (isCutOff) agent.stoppedAtWork = true;
         // A message from before the stop doesn't let a turn go on after it. That the last turn was a reply to the human
         // still counts once the run is continued.
         if (agent.inTurn || agent.byHuman === "next turn") delete agent.byHuman;
-        if (atWork.has(agent.id)) agent.stoppedAtWork = true;
         if (archived && agent.inTurn && isIn(agent, workspaceId)) endTurnUnheard(agent, agents.get(agent.id));
       }
     });
@@ -157,9 +165,9 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
   server.addHook("agent.turn.before", async ({ agent: { id } }) => {
     const run = runs.findByAgent(id);
     const stageAgent = findStageAgent(run, id);
-    if (!run || !stageAgent || !isHalted(run, stageAgent) || isAnswering(id)) return;
+    if (!run || !stageAgent || !isHalted(run, stageAgent) || answersHuman(id)) return;
     runs.changeAnyAgent(id, (agent) => {
-      agent.stoppedAtWork = true;
+      if (!isFinishedStageAgent(agent)) agent.stoppedAtWork = true;
     });
     cancelTurn(id);
   });

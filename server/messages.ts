@@ -95,7 +95,11 @@ export function noteMessages(
       if (!current.created) return;
       if (isStageAgent(current)) current.reminded = false;
       // Paseo puts such a message into the turn that runs, so no turn begins with it.
-      if (current.inTurn && activeTurnBehavior === "steer") return;
+      if (current.inTurn && activeTurnBehavior === "steer") {
+        // A finished one goes on after a stop only if it was answering the human.
+        if (isStageAgent(current) && current.finished) current.byHuman = "last turn";
+        return;
+      }
       current.byHuman = "next turn";
     });
   });

@@ -194,8 +194,8 @@ export function continueRuns(
       // Before anything is sent, because turns in a stopped run are cancelled.
       delete run.stopped;
       for (const agent of run.agents) {
-        if (isLeftOut(agent) || (agent.finished && agent.dismissed)) continue;
-        // A finished one can have been stopped in an answer to the human.
+        // A finished one goes on only with an answer to the human that the stop cut off.
+        if (isLeftOut(agent) || (agent.finished && (agent.dismissed || !agent.stoppedAtWork))) continue;
         if (!agent.report || agent.finished) continueAgent(run, agent);
         // A message to it that a restart cut off has nothing more to bring about.
         else if (agent.sending && !agent.inTurn) {

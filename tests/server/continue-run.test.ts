@@ -1,4 +1,4 @@
-import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
+import { changeAnswerRpc, saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import { continueRunRpc, type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import { expect, fake, settings, test as base } from "./test";
@@ -274,6 +274,75 @@ test("an agent of a finished stage that was stopped in an answer goes on, and mo
   expect(paseo.agents).toEqual([refine, early, spec, child]);
 });
 
+// Refine has reported, and Spec works in the same worktree.
+const finishRefine = async (paseo: { waitForAgent(title: string): Promise<Agent> }, refine: Agent) => {
+  await refine.callTool("deliverer_report", { briefing });
+  refine.endTurn();
+  return paseo.waitForAgent("Spec");
+};
+
+test.for<{ what: string; before?: (refine: Agent) => void; after?: (refine: Agent) => void }>([
+  { what: "left a command running", before: (refine) => refine.waitFor({ commands: 1 }) },
+  { what: "is in a turn that news of a child agent began", before: (refine) => refine.startTurn() },
+  { what: "is woken by news of a child agent after the stop", after: (refine) => refine.startTurn() },
+])(
+  "an agent of a finished stage that $what hears nothing, and neither do its child agents",
+  async ({ before, after }, { paseo, refine, stop, goOn }) => {
+    const child = await refine.createChild(explore);
+    const spec = await finishRefine(paseo, refine);
+    await refine.hear("What is a newsletter?");
+    refine.endTurn();
+    before?.(refine);
+    await stop();
+    after?.(refine);
+    await expect.poll(() => refine.isInTurn).toBe(false);
+    await goOn();
+    await expect.poll(() => textsOf(spec)).toEqual([STOPPED]);
+    await aWhile();
+    expect([refine, child].map(textsOf)).toEqual([[], []]);
+  },
+);
+
+test.for<{ when: string; write: (refine: Agent, stop: () => void) => Promise<void> }>([
+  { when: "before the answer has begun", write: (refine, stop) => refine.hear("And the footer?", { meanwhile: stop }) },
+  {
+    when: "in a turn that news of a child agent began and the human wrote into",
+    write: async (refine, stop) => {
+      refine.startTurn();
+      await refine.hear("And the footer?", { into: "running turn" });
+      stop();
+    },
+  },
+])("an agent of a finished stage goes on that was stopped $when", async ({ write }, { paseo, refine, stop, goOn }) => {
+  await finishRefine(paseo, refine);
+  const stopped: Promise<void>[] = [];
+  await write(refine, () => stopped.push(stop()));
+  await Promise.all(stopped);
+  await goOn();
+  await expect.poll(() => textsOf(refine)).toEqual([STOPPED]);
+});
+
+test.for(["before", "after"])(
+  "an agent of a finished stage goes on that was stopped %s it began to rework a changed answer",
+  async (when, { paseo, refine, stop, goOn, run }) => {
+    await refine.callTool("deliverer_ask", { questions: [{ title: "By mail?", body: "Decide", recommended: "Yes" }] });
+    refine.endTurn();
+    const roundId = run()?.stages[0]?.agents[0]?.round?.id ?? "";
+    const agentId = refine.id;
+    const answer = { picks: [], text: "No" };
+    await paseo.plugin.call(saveAnswersRpc, { agentId, roundId, answers: [answer] });
+    await paseo.plugin.call(sendAnswersRpc, { agentId, roundId });
+    refine.startTurn();
+    await finishRefine(paseo, refine);
+    const change = { agentId, roundId, question: 0, answer: { ...answer, text: "Yes" } };
+    expect(await paseo.plugin.call(changeAnswerRpc, change)).toEqual({ refused: null });
+    if (when === "after") refine.startTurn();
+    await stop();
+    await goOn();
+    await expect.poll(() => textsOf(refine).slice(2)).toEqual([STOPPED]);
+  },
+);
+
 test("a ticket agent that the stop cut off after its report hears nothing", async ({
   paseo,
   workspaceId,
@@ -292,6 +361,9 @@ test("a ticket agent that the stop cut off after its report hears nothing", asyn
   const agents = [await paseo.waitForAgent(law?.title ?? ""), await paseo.waitForAgent(page?.title ?? "")];
   await agents[0]?.callTool("deliverer_report", { outcome: "closed", workable: [] });
   await stop();
+  // News of a child agent.
+  agents[0]?.startTurn();
+  await expect.poll(() => agents[0]?.isInTurn).toBe(false);
   await goOn();
   await expect.poll(() => agents.map(textsOf)).toEqual([[], [STOPPED]]);
   await aWhile();

@@ -84,7 +84,8 @@ const anyAgentShape = {
   // What Paseo has not confirmed yet, and so is sent again after a restart.
   sending: z.array(outgoingSchema).optional(),
   byHuman: byHumanSchema.optional(),
-  // Whether Stop run found it at work: in a turn, or waiting for a child agent or a command.
+  // Whether Stop run found it at work: in a turn, or waiting for a child agent or a command. For a stage agent that had
+  // finished, only in an answer to the human.
   stoppedAtWork: z.boolean().optional(),
   // Whether its turn goes on although the plugin tried to stop it.
   notStopped: z.boolean().optional(),
