@@ -71,6 +71,8 @@ export class Paseo {
   answerLost: string | undefined;
   // Why no message reaches an agent.
   cannotSend: string | undefined;
+  // Why Paseo gives no list of agents.
+  cannotList: string | undefined;
   // What a message waits for before it reaches its agent or fails.
   sendTakes: Promise<void> | undefined;
   // Whether the plugin has sent so many notifications that Paseo drops the next ones.
@@ -114,13 +116,22 @@ export class Paseo {
         this.#agentListeners.add(listener);
         return () => this.#agentListeners.delete(listener);
       },
-      // Only this makes Paseo send anything to the listeners above, and only what fits the filter.
-      list: (async ({ subscribe, filter } = {}) => {
-        if (!subscribe || !filter?.includeBackground || !filter.includeArchived) {
-          throw new Error("The stand-in for Paseo only lists agents for news of all of them");
+      list: (async ({ subscribe, filter, sort } = {}) => {
+        if (!filter?.includeBackground || !filter.includeArchived) {
+          throw new Error("The stand-in for Paseo only lists hidden and archived agents together with the others");
         }
-        this.#tellsOfAgents = true;
-        return {};
+        if (subscribe) {
+          // Only this makes Paseo send anything to the listeners above, and only what fits the filter.
+          this.#tellsOfAgents = true;
+          return {};
+        }
+        if (this.cannotList) throw new Error(this.cannotList);
+        if (sort?.[0]?.key !== "created_at") throw new Error("The stand-in for Paseo only lists agents by their age");
+        const labels = Object.entries(filter.labels ?? {});
+        const agents = this.agents
+          .map((agent) => agent.snapshot)
+          .filter((agent) => labels.every(([name, value]) => agent.labels[name] === value));
+        return { entries: agents.map((agent) => ({ agent, project: null })) };
       }) as Api["agents"]["list"],
     }),
     workspaces: only<Api["workspaces"]>("workspaces", {

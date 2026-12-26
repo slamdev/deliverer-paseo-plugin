@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
-import { reasonSchema, routeSchema, skillsSchema, ticketTypeSchema } from "../shared/run";
+import { type Reason, reasonSchema, routeSchema, skillsSchema, ticketTypeSchema } from "../shared/run";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 
 // Loose, so that a field which only a newer version of the plugin knows survives when this one writes the run.
@@ -79,9 +79,11 @@ const storedTicketSchema = z.looseObject({
   needsHuman: z.boolean(),
 });
 
+const FORMAT = 1;
+
 // Loose for the same reason.
 const storedRunSchema = z.looseObject({
-  format: z.literal(1),
+  format: z.literal(FORMAT),
   workspaceId: z.string(),
   route: routeSchema,
   work: z.string(),
@@ -167,6 +169,9 @@ export function reportOf({ agents }: StoredRun, stage: StageId): Report {
 }
 
 export interface RunStore {
+  // Why this version cannot read the file of a run, by workspace. Nothing else here knows these runs, so nothing can
+  // change their files: a version that can read them finds them as they were.
+  unreadable: ReadonlyMap<string, Reason>;
   all(): StoredRun[];
   // By its workspace, because a workspace has one run at most.
   get(workspaceId: string): StoredRun | undefined;
@@ -184,17 +189,50 @@ export interface RunStore {
   subscribe(listener: (workspaceId: string) => void): () => void;
 }
 
+const newerSchema = z.looseObject({ format: z.number().gt(FORMAT) });
+
+const damaged = (file: string, why: string): { why: Reason } => ({
+  why: {
+    title: "The file of this run is damaged",
+    detail: `${why}\n\nIf you have a backup of ${file}, put it back and reload the plugin.`,
+    inSettings: false,
+  },
+});
+
+function readRun(file: string): { run: StoredRun } | { why: Reason } {
+  let content: unknown;
+  try {
+    content = JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    return damaged(file, error instanceof Error ? error.message : String(error));
+  }
+  const newer = newerSchema.safeParse(content);
+  if (newer.success) {
+    return {
+      why: {
+        title: "A newer version of the plugin stored this run",
+        detail: `It has format ${newer.data.format}, and this version reads format ${FORMAT}. Update the plugin, and the run is there again.`,
+        inSettings: false,
+      },
+    };
+  }
+  const { data, error } = storedRunSchema.safeParse(content);
+  if (data) return { run: data };
+  // One is enough to show what kind of damage it is.
+  const [issue] = error.issues;
+  return damaged(file, [issue?.path.join("."), issue?.message].filter(Boolean).join(": "));
+}
+
 export function openRunStore(dataDir: string): RunStore {
   const folder = path.join(dataDir, "runs");
   mkdirSync(folder, { recursive: true });
   const listeners = new Set<(workspaceId: string) => void>();
   const runs = new Map<string, StoredRun>();
+  const unreadable = new Map<string, Reason>();
   for (const name of readdirSync(folder).filter((file) => file.endsWith(".json"))) {
-    const file = path.join(folder, name);
-    const { data, error } = storedRunSchema.safeParse(JSON.parse(readFileSync(file, "utf8")));
-    // The plugin doesn't start then, so that nothing writes over the file.
-    if (error) throw new Error(`Cannot read the run in ${file}: ${error.message}`);
-    runs.set(data.workspaceId, data);
+    const read = readRun(path.join(folder, name));
+    if ("run" in read) runs.set(read.run.workspaceId, read.run);
+    else unreadable.set(decodeURIComponent(path.basename(name, ".json")), read.why);
   }
 
   function save(run: StoredRun): void {
@@ -210,18 +248,20 @@ export function openRunStore(dataDir: string): RunStore {
 
   function change(workspaceId: string, edit: (run: StoredRun) => void): StoredRun {
     const run = structuredClone(runs.get(workspaceId));
-    if (!run) throw new Error(`Workspace ${workspaceId} has no run`);
+    if (!run) throw new Error(`Workspace ${workspaceId} has no run that this version can read`);
     edit(run);
     save(run);
     return run;
   }
 
   return {
+    unreadable,
     all: () => [...runs.values()],
     get: (workspaceId) => runs.get(workspaceId),
     findByAgent,
     add(run) {
-      if (runs.has(run.workspaceId)) throw new Error(`Workspace ${run.workspaceId} already has a run`);
+      if (runs.has(run.workspaceId) || unreadable.has(run.workspaceId))
+        throw new Error(`Workspace ${run.workspaceId} already has a run`);
       save(run);
     },
     change,

@@ -8,6 +8,7 @@ import { Button, Page, useStyles } from "./look";
 import { HasRunNotice, RefusedStart } from "./refused-start";
 import { Run, Starting } from "./run";
 import { RunSummary } from "./run-summary";
+import { UnreadableRun } from "./unreadable-run";
 import { useRun } from "./use-run";
 
 interface Props extends PluginWorkspacePanelProps {
@@ -26,11 +27,11 @@ function Tab({ theme, layout, workspaceId, tab, openSettings, tryAgain }: Props 
   const start = useStart(workspaceId);
   // A start without a route waits for the human too.
   const refused = start && (start.route === null || start.reasons !== null) ? start : null;
-  const { run, error } = useRun(workspaceId);
+  const { run, unreadable, error } = useRun(workspaceId);
 
   function content() {
     // Also before the first answer about the run, because this page has the typed work.
-    if (refused && !run) {
+    if (refused && !run && !unreadable) {
       return <RefusedStart look={look} workspaceId={workspaceId} start={refused} openSettings={openSettings} />;
     }
     if (error !== null) {
@@ -39,6 +40,14 @@ function Tab({ theme, layout, workspaceId, tab, openSettings, tryAgain }: Props 
           <Text style={styles.danger}>{error}</Text>
           <Button look={look} label="Try again" onPress={tryAgain} />
         </Page>
+      );
+    }
+    if (unreadable) {
+      return (
+        <>
+          {refused && <HasRunNotice look={look} workspaceId={workspaceId} work={refused.work} />}
+          <UnreadableRun look={look} run={unreadable} openSettings={openSettings} />
+        </>
       );
     }
     if (run) {
