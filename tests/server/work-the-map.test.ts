@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { type RunView, runSubscription, startRunRpc } from "../../shared/run";
+import { allRunsSubscription, type RunView, runSubscription, startRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
 import { commit, expect, fake, settings, test as base, write } from "./test";
@@ -253,6 +253,21 @@ test("two reports at the same moment lose nothing and start nothing twice", asyn
   second!.endTurn();
   expect(await started(paseo)).toEqual(titles(law, measure, wording, form));
   expect(shown()?.waitingTickets?.map(({ title }) => title)).toEqual(titles(rhythm, account));
+});
+
+// The badge adds up their questions, and a notification has to say which ticket it is about.
+test("several ticket agents call the human, each by its ticket", async ({ paseo, working }) => {
+  const { events } = paseo.plugin.watch(allRunsSubscription, {});
+  const [first, second] = await working(wording, form);
+  const question = { title: "Which one?", body: "Decide this", recommended: "The first" };
+  await first!.callTool("deliverer_ask", { questions: [question] });
+  await second!.callTool("deliverer_ask", { questions: [question, question] });
+  first!.endTurn();
+  second!.endTurn();
+  await expect
+    .poll(() => paseo.notifications.map(({ title }) => title))
+    .toEqual([`${wording.title} · 1 question`, `${form.title} · 2 questions`]);
+  expect(events.at(-1)?.runs).toMatchObject([{ stage: "Work the map", state: "waiting", questions: 3 }]);
 });
 
 // They share the worktree, so the files can be another agent's.

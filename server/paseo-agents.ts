@@ -9,8 +9,8 @@ type Snapshot = NonNullable<Awaited<ReturnType<ReturnType<Paseo["agents"]["ref"]
 export interface Seen {
   // Also when the next turn follows the last one at once, for example for a message that waited.
   inTurn: boolean;
-  // Whether it has a permission prompt open.
-  showsPrompt: boolean;
+  // The ids of its open permission prompts.
+  prompts: string[];
   waitsForAgents: boolean;
   // Also for a pull request that it watches.
   waitsForCommands: boolean;
@@ -20,7 +20,7 @@ export interface Seen {
 
 const NOTHING: Seen = {
   inTurn: false,
-  showsPrompt: false,
+  prompts: [],
   waitsForAgents: false,
   waitsForCommands: false,
   isGone: false,
@@ -32,7 +32,7 @@ function read(agent: Snapshot): Seen {
   const commands = backgroundWork?.runningCount ?? backgroundWork?.count ?? 0;
   return {
     inTurn: status === "running" || nextTurnPending === true,
-    showsPrompt: pendingPermissions.length > 0,
+    prompts: pendingPermissions.map(({ id }) => id),
     waitsForAgents: waitingOn > commands,
     waitsForCommands: commands > 0,
     isGone: Boolean(archivedAt),
@@ -75,8 +75,13 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
     filter: { includeBackground: true, includeArchived: true },
     page: { limit: 1 },
   });
-  const unfinished = runs.all().flatMap((run) => run.agents.filter(({ created, finished }) => created && !finished));
-  await Promise.all(unfinished.map(({ id }) => look(id)));
+  // A finished one only while it may still show the human something.
+  const known = runs
+    .all()
+    .flatMap((run) =>
+      run.agents.filter(({ created, finished, told = [] }) => created && (!finished || told.length > 0)),
+    );
+  await Promise.all(known.map(({ id }) => look(id)));
 
   return {
     get: (agentId) => agents.get(agentId) ?? NOTHING,

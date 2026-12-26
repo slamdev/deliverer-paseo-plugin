@@ -3,9 +3,9 @@ import type { RoundView } from "../shared/questions";
 import { type RunView, runSubscription, type Summary } from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
-import { handedOn, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
+import { handedOn, nameOf, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
-import { readState, stageState } from "./states";
+import { endsRun, readState, stageState } from "./states";
 
 function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
   const rounds = agent.rounds.map(({ id, questions, answers }, index) => ({
@@ -21,9 +21,9 @@ function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: Ro
 }
 
 function toSummary(run: StoredRun): Summary | null {
-  const last = ROUTES[run.route].at(-1);
-  if (!last || !run.agents.some(({ stage, finished }) => stage === last && finished)) return null;
-  const { pr, branch } = reportOf(run, last);
+  const last = run.agents.find((agent) => endsRun(run, agent));
+  if (!last) return null;
+  const { pr, branch } = reportOf(run, last.stage);
   if (run.root === undefined) throw new Error("No agent of this run has reported where its paths start");
   return {
     root: run.root,
@@ -43,7 +43,7 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
         .filter((agent) => agent.stage === stage)
         .map((agent) => ({
           id: agent.id,
-          name: agent.ticket?.title ?? STAGE_NAMES[stage],
+          name: nameOf(agent),
           ...(agent.ticket && { ticketType: agent.ticket.type }),
           ...readState(agent, seen.get(agent.id)),
           startedWith: findStage(stage).startedWith(run, agent),

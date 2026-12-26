@@ -48,6 +48,8 @@ export const isAnswered = ({ picks, text }: Answer) => picks.length > 0 || text.
 
 export const answerText = ({ picks, text }: Answer) => [picks.join(", "), text.trim()].filter(Boolean).join(" - ");
 
+export const countQuestions = (count: number) => (count === 1 ? "1 question" : `${count} questions`);
+
 const target = { agentId: z.string(), roundId: z.string() };
 // Why nothing was done.
 const output = z.object({ refused: z.string().nullable() });

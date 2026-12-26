@@ -1,23 +1,36 @@
 import type {
+  PluginButton,
   PluginClientContext,
+  PluginNotificationOpenHandler,
+  PluginPanelTarget,
   PluginTimelineRendererContribution,
   PluginTimelineTransformerContribution,
+  PluginWorkspaceLayout,
   PluginWorkspacePanelContribution,
+  PluginWorkspaceRowBadgeItemContribution,
 } from "@getpaseo/plugin/client";
+import { subscribePluginRpc } from "@getpaseo/plugin/client/host";
 import { vi } from "vitest";
 import contribute from "../../index.client";
 import { only } from "../only";
 import { surfaceProps } from "./render";
+import { Subscriptions } from "./subscriptions";
 
 type Command = Parameters<PluginClientContext["addSlashCommand"]>[0] & { context: "workspace" };
 type CommandContext = Parameters<Command["onSubmit"]>[0];
 
-// Runs the plugin's real client entry, and keeps what it adds to Paseo.
-export function loadClientPart() {
+// Runs the plugin's real client entry, and keeps what it adds to Paseo. `server` plays what the entry itself subscribes to.
+export function loadClientPart(server = new Subscriptions()) {
   const panels = new Map<string, PluginWorkspacePanelContribution>();
   const commands = new Map<string, Command>();
   const transformers: PluginTimelineTransformerContribution<"user_message">[] = [];
   const renderers: PluginTimelineRendererContribution[] = [];
+  const badges: PluginWorkspaceRowBadgeItemContribution[] = [];
+  // By the workspace whose header they are in.
+  const headerButtons = new Map<string, PluginButton>();
+  const notificationHandlers: PluginNotificationOpenHandler[] = [];
+  // What was opened, and in which workspace.
+  const open = vi.fn<(workspaceId: string, target: PluginPanelTarget) => void>();
   const openSettings = vi.fn();
   const nothing = () => () => {};
   contribute(
@@ -39,12 +52,44 @@ export function loadClientPart() {
         renderers.push(renderer as unknown as PluginTimelineRendererContribution);
         return () => {};
       },
+      subscribe: (contract, input, onEvent, options) =>
+        subscribePluginRpc(contract, server.subscribe, input, onEvent, options),
+      addWorkspaceRowBadgeItem: (badge) => {
+        badges.push(badge as PluginWorkspaceRowBadgeItemContribution);
+        return () => {};
+      },
+      addHeaderButton: ({ id, workspaceId, button }) => {
+        if (headerButtons.has(workspaceId)) throw new Error(`Duplicate plugin button: ${id}`);
+        headerButtons.set(workspaceId, button as PluginButton);
+        return { update() {}, remove: () => void headerButtons.delete(workspaceId) };
+      },
+      onNotificationOpen: (handler) => {
+        notificationHandlers.push(handler);
+        return () => {};
+      },
+      workspaceLayout: (workspaceId) =>
+        only<PluginWorkspaceLayout>("workspaceLayout", {
+          open: (target) => {
+            open(workspaceId, target);
+            return { tabId: "tab-1", paneId: null };
+          },
+        }),
       addCommandCenterItem: nothing,
       addSettingsScreen: nothing,
       openSettings,
     }),
   );
-  return { panels, commands, transformers, renderers, openSettings };
+  return {
+    panels,
+    commands,
+    transformers,
+    renderers,
+    badges,
+    headerButtons,
+    notificationHandlers,
+    open,
+    openSettings,
+  };
 }
 
 // Draws a message to `agent-1` as Paseo does in a chat: `null` when the plugin leaves it to Paseo.

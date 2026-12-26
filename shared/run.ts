@@ -103,3 +103,28 @@ export const runSubscription = defineSubscription({
   // Always the whole run, at the start and after every change. `null` while the workspace has none.
   event: z.object({ run: runSchema.nullable() }),
 });
+
+// Where a run stands, in as few words as a badge has room for.
+const standingSchema = z.object({
+  workspaceId: z.string(),
+  // The name of the stage that it has reached.
+  stage: z.string(),
+  // "finished" is said of the whole run.
+  state: z.enum(agentStates),
+  // How many questions are open, of all its agents together.
+  questions: z.number(),
+});
+
+export type Standing = z.infer<typeof standingSchema>;
+
+export const allRunsSubscription = defineSubscription({
+  name: "runs.watch",
+  input: z.object({}),
+  // Always every run, at the start and after every change of one of these.
+  event: z.object({ runs: z.array(standingSchema) }),
+});
+
+// What a notification carries, so that a tap on it opens the Run tab.
+export const notificationDataSchema = z.object({ workspaceId: z.string() });
+
+export type NotificationData = z.infer<typeof notificationDataSchema>;

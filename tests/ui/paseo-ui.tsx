@@ -17,6 +17,10 @@ export const Loading: typeof PaseoUi.Loading = () => <Text>Loading file...</Text
 // Only decoration: what it stands for has to be there in words too.
 export const Icon: typeof PaseoUi.Icon = () => null;
 
+export const WorkspaceRowBadge: typeof PaseoUi.WorkspaceRowBadge = ({ label, tone = "muted" }) => (
+  <Text accessibilityLabel={`${tone} badge`}>{label}</Text>
+);
+
 // A test looks at what was copied and shown.
 export const copyText = vi.fn<typeof PaseoUi.copyText>(async () => {});
 export const toast = { show: vi.fn<PaseoUi.ToastApi["show"]>(), error: vi.fn<PaseoUi.ToastApi["error"]>() };

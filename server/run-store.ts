@@ -93,6 +93,8 @@ const storedRunSchema = z.looseObject({
       byHuman: z.enum(["next turn", "last turn"]).optional(),
       // Whether it was reminded since the human last wrote or answered.
       reminded: z.boolean().optional(),
+      // What it calls the human for at the moment, as far as they were notified of it.
+      told: z.array(z.string()).optional(),
       report: reportSchema.optional(),
       // Whether a report was refused because of uncommitted files, which happens once.
       heardOfFiles: z.boolean().optional(),
@@ -108,6 +110,9 @@ export type StoredTicket = z.infer<typeof storedTicketSchema>;
 export type StoredSkills = z.infer<typeof storedSkillsSchema>;
 export type Report = z.infer<typeof reportSchema>;
 export type StoredRound = StoredAgent["rounds"][number];
+
+// What the human knows an agent by.
+export const nameOf = ({ stage, ticket }: StoredAgent) => ticket?.title ?? STAGE_NAMES[stage];
 
 export function openRound({ rounds }: StoredAgent): StoredRound | undefined {
   const last = rounds.at(-1);

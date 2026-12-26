@@ -9,6 +9,8 @@ type Providers = Awaited<ReturnType<Api["providers"]["waitForReady"]>>["entries"
 type Refreshed = Awaited<ReturnType<ReturnType<Api["workspaces"]["ref"]>["refresh"]>>;
 type Config = Awaited<ReturnType<Api["config"]["get"]>>["config"];
 
+type Notification = Parameters<PluginServerContext["notifications"]["send"]>[0];
+
 interface Workspace {
   id: string;
   directory: string;
@@ -71,6 +73,10 @@ export class Paseo {
   cannotSend: string | undefined;
   // What a message waits for before it reaches its agent or fails.
   sendTakes: Promise<void> | undefined;
+  // Whether the plugin has sent so many notifications that Paseo drops the next ones.
+  tooManyNotifications = false;
+  // What reached the human, in order.
+  readonly notifications: Notification[] = [];
   #plugin: Plugin | undefined;
   // What the plugin does with news of agents, once it has also asked for them.
   readonly #agentListeners = new Set<Parameters<Api["agents"]["subscribe"]>[0]>();
@@ -160,6 +166,12 @@ export class Paseo {
         listener(only<Parameters<typeof listener>[0]>("agent update", { kind: "upsert", agent: agentSnapshot }));
       }
     });
+  }
+
+  notify(notification: Notification): Awaited<ReturnType<PluginServerContext["notifications"]["send"]>> {
+    if (this.tooManyNotifications) return { status: "rate_limited" };
+    this.notifications.push(notification);
+    return { status: "sent", notificationId: crypto.randomUUID() };
   }
 
   // The plugin starts agents without letting its caller wait for them.

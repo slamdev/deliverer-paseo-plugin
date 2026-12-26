@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
 import { type Reason, startRunRpc } from "../shared/run";
 import { rowInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
-import { ROUTES, STAGE_NAMES, type StageId } from "../shared/stages";
+import { ROUTES, type StageId } from "../shared/stages";
 import { agentSettings, providerAndModel } from "./agent-config";
 import { queueTickets, startableTickets } from "./map-tickets";
 import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
+  nameOf,
   type RunStore,
   type StoredAgent,
   type StoredRun,
@@ -70,7 +71,7 @@ function createAgent(
   const create = async () =>
     paseo.workspaces.ref(run.workspaceId).agents.create({
       agentId: id,
-      title: ticket?.title.slice(0, TITLE_LENGTH) ?? STAGE_NAMES[stage],
+      title: nameOf(agent).slice(0, TITLE_LENGTH),
       // Paseo would open a tab for it on every device.
       background: true,
       labels: {
