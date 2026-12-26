@@ -1,4 +1,4 @@
-import { expect, test, writeScript } from "./test";
+import { expect, REMINDER, test, writeScript } from "./test";
 
 const questions = [
   {
@@ -18,6 +18,7 @@ test("a question round is answered in the Run tab, and the agent goes on with th
   workspace,
 }) => {
   writeScript(workspace, [
+    { prompt: REMINDER, steps: [{ say: "Nothing to add" }] },
     { prompt: "Answers to round 1 (changed)", steps: [{ say: "Then the kitchen buys less" }] },
     { prompt: "Answers to round 1 (2 of 2)", steps: [{ say: "Then the kitchen is safe" }] },
     { prompt: "Is there a second table?", steps: [{ say: "Yes, in the garden" }] },

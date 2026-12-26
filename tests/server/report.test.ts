@@ -158,18 +158,6 @@ test("a failed turn after the report starts Spec too", async ({ paseo, refine })
   await paseo.waitForAgent("Spec");
 });
 
-// The human can empty the settings while Refine works.
-test("the Run tab says why Spec could not be started", async ({ paseo, workspaceId, refine }) => {
-  await report(refine, briefing);
-  paseo.settings = {};
-  refine.endTurn();
-  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
-  const error = "The settings name no provider for this stage, or cannot be read.";
-  await expect
-    .poll(() => events.at(-1)?.run?.stages[1]?.agents)
-    .toMatchObject([{ startedWith: briefing, created: false, error }]);
-});
-
 test("a turn without a report starts nothing", async ({ paseo, refine }) => {
   refine.endTurn();
   await aWhile();

@@ -3,6 +3,7 @@ import type {
   PluginAccount,
   PluginAgentPermissionDecision,
   PluginHandlerContext,
+  PluginHookAgent,
   PluginHookPayload,
   PluginHookRequests,
   PluginHooks,
@@ -108,6 +109,16 @@ export class Plugin {
       decisions.push((await hook(wire(payload), this.#hookContext())) as PluginAgentPermissionDecision);
     }
     return decisions.find((decision) => decision?.type === "deny") ?? decisions.find(Boolean);
+  }
+
+  // Paseo asks before it takes a message for an agent, whoever it is from.
+  async admitMessage(
+    request: Omit<PluginHookPayload<"agent.message.before">["request"], "agent"> & { agent: PluginHookAgent },
+  ): Promise<void> {
+    for (const hook of this.#hooks.get("agent.message.before") ?? []) {
+      const decision = await hook(wire({ request }), this.#hookContext());
+      if (decision) throw new Error("The stand-in for Paseo lets every message through");
+    }
   }
 
   // An event that Paseo doesn't wait for: the next one can come before the plugin is done with this one.

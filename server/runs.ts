@@ -7,7 +7,7 @@ import { agentSettings, providerAndModel } from "./agent-config";
 import { findAgent, type RunStore, type StoredAgent, type StoredRun, type StoredSkills } from "./run-store";
 import { keepTriedSkills, readOwnSkills, type SkillCopies } from "./skills";
 import { findStage, firstPrompt, stageAfter } from "./stages";
-import { findReasons } from "./start-checks";
+import { checkRow, findReasons } from "./start-checks";
 
 type Paseo = PluginServerContext["paseo"];
 type Settings = PluginSettings<typeof settingsDocument.schema>;
@@ -51,7 +51,9 @@ function createAgent(
   create().catch((error: unknown) => {
     runs.changeAgent(id, (agent) => {
       // The call can also fail, for example time out, after the agent has started.
-      if (!agent.created) agent.error = error instanceof Error ? error.message : String(error);
+      if (agent.created) return;
+      const detail = error instanceof Error ? error.message : String(error);
+      agent.startFaults = [{ title: "Its start failed", detail, inSettings: false }];
     });
   });
 }
@@ -61,7 +63,7 @@ export function noteCreatedAgents(server: PluginServerContext, runs: RunStore): 
   server.addHook("agent.create.after", async ({ agent }) => {
     runs.changeAgent(agent.id, (created) => {
       created.created = true;
-      delete created.error;
+      delete created.startFaults;
     });
   });
 }
@@ -81,10 +83,11 @@ export function moveRunsOn(
     const agent = findAgent(run, agentId);
     if (!run || !agent || !isOver(agent)) return;
     const stage = stageAfter(run.route, agent.stage);
-    const stored = await settings.read();
-    const row = stage && stored.status === "ready" ? rowInEffect(stored.values.rows, findStage(stage).row) : null;
     const next = stage && newAgent(stage, run.skills ?? keepTriedSkills(copies));
-    if (next && !row) next.error = "The settings name no provider for this stage, or cannot be read.";
+    const { row, faults } = stage
+      ? await checkRow(server.paseo, await settings.read(), findStage(stage).row)
+      : { row: null, faults: [] };
+    if (next && faults.length > 0) next.startFaults = faults;
     let started = false;
     const changed = runs.change(run.workspaceId, (current) => {
       const ended = findAgent(current, agentId);
@@ -93,7 +96,7 @@ export function moveRunsOn(
       if (next) current.agents.push(next);
       started = true;
     });
-    if (started && next && row) createAgent(server.paseo, runs, copies, changed, next, row);
+    if (started && next && row && faults.length === 0) createAgent(server.paseo, runs, copies, changed, next, row);
   }
 
   const check = (agentId: string) => {
@@ -102,11 +105,17 @@ export function moveRunsOn(
   server.addHook("agent.turn.before", async ({ agent }) => {
     runs.changeAgent(agent.id, (current) => {
       current.inTurn = true;
+      if (current.byHuman === "next turn") current.byHuman = "last turn";
+      else delete current.byHuman;
     });
   });
-  server.addHook("agent.turn.after", async ({ agent }) => {
+  server.addHook("agent.turn.after", async ({ agent, outcome }) => {
     runs.changeAgent(agent.id, (current) => {
       current.inTurn = false;
+      current.lastTurn = {
+        kind: outcome.kind,
+        ...(outcome.kind === "failed" && { message: outcome.error.message }),
+      };
     });
     check(agent.id);
   });

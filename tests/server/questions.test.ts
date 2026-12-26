@@ -116,7 +116,7 @@ Guests, The kitchen - But not the waiters
 **The largest party**
 Twelve, with a second table`,
       // Without this, Paseo would stop a turn that still runs.
-      options: { activeTurnBehavior: "queue" },
+      options: expect.objectContaining({ activeTurnBehavior: "queue" }),
     },
   ]);
 });
@@ -244,7 +244,7 @@ test("a changed answer reaches the agent as a correction", async ({ paseo, refin
 Two hours before - But call us
 
 This replaces the earlier answer. Rework what followed from it, and ask again where that opens a decision.`,
-      options: { activeTurnBehavior: "queue" },
+      options: expect.objectContaining({ activeTurnBehavior: "queue" }),
     },
   ]);
   expect(sentRounds()).toMatchObject([{ answers: [changed, guests] }]);

@@ -62,6 +62,27 @@ function rowReasons(name: RowName, row: SettingsRow, providers: Provider[]): Rea
     }));
 }
 
+// For one agent, just before it starts: the row whose values it gets, and why it cannot start with them.
+export async function checkRow(
+  paseo: Paseo,
+  settings: StoredSettings,
+  name: RowName,
+): Promise<{ row: SettingsRow | null; faults: Reason[] }> {
+  const inEffect = settings.status === "ready" ? rowNameInEffect(settings.values.rows, name) : name;
+  const row = settings.status === "ready" ? settings.values.rows[inEffect] : null;
+  if (!row) return { row, faults: defaultRowReasons(settings) };
+  try {
+    const { entries } = await paseo.providers.waitForReady();
+    return { row, faults: rowReasons(inEffect, row, entries) };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return {
+      row,
+      faults: [{ title: `The ${ROW_LABELS[inEffect]} row could not be checked`, detail, inSettings: false }],
+    };
+  }
+}
+
 function toolReasons({ tools, providers: configs }: PaseoConfig, used: string[], providers: Provider[]): Reason[] {
   if (tools?.enabled === false) {
     return [

@@ -57,6 +57,8 @@ export class Paseo {
     },
     { provider: "plain", label: "Plain", status: "ready", enabled: true },
   ];
+  // Why it does not say so, for example because one of them did not answer in time.
+  providersLate: string | undefined;
   // The parts of Paseo's own configuration that the plugin reads.
   config: Partial<Config> = {
     tools: { enabled: true, groups: { orchestration: true, schedules: true, changeRequests: true, browser: false } },
@@ -71,6 +73,9 @@ export class Paseo {
   // What a message waits for before it reaches its agent or fails.
   sendTakes: Promise<void> | undefined;
   #plugin: Plugin | undefined;
+  // What the plugin does with news of agents, once it has also asked for them.
+  readonly #agentListeners = new Set<Parameters<Api["agents"]["subscribe"]>[0]>();
+  #tellsOfAgents = false;
 
   constructor(dataDir: string) {
     this.dataDir = dataDir;
@@ -90,6 +95,18 @@ export class Paseo {
   readonly api: Api = only<Api>("paseo", {
     agents: only<Api["agents"]>("agents", {
       ref: (agent) => agentHandle(this, typeof agent === "string" ? agent : agent.id),
+      subscribe: (listener) => {
+        this.#agentListeners.add(listener);
+        return () => this.#agentListeners.delete(listener);
+      },
+      // Only this makes Paseo send anything to the listeners above, and only what fits the filter.
+      list: (async ({ subscribe, filter } = {}) => {
+        if (!subscribe || !filter?.includeBackground || !filter.includeArchived) {
+          throw new Error("The stand-in for Paseo only lists agents for news of all of them");
+        }
+        this.#tellsOfAgents = true;
+        return {};
+      }) as Api["agents"]["list"],
     }),
     workspaces: only<Api["workspaces"]>("workspaces", {
       ref: (workspace) => {
@@ -111,16 +128,30 @@ export class Paseo {
       },
     }),
     providers: only<Api["providers"]>("providers", {
-      waitForReady: async () => ({
-        entries: structuredClone(this.providers),
-        generatedAt: new Date().toISOString(),
-        requestId: "request-1",
-      }),
+      waitForReady: async () => {
+        if (this.providersLate) throw new Error(this.providersLate);
+        return {
+          entries: structuredClone(this.providers),
+          generatedAt: new Date().toISOString(),
+          requestId: "request-1",
+        };
+      },
     }),
     config: only<Api["config"]>("config", {
       get: async () => ({ requestId: "request-1", config: only<Config>("config", structuredClone(this.config)) }),
     }),
   });
+
+  // Comes later than the hook that goes with it.
+  tellOfAgent(agent: Agent): void {
+    if (!this.#tellsOfAgents) return;
+    const agentSnapshot = agent.snapshot;
+    queueMicrotask(() => {
+      for (const listener of this.#agentListeners) {
+        listener(only<Parameters<typeof listener>[0]>("agent update", { kind: "upsert", agent: agentSnapshot }));
+      }
+    });
+  }
 
   // The plugin starts agents without letting its caller wait for them.
   async waitForAgent(title: string): Promise<Agent> {
@@ -144,6 +175,8 @@ export class Paseo {
 
   async stopPlugin(): Promise<void> {
     await this.#plugin?.stop();
+    this.#agentListeners.clear();
+    this.#tellsOfAgents = false;
     this.#plugin = undefined;
   }
 }

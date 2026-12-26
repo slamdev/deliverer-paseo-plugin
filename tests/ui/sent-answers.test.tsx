@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 import type { Answer, RoundView } from "../../shared/questions";
-import { runSubscription } from "../../shared/run";
+import { type AgentView, runSubscription } from "../../shared/run";
 import { drawMessage, loadClientPart } from "./client-part";
 import { noPaseo, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
@@ -61,16 +61,18 @@ beforeEach(() => {
 });
 
 function tell(...sentRounds: RoundView[]): void {
-  const agent = {
+  const state = "running";
+  const agent: AgentView = {
     id: "agent-1",
+    state,
+    failure: [],
     startedWith: "",
     skills: triedSkills,
     created: true,
-    error: null,
     round: null,
     sentRounds,
   };
-  server.send(runSubscription, { run: { work: "", stages: [{ name: "Refine", agents: [agent] }] } });
+  server.send(runSubscription, { run: { work: "", stages: [{ name: "Refine", state, agents: [agent] }] } });
 }
 
 function showMessage(): void {

@@ -1,7 +1,8 @@
 import type { PluginHostProps } from "@getpaseo/plugin/client";
-import { ScrollView } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
+import type { Reason } from "../shared/run";
 
 export type Look = Pick<PluginHostProps, "theme" | "layout">;
 
@@ -88,4 +89,23 @@ export function Work({ look, work }: { look: Look; work: string }) {
       </Text>
     </View>
   );
+}
+
+// What is wrong, and how to repair it.
+export function Reasons({ look, reasons, openSettings }: { look: Look; reasons: Reason[]; openSettings: () => void }) {
+  const { colors, text, muted } = useStyles(look);
+  return reasons.map(({ title, detail, inSettings }) => (
+    <View key={`${title} ${detail}`} style={{ flexDirection: "row", gap: 8 }}>
+      <View style={{ paddingTop: 2 }}>
+        <Icon name="CircleAlert" size={16} color={colors.statusDanger} />
+      </View>
+      <View style={{ flex: 1, gap: 8 }}>
+        <Text style={text}>{title}</Text>
+        <Text style={muted} selectable>
+          {detail}
+        </Text>
+        {inSettings && <Button look={look} label="Open the settings" onPress={openSettings} />}
+      </View>
+    </View>
+  ));
 }

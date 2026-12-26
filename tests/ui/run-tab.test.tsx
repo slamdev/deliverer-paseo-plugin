@@ -1,26 +1,31 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { type RunView, runSubscription, type SkillsView } from "../../shared/run";
+import { type AgentView, type RunView, runSubscription, type SkillsView } from "../../shared/run";
 import { loadClientPart, submit } from "./client-part";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const work = "Visitors leave their address to get the newsletter";
-const refine = {
+const refine: AgentView = {
   id: "agent-1",
+  state: "running",
+  failure: [],
   startedWith: work,
   skills: triedSkills,
   created: true,
-  error: null,
   round: null,
   sentRounds: [],
 };
 
 function run(...agents: RunView["stages"][number]["agents"]): RunView {
-  const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, agents: [] }));
-  return { work, stages: [{ name: "Refine", agents }, ...later] };
+  const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({
+    name,
+    state: "not started" as const,
+    agents: [],
+  }));
+  return { work, stages: [{ name: "Refine", state: agents[0]?.state ?? "not started", agents }, ...later] };
 }
 
 let client: ReturnType<typeof loadClientPart>;
@@ -74,10 +79,8 @@ test("lists every stage beside the chat of Refine's agent", async () => {
   server.send(runSubscription, { run: run(refine) });
   openRunTab();
   expect(await screen.findByLabelText("Chat of agent-1")).toBeTruthy();
-  const outline = screen.getByRole("list", { name: "Run outline" });
-  const stages = [...outline.querySelectorAll('[role="listitem"]')].map(({ textContent }) => textContent);
-  expect(stages).toEqual([
-    expect.stringMatching(/^Refine/),
+  expect(outline()).toEqual([
+    expect.stringMatching(/^Refine.*running$/),
     "Specnot started",
     "Ticketsnot started",
     "Implementnot started",
@@ -91,26 +94,28 @@ test("lists every stage beside the chat of Refine's agent", async () => {
 // An update between two stages, or an agent that started before one, makes them differ.
 test("names for each stage the skills it used", async () => {
   const sendSpecWith = (skills: SkillsView) => {
-    const spec = { name: "Spec", agents: [{ ...refine, id: "agent-2", skills }] };
+    const spec: RunView["stages"][number] = {
+      name: "Spec",
+      state: "running",
+      agents: [{ ...refine, id: "agent-2", skills }],
+    };
     server.send(runSubscription, { run: { work, stages: run(refine).stages.with(1, spec) } });
   };
   sendSpecWith({ from: "tried", commit: "f".repeat(40), date: "2027-01-02" });
   openRunTab();
-  const outline = await screen.findByRole("list", { name: "Run outline" });
-  const stage = (index: number) => outline.children[index]?.textContent;
-  expect(stage(0)).toBe("Refine0123456 · 2026-12-24");
-  expect(stage(1)).toBe("Specfffffff · 2027-01-02");
+  await screen.findByRole("list", { name: "Run outline" });
+  expect(outline().slice(0, 2)).toEqual(["Refine0123456 · 2026-12-24running", "Specfffffff · 2027-01-02running"]);
 
   sendSpecWith({ from: "directory", directory: "/home/ada/skills" });
-  expect(stage(1)).toBe("Spec/home/ada/skills · not tried");
+  expect(outline()[1]).toBe("Spec/home/ada/skills · not triedrunning");
 });
 
 // The report ends Refine's part, and nothing has to be pressed.
 test("moves on to Spec when Refine has reported", async () => {
   const spec = { ...refine, id: "agent-2", startedWith: ".scratch/newsletter/briefing.md" };
   const moved = (agent: typeof spec): RunView => {
-    const [first, , ...later] = run(refine).stages;
-    return { work, stages: [first ?? { name: "", agents: [] }, { name: "Spec", agents: [agent] }, ...later] };
+    const { stages } = run({ ...refine, state: "finished" });
+    return { work, stages: stages.with(1, { name: "Spec", state: agent.state, agents: [agent] }) };
   };
   server.send(runSubscription, { run: run(refine) });
   openRunTab();
@@ -139,12 +144,72 @@ test("shows that it is loading, and then how to start a run", async () => {
   expect(client.openSettings).toHaveBeenCalledExactlyOnceWith("settings");
 });
 
+const outline = () =>
+  within(screen.getByRole("list", { name: "Run outline" }))
+    .getAllByRole("listitem")
+    .map(({ textContent }) => textContent);
+
+const questions = (count: number): AgentView["round"] => ({
+  id: "round-1",
+  number: 1,
+  questions: Array.from({ length: count }, (_, index) => ({
+    title: `Question ${index + 1}`,
+    body: "Yes or no?",
+    recommended: "Yes",
+  })),
+  answers: Array.from({ length: count }, () => ({ picks: [], text: "" })),
+});
+const limit = [{ title: "Its last turn failed", detail: "You've hit your limit · resets 3pm", inSettings: false }];
+
+for (const [words, agent] of [
+  ["running", {}],
+  ["waits for you", { state: "waiting" }],
+  ["1 question", { state: "waiting", round: questions(1) }],
+  ["5 questions", { state: "waiting", round: questions(5) }],
+  ["failed", { state: "failed", failure: limit }],
+  ["failed · 2 questions", { state: "failed", failure: limit, round: questions(2) }],
+  ["finished", { state: "finished" }],
+] satisfies [string, Partial<AgentView>][]) {
+  test(`the outline shows a stage as "${words}"`, async () => {
+    server.send(runSubscription, { run: run({ ...refine, ...agent }) });
+    openRunTab();
+    await screen.findByLabelText("Chat of agent-1");
+    expect(outline()[0]).toBe(`Refine0123456 · 2026-12-24${words}`);
+  });
+}
+
+// The chat stays, because a message there brings the agent back.
+test("shows the provider's message above the chat of a failed agent, until it goes on", async () => {
+  server.send(runSubscription, { run: run({ ...refine, state: "failed", failure: limit }) });
+  openRunTab();
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByText("Its last turn failed")).toBeTruthy();
+  expect(within(alert).getByText("You've hit your limit · resets 3pm")).toBeTruthy();
+  expect(within(alert).queryByRole("button")).toBeNull();
+  expect(screen.getByPlaceholderText("Message Refine")).toBeTruthy();
+
+  server.send(runSubscription, { run: run(refine) });
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("says why Refine could not be started", async () => {
-  server.send(runSubscription, { run: run({ ...refine, created: false, error: "spawn claude ENOENT" }) });
+  const failure = [{ title: "Its start failed", detail: "spawn claude ENOENT", inSettings: false }];
+  server.send(runSubscription, { run: run({ ...refine, state: "failed", created: false, failure }) });
   openRunTab();
   expect(await screen.findByText("Refine could not be started")).toBeTruthy();
   expect(screen.getByText("spawn claude ENOENT")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open the settings" })).toBeNull();
   expect(screen.queryByLabelText("Chat of agent-1")).toBeNull();
+});
+
+test("leads to the settings when a stage's row no longer works", async () => {
+  const detail = "The Refine row is set to “fable”. Choose another model.";
+  const failure = [{ title: "Refine: this model is no longer offered", detail, inSettings: true }];
+  server.send(runSubscription, { run: run({ ...refine, state: "failed", created: false, failure }) });
+  openRunTab();
+  expect(await screen.findByText(detail)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Open the settings" }));
+  expect(client.openSettings).toHaveBeenCalledExactlyOnceWith("settings");
 });
 
 // A reload of the plugin closes the subscription, for example.

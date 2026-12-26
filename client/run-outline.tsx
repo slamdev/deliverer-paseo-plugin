@@ -1,7 +1,26 @@
-import { ScrollView } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
-import type { RunView, SkillsView } from "../shared/run";
+import type { RunView, SkillsView, StageState } from "../shared/run";
 import { type Look, useStyles } from "./look";
+
+const STATES: Record<
+  StageState,
+  { words: string; icon: string; color: "statusDanger" | "statusWarning" | "statusSuccess" | "foregroundMuted" }
+> = {
+  failed: { words: "failed", icon: "CircleAlert", color: "statusDanger" },
+  waiting: { words: "waits for you", icon: "MessageCircleQuestion", color: "statusWarning" },
+  running: { words: "running", icon: "LoaderCircle", color: "statusSuccess" },
+  finished: { words: "finished", icon: "CircleCheck", color: "statusSuccess" },
+  "not started": { words: "not started", icon: "Circle", color: "foregroundMuted" },
+};
+
+function describe({ state, agents }: RunView["stages"][number]): string {
+  const { words } = STATES[state];
+  const open = agents.reduce((sum, { round }) => sum + (round?.questions.length ?? 0), 0);
+  if (open === 0) return words;
+  const questions = open === 1 ? "1 question" : `${open} questions`;
+  return state === "waiting" ? questions : `${words} · ${questions}`;
+}
 
 const nameSkills = (skills: SkillsView) =>
   skills.from === "tried" ? `${skills.commit.slice(0, 7)} · ${skills.date}` : `${skills.directory} · not tried`;
@@ -14,31 +33,24 @@ export function RunOutline({ look, run }: { look: Look; run: RunView }) {
         {run.work}
       </Text>
       <View role="list" aria-label="Run outline" style={{ gap: 6 }}>
-        {run.stages.map(({ name, agents }) => {
-          const skills = agents.at(-1)?.skills;
-          const open = agents.reduce((sum, { round }) => sum + (round?.questions.length ?? 0), 0);
+        {run.stages.map((stage) => {
+          const { icon, color } = STATES[stage.state];
+          const needsHuman = stage.state === "failed" || stage.state === "waiting";
+          const skills = stage.agents.at(-1)?.skills;
           return (
             <View
-              key={name}
+              key={stage.name}
               role="listitem"
-              style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 8,
-                minHeight: 28,
-              }}
+              style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 }}
             >
-              <View style={{ flexShrink: 1 }}>
-                <Text style={skills ? styles.title : styles.muted}>{name}</Text>
+              <Icon name={icon} size={16} color={styles.colors[color]} />
+              <View style={{ flex: 1 }}>
+                <Text style={stage.state === "not started" ? styles.muted : styles.title}>{stage.name}</Text>
                 {skills && <Text style={styles.detail}>{nameSkills(skills)}</Text>}
               </View>
-              {!skills && <Text style={styles.detail}>not started</Text>}
-              {open > 0 && (
-                <Text style={{ ...styles.detail, color: styles.colors.statusWarning }}>
-                  {open === 1 ? "1 question" : `${open} questions`}
-                </Text>
-              )}
+              <Text style={needsHuman ? { ...styles.detail, color: styles.colors[color] } : styles.detail}>
+                {describe(stage)}
+              </Text>
             </View>
           );
         })}

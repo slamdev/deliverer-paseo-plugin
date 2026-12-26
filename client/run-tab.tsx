@@ -5,7 +5,7 @@ import { Text, View } from "react-native";
 import type { RunView } from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import { USAGE, useStart } from "./deliver";
-import { Button, type Look, Page, useStyles, Work } from "./look";
+import { Button, type Look, Page, Reasons, useStyles, Work } from "./look";
 import { HasRunNotice, RefusedStart } from "./refused-start";
 import { RunOutline } from "./run-outline";
 import { StageChat } from "./stage-chat";
@@ -46,7 +46,7 @@ function Tab({ theme, layout, workspaceId, openSettings, tryAgain }: Props & { t
       return (
         <>
           {refused && <HasRunNotice look={look} workspaceId={workspaceId} work={refused.work} />}
-          <Run look={look} workspaceId={workspaceId} run={run} />
+          <Run look={look} workspaceId={workspaceId} run={run} openSettings={openSettings} />
         </>
       );
     }
@@ -63,8 +63,15 @@ function Tab({ theme, layout, workspaceId, openSettings, tryAgain }: Props & { t
   return <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>{content()}</View>;
 }
 
-function Run({ look, workspaceId, run }: { look: Look; workspaceId: string; run: RunView }) {
-  const { colors, danger } = useStyles(look);
+interface RunProps {
+  look: Look;
+  workspaceId: string;
+  run: RunView;
+  openSettings: () => void;
+}
+
+function Run({ look, workspaceId, run, openSettings }: RunProps) {
+  const { colors, padding } = useStyles(look);
   const stage = run.stages.findLast(({ agents }) => agents.length > 0);
   const agent = stage?.agents.at(-1);
   // There is a moment between the run and its first agent.
@@ -82,13 +89,29 @@ function Run({ look, workspaceId, run }: { look: Look; workspaceId: string; run:
         <RunOutline look={look} run={run} />
       </View>
       <View style={{ flex: 1 }}>
-        {agent.error !== null ? (
+        {agent.created ? (
+          <>
+            {agent.failure.length > 0 && (
+              <View
+                role="alert"
+                style={{
+                  paddingHorizontal: padding,
+                  paddingVertical: 12,
+                  borderBottomWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.surface1,
+                }}
+              >
+                <Reasons look={look} reasons={agent.failure} openSettings={openSettings} />
+              </View>
+            )}
+            <StageChat key={agent.id} look={look} workspaceId={workspaceId} name={stage.name} agent={agent} />
+          </>
+        ) : agent.failure.length > 0 ? (
           <Page look={look} title={`${stage.name} could not be started`}>
-            <Text style={danger}>{agent.error}</Text>
             <Work look={look} work={agent.startedWith} />
+            <Reasons look={look} reasons={agent.failure} openSettings={openSettings} />
           </Page>
-        ) : agent.created ? (
-          <StageChat key={agent.id} look={look} workspaceId={workspaceId} name={stage.name} agent={agent} />
         ) : (
           <Starting look={look} stage={stage.name} work={agent.startedWith} />
         )}

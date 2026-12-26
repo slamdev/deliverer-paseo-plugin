@@ -14,13 +14,15 @@ const run: RunView = {
   stages: [
     {
       name: "Refine",
+      state: "running",
       agents: [
         {
           id: "agent-1",
           startedWith: "Visitors book a table",
           skills: triedSkills,
           created: true,
-          error: null,
+          state: "running",
+          failure: [],
           round: null,
           sentRounds: [],
         },
