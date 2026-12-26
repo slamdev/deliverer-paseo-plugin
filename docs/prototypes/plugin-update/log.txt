@@ -1,0 +1,22 @@
+start v1
+v1 open create
+v1 got {"spec":"one"}
+stop v1
+start v2
+v2 open refresh
+stop v2
+start v3
+start v2
+v2 open refresh
+v2 open refresh
+v2 got {"spec":"four","title":"T"}
+stop v2
+start v1
+v1 open refresh
+v1 open refresh
+v1 got {"spec":"five"}
+v1 open create
+stop v1
+start v2
+v2 open refresh
+v2 got {"spec":"three","title":"T"}

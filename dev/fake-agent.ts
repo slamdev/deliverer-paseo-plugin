@@ -58,7 +58,7 @@ agent({ name: "fake-agent" })
       for (const line of lines.map((text) => text.trim()).filter(Boolean)) {
         if (line === "tools") {
           const offered = await tools.listTools();
-          await say(offered.tools.map(({ name }) => name).join("\n"));
+          await say(offered.tools.filter(({ name }) => name.startsWith("up_")).map((t) => JSON.stringify([t.name, t.description, t.inputSchema])).join("\n"));
           continue;
         }
         const sleep = /^sleep (\d+)$/.exec(line);

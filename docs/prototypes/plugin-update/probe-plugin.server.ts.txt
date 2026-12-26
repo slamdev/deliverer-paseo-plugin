@@ -1,0 +1,16 @@
+import { appendFileSync } from "node:fs";
+import path from "node:path";
+import { defineAgentTool, type PluginServerContext } from "@getpaseo/plugin/server";
+import { z } from "zod";
+export default async function contribute(server: PluginServerContext) {
+  const log = (t: string) => appendFileSync(path.join(server.dataDir, "log.txt"), t + "\n");
+  log("start v2");
+  
+  const tool = defineAgentTool({
+    name: "up_report", description: "report v2",
+    input: z.object({ spec: z.string(), title: z.string().describe("now needed too") }),
+    execute(input) { log("v2 got " + JSON.stringify(input)); return { text: "v2 accepted" }; },
+  });
+  server.addHook("agent.open.before", async ({ request }) => { log("v2 open " + request.reason); return { ...request, tools: [...request.tools, tool] }; });
+  return () => { log("stop v2"); };
+}
