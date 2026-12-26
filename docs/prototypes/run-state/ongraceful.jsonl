@@ -1,0 +1,50 @@
+{"ms":0,"event":"START","data":{"openTurns":[]}}
+{"ms":3,"event":"config","data":{"resumeOnStartup":false}}
+{"ms":655,"event":"hook agent.message.before done","data":{"source":"user","text":"sleep 10"}}
+{"ms":932,"event":"hook agent.turn.before done","data":{}}
+{"ms":999,"event":"hook agent.turn.after done","data":{"outcome":{"kind":"completed"}}}
+{"ms":1110,"event":"hook agent.message.before mid-turn","data":{"source":"user","text":"sleep 600000"}}
+{"ms":1206,"event":"state done","data":{"status":"idle","waitingOn":0,"attention":"finished","permissions":0}}
+{"ms":1381,"event":"hook agent.turn.before mid-turn","data":{}}
+{"ms":1505,"event":"state mid-turn","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":1541,"event":"hook agent.message.before asking","data":{"source":"user","text":"ask"}}
+{"ms":1816,"event":"hook agent.turn.before asking","data":{}}
+{"ms":1977,"event":"hook agent.message.before parent","data":{"source":"user","text":"create_agent {\"provider\":\"fake/default\",\"title\":\"child\",\"ini"}}
+{"ms":2105,"event":"state asking","data":{"status":"running","waitingOn":0,"attention":null,"permissions":1}}
+{"ms":2269,"event":"hook agent.turn.before parent","data":{}}
+{"ms":2405,"event":"state parent","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":2572,"event":"hook agent.turn.before child","data":{}}
+{"ms":2577,"event":"hook agent.turn.after parent","data":{"outcome":{"kind":"completed"}}}
+{"ms":2704,"event":"state child","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":2704,"event":"state parent","data":{"status":"idle","waitingOn":1,"attention":"finished","permissions":0}}
+{"event":"=== RESTART"}
+{"ms":6418,"event":"hook agent.permission.after asking","data":{"resolution":{"behavior":"deny","message":"Permission request canceled"}}}
+{"ms":6427,"event":"hook agent.close.after parent","data":{}}
+{"ms":6427,"event":"hook agent.close.after done","data":{}}
+{"ms":6428,"event":"hook agent.close.after mid-turn","data":{}}
+{"ms":6431,"event":"hook agent.close.after asking","data":{}}
+{"ms":6431,"event":"hook agent.close.after child","data":{}}
+{"ms":0,"event":"START","data":{"openTurns":["mid-turn","asking","child"]}}
+{"ms":7,"event":"config","data":{"resumeOnStartup":true}}
+{"ms":25,"event":"FIRST LIST asking","data":{"status":"closed","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":25,"event":"FIRST LIST child","data":{"status":"closed","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":25,"event":"FIRST LIST parent","data":{"status":"closed","waitingOn":0,"attention":"finished","permissions":0}}
+{"ms":25,"event":"FIRST LIST mid-turn","data":{"status":"closed","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":25,"event":"FIRST LIST done","data":{"status":"closed","waitingOn":0,"attention":"finished","permissions":0}}
+{"ms":166,"event":"hook agent.turn.before null","data":{}}
+{"ms":169,"event":"hook agent.turn.before null","data":{}}
+{"ms":171,"event":"hook agent.turn.before null","data":{}}
+{"ms":305,"event":"state asking","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":305,"event":"state mid-turn","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":305,"event":"state child","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":305,"event":"state parent","data":{"status":"closed","waitingOn":1,"attention":"finished","permissions":0}}
+{"ms":919,"event":"hook agent.turn.after null","data":{"outcome":{"kind":"completed"}}}
+{"ms":921,"event":"hook agent.turn.after null","data":{"outcome":{"kind":"completed"}}}
+{"ms":930,"event":"hook agent.turn.after null","data":{"outcome":{"kind":"completed"}}}
+{"ms":1205,"event":"state asking","data":{"status":"idle","waitingOn":0,"attention":"finished","permissions":0}}
+{"ms":1205,"event":"state mid-turn","data":{"status":"idle","waitingOn":0,"attention":"finished","permissions":0}}
+{"ms":1205,"event":"state child","data":{"status":"idle","waitingOn":0,"attention":"finished","permissions":0}}
+{"ms":3049,"event":"hook agent.turn.before null","data":{}}
+{"ms":3308,"event":"state parent","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":7980,"event":"hook agent.turn.after null","data":{"outcome":{"kind":"completed"}}}
+{"ms":8114,"event":"state parent","data":{"status":"idle","waitingOn":0,"attention":"finished","permissions":0}}

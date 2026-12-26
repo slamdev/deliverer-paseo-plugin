@@ -18,15 +18,20 @@ function readAccessToken(): string {
     // Without the original error, which can quote the file.
     throw new Error(`Cannot read a Claude login from ${file}`);
   }
-  if (!login?.accessToken || !login.expiresAt) throw new Error(`No Claude login in ${file}`);
+  if (!login?.accessToken || !login.expiresAt)
+    throw new Error(`No Claude login in ${file}`);
   if (login.expiresAt < Date.now()) {
-    throw new Error("The Claude login needs renewing. Any prompt to Claude Code outside the throwaway does that");
+    throw new Error(
+      "The Claude login needs renewing. Any prompt to Claude Code outside the throwaway does that",
+    );
   }
   return login.accessToken;
 }
 
 // Paseo always passes this flag, which makes Bypass mode available, and Claude Code then refuses to start as root.
-const args = process.argv.slice(2).filter((arg) => arg !== "--allow-dangerously-skip-permissions");
+const args = process.argv
+  .slice(2)
+  .filter((arg) => arg !== "--allow-dangerously-skip-permissions");
 
 function startClaude(accessToken: string): void {
   try {

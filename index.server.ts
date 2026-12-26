@@ -1,8 +1,10 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { createPings, createPingTool } from "./server/ping";
+import { probe } from "./server/probe";
 import { listPingsRpc } from "./shared/ping";
 
 export default function contribute(server: PluginServerContext) {
+  probe(server);
   const pings = createPings();
   const pingTool = createPingTool(pings);
   server.handle(listPingsRpc, ({ workspaceId }) => ({ pings: pings.list(workspaceId) }));
