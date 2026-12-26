@@ -5,6 +5,7 @@ import { rowInEffect, type settingsDocument, type SettingsRow } from "../shared/
 import { ROUTES, type StageId } from "../shared/stages";
 import { agentSettings, providerAndModel } from "./agent-config";
 import { childWorkspaceReasons, markForClearing } from "./child-workspaces";
+import type { Start } from "./catch-up";
 import { needsMapAgent, queueTickets, startableTickets } from "./map-tickets";
 import type { PaseoAgents } from "./paseo-agents";
 import {
@@ -19,7 +20,7 @@ import {
 import { keepTriedSkills, readOwnSkills, type SkillCopies } from "./skills";
 import { findStage, firstPrompt, stageAfter } from "./stages";
 import { findReasons, findRowFaults } from "./start-checks";
-import { endsRun } from "./states";
+import { endsRun, isOver } from "./states";
 
 type Paseo = PluginServerContext["paseo"];
 type Settings = PluginSettings<typeof settingsDocument.schema>;
@@ -64,7 +65,11 @@ export function rowsFor(settings: Awaited<ReturnType<Settings["read"]>>, id: Sta
 // The longest title that Paseo takes.
 const TITLE_LENGTH = 200;
 
-// Returns before the agent runs: Paseo can take longer for that than the client part may wait for its call.
+// What Paseo answers if it was itself restarted during an earlier try. It takes the same id for no other agent then.
+const OUTCOME_UNKNOWN = "agent_request_outcome_unknown";
+
+// Returns before the agent runs: Paseo can take longer for that than the client part may wait for its call. `onUnknown`
+// is called instead of noting a failure when Paseo no longer knows what became of an earlier try.
 function createAgent(
   paseo: Paseo,
   runs: RunStore,
@@ -72,11 +77,14 @@ function createAgent(
   run: StoredRun,
   agent: StoredAgent,
   rows: Rows,
+  onUnknown?: () => void,
 ): void {
   const { id, stage, ticket, skills } = agent;
   const create = async () =>
     paseo.workspaces.ref(run.workspaceId).agents.create({
       agentId: id,
+      // Paseo goes on creating it when the plugin is reloaded, and the next try then gets the same agent.
+      idempotencyKey: id,
       title: nameOf(agent).slice(0, TITLE_LENGTH),
       // Paseo would open a tab for it on every device.
       background: true,
@@ -88,24 +96,29 @@ function createAgent(
       config: { provider: providerAndModel(rows.agent), ...agentSettings(rows.agent) },
       prompt: firstPrompt(findStage(agent), copies.read(skills.copy), run, rows.children, agent),
     });
-  create().catch((error: unknown) => {
-    runs.changeAgent(id, (failed) => {
-      // The call can also fail, for example time out, after the agent has started.
-      if (failed.created) return;
+  create().then(
+    // Also when the hook that tells of it came during a reload.
+    () => noteCreated(runs, id),
+    (error: unknown) => {
       const detail = error instanceof Error ? error.message : String(error);
-      failed.startFaults = [{ title: "Its start failed", detail, inSettings: false }];
-    });
-  });
+      if (detail === OUTCOME_UNKNOWN && onUnknown) return onUnknown();
+      runs.changeAgent(id, (failed) => {
+        // The call can also fail, for example time out, after the agent has started.
+        if (!failed.created) failed.startFaults = [{ title: "Its start failed", detail, inSettings: false }];
+      });
+    },
+  );
 }
+
+const noteCreated = (runs: RunStore, agentId: string) =>
+  runs.changeAnyAgent(agentId, (created) => {
+    created.created = true;
+    delete created.startFaults;
+  });
 
 // Paseo's call returns only once the agent's first turn has begun, which can take much longer.
 export function noteCreatedAgents(server: PluginServerContext, runs: RunStore): void {
-  server.addHook("agent.create.after", async ({ agent }) => {
-    runs.changeAnyAgent(agent.id, (created) => {
-      created.created = true;
-      delete created.startFaults;
-    });
-  });
+  server.addHook("agent.create.after", async ({ agent }) => noteCreated(runs, agent.id));
 }
 
 // Starts the next stage once an agent has reported and that turn has ended. On Work the map it starts an agent for each
@@ -118,9 +131,8 @@ export function moveRunsOn(
   settings: Settings,
   agents: PaseoAgents,
   clear: (workspaceId: string) => Promise<void>,
+  start: Start,
 ): (agentId: string) => void {
-  const isOver = ({ report, inTurn, finished }: StoredAgent) => report !== undefined && !inTurn && !finished;
-
   async function moveOn(agentId: string): Promise<void> {
     const run = runs.findByAgent(agentId);
     const agent = findAgent(run, agentId);
@@ -181,6 +193,8 @@ export function moveRunsOn(
 
   // A ticket can start when another one was reported, when a failed agent goes on, or when the human raises the cap.
   const checkMap = (workspaceId: string) => {
+    // Every map is checked again once they do.
+    if (!start.hooksWork()) return;
     goOnWithMap(workspaceId).catch((error: unknown) =>
       console.error(`Could not go on with the map of ${workspaceId}:`, error),
     );
@@ -192,12 +206,60 @@ export function moveRunsOn(
     const run = runs.findByAgent(agentId);
     if (run) checkMap(run.workspaceId);
   });
-  // Also what happened while the plugin was not running.
-  checkAllMaps();
 
   const check = (agentId: string) => {
     moveOn(agentId).catch((error: unknown) => console.error(`Could not move on after agent ${agentId}:`, error));
   };
+
+  // Starts an agent whose start was cut off when the plugin or Paseo stopped.
+  async function startAgain(workspaceId: string, agentId: string): Promise<void> {
+    const earlier = server.paseo.agents.ref(agentId);
+    const found = await earlier.refresh();
+    const isUnused = findAgent(runs.get(workspaceId), agentId)?.created === false;
+    if (!isUnused) return;
+    if (found) {
+      // It never got its first prompt, and Paseo cannot give that again.
+      earlier.archive().catch((error: unknown) => console.error(`Could not archive agent ${agentId}:`, error));
+      return startUnderNewId(workspaceId, agentId);
+    }
+    await startStored(workspaceId, agentId, () => void startUnderNewId(workspaceId, agentId));
+  }
+
+  async function startUnderNewId(workspaceId: string, agentId: string): Promise<void> {
+    const id = randomUUID();
+    runs.changeAgent(agentId, (agent) => {
+      agent.id = id;
+    });
+    await startStored(workspaceId, id);
+  }
+
+  async function startStored(workspaceId: string, agentId: string, onUnknown?: () => void): Promise<void> {
+    const stored = await settings.read();
+    const { stage } = findAgent(runs.get(workspaceId), agentId) ?? {};
+    if (!stage) return;
+    const rows = rowsFor(stored, stage);
+    const faults = await findRowFaults(server.paseo, stored, stage);
+    const run = runs.get(workspaceId);
+    const agent = findAgent(run, agentId);
+    if (!run || !agent || run.stopped) return;
+    if (rows && faults.length === 0) return createAgent(server.paseo, runs, copies, run, agent, rows, onUnknown);
+    runs.changeAgent(agentId, (current) => {
+      current.startFaults = faults;
+    });
+  }
+
+  const cutOffStarts = runs
+    .all()
+    .flatMap(({ workspaceId, agents: stageAgents }) =>
+      stageAgents.filter(({ created, startFaults }) => !created && !startFaults).map(({ id }) => ({ id, workspaceId })),
+    );
+  void start.caughtUp.then(() => {
+    checkAllMaps();
+    runs.all().forEach((run) => run.agents.forEach(({ id }) => check(id)));
+    for (const { id, workspaceId } of cutOffStarts) {
+      startAgain(workspaceId, id).catch((error: unknown) => console.error(`Could not start agent ${id}:`, error));
+    }
+  });
   const cancelledAt = new Map<string, number>();
   server.addHook("agent.turn.before", async ({ agent }) => {
     // A turn that Paseo starts with its own news can come first and take the mark. The human's message then replaces it
@@ -209,11 +271,12 @@ export function moveRunsOn(
       else delete current.byHuman;
     });
   });
-  server.addHook("agent.turn.after", async ({ agent, outcome }) => {
+  server.addHook("agent.turn.after", async ({ agent, turnId, outcome }) => {
     if (outcome.kind === "canceled") cancelledAt.set(agent.id, Date.now());
     else cancelledAt.delete(agent.id);
     runs.changeAnyAgent(agent.id, (current) => {
       current.inTurn = false;
+      if (turnId) current.endedTurnId = turnId;
       delete current.notStopped;
       current.lastTurn = {
         kind: outcome.kind,

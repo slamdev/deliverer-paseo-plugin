@@ -63,7 +63,6 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **What an agent's state depends on**: `waitFor` says how many child agents and background commands it waits for after
   its turn. `hear` is a message that the human types in its chat, `archive` and `unarchive` what they do to it there.
   `isInTurn` says whether it works or was stopped.
-- **A restart of Paseo** is `stopPlugin`, `cutOff` on each agent in a turn, and `startPlugin`.
 - **`createChild`** on an agent plays Paseo's tool `create_agent`: it returns the child agent, or rejects with the text
   that the tool answers when the plugin refuses it. **`createWorkspace`** plays `create_workspace`: a real Git worktree
   on a new branch.
@@ -71,14 +70,18 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   file is uncommitted, archives the agents, whose turns end without a word, and has Git delete a worktree's folder. With `force` it plays a human who archives in
   spite of the warnings. The plugin itself must never force one, so the stand-in throws when it does.
 - **What the outside does** is a field to set before the call: `settings`, `providers`, `providersLate`, `config`,
-  `cannotStart`, `createTakes`, `answerLost`, `cannotList`, `cannotSend`, `sendTakes`, `cannotStop`,
-  `tooManyNotifications`. `afterCancel` and `duringArchive` are functions that Paseo calls at that moment, for what comes
-  in between or breaks off there.
+  `cannotStart`, `createTakes`, `promptTakes`, `answerLost`, `cannotList`, `cannotSend`, `sendTakes`,
+  `sendAnswerTakes`, `cannotStop`, `tooManyNotifications`. `afterCancel` and `duringArchive` are functions that Paseo
+  calls at that moment, for what comes in between or breaks off there.
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
   none has to wait longer than that.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
-  test watches anew.
+  test watches anew. What is done in its first argument happens without the plugin, and in its second one between the
+  plugin's start and the first hook that Paseo calls.
+- **`paseo.restart()`** restarts Paseo itself: every agent is closed, and no hook tells of a turn that this cuts off. With
+  `config.resumeOnStartup`, Paseo then continues those agents, which their `resumed` counts. The plugin catches up in two
+  steps, the second one half a second after its start, so a test waits longer than that for what must not happen.
 - **"The stand-in for Paseo has no …"** means that the plugin uses a part of Paseo for the first time. Add it in
   `tests/server/stand-in`, after looking up in Paseo's code what the real one does, in which order, and how it fails.
   Its types are Paseo's published ones, so an update that changes them fails `npm run check:types`.
@@ -173,7 +176,8 @@ with exactly that.
 
 **`testWithOwnPaseo`** gives the tests of one file a Paseo of their own, which costs about five seconds. Notifications
 need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many. So does
-a test that calls `reloadPlugin`, and one whose Refine starts child agents, which have to match the Default row.
+a test that calls `reloadPlugin` or `restartPaseo`, and one whose Refine starts child agents, which have to match the
+Default row.
 
 `runFakeAgent` starts the fake agent in a workspace, waits for the end of its turn and returns what it said. It throws
 when the turn failed. `startFakeAgent` returns the agent's id instead, and with `--no-wait` it doesn't wait. An agent

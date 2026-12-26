@@ -14,7 +14,7 @@ interface Workspace {
   path: string;
 }
 
-async function cliOf<Result>(instance: string, ...args: string[]): Promise<Result> {
+export async function cliOf<Result>(instance: string, ...args: string[]): Promise<Result> {
   const { stdout } = await run(process.execPath, devPaseo(instance, "cli", ...args, "--json"));
   return JSON.parse(stdout) as Result;
 }

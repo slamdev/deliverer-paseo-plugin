@@ -41,3 +41,8 @@ export function stopPaseo(instance: string): void {
 }
 
 export const reloadPlugin = (instance: string) => run(instance, "reload");
+
+// Paseo comes back at the same address, and the page connects again by itself. With `resume`, Paseo continues the
+// agents that this cuts off.
+export const restartPaseo = (instance: string, { resume }: { resume: boolean }) =>
+  run(instance, "restart", ...(resume ? ["--resume"] : []));

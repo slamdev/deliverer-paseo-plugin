@@ -108,7 +108,7 @@ export function openClearing(
       if (!inTurn) continue;
       try {
         const seen = await agents.look(id);
-        if (seen.isGone && !seen.inTurn) runs.changeAnyAgent(id, endTurnUnheard);
+        if (seen.isGone && !seen.inTurn) runs.changeAnyAgent(id, (child) => endTurnUnheard(child, seen));
       } catch (error) {
         console.error(`Could not look at agent ${id}:`, error);
       }

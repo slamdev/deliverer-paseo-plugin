@@ -16,6 +16,12 @@ export interface Seen {
   waitsForCommands: boolean;
   // Archived or deleted.
   isGone: boolean;
+  // Whether its program runs no longer, as after every restart of Paseo.
+  isClosed: boolean;
+  // The id of its last turn that has ended. One that a restart cut off is not among them.
+  endedTurnId?: string;
+  // Why that turn failed.
+  error?: string;
 }
 
 const NOTHING: Seen = {
@@ -24,6 +30,7 @@ const NOTHING: Seen = {
   waitsForAgents: false,
   waitsForCommands: false,
   isGone: false,
+  isClosed: false,
 };
 
 function read(agent: Snapshot): Seen {
@@ -36,12 +43,17 @@ function read(agent: Snapshot): Seen {
     waitsForAgents: waitingOn > commands,
     waitsForCommands: commands > 0,
     isGone: Boolean(archivedAt),
+    isClosed: status === "closed",
+    ...(agent.lastSettledTurnId && { endedTurnId: agent.lastSettledTurnId }),
+    ...(agent.lastError && { error: agent.lastError }),
   };
 }
 
 // Never stored, so that it is also right after a restart.
 export interface PaseoAgents {
   get(agentId: string): Seen;
+  // Whether Paseo was asked about it or has told of it.
+  knows(agentId: string): boolean;
   // Asks Paseo anew.
   look(agentId: string): Promise<Seen>;
   // Calls back when something about an agent has changed.
@@ -75,16 +87,19 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
     filter: { includeBackground: true, includeArchived: true },
     page: { limit: 1 },
   });
-  // A finished one only while it may still show the human something.
+  // A finished one only while it may still show the human something, or answers them.
   const known = runs
     .all()
-    .flatMap((run) => run.agents.filter(({ finished, told = [] }) => !finished || told.length > 0))
-    .flatMap((agent) => [agent, ...agent.children])
-    .filter(({ created }) => created);
+    .flatMap((run) => run.agents)
+    .flatMap((agent) => {
+      const isDone = agent.finished && !agent.told?.length;
+      return [agent, ...agent.children].filter((one) => !isDone || one.inTurn || one.sending?.length);
+    });
   await Promise.all(known.map(({ id }) => look(id)));
 
   return {
     get: (agentId) => agents.get(agentId) ?? NOTHING,
+    knows: (agentId) => agents.has(agentId),
     look,
     subscribe(listener) {
       listeners.add(listener);

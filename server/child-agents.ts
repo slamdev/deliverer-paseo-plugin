@@ -3,9 +3,11 @@ import type { settingsDocument, SettingsRow } from "../shared/settings";
 import { agentSettings, providerAndModel } from "./agent-config";
 import { addChildWorkspace, readChildWorkspace } from "./child-workspaces";
 import { currentBranch } from "./git";
-import { findStageAgent, type RunStore } from "./run-store";
+import type { PaseoAgents } from "./paseo-agents";
+import { findAnyAgent, findStageAgent, type RunStore, type StoredChild, type StoredRun } from "./run-store";
 import { rowsFor } from "./runs";
 
+type Paseo = PluginServerContext["paseo"];
 type Settings = PluginSettings<typeof settingsDocument.schema>;
 
 // Paseo's label for the agent that started this one. It removes the label when that agent is archived.
@@ -28,10 +30,60 @@ function follows(chosen: Partial<SettingsRow>, row: SettingsRow): boolean {
   return fields.every((field) => row[field] === null || row[field] === chosen[field]);
 }
 
+interface Child extends Pick<StoredChild, "id" | "parentId" | "title" | "workspaceId"> {
+  cwd: string;
+}
+
+// Returns what adds a child agent to the run, with the workspace it works in.
+async function readChild(paseo: Paseo, run: StoredRun, { cwd, ...child }: Child) {
+  const [branch, workspace] = await Promise.all([
+    currentBranch(cwd),
+    readChildWorkspace(paseo, run, child.workspaceId),
+  ]);
+  return (children: StoredChild[], current: StoredRun) => {
+    if (workspace) addChildWorkspace(current, workspace);
+    children.push({ ...child, branch, created: false, inTurn: false });
+  };
+}
+
+// Adds the child agents to their runs that Paseo created without the plugin, so without a look at their settings.
+export async function adoptChildren(paseo: Paseo, runs: RunStore, agents: PaseoAgents): Promise<void> {
+  async function adopt(parentId: string): Promise<void> {
+    const { entries } = await paseo.agents.list({
+      filter: { labels: { [PARENT]: parentId }, includeBackground: true, includeArchived: true },
+      sort: [{ key: "created_at", direction: "asc" }],
+      // The most that Paseo gives at once.
+      page: { limit: 200 },
+    });
+    // One at a time, because the workspace of one can be created by another.
+    for (const { agent } of entries) {
+      const run = runs.findByAgent(parentId);
+      if (!run) return;
+      if (!findAnyAgent(run, agent.id)) {
+        const { id, title, workspaceId = null, cwd } = agent;
+        const add = await readChild(paseo, run, { id, parentId, title, workspaceId, cwd });
+        await agents.look(id);
+        runs.change(run.workspaceId, (current) => {
+          const stageAgent = findStageAgent(current, parentId);
+          if (stageAgent && !findAnyAgent(current, id)) add(stageAgent.children, current);
+        });
+      }
+      await adopt(agent.id);
+    }
+  }
+  // Those of a finished stage agent are at most what the human has asked it for since.
+  const parents = runs.all().flatMap((run) => run.agents.filter(({ created, finished }) => created && !finished));
+  await Promise.all(
+    parents.map(({ id }) =>
+      adopt(id).catch((error: unknown) => console.error(`Could not look for child agents of ${id}:`, error)),
+    ),
+  );
+}
+
 // Adds a new agent to the run of the agent that started it, if that has one. Throws to refuse it, before anything of it
 // is there.
 export async function admitChild(
-  paseo: PluginServerContext["paseo"],
+  paseo: Paseo,
   { agentId, workspaceId, cwd, title, labels, metadata }: PluginSessionOpenRequest,
   runs: RunStore,
   settings: Settings,
@@ -51,13 +103,11 @@ export async function admitChild(
       `This agent was not created. Agents here use provider \`${providerAndModel(row)}\` with settings \`${JSON.stringify(agentSettings(row))}\`. Create it again with exactly these.`,
     );
   }
-  const [branch, childWorkspace] = await Promise.all([currentBranch(cwd), readChildWorkspace(paseo, run, workspaceId)]);
+  const add = await readChild(paseo, run, { id: agentId, parentId, title, workspaceId, cwd });
   let isStopped = false;
   runs.changeAgent(stageAgent.id, ({ children }, current) => {
     isStopped = current.stopped ?? false;
-    if (isStopped) return;
-    if (childWorkspace) addChildWorkspace(current, childWorkspace);
-    children.push({ id: agentId, parentId, title, workspaceId, branch, created: false, inTurn: false });
+    if (!isStopped) add(children, current);
   });
   if (isStopped) {
     throw new Error(

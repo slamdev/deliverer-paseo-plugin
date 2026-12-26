@@ -18,8 +18,10 @@ stands in for the **live Paseo**, where the human's agents work. `node dev/paseo
    run follow a script file, which `testing.md` describes. Then choose the fake agent for the Default row in the
    plugin's settings, and type `/deliver simple <work>` in a new agent's message box. The workspace must not be on
    `main` or `master`.
-
-6. **`down`**, once the screenshots you want to keep are attached: it deletes them with everything else.
+6. **To try what a restart of Paseo does, `restart`.** It keeps the address and all data, so an open page connects again
+   by itself. It cuts off every turn that runs. The plugin then continues those agents, or with `restart --resume` Paseo
+   does, as with its own setting `agents.resumeOnStartup`.
+7. **`down`**, once the screenshots you want to keep are attached: it deletes them with everything else.
 
 What surprises:
 

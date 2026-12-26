@@ -46,6 +46,12 @@ export class Agent {
   #archived = false;
   // What it waits for after its turn.
   #waitsFor = { childAgents: 0, commands: 0 };
+  #turnId = "";
+  // Of its last turn that has ended. One that a restart cuts off never counts.
+  #settledTurnId: string | null = null;
+  #lastError: string | undefined;
+  // How often Paseo itself has continued it after a restart.
+  resumed = 0;
 
   constructor(paseo: Paseo, workspaceId: string, created: CreateOptions) {
     this.#paseo = paseo;
@@ -77,6 +83,8 @@ export class Agent {
     const { childAgents, commands } = this.#waitsFor;
     return only<Snapshot>("agent snapshot", {
       id: this.id,
+      workspaceId: this.workspaceId,
+      cwd: this.#workspace.directory,
       title: this.created.title ?? null,
       labels: { ...this.created.labels },
       status: this.#status,
@@ -85,6 +93,8 @@ export class Agent {
       backgroundWork: { count: commands },
       pendingPermissions: structuredClone(this.#permissions),
       archivedAt: this.#archived ? new Date(0).toISOString() : null,
+      lastSettledTurnId: this.#settledTurnId,
+      lastError: this.#lastError,
     });
   }
 
@@ -104,7 +114,7 @@ export class Agent {
 
   async open(reason: PluginSessionOpenRequest["reason"]): Promise<void> {
     const { id, workspaceId, provider, cwd, title, background, metadata } = this.forHooks;
-    const opened = await this.#paseo.plugin.before("agent.open.before", {
+    const opened = await this.#paseo.before("agent.open.before", {
       agentId: id,
       workspaceId,
       provider,
@@ -158,22 +168,37 @@ export class Agent {
     return this.#paseo.addWorktree(this.workspaceId, branch, { exists });
   }
 
-  // Paseo starts one for each message, and also for news of a child agent. Nobody hears of it without the plugin.
-  startTurn({ unheard = false } = {}): void {
+  // Paseo starts one for each message, and also for news of a child agent.
+  startTurn(): void {
     this.#status = "running";
-    if (!unheard) this.#paseo.plugin.emit("agent.turn.before", { agent: this.forHooks, turnId: crypto.randomUUID() });
+    this.#turnId = crypto.randomUUID();
+    this.#lastError = undefined;
+    this.#paseo.emit("agent.turn.before", { agent: this.forHooks, turnId: this.#turnId });
     this.#paseo.tellOfAgent(this);
   }
 
-  endTurn(outcome: PluginHookPayload<"agent.turn.after">["outcome"] = { kind: "completed" }): void {
+  endTurn(
+    outcome: PluginHookPayload<"agent.turn.after">["outcome"] = { kind: "completed" },
+    { withoutId = false } = {},
+  ): void {
     this.#permissions = [];
-    this.#paseo.plugin.emit("agent.turn.after", { agent: this.forHooks, turnId: crypto.randomUUID(), outcome });
+    this.#settledTurnId = this.#turnId;
+    if (outcome.kind === "failed") this.#lastError = outcome.error.message;
+    this.#paseo.emit("agent.turn.after", { agent: this.forHooks, turnId: withoutId ? null : this.#turnId, outcome });
     this.#become(outcome.kind === "failed" ? "error" : "idle");
   }
 
-  // A restart of Paseo ends its turn, and no hook tells of that.
-  cutOff(): void {
+  // Whatever it was doing, Paseo stops. No hook tells of the turn that this cuts off, and what the agent waited for is gone.
+  close(): void {
+    this.#permissions = [];
+    this.#waitsFor = { childAgents: 0, commands: 0 };
     this.#become("closed");
+  }
+
+  // Paseo continues it with a message of its own, which no hook tells of.
+  resume(): void {
+    this.resumed += 1;
+    this.startTurn();
   }
 
   #become(status: Snapshot["status"]): void {
@@ -195,7 +220,7 @@ export class Agent {
   async hear(text: string, { into, meanwhile }: { into?: "running turn"; meanwhile?: () => void } = {}): Promise<void> {
     const activeTurnBehavior = into ? "steer" : "interrupt";
     const message = { text, source: "user" as const, activeTurnBehavior, messageId: crypto.randomUUID() };
-    await this.#paseo.plugin.admitMessage({ agent: this.forHooks, ...message });
+    await this.#paseo.admitMessage({ agent: this.forHooks, ...message });
     meanwhile?.();
     if (into && this.isInTurn) return;
     this.#archived = false;
@@ -240,14 +265,19 @@ export class Agent {
 export function agentHandle(paseo: Paseo, id: string): AgentHandle {
   return only<AgentHandle>("agent", {
     id,
-    // Returns once Paseo has the message, which can be long before the agent reads it.
+    // Returns once Paseo has the message, which can be long before the agent reads it. Paseo takes the same message
+    // once, however often it is sent.
     send: async (text, options) => {
       const agent = paseo.agents.find((known) => known.id === id);
       if (!agent) throw new Error(`Agent not found: ${id}`);
-      await paseo.plugin.admitMessage({ agent: agent.forHooks, text, source: "user", messageId: options?.messageId });
-      await paseo.sendTakes;
+      const known = agent.messages.find(({ options: { messageId } = {} }) => messageId === options?.messageId);
+      if (known && known.text !== text) throw new Error("agent_request_key_conflict");
+      if (known) return;
+      await paseo.admitMessage({ agent: agent.forHooks, text, source: "user", messageId: options?.messageId });
+      await paseo.untilPluginStops(paseo.sendTakes);
       if (paseo.cannotSend) throw new Error(paseo.cannotSend);
       agent.messages.push({ text, options: structuredClone(options) });
+      await paseo.untilPluginStops(paseo.sendAnswerTakes);
     },
     // Returns once the turn has ended. An agent that is in none is left as it is.
     cancel: async () => {
@@ -259,6 +289,12 @@ export function agentHandle(paseo: Paseo, id: string): AgentHandle {
       agent.endTurn({ kind: "canceled", reason: "Interrupted" });
       paseo.afterCancel?.(agent);
     },
+    archive: async () => {
+      const agent = paseo.agents.find((known) => known.id === id);
+      if (!agent) throw new Error(`Agent ${id} not found`);
+      agent.archive();
+      return { archivedAt: new Date().toISOString() };
+    },
     refresh: async () => {
       const agent = paseo.agents.find((known) => known.id === id);
       return agent ? { agent: agent.snapshot, project: null } : null;
@@ -266,14 +302,25 @@ export function agentHandle(paseo: Paseo, id: string): AgentHandle {
   });
 }
 
-// In Paseo's own order: the plugin hears of the agent and its first turn before its call returns.
+// Goes on without the plugin. The same key again gives the same agent, unless a restart of Paseo came in between.
 export async function createAgent(paseo: Paseo, workspaceId: string, options: CreateOptions): Promise<AgentHandle> {
-  const created = structuredClone(options);
+  const key = options.idempotencyKey ?? crypto.randomUUID();
+  const creation = paseo.creations.get(key) ?? create(paseo, workspaceId, options);
+  paseo.creations.set(key, creation);
+  // A failed start can be tried again.
+  creation.catch(() => paseo.creations.delete(key));
+  return creation;
+}
+
+// In Paseo's own order: the plugin hears of the agent and its first turn before its call returns.
+async function create(paseo: Paseo, workspaceId: string, options: CreateOptions): Promise<AgentHandle> {
+  const { idempotencyKey: _, ...rest } = options;
+  const created = structuredClone(rest);
   const [, provider, model] = /^([^/]+)\/(.+)$/.exec(created.config.provider) ?? [];
   if (!provider || !model) throw new Error('Expected config.provider in "provider/model" format');
   const { modeId, thinkingOptionId } = created.config;
   // The agent it is for isn't known here: neither its id nor its labels.
-  const { metadata } = await paseo.plugin.before("agent.create.before", {
+  const { metadata } = await paseo.before("agent.create.before", {
     config: { provider, model, modeId, thinkingOptionId, cwd: paseo.workspace(workspaceId).directory },
     metadata: created.metadata ?? {},
     workspaceId,
@@ -281,15 +328,16 @@ export async function createAgent(paseo: Paseo, workspaceId: string, options: Cr
   const agent = new Agent(paseo, workspaceId, { ...created, metadata });
   if (paseo.agents.some(({ id }) => id === agent.id)) throw new Error(`Agent ${agent.id} exists already`);
   if (created.prompt) {
-    await paseo.plugin.admitMessage({ agent: agent.forHooks, text: created.prompt, source: "user" });
+    await paseo.admitMessage({ agent: agent.forHooks, text: created.prompt, source: "user" });
   }
   await agent.open("create");
-  await paseo.createTakes;
+  await paseo.untilRestart(paseo.createTakes);
   if (paseo.cannotStart) throw new Error(paseo.cannotStart);
   // Paseo reads this name as "none", and takes the provider's own choice.
   agent.model = model === "default" ? undefined : model;
   paseo.agents.push(agent);
-  paseo.plugin.emit("agent.create.after", { agent: agent.forHooks });
+  await paseo.untilRestart(paseo.promptTakes);
+  paseo.emit("agent.create.after", { agent: agent.forHooks });
   if (created.prompt) agent.startTurn();
   if (paseo.answerLost) throw new Error(paseo.answerLost);
   return agentHandle(paseo, agent.id);
