@@ -207,8 +207,9 @@ replaces them.
 
 ## Reading a failed CI run
 
-The run's log names the step that failed. Format, lint, type and unit errors are complete there. For an end-to-end test
-the run also keeps an artifact for a while:
+CI runs the two parts of `npm run check` side by side: the end-to-end tests are `check:e2e`, all the rest is
+`check:quick`. The run's log names the step that failed. Format, lint, type and unit errors are complete there. For an
+end-to-end test the run also keeps an artifact for a while:
 
 1. **`gh run view <run id> --log-failed`** shows which test failed and what it expected.
 2. **`gh run download <run id> --name test-results --dir <empty folder>`** fetches the artifact. A folder per failed test
@@ -222,8 +223,8 @@ What surprises:
 
 - **No folder for a test, only `paseo`**: the plugin's server part did not load, so no test started. The error is in the
   log.
-- **"has timed out" on `npm run check`**: the check hung and was stopped. The artifact has Paseo's logs and the folders
-  of the tests that had failed by then. The test that was still running has only an unfinished trace, in the hidden
+- **"has timed out" on `npm run check:e2e`**: the check hung and was stopped. The artifact has Paseo's logs and the
+  folders of the tests that had failed by then. The test that was still running has only an unfinished trace, in the hidden
   folder `.playwright-artifacts-*/traces`. `trace open` takes the `.trace` file there that has no `recording` in its
   name, and `trace actions` then shows the hanging step as `running`.
 - **No artifact**: an earlier step failed, Paseo itself did not start and its log is in the run's log, or the run was
