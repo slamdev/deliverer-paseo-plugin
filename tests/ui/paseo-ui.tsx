@@ -1,10 +1,19 @@
 import type * as PaseoUi from "@getpaseo/plugin/client/ui";
 import { forwardRef, useState } from "react";
+import { vi } from "vitest";
 import { Pressable, ScrollView as NativeScrollView, Switch, Text, TextInput, View } from "react-native";
 
 // The published package has only the types of Paseo's components, so each one the plugin uses gets a stand-in here.
 
 export const Loading: typeof PaseoUi.Loading = () => <Text>Loading file...</Text>;
+
+// Only decoration: what it stands for has to be there in words too.
+export const Icon: typeof PaseoUi.Icon = () => null;
+
+// A test looks at what was copied and shown.
+export const copyText = vi.fn<typeof PaseoUi.copyText>(async () => {});
+export const toast = { show: vi.fn<PaseoUi.ToastApi["show"]>(), error: vi.fn<PaseoUi.ToastApi["error"]>() };
+export const useToast: typeof PaseoUi.useToast = () => toast;
 
 export const ScrollView: typeof PaseoUi.ScrollView = forwardRef((props, ref) => (
   <NativeScrollView {...props} ref={ref} />

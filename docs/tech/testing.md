@@ -55,7 +55,9 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   hold everything it was sent. Both check input and output against the contract, as Paseo does.
 - **`paseo.waitForAgent`** waits for the newest agent with that title: the plugin starts agents without letting its caller
   wait. `created` on the agent holds what the plugin passed to Paseo, and `callTool` calls a tool that it was offered.
-- **What the outside does** is a field to set before the call: `settings`, `cannotStart`, `answerLost`.
+- **What the outside does** is a field to set before the call: `settings`, `providers`, `config`, `cannotStart`,
+  `answerLost`.
+- **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
   test watches anew.
 - **"The stand-in for Paseo has no …"** means that the plugin uses a part of Paseo for the first time. Add it in
@@ -129,7 +131,7 @@ fails. It leaves an agent's own throwaway in the same worktree alone. Two runs a
 ### Writing one
 
 Import `test` and `expect` from `tests/e2e/test.ts`, not from Playwright. A test that uses `page` or `workspace` gets a
-fresh workspace of its own, in an empty Git repository:
+fresh workspace of its own, in an empty Git repository on the branch `work`:
 
 - **`page`** is open in that workspace. "Allow plugin in this app?" is answered, and the browser has run the plugin's
   client part, so whatever it adds is there or appears without a further wait.
@@ -138,7 +140,8 @@ fresh workspace of its own, in an empty Git repository:
 All tests of a run share the Paseo and the plugin's server part, and can run at the same time. So a test looks only at
 its own workspace, and one that restarts Paseo or reloads the plugin starts its own. The plugin's settings are shared too.
 The run begins with the Default row set to the fake agent, so that `/deliver` works, and the settings test changes its
-model at some point: a test must not count on a particular model or mode.
+model at some point: a test must not count on a particular model or mode, and never make the settings such that a start
+is refused. A test that wants one brings about a reason of its own workspace, such as its branch.
 
 `runFakeAgent` starts the fake agent in a workspace, waits for the end of its turn and returns what it said. It throws
 when the turn failed. `startFakeAgent` returns the agent's id instead, and with `--no-wait` it doesn't wait. An agent

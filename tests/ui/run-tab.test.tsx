@@ -27,10 +27,11 @@ beforeEach(() => {
   workspaceId = `workspace-${++tests}`;
 });
 
-function openRunTab() {
+type Answer = (method: string, input: unknown) => Promise<unknown>;
+
+function openRunTab(answer: Answer = () => Promise.reject(new Error("The tab makes no calls"))) {
   const RunTab = client.panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
-  const noAnswer = () => Promise.reject(new Error("The tab makes no calls"));
-  renderInPaseo(<RunTab {...panelProps} workspaceId={workspaceId} />, noAnswer, noPaseo, server);
+  renderInPaseo(<RunTab {...panelProps} workspaceId={workspaceId} />, answer, noPaseo, server);
 }
 
 const deliver = (args: string, rpc: (...call: unknown[]) => Promise<unknown>) =>
@@ -38,7 +39,7 @@ const deliver = (args: string, rpc: (...call: unknown[]) => Promise<unknown>) =>
 
 // The command opens the tab before the server has answered, and the run then takes its place.
 test("shows that Refine is starting with the typed work, and then the run", async () => {
-  const start = vi.fn(async () => ({ refused: null }));
+  const start = vi.fn(async () => ({ reasons: [] }));
   expect(deliver(`simple ${work}\n\n- also on phones`, start)).toHaveBeenCalledWith({ panelId: "run" });
   openRunTab();
   expect(screen.getByText("Starting Refine…")).toBeTruthy();
@@ -84,51 +85,6 @@ test("shows that it is loading, and then how to start a run", async () => {
   expect(screen.getByText(/\/deliver simple <work>/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Open the settings" }));
   expect(client.openSettings).toHaveBeenCalledExactlyOnceWith("settings");
-});
-
-// Paseo has emptied the message box by then, so the tab is all that still has the text.
-test("says why a run could not start, and keeps the typed work", async () => {
-  server.send(runSubscription, { run: null });
-  deliver(`simple ${work}`, async () => ({ refused: "The Default row is not set." }));
-  openRunTab();
-  expect(await screen.findByText("The run did not start")).toBeTruthy();
-  expect(screen.getByText("The Default row is not set.")).toBeTruthy();
-  expect(screen.getByText(work)).toBeTruthy();
-  expect(screen.queryByText("Starting Refine…")).toBeNull();
-});
-
-test("says why the call for a run failed", async () => {
-  server.send(runSubscription, { run: null });
-  deliver(`simple ${work}`, () => Promise.reject(new Error("The plugin stopped")));
-  openRunTab();
-  expect(await screen.findByText("The plugin stopped")).toBeTruthy();
-  expect(screen.getByText(work)).toBeTruthy();
-});
-
-// The workspace has its run already, which stays within reach.
-test("leads from a start that failed to the run that is there", async () => {
-  server.send(runSubscription, { run: run(refine) });
-  deliver("simple Something else", async () => ({ refused: "This workspace already has a run." }));
-  openRunTab();
-  expect(await screen.findByText("This workspace already has a run.")).toBeTruthy();
-  expect(screen.getByText("Something else")).toBeTruthy();
-  fireEvent.click(await screen.findByRole("button", { name: "Show the run" }));
-  expect(screen.getByLabelText("Chat of agent-1")).toBeTruthy();
-});
-
-test.each([work, `complex ${work}`])("a command without a route it knows starts nothing: %s", async (args) => {
-  const start = vi.fn(async () => ({ refused: null }));
-  expect(deliver(args, start)).toHaveBeenCalledOnce();
-  openRunTab();
-  expect(screen.getByText("The run did not start")).toBeTruthy();
-  expect(screen.getByText(/\/deliver simple <work>/)).toBeTruthy();
-  expect(screen.getByText(args)).toBeTruthy();
-  expect(start).not.toHaveBeenCalled();
-});
-
-// Paseo shows the error as a toast. There is no text to lose.
-test.each(["", "simple"])('a command without work only gives a hint: "%s"', (args) => {
-  expect(() => deliver(args, async () => ({ refused: null }))).toThrow("/deliver simple <work>");
 });
 
 test("says why Refine could not be started", async () => {

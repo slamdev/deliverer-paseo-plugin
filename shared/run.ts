@@ -29,11 +29,22 @@ const runSchema = z.object({
 
 export type RunView = z.infer<typeof runSchema>;
 
+const reasonSchema = z.object({
+  title: z.string(),
+  // What exactly is wrong, and how to repair it.
+  detail: z.string(),
+  // Whether it is repaired in the plugin's settings.
+  inSettings: z.boolean(),
+});
+
+export type Reason = z.infer<typeof reasonSchema>;
+
 export const startRunRpc = defineRpc({
   name: "run.start",
   input: z.object({ workspaceId: z.string(), route: routeSchema, work: z.string().min(1) }),
-  // Why nothing was started. Not an error, because Paseo wraps the message of one in details of the call.
-  output: z.object({ refused: z.string().nullable() }),
+  // Every reason why nothing was started, or none after a start. Not an error, because Paseo wraps the message of one in
+  // details of the call.
+  output: z.object({ reasons: z.array(reasonSchema) }),
 });
 
 export const runSubscription = defineSubscription({

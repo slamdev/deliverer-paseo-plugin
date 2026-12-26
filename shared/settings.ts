@@ -37,7 +37,25 @@ export type Settings = z.infer<typeof settingsDocument.schema>;
 export type SettingsRow = z.infer<typeof rowSchema>;
 export type RowName = keyof Settings["rows"];
 
-// What a row that is off stands for. `null` only while the Default row is not set.
+export const ROW_LABELS: Record<RowName, string> = {
+  default: "Default",
+  refine: "Refine",
+  chart: "Chart",
+  mapTicket: "Map ticket",
+  spec: "Spec",
+  tickets: "Tickets",
+  implement: "Implement",
+  pr: "PR",
+  implementer: "Implementer",
+};
+
+// The row whose values an agent gets: a row that is off stands for another one.
+export function rowNameInEffect(rows: Settings["rows"], name: RowName): RowName {
+  if (rows[name]) return name;
+  return name === "implementer" && rows.implement ? "implement" : "default";
+}
+
+// `null` only while the Default row is not set.
 export function rowInEffect(rows: Settings["rows"], name: RowName): SettingsRow | null {
-  return rows[name] ?? (name === "implementer" ? rows.implement : null) ?? rows.default;
+  return rows[rowNameInEffect(rows, name)];
 }

@@ -1,23 +1,9 @@
-// Imports only Node's own modules: Paseo runs this in an installation from Git, which has no `node_modules`.
+// Imports only Node's own modules, also through other files: Paseo runs this in an installation from Git, which has no
+// `node_modules`.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-
-const SKILLS = [
-  "engineering/grill-with-docs",
-  "engineering/wayfinder",
-  "engineering/to-spec",
-  "engineering/to-tickets",
-  "engineering/implement-spec",
-  "engineering/pr",
-  "productivity/grilling",
-  "engineering/domain-modeling",
-  "engineering/prototype",
-  "engineering/research",
-  "engineering/tdd",
-  "engineering/codebase-design",
-  "engineering/code-review",
-];
+import { SKILLS } from "../shared/skills.ts";
 
 function linkedFiles(markdown: string): string[] {
   const prose = markdown.replaceAll(/^[ \t]*(`{3,}|~{3,})[^]*?^[ \t]*\1[ \t]*$/gm, "").replaceAll(/`[^`\n]*`/g, "");
@@ -28,8 +14,8 @@ function linkedFiles(markdown: string): string[] {
 
 export function readSkills(folder: string): Record<string, Record<string, string>> {
   const skills: Record<string, Record<string, string>> = {};
-  for (const skill of SKILLS) {
-    const name = path.basename(skill);
+  for (const [name, group] of Object.entries(SKILLS)) {
+    const skill = path.join(group, name);
     const files: Record<string, string> = {};
     const add = (file: string, from: string) => {
       if (file in files) return;

@@ -3,7 +3,8 @@
   "compilerOptions": {
     "lib": ["ES2024", "DOM"],
     "jsx": "react-jsx",
-    "types": ["react", "node"]
+    "types": ["react", "node"],
+    "allowImportingTsExtensions": true
   },
   "include": [".", "../vitest.config.ts", "../playwright.config.ts"]
 }
