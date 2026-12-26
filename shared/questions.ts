@@ -8,7 +8,7 @@ export const questionSchema = z.object({
     .string()
     .min(1)
     .describe(
-      "The question in Markdown, with everything the user needs to decide it: context, trade-offs, a table where it helps. The user may read only this.",
+      "The question in Markdown, with everything the user needs to decide it: context, trade-offs, a table where it helps. The user may read only this. Leave out the options: they are shown below it.",
     ),
   options: z
     .array(z.object({ label: z.string().min(1), detail: z.string().optional() }))
@@ -18,7 +18,9 @@ export const questionSchema = z.object({
   recommended: z
     .string()
     .min(1)
-    .describe("Your recommended answer. If it is one of the options, exactly the label of that option."),
+    .describe(
+      "Your recommended answer. If it is one of the options, the label of that option, character for character.",
+    ),
   why: z.string().optional().describe("Why you recommend it, in one sentence."),
 });
 
