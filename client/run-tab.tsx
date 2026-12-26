@@ -1,5 +1,5 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { AgentChat, Loading, ScrollView } from "@getpaseo/plugin/client/ui";
+import { Loading, ScrollView } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useState } from "react";
 import { Text, View } from "react-native";
 import type { RunView } from "../shared/run";
@@ -7,6 +7,7 @@ import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import { forgetStart, useStart } from "./deliver";
 import { Button, type Look, useStyles } from "./look";
 import { RunOutline } from "./run-outline";
+import { StageChat } from "./stage-chat";
 import { useRun } from "./use-run";
 
 interface Props extends PluginWorkspacePanelProps {
@@ -43,7 +44,7 @@ function Tab({ theme, layout, workspaceId, openSettings, tryAgain }: Props & { t
         </Page>
       );
     }
-    if (run) return <Run look={look} run={run} />;
+    if (run) return <Run look={look} workspaceId={workspaceId} run={run} />;
     if (start) return <Starting look={look} stage={STAGE_NAMES[ROUTES.simple[0]]} work={start.work} />;
     if (run === undefined) return <Loading />;
     return (
@@ -57,7 +58,7 @@ function Tab({ theme, layout, workspaceId, openSettings, tryAgain }: Props & { t
   return <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>{content()}</View>;
 }
 
-function Run({ look, run }: { look: Look; run: RunView }) {
+function Run({ look, workspaceId, run }: { look: Look; workspaceId: string; run: RunView }) {
   const { colors, danger } = useStyles(look);
   const stage = run.stages.findLast(({ agents }) => agents.length > 0);
   const agent = stage?.agents.at(-1);
@@ -82,11 +83,7 @@ function Run({ look, run }: { look: Look; run: RunView }) {
             <Work look={look} work={agent.startedWith} />
           </Page>
         ) : agent.created ? (
-          <AgentChat
-            key={agent.id}
-            agentId={agent.id}
-            composer={{ controls: "none", placeholder: `Message ${stage.name}` }}
-          />
+          <StageChat key={agent.id} look={look} workspaceId={workspaceId} name={stage.name} agent={agent} />
         ) : (
           <Starting look={look} stage={stage.name} work={agent.startedWith} />
         )}

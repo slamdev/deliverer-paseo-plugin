@@ -1,6 +1,13 @@
 import type * as PaseoUi from "@getpaseo/plugin/client/ui";
 import { forwardRef, useState } from "react";
-import { Pressable, ScrollView as NativeScrollView, Switch, Text, TextInput, View } from "react-native";
+import {
+  Pressable,
+  ScrollView as NativeScrollView,
+  Switch,
+  Text,
+  TextInput as NativeTextInput,
+  View,
+} from "react-native";
 
 // The published package has only the types of Paseo's components, so each one the plugin uses gets a stand-in here.
 
@@ -10,10 +17,17 @@ export const ScrollView: typeof PaseoUi.ScrollView = forwardRef((props, ref) => 
   <NativeScrollView {...props} ref={ref} />
 ));
 
+export const TextInput: typeof PaseoUi.TextInput = forwardRef((props, ref) => <NativeTextInput {...props} ref={ref} />);
+
+// Shows the text as it was written.
+export const Markdown: typeof PaseoUi.Markdown = ({ children }) => <Text>{children}</Text>;
+
+export const Icon: typeof PaseoUi.Icon = () => <View />;
+
 // Names the chat's agent, and shows the message box that the plugin asked for.
 export const AgentChat: typeof PaseoUi.AgentChat = ({ agentId, composer }) => (
   <View accessibilityLabel={`Chat of ${agentId}`}>
-    {composer !== false && <TextInput placeholder={composer?.placeholder ?? "Paseo's whole message box"} />}
+    {composer !== false && <NativeTextInput placeholder={composer?.placeholder ?? "Paseo's whole message box"} />}
   </View>
 );
 

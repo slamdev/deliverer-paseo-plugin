@@ -31,6 +31,7 @@ const runSchema = z.object({
 });
 
 export type RunView = z.infer<typeof runSchema>;
+export type AgentView = z.infer<typeof agentSchema>;
 
 export const startRunRpc = defineRpc({
   name: "run.start",
