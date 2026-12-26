@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { readSkills } from "../../dev/bundle-skills";
+import type { StoredRun } from "../../server/run-store";
 import { triedSkills } from "../../server/skills";
+import { type Stage, STAGES } from "../../server/stages";
 
 const SKILLS = {
   "grill-with-docs": "engineering",
@@ -44,6 +46,58 @@ test("the server part has the tried skills with their commit and its date", () =
   }
   expect(triedSkills.commit).toMatch(/^[0-9a-f]{40}$/);
   expect(triedSkills.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+});
+
+// Quotation marks in a suffix that quote no skill: the block of child rules, and words of the briefing template.
+const OWN_WORDS = ["Rules for this agent", "submitted as text", "None"];
+
+// Every stage has reported all there is, and nothing that is filled in has quotation marks.
+const run: StoredRun = {
+  format: 1,
+  workspaceId: "wks_1",
+  route: "simple",
+  work: "Visitors book a table",
+  agents: [
+    {
+      id: "agent-1",
+      stage: "refine",
+      created: true,
+      rounds: [],
+      inTurn: false,
+      finished: true,
+      report: { briefing: "briefing.md", spec: "spec.md" },
+    },
+  ],
+};
+
+// `[...]` stands for words that the suffix leaves out.
+function quotes({ suffix }: Stage): string[] {
+  const text = suffix(run, { provider: "claude", model: null, thinking: null, mode: null });
+  // A sentence in bold can have quotation marks of its own.
+  const sentences = /\*\*"(.+?)"\*\*/g;
+  const found = [...text.matchAll(sentences), ...text.replaceAll(sentences, "").matchAll(/"([^"\n]+)"/g)];
+  return found.flatMap(([, quote = ""]) => quote.split("[...]").map((part) => part.trim()));
+}
+
+const withoutEmphasis = (text: string) => text.replace(/[*`]/g, "");
+
+// A suffix overrules sentences of its skill by quoting them, so the agent has to find them there.
+test.each(Object.entries(STAGES))("the skill of %s still says what its suffix quotes", (_id, stage) => {
+  const skill = withoutEmphasis(triedSkills.skills[stage.skill]?.["SKILL.md"] ?? "");
+  const missing = quotes(stage).filter(
+    (quote) => !OWN_WORDS.includes(quote) && !skill.includes(withoutEmphasis(quote)),
+  );
+  expect(missing).toEqual([]);
+});
+
+// What the test above looks for, so that it can't pass by finding nothing.
+test("Spec's suffix quotes its skill", () => {
+  expect(STAGES.spec && quotes(STAGES.spec)).toEqual([
+    "Do NOT interview the user",
+    "Testing Decisions",
+    "the current conversation",
+    "Further Notes",
+  ]);
 });
 
 // A linked file that links on to another one, with and without a leading "./" or an anchor.

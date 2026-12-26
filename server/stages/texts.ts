@@ -17,6 +17,10 @@ export const TRACKER_FIRST = `## The tracker
 
 The repository's tracker doc says where issues live and how to work with them. \`CLAUDE.md\` or \`AGENTS.md\` points to it. If there is none, do not send the user to a setup command, even if a skill says so. Ask them, together with your first questions, where this run publishes: as issues on the repository's forge, or as Markdown files under \`.scratch/<feature-slug>/\`.`;
 
+export const TRACKER_LATER = `## The tracker
+
+The repository's tracker doc says where issues live and how to work with them. \`CLAUDE.md\` or \`AGENTS.md\` points to it. If there is none, do not send the user to a setup command, even if a skill says so. Publish where your input is: as issues on the same forge, or as Markdown files beside it.`;
+
 export const SKILLS = `## Skills
 
 Your own Skill tool does not have the skills named here, or has others of the same name. Wherever a skill says to call the Skill tool with a name, call the tool \`deliverer_skill\` with that name and follow what it returns. It also returns the files a skill links to.`;

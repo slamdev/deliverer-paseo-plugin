@@ -74,6 +74,27 @@ test("lists every stage beside the chat of Refine's agent", async () => {
   expect(server.inputs(runSubscription)).toEqual([{ workspaceId }]);
 });
 
+// The report ends Refine's part, and nothing has to be pressed.
+test("moves on to Spec when Refine has reported", async () => {
+  const spec = { ...refine, id: "agent-2", startedWith: ".scratch/newsletter/briefing.md" };
+  const moved = (agent: typeof spec): RunView => {
+    const [first, , ...later] = run(refine).stages;
+    return { work, stages: [first ?? { name: "", agents: [] }, { name: "Spec", agents: [agent] }, ...later] };
+  };
+  server.send(runSubscription, { run: run(refine) });
+  openRunTab();
+  expect(await screen.findByLabelText("Chat of agent-1")).toBeTruthy();
+
+  server.send(runSubscription, { run: moved({ ...spec, created: false }) });
+  expect(screen.getByText("Starting Spec…")).toBeTruthy();
+  expect(screen.getByText(".scratch/newsletter/briefing.md")).toBeTruthy();
+  expect(screen.queryByLabelText("Chat of agent-1")).toBeNull();
+
+  server.send(runSubscription, { run: moved(spec) });
+  expect(screen.getByLabelText("Chat of agent-2")).toBeTruthy();
+  expect(screen.getByPlaceholderText("Message Spec")).toBeTruthy();
+});
+
 // Before the first answer, nothing claims that there is no run.
 test("shows that it is loading, and then how to start a run", async () => {
   openRunTab();

@@ -20,7 +20,9 @@ There is no coverage percentage: it counts lines run, not behaviour proven.
 ## Unit tests
 
 They run server and shared logic in Node. They prove nothing on screen, and nothing about Paseo: the real caller of a
-function may never call it, or call it differently. One looks at the tried skills that the plugin really ships.
+function may never call it, or call it differently. Some look at the tried skills that the plugin really ships. One of
+them fails when a skill no longer has a sentence that a handoff suffix quotes. It covers every stage in `server/stages`
+by itself, and takes all words in quotation marks for a quote, except those it lists.
 
 Of `dev`, they run what could do harm where nobody looks: the sync logic of `dev/sync-paseo.ts`, the reading of the
 tried skills in `dev/bundle-skills.ts`, the clearing of `dev/test-repo.ts` against a made-up GitHub, and the lent login
@@ -55,7 +57,8 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   hold everything it was sent. Both check input and output against the contract, as Paseo does.
 - **`paseo.waitForAgent`** waits for the newest agent with that title: the plugin starts agents without letting its caller
   wait. `created` on the agent holds what the plugin passed to Paseo, and `messages` what it sent afterwards. `callTool`
-  calls a tool that the agent was offered, and `askPermission` returns what the plugin answers to a permission prompt.
+  calls a tool that the agent was offered, `startTurn` and `endTurn` tell the plugin of its turns, and `askPermission`
+  returns what the plugin answers to a permission prompt.
 - **What the outside does** is a field to set before the call: `settings`, `providers`, `config`, `cannotStart`,
   `answerLost`, `cannotSend`, `sendTakes`.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
@@ -158,8 +161,8 @@ plugin does not know about it. All other providers stay off.
 
 A prompt is its script, one step per line:
 
-- **`deliverer_ping {"message": "Login works"}`** calls that tool with that input, and the agent says the result. A tool's
-  own error is a result too. A tool that it is not offered, or a line it cannot read, fails the turn.
+- **`inspect_workspace {"workspaceId": "wks_1"}`** calls that tool with that input, and the agent says the result. A
+  tool's own error is a result too. A tool that it is not offered, or a line it cannot read, fails the turn.
 - **`tools`** makes it say the name of every tool it is offered. This shows from the agent's side which agent gets a
   tool. Compare two agents, because a list that is empty for another reason also lacks the tool.
 
@@ -236,7 +239,7 @@ restart of Paseo, but not other agents. Results of Paseo's own tools have fields
 - **Claude.** The plugin's hook and tool run as they would for Claude, but Paseo hands Claude its tools another way, in
   its own process instead of over HTTP. Nor does the fake agent show whether a model understands the tool's description
   and decides to call it, or whether Claude asks for permission first. It has no question tool of its own that the plugin
-  could decline. The real-Claude check in `verifying-changes.md` shows all of this.
+  could decline. The first-stage check in `verifying-changes.md` shows what Claude does.
 - **Installing and updating.** The plugin runs from the worktree, not from a release.
 - **Errors nobody looks at.** The loading test covers both parts of the plugin while they load. What goes wrong later
   fails a test only where it changes what that test checks.

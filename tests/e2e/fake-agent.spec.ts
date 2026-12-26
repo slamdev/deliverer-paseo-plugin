@@ -62,6 +62,13 @@ test("a fake agent and its child follow their project's script", async ({ worksp
   await expect.poll(() => whatAgentSaid(agentId), wakeUp).toContain("Merged Add the login from wks_");
 });
 
+// Without a script, the prompt itself says what to do.
+test("a fake agent takes a prompt without a script literally", async ({ workspace }) => {
+  const said = await runFakeAgent(workspace, `inspect_workspace {"workspaceId": "${workspace.id}"}`);
+  expect(said).toContain(workspace.title);
+  await expect(runFakeAgent(workspace, "Fix the login")).rejects.toThrow('Neither "tools" nor');
+});
+
 // Paseo tells the parent about all of them in one prompt when they finish while it is busy.
 test("a fake agent hears of every child agent that finished", async ({ workspace }) => {
   const children = ["Login", "Logout", "Signup"];
