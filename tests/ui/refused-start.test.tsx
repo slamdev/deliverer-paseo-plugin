@@ -120,7 +120,6 @@ test("says why the call for a run failed, and can try again", async () => {
 test.each([
   [work, work],
   [`quick ${work}`, `quick ${work}`],
-  [`complex ${work}`, work],
 ])("offers both routes where the command names none that it knows: %s", async (args, typed) => {
   const start = refusedFor();
   expect(deliver(args, start)).toHaveBeenCalledExactlyOnceWith({ panelId: "run" });
@@ -131,13 +130,20 @@ test.each([
   expect(screen.getByText(/\/deliver simple <work> or \/deliver complex <work>/)).toBeTruthy();
   expect(start).not.toHaveBeenCalled();
 
-  await press("Start as Complex");
-  expect(start).not.toHaveBeenCalled();
-  expect(screen.getByText("This version of the plugin has no Complex route yet.")).toBeTruthy();
-
   await press("Start as Simple");
   expect(start).toHaveBeenCalledExactlyOnceWith("run.start", { workspaceId, route: "simple", work: typed });
   expect(screen.getByText("Starting Refine…")).toBeTruthy();
+});
+
+test("starts the Complex route from its button", async () => {
+  const start = refusedFor();
+  deliver(work, start);
+  server.send(runSubscription, { run: null });
+  openRunTab(start);
+  await screen.findByText("Which way should this go?");
+  await press("Start as Complex");
+  expect(start).toHaveBeenCalledExactlyOnceWith("run.start", { workspaceId, route: "complex", work });
+  expect(screen.getByText("Starting Chart…")).toBeTruthy();
 });
 
 // Paseo shows the error as a toast. There is no text to lose.

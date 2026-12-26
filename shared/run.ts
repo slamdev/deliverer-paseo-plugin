@@ -27,11 +27,16 @@ export const skillsSchema = z.discriminatedUnion("from", [
 
 export type SkillsView = z.infer<typeof skillsSchema>;
 
+// A ticket of the map.
+const ticketSchema = z.object({ reference: z.string(), title: z.string() });
+
 const agentSchema = z.object({
   id: z.string(),
   state: z.enum(agentStates),
   // What the stage began with: the typed work, or what the stage before it reported.
   startedWith: z.string(),
+  // Only for a ticket agent.
+  ticket: ticketSchema.optional(),
   skills: skillsSchema,
   // Whether Paseo has it, so that there is a chat to show.
   created: z.boolean(),
@@ -48,6 +53,8 @@ const stageSchema = z.object({
   state: z.enum([...agentStates, "not started"]),
   // None as long as the stage has not started.
   agents: z.array(agentSchema),
+  // Only on Work the map: the workable tickets without an agent so far, in the order they will start.
+  waitingTickets: z.array(ticketSchema).optional(),
 });
 
 // What a run has produced. A reference is the web address of an issue or the path of a file.

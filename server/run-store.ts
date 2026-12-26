@@ -17,6 +17,22 @@ const storedRoundSchema = z.looseObject({
 // What an agent reported. Each stage has fields of its own among these. Loose for the same reason.
 const reportSchema = z.looseObject({
   briefing: z.string().optional(),
+  map: z.string().optional(),
+  // The tickets of the map that can be worked now.
+  workable: z
+    .array(
+      z.looseObject({
+        reference: z.string(),
+        title: z.string(),
+        type: z.enum(["research", "prototype", "grilling", "task"]),
+        // Only for a task: whether an agent can do it alone.
+        withoutUser: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+  // What became of an agent's ticket, and why if it was not closed.
+  outcome: z.enum(["closed", "handed back"]).optional(),
+  reason: z.string().optional(),
   spec: z.string().optional(),
   tickets: z.array(z.looseObject({ reference: z.string(), title: z.string() })).optional(),
   pr: z.string().optional(),
@@ -28,6 +44,14 @@ const [tried, ownDirectory] = skillsSchema.options;
 const ownSkillsSchema = ownDirectory.loose().extend({ copy: z.string() });
 const storedSkillsSchema = z.discriminatedUnion("from", [tried.loose().extend({ copy: z.string() }), ownSkillsSchema]);
 
+// A ticket of the run's map. Loose for the same reason.
+const storedTicketSchema = z.looseObject({
+  reference: z.string(),
+  title: z.string(),
+  // Whether it counts towards the cap on parallel conversations.
+  needsHuman: z.boolean(),
+});
+
 // Loose for the same reason.
 const storedRunSchema = z.looseObject({
   format: z.literal(1),
@@ -38,11 +62,15 @@ const storedRunSchema = z.looseObject({
   skills: ownSkillsSchema.optional(),
   // The branch that holds the run's work, from the first report on. Before that, Paseo can still rename it.
   branch: z.string().optional(),
+  // Workable tickets of the map that wait for their start, in the order they were reported.
+  waitingTickets: z.array(storedTicketSchema).optional(),
   // Stage agents, in the order they were started. A stage without one has not started.
   agents: z.array(
     z.looseObject({
       id: z.string(),
       stage: z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]),
+      // What a ticket agent works on.
+      ticket: storedTicketSchema.optional(),
       // What it started with, and works with until its end.
       skills: storedSkillsSchema,
       // Whether Paseo has it. The run knows its agent first.
@@ -73,6 +101,7 @@ const storedRunSchema = z.looseObject({
 
 export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
+export type StoredTicket = z.infer<typeof storedTicketSchema>;
 export type StoredSkills = z.infer<typeof storedSkillsSchema>;
 export type Report = z.infer<typeof reportSchema>;
 export type StoredRound = StoredAgent["rounds"][number];

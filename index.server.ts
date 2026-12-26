@@ -16,7 +16,7 @@ export default async function contribute(server: PluginServerContext) {
   const runs = openRunStore(server.dataDir);
   const agents = await watchPaseoAgents(server.paseo, runs);
   const copies = openSkillCopies(server.dataDir);
-  offerAgentTools(server, runs, copies, moveRunsOn(server, runs, copies, settings));
+  offerAgentTools(server, runs, copies, moveRunsOn(server, runs, copies, settings, agents));
   declineOtherQuestionTools(server, runs);
   noteCreatedAgents(server, runs);
   noteMessages(server, runs);

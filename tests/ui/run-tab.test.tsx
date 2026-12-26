@@ -114,6 +114,32 @@ test("names for each stage the skills it used", async () => {
   expect(outline()[1]).toBe("Specrunning/home/ada/skills · not tried");
 });
 
+// The cap on parallel conversations holds them back, or a ticket agent that has failed.
+test("lists the tickets of the map that wait to start, in their order", async () => {
+  const ticket = { reference: ".scratch/newsletter/issues/01-law.md", title: "What does the law ask?" };
+  const map: RunView["stages"][number] = {
+    name: "Work the map",
+    state: "running",
+    agents: [{ ...refine, ticket }],
+    waitingTickets: [
+      { reference: ".scratch/newsletter/issues/04-rhythm.md", title: "How often is there a mail?" },
+      { reference: ".scratch/newsletter/issues/06-account.md", title: "Open an account" },
+    ],
+  };
+  const send = (stage: typeof map) => server.send(runSubscription, { run: { work, stages: [stage], summary: null } });
+  send(map);
+  openRunTab();
+  const waiting = await screen.findByRole("list", { name: "Tickets that wait to start" });
+  expect(
+    within(waiting)
+      .getAllByRole("listitem")
+      .map(({ textContent }) => textContent),
+  ).toEqual(["How often is there a mail?waits to start", "Open an accountwaits to start"]);
+
+  send({ ...map, waitingTickets: [] });
+  expect(screen.queryByRole("list", { name: "Tickets that wait to start" })).toBeNull();
+});
+
 // The report ends Refine's part, and nothing has to be pressed.
 test("moves on to Spec when Refine has reported", async () => {
   const spec = { ...refine, id: "agent-2", startedWith: ".scratch/newsletter/briefing.md" };

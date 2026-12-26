@@ -36,9 +36,10 @@ function answer(
   references: (report: Report) => Reference[],
 ): AgentToolResult {
   if (agent.report) {
+    const { outcome } = agent.report;
     // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
     if (isDeepStrictEqual(agent.report, report)) return { text: "This was already accepted. End your turn." };
-    const first = references(agent.report).map(({ value }) => value);
+    const first = [...(outcome ? [outcome] : []), ...references(agent.report).map(({ value }) => value)];
     return refuse(
       `this stage already reported ${first.join(", ")} and the run has moved on. Tell the user what changed. They can pass it on to the next stage or retry that stage.`,
     );
@@ -57,8 +58,8 @@ function answer(
       `the user has not answered ${open} of your questions. Wait for the answers, or close questions that no longer matter with an empty \`deliverer_ask\`, then report again.`,
     );
   }
-  // Last, because it is said only once.
-  if (uncommitted.length > 0 && !agent.heardOfFiles) {
+  // Last, because it is said only once. On Work the map, they may be another agent's, which is still at work on them.
+  if (agent.stage !== "workTheMap" && uncommitted.length > 0 && !agent.heardOfFiles) {
     agent.heardOfFiles = true;
     return {
       isError: true,

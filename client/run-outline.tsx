@@ -36,6 +36,7 @@ export function RunOutline({ look, run }: { look: Look; run: RunView }) {
         {run.stages.map((stage) => {
           const { icon, color } = STATES[stage.state];
           const needsHuman = stage.state === "failed" || stage.state === "waiting";
+          const { waitingTickets = [] } = stage;
           const skills = stage.agents.at(-1)?.skills;
           return (
             <View
@@ -54,6 +55,16 @@ export function RunOutline({ look, run }: { look: Look; run: RunView }) {
                   </Text>
                 </View>
                 {skills && <Text style={styles.detail}>{nameSkills(skills)}</Text>}
+                {waitingTickets.length > 0 && (
+                  <View role="list" aria-label="Tickets that wait to start" style={{ gap: 4, paddingTop: 4 }}>
+                    {waitingTickets.map(({ reference, title }) => (
+                      <View key={reference} role="listitem" style={{ flexDirection: "row", gap: 8 }}>
+                        <Text style={{ ...styles.detail, flex: 1 }}>{title}</Text>
+                        <Text style={styles.detail}>waits to start</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
               </View>
             </View>
           );

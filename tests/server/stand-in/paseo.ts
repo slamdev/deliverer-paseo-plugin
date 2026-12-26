@@ -25,8 +25,7 @@ export class Paseo {
   readonly workspaces: Workspace[] = [];
   // In the order they were created.
   readonly agents: Agent[] = [];
-  // What the settings screen has stored.
-  settings: unknown = {};
+  #settings: unknown = {};
   // What Paseo offers to choose from.
   providers: Providers = [
     {
@@ -79,6 +78,16 @@ export class Paseo {
 
   constructor(dataDir: string) {
     this.dataDir = dataDir;
+  }
+
+  // What the settings screen has stored. The plugin hears of a change.
+  get settings(): unknown {
+    return this.#settings;
+  }
+
+  set settings(settings: unknown) {
+    this.#settings = settings;
+    this.#plugin?.tellOfSettings();
   }
 
   get plugin(): Plugin {

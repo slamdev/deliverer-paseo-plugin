@@ -42,12 +42,18 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
         .map((agent) => ({
           id: agent.id,
           ...readState(agent, seen.get(agent.id)),
-          startedWith: findStage(stage).startedWith(run),
+          startedWith: findStage(stage).startedWith(run, agent),
+          ...(agent.ticket && { ticket: agent.ticket }),
           skills: agent.skills,
           created: agent.created,
           ...toRounds(agent),
         }));
-      return { name: STAGE_NAMES[stage], state: stageState(agents), agents };
+      return {
+        name: STAGE_NAMES[stage],
+        state: stageState(stage, agents),
+        agents,
+        ...(stage === "workTheMap" && { waitingTickets: run.waitingTickets ?? [] }),
+      };
     }),
     summary: toSummary(run),
   };

@@ -12,6 +12,8 @@ type PaseoConfig = Awaited<ReturnType<Paseo["config"]["get"]>>["config"];
 // The settings rows of all agents that a stage can start.
 const ROWS: Record<StageId, RowName[]> = {
   refine: ["refine"],
+  chart: ["chart"],
+  workTheMap: ["mapTicket"],
   spec: ["spec"],
   tickets: ["tickets"],
   implement: ["implement", "implementer"],
