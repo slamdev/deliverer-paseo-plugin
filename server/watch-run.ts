@@ -56,7 +56,7 @@ function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): Chil
         {
           id: child.id,
           name: nameOfChild(child),
-          state: readChildState(run, child, seenWithChildren(seen, child.id, agent.children)),
+          state: readChildState(run, agent, child, seenWithChildren(seen, child.id, agent.children)),
           depth,
         },
         ...startedBy(child.id, depth + 1),
@@ -85,10 +85,13 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
     stages: ROUTES[run.route].map((stage) => {
       const agents = run.agents
         .filter((agent) => agent.stage === stage)
+        // One that never started has left no chat.
+        .filter(({ dismissed, created }) => !dismissed || created)
         .map((agent) => ({
           id: agent.id,
           name: nameOf(agent),
           ...(agent.ticket && { ticketType: agent.ticket.type }),
+          ...(agent.dismissed === "replaced" && { replaced: true }),
           ...readState(run, agent, seen),
           startedWith: findStage(agent).startedWith(run, agent),
           skills: agent.skills,
@@ -98,7 +101,7 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
         }));
       return {
         name: STAGE_NAMES[stage],
-        state: stageState(run, stage, agents),
+        state: stageState(run, stage, seen),
         agents,
         ...(stage === "workTheMap" && { waitingTickets: run.waitingTickets ?? [] }),
       };

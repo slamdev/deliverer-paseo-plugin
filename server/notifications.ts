@@ -5,6 +5,7 @@ import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
   findStageAgent,
+  isHalted,
   nameOf,
   openRound,
   type RunStore,
@@ -52,7 +53,7 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
     const run = runs.findByAgent(agentId);
     const agent = findAgent(run, agentId);
     // What they were told before a stop still applies after it, and calls them once.
-    if (!run || run.stopped || !agent) return undefined;
+    if (!run || !agent || isHalted(run, agent)) return undefined;
     const calls = callsOf(run, agent, agents);
     const { told = [] } = agent;
     return { run, agent, calls, told, untold: calls.filter(({ key }) => !told.includes(key)) };

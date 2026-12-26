@@ -4,6 +4,8 @@ import { stopRunRpc } from "../shared/run";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
   findAnyAgent,
+  findStageAgent,
+  isHalted,
   isStageAgent,
   type RunStore,
   type StoredAgent,
@@ -28,13 +30,16 @@ export function endTurnUnheard(agent: StoredAgent | StoredChild, { endedTurnId }
   delete agent.notStopped;
 }
 
-interface Stopping {
+export interface Stopping {
   whenNotBeingStopped(agentId: string): Promise<void>;
   // Stops a run whose workspace was archived while the plugin was away.
   stopArchived(workspaceId: string): void;
+  // Stops these stage agents with their child agents, and stores in the same step what `edit` does to the run. Returns
+  // the ids of all that it stops.
+  stopAgents(workspaceId: string, agentIds: string[], edit: (run: StoredRun) => void): string[];
 }
 
-// Stops a run, and keeps its agents stopped: Paseo starts a turn in an agent whose child agent or command has ended, also
+// Stops a run or some of its agents, and keeps them stopped: Paseo starts a turn in an agent whose child agent or command has ended, also
 // when that was stopped.
 export function stopRuns(server: PluginServerContext, runs: RunStore, agents: PaseoAgents): Stopping {
   const beingStopped = new Map<string, Promise<void>>();
@@ -91,11 +96,15 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     return children.some((child) => child.parentId === id && isAtWork(child, children));
   }
 
-  function stop(workspaceId: string, { archived = false } = {}): void {
-    const run = runs.get(workspaceId);
-    if (!run || run.stopped || isFinished(run)) return;
+  function stopAgents(
+    workspaceId: string,
+    agentIds: string[],
+    edit: (run: StoredRun) => void,
+    { archived = false } = {},
+  ): string[] {
+    const chosen = (run: StoredRun | undefined) => run?.agents.filter(({ id }) => agentIds.includes(id)) ?? [];
     const atWork = new Set(
-      run.agents.flatMap((agent) =>
+      chosen(runs.get(workspaceId)).flatMap((agent) =>
         withChildren(agent)
           .filter((one) => isAtWork(one, agent.children))
           .map(({ id }) => id),
@@ -103,8 +112,8 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     );
     // First, so that nothing new starts meanwhile.
     const stopped = runs.change(workspaceId, (current) => {
-      current.stopped = true;
-      for (const agent of current.agents.flatMap(withChildren)) {
+      edit(current);
+      for (const agent of chosen(current).flatMap(withChildren)) {
         // A message from before the stop doesn't let a turn go on after it. That the last turn was a reply to the human
         // still counts once the run is continued.
         if (agent.inTurn || agent.byHuman === "next turn") delete agent.byHuman;
@@ -112,7 +121,22 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
         if (archived && agent.inTurn && isIn(agent, workspaceId)) endTurnUnheard(agent, agents.get(agent.id));
       }
     });
-    for (const { id, created } of stopped.agents.flatMap(withChildren)) if (created) cancelTurn(id);
+    const ids = chosen(stopped)
+      .flatMap(withChildren)
+      .filter(({ created }) => created)
+      .map(({ id }) => id);
+    ids.forEach(cancelTurn);
+    return ids;
+  }
+
+  function stop(workspaceId: string, options?: { archived: boolean }): void {
+    const run = runs.get(workspaceId);
+    if (!run || run.stopped || isFinished(run)) return;
+    const all = run.agents.map(({ id }) => id);
+    const edit = (current: StoredRun) => {
+      current.stopped = true;
+    };
+    stopAgents(workspaceId, all, edit, options);
   }
 
   server.addHook("workspace.archive.after", async ({ workspace }) => stop(workspace.id, { archived: true }));
@@ -125,20 +149,26 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
   // After the hook that notes who began the turn.
   server.addHook("agent.turn.before", async ({ agent: { id } }) => {
     const run = runs.findByAgent(id);
-    if (!run?.stopped || isAnswering(id)) return;
+    const stageAgent = findStageAgent(run, id);
+    if (!run || !stageAgent || !isHalted(run, stageAgent) || isAnswering(id)) return;
     runs.changeAnyAgent(id, (agent) => {
       agent.stoppedAtWork = true;
     });
     cancelTurn(id);
   });
 
-  function catchUpAll({ stopped, agents: stageAgents }: StoredRun): void {
-    if (!stopped) return;
-    for (const { id, created } of stageAgents.flatMap(withChildren)) if (created) track(id, catchUp(id));
+  function catchUpAll(run: StoredRun): void {
+    for (const agent of run.agents.filter((one) => isHalted(run, one))) {
+      for (const { id, created } of withChildren(agent)) {
+        // The start of one can still have been under way when it was dismissed.
+        if (created || agent.dismissed) track(id, catchUp(id));
+      }
+    }
   }
   runs.all().forEach(catchUpAll);
 
   return {
+    stopAgents,
     async whenNotBeingStopped(agentId) {
       const givesUp = Date.now() + LONGEST_WAIT_MS;
       while (beingStopped.has(agentId) && Date.now() < givesUp) {

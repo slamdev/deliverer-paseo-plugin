@@ -4,18 +4,13 @@ import { allRunsSubscription, type Standing } from "../shared/run";
 import { STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import { openRound, type RunStore, type StoredRun } from "./run-store";
-import { isFinished, readState, stageState } from "./states";
+import { isFinished, stageState } from "./states";
 
 function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
   // The stage that began last.
   const stage = run.agents.at(-1)?.stage;
   if (!stage) return [];
-  const agents = run.agents.filter((agent) => agent.stage === stage);
-  const state = stageState(
-    run,
-    stage,
-    agents.map((agent) => readState(run, agent, seen)),
-  );
+  const state = stageState(run, stage, seen);
   return [
     {
       workspaceId: run.workspaceId,

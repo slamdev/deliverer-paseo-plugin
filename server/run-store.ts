@@ -171,6 +171,10 @@ const storedRunSchema = z.looseObject({
       stage: z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]),
       // What a ticket agent works on.
       ticket: storedTicketSchema.optional(),
+      // The id of the agent whose place it took through Retry.
+      replaces: z.string().optional(),
+      // Why the run no longer waits for it. Its chat stays, and what it reports or asks from then on doesn't count.
+      dismissed: z.enum(["replaced", "set by hand"]).optional(),
       // What it started with, and works with until its end.
       skills: storedSkillsSchema,
       // Why it could not be started.
@@ -205,6 +209,13 @@ export type StoredSkills = z.infer<typeof storedSkillsSchema>;
 export type Report = z.infer<typeof reportSchema>;
 export type StoredRound = StoredAgent["rounds"][number];
 export type Outgoing = z.infer<typeof outgoingSchema>;
+
+// Whether the run has gone on without what it would have reported.
+export const isLeftOut = ({ dismissed, report }: StoredAgent) => dismissed !== undefined && report === undefined;
+
+// Whether this stage agent and its child agents work only when the human writes to them.
+export const isHalted = ({ stopped = false }: StoredRun, { dismissed }: StoredAgent) =>
+  stopped || dismissed !== undefined;
 
 // What the human knows an agent by.
 export const nameOf = ({ stage, ticket }: StoredAgent) =>

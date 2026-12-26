@@ -48,6 +48,8 @@ const agentSchema = z.object({
   name: z.string(),
   // Only for a ticket agent.
   ticketType: ticketTypeSchema.optional(),
+  // Whether a fresh agent took its place through Retry. The run no longer waits for it, and its chat stays.
+  replaced: z.boolean().optional(),
   state: z.enum(agentStates),
   // What the stage began with: the typed work, or what the stage before it reported.
   startedWith: z.string(),
@@ -139,6 +141,15 @@ export const continueRunRpc = defineRpc({
   name: "run.continue",
   input: z.object({ workspaceId: z.string() }),
   output: z.object({}),
+});
+
+// Replaces a stage agent that has not reported with a fresh one, which carries on from what is there. A run that was
+// stopped is continued with it. Returns before the old agent has stopped.
+export const retryRpc = defineRpc({
+  name: "run.retry",
+  input: z.object({ agentId: z.string() }),
+  // Why nothing was done.
+  output: z.object({ refused: z.string().nullable() }),
 });
 
 // What is known of a run whose file this version of the plugin cannot read.

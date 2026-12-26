@@ -86,7 +86,8 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore, messa
   server.handle(changeAnswerRpc, async ({ agentId, roundId, question: at, answer }, { paseo }) => {
     const run = runs.findByAgent(agentId);
     if (run?.stopped) return whileStopped("The answer can be changed");
-    const { rounds = [] } = findAgent(run, agentId) ?? {};
+    const { rounds = [], dismissed } = findAgent(run, agentId) ?? {};
+    if (dismissed) return NOT_SENT;
     const index = rounds.findIndex(({ id, sent }) => id === roundId && sent);
     const question = rounds[index]?.questions[at];
     const earlier = rounds[index]?.answers[at];
