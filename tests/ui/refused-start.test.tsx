@@ -19,6 +19,7 @@ const run: RunView = {
       agents: [
         {
           id: "agent-1",
+          name: "Refine",
           startedWith: "Visitors book a table",
           skills: triedSkills,
           created: true,

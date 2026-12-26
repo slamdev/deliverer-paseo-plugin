@@ -24,7 +24,9 @@ function toSummary(run: StoredRun): Summary | null {
   const last = ROUTES[run.route].at(-1);
   if (!last || !run.agents.some(({ stage, finished }) => stage === last && finished)) return null;
   const { pr, branch } = reportOf(run, last);
+  if (run.root === undefined) throw new Error("No agent of this run has reported where its paths start");
   return {
+    root: run.root,
     pr: pr ?? null,
     branch: branch ?? null,
     briefing: handedOn(run, "briefing"),
@@ -41,9 +43,10 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
         .filter((agent) => agent.stage === stage)
         .map((agent) => ({
           id: agent.id,
+          name: agent.ticket?.title ?? STAGE_NAMES[stage],
+          ...(agent.ticket && { ticketType: agent.ticket.type }),
           ...readState(agent, seen.get(agent.id)),
           startedWith: findStage(stage).startedWith(run, agent),
-          ...(agent.ticket && { ticket: agent.ticket }),
           skills: agent.skills,
           created: agent.created,
           ...toRounds(agent),

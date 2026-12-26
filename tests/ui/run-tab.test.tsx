@@ -10,6 +10,7 @@ import { Subscriptions, triedSkills } from "./subscriptions";
 const work = "Visitors leave their address to get the newsletter";
 const refine: AgentView = {
   id: "agent-1",
+  name: "Refine",
   state: "running",
   failure: [],
   startedWith: work,
@@ -101,7 +102,7 @@ test("names for each stage the skills it used", async () => {
     const spec: RunView["stages"][number] = {
       name: "Spec",
       state: "running",
-      agents: [{ ...refine, id: "agent-2", skills }],
+      agents: [{ ...refine, id: "agent-2", name: "Spec", skills }],
     };
     server.send(runSubscription, { run: { work, stages: run(refine).stages.with(1, spec), summary: null } });
   };
@@ -114,35 +115,9 @@ test("names for each stage the skills it used", async () => {
   expect(outline()[1]).toBe("Specrunning/home/ada/skills · not tried");
 });
 
-// The cap on parallel conversations holds them back, or a ticket agent that has failed.
-test("lists the tickets of the map that wait to start, in their order", async () => {
-  const ticket = { reference: ".scratch/newsletter/issues/01-law.md", title: "What does the law ask?" };
-  const map: RunView["stages"][number] = {
-    name: "Work the map",
-    state: "running",
-    agents: [{ ...refine, ticket }],
-    waitingTickets: [
-      { reference: ".scratch/newsletter/issues/04-rhythm.md", title: "How often is there a mail?" },
-      { reference: ".scratch/newsletter/issues/06-account.md", title: "Open an account" },
-    ],
-  };
-  const send = (stage: typeof map) => server.send(runSubscription, { run: { work, stages: [stage], summary: null } });
-  send(map);
-  openRunTab();
-  const waiting = await screen.findByRole("list", { name: "Tickets that wait to start" });
-  expect(
-    within(waiting)
-      .getAllByRole("listitem")
-      .map(({ textContent }) => textContent),
-  ).toEqual(["How often is there a mail?waits to start", "Open an accountwaits to start"]);
-
-  send({ ...map, waitingTickets: [] });
-  expect(screen.queryByRole("list", { name: "Tickets that wait to start" })).toBeNull();
-});
-
 // The report ends Refine's part, and nothing has to be pressed.
 test("moves on to Spec when Refine has reported", async () => {
-  const spec = { ...refine, id: "agent-2", startedWith: ".scratch/newsletter/briefing.md" };
+  const spec = { ...refine, id: "agent-2", name: "Spec", startedWith: ".scratch/newsletter/briefing.md" };
   const moved = (agent: typeof spec): RunView => {
     const { stages } = run({ ...refine, state: "finished" });
     return { work, stages: stages.with(1, { name: "Spec", state: agent.state, agents: [agent] }), summary: null };
@@ -167,9 +142,9 @@ function finished(summary: Partial<Summary>): RunView {
   const stages = run(refine).stages.map(({ name }, index) => ({
     name,
     state: "finished" as const,
-    agents: [{ ...refine, state: "finished" as const, id: `agent-${index + 1}` }],
+    agents: [{ ...refine, name, state: "finished" as const, id: `agent-${index + 1}` }],
   }));
-  const produced = { pr: null, branch: null, briefing: "", spec: "", tickets: [] };
+  const produced = { root: "/home/ada/newsletter", pr: null, branch: null, briefing: "", spec: "", tickets: [] };
   return { work, stages, summary: { ...produced, ...summary } };
 }
 
@@ -196,7 +171,10 @@ test("a finished run has a summary with links above its outline and chat, and no
   expect(screen.getByRole("list", { name: "Run outline" })).toBeTruthy();
   expect(screen.getByLabelText("Chat of agent-5")).toBeTruthy();
   expect(screen.getByPlaceholderText("Message PR")).toBeTruthy();
-  expect(screen.queryAllByRole("button")).toEqual([]);
+  // Only those that open a stage's chat.
+  expect(screen.queryAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(
+    ["Refine", "Spec", "Tickets", "Implement", "PR"].map((name) => `${name}, finished`),
+  );
 });
 
 // Without a forge there is no PR, and the issues are files.
@@ -208,9 +186,9 @@ test("the summary of a run without a forge names the branch and links files", as
   openRunTab();
   expect(await screen.findByText(/Branch.*news_letter_2/)).toBeTruthy();
   expect(links()).toEqual([
-    [`${folder}/briefing.md`, `${folder}/briefing.md`],
-    [`${folder}/spec.md`, `${folder}/spec.md`],
-    ["Visitors sign up", `${folder}/issues/01-sign-up.md`],
+    [`${folder}/briefing.md`, `/home/ada/newsletter/${folder}/briefing.md`],
+    [`${folder}/spec.md`, `/home/ada/newsletter/${folder}/spec.md`],
+    ["Visitors sign up", `/home/ada/newsletter/${folder}/issues/01-sign-up.md`],
   ]);
 });
 

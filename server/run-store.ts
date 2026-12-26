@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
-import { reasonSchema, routeSchema, skillsSchema } from "../shared/run";
+import { reasonSchema, routeSchema, skillsSchema, ticketTypeSchema } from "../shared/run";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 
 // Loose, so that a field which only a newer version of the plugin knows survives when this one writes the run.
@@ -24,7 +24,7 @@ const reportSchema = z.looseObject({
       z.looseObject({
         reference: z.string(),
         title: z.string(),
-        type: z.enum(["research", "prototype", "grilling", "task"]),
+        type: ticketTypeSchema,
         // Only for a task: whether an agent can do it alone.
         withoutUser: z.boolean().optional(),
       }),
@@ -48,6 +48,7 @@ const storedSkillsSchema = z.discriminatedUnion("from", [tried.loose().extend({ 
 const storedTicketSchema = z.looseObject({
   reference: z.string(),
   title: z.string(),
+  type: ticketTypeSchema,
   // Whether it counts towards the cap on parallel conversations.
   needsHuman: z.boolean(),
 });
@@ -62,6 +63,8 @@ const storedRunSchema = z.looseObject({
   skills: ownSkillsSchema.optional(),
   // The branch that holds the run's work, from the first report on. Before that, Paseo can still rename it.
   branch: z.string().optional(),
+  // The repository's folder on this machine, where reported paths start. From the first report on too.
+  root: z.string().optional(),
   // Workable tickets of the map that wait for their start, in the order they were reported.
   waitingTickets: z.array(storedTicketSchema).optional(),
   // Stage agents, in the order they were started. A stage without one has not started.

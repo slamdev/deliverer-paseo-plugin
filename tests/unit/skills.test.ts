@@ -70,7 +70,7 @@ const run: StoredRun = {
     {
       id: "agent-1",
       stage: "implement",
-      ticket: { reference: "02.md", title: "What a table costs", needsHuman: true },
+      ticket: { reference: "02.md", title: "What a table costs", type: "grilling", needsHuman: true },
       skills: { from: "tried", commit: "", date: "", copy: "" },
       created: true,
       rounds: [],

@@ -93,7 +93,7 @@ server. They prove what the panel shows for each answer and what a press does. "
 
 Render with `renderInPaseo` from `tests/ui/render.tsx`, never with Testing Library's own `render`: the helper is what
 makes these tests worth more than a look at the page. `panelProps` and `surfaceProps` beside it hold the props Paseo gives
-a panel and a settings screen.
+a panel and a settings screen. `OpenPanel` puts a panel in a tab that remembers its state, as Paseo's do.
 
 - **The answer** is a function of the call's name and input. Paseo's real `useRpc` sits in front of it and checks the
   reply against the contract, so a reply that breaks it reaches the panel as an error, as in Paseo. The input is not
@@ -132,6 +132,7 @@ import in this one file.
 They prove in a real Paseo, in headless Chrome, that a connection between the plugin and Paseo works. Each connection
 gets one, and its variations go into faster tests. Besides, one test plays the whole Simple route, from `/deliver` to
 the finished run's summary, with question rounds: `simple-route.spec.ts`. A change of the stages goes into it.
+`complex-route.spec.ts` plays the Complex one from `/deliver` to its ticket agents.
 
 A run starts one throwaway Paseo for all its tests, the instance `e2e`, and deletes it at the end, also when a test
 fails. It leaves an agent's own throwaway in the same worktree alone. Two runs at once in one worktree stop each other.

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { runSubscription, startRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
@@ -153,7 +153,8 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   expect(events.at(-1)?.run?.summary).toBeNull();
 
   prAgent.endTurn();
-  const summary = { pr, branch: null, briefing, spec, tickets };
+  const root = realpathSync(paseo.workspace(workspaceId).directory);
+  const summary = { root, pr, branch: null, briefing, spec, tickets };
   await expect.poll(() => events.at(-1)?.run?.summary).toEqual(summary);
   const finished = events.at(-1);
   expect(finished?.run?.stages.map(({ agents }) => agents.length)).toEqual([1, 1, 1, 1, 1]);
@@ -197,4 +198,23 @@ test("the summary names the branch where there is no PR", async ({ paseo, worksp
   await report(prAgent, { branch: "newsletter" });
   prAgent.endTurn();
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr: null, branch: "newsletter" });
+});
+
+// Paths start at the repository root, and Paseo opens a link from the workspace's folder.
+test("the summary says where paths start when the workspace is a folder below", async ({
+  paseo,
+  workspaceId,
+  play,
+  ticketsAgent,
+}) => {
+  const workspace = paseo.workspace(workspaceId);
+  const root = realpathSync(workspace.directory);
+  workspace.directory = path.join(root, "website");
+  mkdirSync(workspace.directory);
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const implement = await play(ticketsAgent, { tickets }, "Implement");
+  const prAgent = await play(implement, { pr }, "PR");
+  await report(prAgent, { pr });
+  prAgent.endTurn();
+  await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ root, spec });
 });

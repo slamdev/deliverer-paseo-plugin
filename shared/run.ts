@@ -27,16 +27,20 @@ export const skillsSchema = z.discriminatedUnion("from", [
 
 export type SkillsView = z.infer<typeof skillsSchema>;
 
+export const ticketTypeSchema = z.enum(["research", "prototype", "grilling", "task"]);
+
 // A ticket of the map.
-const ticketSchema = z.object({ reference: z.string(), title: z.string() });
+const ticketSchema = z.object({ reference: z.string(), title: z.string(), type: ticketTypeSchema });
 
 const agentSchema = z.object({
   id: z.string(),
+  // What the Run tab calls it: a stage agent has the name of its stage, and a ticket agent the title of its ticket.
+  name: z.string(),
+  // Only for a ticket agent.
+  ticketType: ticketTypeSchema.optional(),
   state: z.enum(agentStates),
   // What the stage began with: the typed work, or what the stage before it reported.
   startedWith: z.string(),
-  // Only for a ticket agent.
-  ticket: ticketSchema.optional(),
   skills: skillsSchema,
   // Whether Paseo has it, so that there is a chat to show.
   created: z.boolean(),
@@ -59,6 +63,8 @@ const stageSchema = z.object({
 
 // What a run has produced. A reference is the web address of an issue or the path of a file.
 const summarySchema = z.object({
+  // The repository's folder, where the paths start. The workspace can be a folder below it.
+  root: z.string(),
   // Its web address. `null` without a forge, where the run ends with a branch.
   pr: z.string().nullable(),
   branch: z.string().nullable(),
@@ -80,7 +86,8 @@ export type RunView = z.infer<typeof runSchema>;
 export type Summary = z.infer<typeof summarySchema>;
 export type AgentView = z.infer<typeof agentSchema>;
 export type AgentState = AgentView["state"];
-export type StageState = RunView["stages"][number]["state"];
+export type StageView = RunView["stages"][number];
+export type StageState = StageView["state"];
 
 export const startRunRpc = defineRpc({
   name: "run.start",

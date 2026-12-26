@@ -25,7 +25,7 @@ export function queueTickets(run: StoredRun, { ticket: own, report }: StoredAgen
     const { reference, title, type } = ticket;
     if (references.has(reference)) continue;
     references.add(reference);
-    waiting.push({ reference, title, needsHuman: NEEDS_HUMAN[type](ticket) });
+    waiting.push({ reference, title, type, needsHuman: NEEDS_HUMAN[type](ticket) });
   }
 }
 

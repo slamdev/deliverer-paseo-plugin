@@ -19,6 +19,7 @@ test("the Run tab gets the whole run at first and after every change", async ({ 
     agents: [
       {
         id,
+        name: "Refine",
         state: "running",
         failure: [],
         startedWith: work,

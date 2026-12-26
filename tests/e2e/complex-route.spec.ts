@@ -63,16 +63,18 @@ test("a Complex run goes from /deliver to an agent for each workable ticket", as
     const listed = await cli<{ name: string; workspaceId: string }[]>("ls", "--global", "--background");
     return listed.filter(({ workspaceId }) => workspaceId === workspace.id).map(({ name }) => name);
   };
-  const waiting = runTab.getByRole("list", { name: "Tickets that wait to start" }).getByRole("listitem");
-  await expect(waiting).toHaveText([`${reminder.title}waits to start`]);
+  const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
+  const waiting = outline.filter({ hasText: "waits to start" });
+  await expect(waiting).toHaveText([`${reminder.title}grilling · waits to start`]);
   const first = ["Chart", deposit.title, law.title, cancel.title];
   await expect.poll(agents, { timeout: 15_000 }).toEqual(expect.arrayContaining(first));
   expect(await agents()).toHaveLength(first.length);
 
   goOn(workspace, "close the research");
   goOn(workspace, "close the deposit");
+  await expect(waiting).toHaveCount(0);
+  await runTab.getByRole("button", { name: `${reminder.title}, grilling · running` }).click();
   await expect(runTab.getByText("Shall I write to them the day before?")).toBeVisible();
   await expect(runTab.getByText("Work the map started with")).toBeVisible();
-  await expect(waiting).toHaveCount(0);
   expect(await agents()).toHaveLength(first.length + 1);
 });

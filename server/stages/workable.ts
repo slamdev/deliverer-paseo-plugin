@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ticketTypeSchema } from "../../shared/run";
 import { ISSUE, issue, type Reference } from "../references";
 import type { Report } from "../run-store";
 
@@ -6,7 +7,7 @@ const ticket = z
   .object({
     reference: z.string().describe(`The ticket: ${ISSUE}`),
     title: z.string().trim().min(1).describe("Its title, without its number."),
-    type: z.enum(["research", "prototype", "grilling", "task"]),
+    type: ticketTypeSchema,
     withoutUser: z.boolean().optional().describe("Only for a task: whether an agent can do it without the user."),
   })
   .refine(({ type, withoutUser }) => type !== "task" || withoutUser !== undefined, {

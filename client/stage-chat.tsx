@@ -8,12 +8,11 @@ import { QuestionSheet } from "./question-sheet";
 interface Props {
   look: Look;
   workspaceId: string;
-  name: string;
   agent: AgentView;
 }
 
 // An agent's chat. While it has an open question round, the question sheet takes the place of the message box.
-export function StageChat({ look, workspaceId, name, agent: { id, round } }: Props) {
+export function StageChat({ look, workspaceId, agent: { id, name, round } }: Props) {
   // The round that the human left for the message box. The next one opens the sheet again.
   const [left, setLeft] = useState<string>();
   const [problem, setProblem] = useState<{ roundId: string; text: string }>();

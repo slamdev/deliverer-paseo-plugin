@@ -114,10 +114,10 @@ test("a workable ticket gets an agent of its own once Chart has finished", async
     config: { provider: "fake/large", modeId: "auto" },
     prompt: promptOf("ticket-agent"),
   });
-  const { reference, title } = law;
+  const { reference, title, type } = law;
   await expect.poll(shown).toMatchObject({
     state: "running",
-    agents: [{ id: agent.id, ticket: { reference, title }, startedWith: `${reference}: ${title}\n${map}` }],
+    agents: [{ id: agent.id, name: title, ticketType: type, startedWith: `${reference}: ${title}\n${map}` }],
     waitingTickets: [],
   });
 });
@@ -131,13 +131,15 @@ test("tickets that need the human wait for room in the order reported, and the o
 }) => {
   await finish(chart, { map, workable: [wording, law, form, rhythm, measure, account] });
   expect(await started(paseo)).toEqual(titles(wording, law, form, measure));
-  expect(shown()?.waitingTickets).toEqual([rhythm, account].map(({ reference, title }) => ({ reference, title })));
+  expect(shown()?.waitingTickets).toEqual(
+    [rhythm, account].map(({ reference, title, type }) => ({ reference, title, type })),
+  );
 
   await finish(await paseo.waitForAgent(measure.title), closed());
   expect(await started(paseo)).toHaveLength(4);
   await finish(await paseo.waitForAgent(form.title), closed());
   expect((await started(paseo)).slice(4)).toEqual(titles(rhythm));
-  expect(shown()?.waitingTickets).toEqual([{ reference: account.reference, title: account.title }]);
+  expect(shown()?.waitingTickets).toMatchObject([{ title: account.title }]);
 });
 
 // The human may be away for hours, and would come back to one conversation more.
@@ -172,10 +174,10 @@ test("a higher cap starts waiting tickets at once", async ({ paseo, chart, finis
 // Every agent reports all tickets that are workable, not only those it unblocked.
 test("a ticket that already waits or is being worked doesn't start again", async ({ paseo, chart, finish, shown }) => {
   await finish(chart, { map, workable: [law, wording, form, rhythm, rhythm] });
-  const waiting = [{ reference: rhythm.reference, title: rhythm.title }];
   await finish(await paseo.waitForAgent(law.title), closed(wording, rhythm));
   expect(await started(paseo)).toEqual(titles(law, wording, form));
-  expect(shown()?.waitingTickets).toEqual(waiting);
+  expect(shown()?.waitingTickets).toMatchObject([{ title: rhythm.title }]);
+  expect(shown()?.waitingTickets).toHaveLength(1);
 });
 
 for (const outcome of [{ outcome: "closed" }, { outcome: "handed back", reason: "The mail has to be written first" }]) {

@@ -30,6 +30,7 @@ test("folds the first prompt into a card with the stage and the typed work", asy
   const state = "running";
   const agent: AgentView = {
     id: "agent-1",
+    name: "Refine",
     state,
     failure: [],
     startedWith: work,
