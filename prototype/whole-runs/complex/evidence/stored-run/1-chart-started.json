@@ -1,0 +1,23 @@
+{
+ "format": 1,
+ "workspaceId": "wks_cea372eca0d7d996",
+ "route": "complex",
+ "work": "I want to see in my phone's calendar when each plant needs water, so that I don't have to run plant-care every morning. It should write a calendar file that I import. I don't know what calendar apps do when I import a newer file later, so that has to be found out from the standard and from the apps' own documentation. I haven't decided yet what an entry should look like either. What has to happen when a plant's interval changes depends on both.",
+ "agents": [
+  {
+   "id": "8fcbfa56-d6ca-4e74-9572-b31cb7086d9c",
+   "stage": "chart",
+   "skills": {
+    "from": "tried",
+    "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+    "date": "2026-12-23",
+    "copy": "0b89fe9a7e48ef399ec86828a92d9f7ce5d163ee93ce3983b50fded854827983"
+   },
+   "created": false,
+   "rounds": [],
+   "inTurn": false,
+   "finished": false,
+   "children": []
+  }
+ ]
+}

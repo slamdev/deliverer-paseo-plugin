@@ -1,0 +1,313 @@
+== 2026-12-26T21:59:39Z after Chart
+commits:
+9520bee Throwaway Paseo Add calendar file and entry to the glossary
+files:
+ GLOSSARY.md | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+uncommitted:
+branches:
+calendar 9520bee
+main 0a7467f
+origin 0a7467f
+origin/main 0a7467f
+worktrees:
+<worktree>/.paseo-dev/default/home/projects/deliverer-paseo-plugin-test  0a7467f [main]
+<worktree>/.paseo-dev/default/paseo/worktrees/3r0o0s5m/calendar          9520bee [calendar]
+remote:
+0a7467f34ea85dc4408e4479b69b46f2b1081a81	refs/heads/main
+== 2026-12-26T22:08:02Z at the start of spec
+commits:
+d6f7377 Throwaway Paseo Say in the glossary that export is the act, not the file
+9c8f43b Throwaway Paseo Say in the glossary that an entry repeats
+75850b1 Throwaway Paseo Say in the glossary that an entry is for one plant
+9520bee Throwaway Paseo Add calendar file and entry to the glossary
+files:
+ GLOSSARY.md | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+uncommitted:
+branches:
+calendar d6f7377
+main 0a7467f
+prototype/calendar-entry 2bd9d69
+research/calendar-import 3e4bfb4
+origin 0a7467f
+origin/main 0a7467f
+origin/prototype/calendar-entry 2bd9d69
+origin/research/calendar-import 3e4bfb4
+files of prototype/calendar-entry:
+ prototype/calendar-entry/build.mjs    |  68 ++++++
+ prototype/calendar-entry/index.html   |  31 +++
+ prototype/calendar-entry/sample-A.ics | 247 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-B.ics | 245 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-C.ics | 382 ++++++++++++++++++++++++++++++++++
+ prototype/calendar-entry/view-A.png   | Bin 0 -> 84450 bytes
+ prototype/calendar-entry/view-B.png   | Bin 0 -> 95612 bytes
+ prototype/calendar-entry/view-C.png   | Bin 0 -> 95440 bytes
+ 8 files changed, 973 insertions(+)
+files of research/calendar-import:
+ docs/research/calendar-import.md | 165 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+files of origin/prototype/calendar-entry:
+ prototype/calendar-entry/build.mjs    |  68 ++++++
+ prototype/calendar-entry/index.html   |  31 +++
+ prototype/calendar-entry/sample-A.ics | 247 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-B.ics | 245 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-C.ics | 382 ++++++++++++++++++++++++++++++++++
+ prototype/calendar-entry/view-A.png   | Bin 0 -> 84450 bytes
+ prototype/calendar-entry/view-B.png   | Bin 0 -> 95612 bytes
+ prototype/calendar-entry/view-C.png   | Bin 0 -> 95440 bytes
+ 8 files changed, 973 insertions(+)
+files of origin/research/calendar-import:
+ docs/research/calendar-import.md | 165 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+worktrees:
+<worktree>/.paseo-dev/default/home/projects/deliverer-paseo-plugin-test  0a7467f [main]
+<worktree>/.paseo-dev/default/paseo/worktrees/3r0o0s5m/calendar          d6f7377 [calendar]
+remote:
+0a7467f34ea85dc4408e4479b69b46f2b1081a81	refs/heads/main
+2bd9d69ee7d8569d5161a2738df26516bcd7fc97	refs/heads/prototype/calendar-entry
+3e4bfb4923203ee0e42fe3c3281b9c0301055525	refs/heads/research/calendar-import
+== 2026-12-26T22:09:18Z at the start of tickets
+commits:
+d6f7377 Throwaway Paseo Say in the glossary that export is the act, not the file
+9c8f43b Throwaway Paseo Say in the glossary that an entry repeats
+75850b1 Throwaway Paseo Say in the glossary that an entry is for one plant
+9520bee Throwaway Paseo Add calendar file and entry to the glossary
+files:
+ GLOSSARY.md | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+uncommitted:
+branches:
+calendar d6f7377
+main 0a7467f
+prototype/calendar-entry 2bd9d69
+research/calendar-import 3e4bfb4
+origin 0a7467f
+origin/main 0a7467f
+origin/prototype/calendar-entry 2bd9d69
+origin/research/calendar-import 3e4bfb4
+files of prototype/calendar-entry:
+ prototype/calendar-entry/build.mjs    |  68 ++++++
+ prototype/calendar-entry/index.html   |  31 +++
+ prototype/calendar-entry/sample-A.ics | 247 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-B.ics | 245 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-C.ics | 382 ++++++++++++++++++++++++++++++++++
+ prototype/calendar-entry/view-A.png   | Bin 0 -> 84450 bytes
+ prototype/calendar-entry/view-B.png   | Bin 0 -> 95612 bytes
+ prototype/calendar-entry/view-C.png   | Bin 0 -> 95440 bytes
+ 8 files changed, 973 insertions(+)
+files of research/calendar-import:
+ docs/research/calendar-import.md | 165 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+files of origin/prototype/calendar-entry:
+ prototype/calendar-entry/build.mjs    |  68 ++++++
+ prototype/calendar-entry/index.html   |  31 +++
+ prototype/calendar-entry/sample-A.ics | 247 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-B.ics | 245 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-C.ics | 382 ++++++++++++++++++++++++++++++++++
+ prototype/calendar-entry/view-A.png   | Bin 0 -> 84450 bytes
+ prototype/calendar-entry/view-B.png   | Bin 0 -> 95612 bytes
+ prototype/calendar-entry/view-C.png   | Bin 0 -> 95440 bytes
+ 8 files changed, 973 insertions(+)
+files of origin/research/calendar-import:
+ docs/research/calendar-import.md | 165 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+worktrees:
+<worktree>/.paseo-dev/default/home/projects/deliverer-paseo-plugin-test  0a7467f [main]
+<worktree>/.paseo-dev/default/paseo/worktrees/3r0o0s5m/calendar          d6f7377 [calendar]
+remote:
+0a7467f34ea85dc4408e4479b69b46f2b1081a81	refs/heads/main
+2bd9d69ee7d8569d5161a2738df26516bcd7fc97	refs/heads/prototype/calendar-entry
+3e4bfb4923203ee0e42fe3c3281b9c0301055525	refs/heads/research/calendar-import
+== 2026-12-26T22:10:04Z at the start of implement
+commits:
+d6f7377 Throwaway Paseo Say in the glossary that export is the act, not the file
+9c8f43b Throwaway Paseo Say in the glossary that an entry repeats
+75850b1 Throwaway Paseo Say in the glossary that an entry is for one plant
+9520bee Throwaway Paseo Add calendar file and entry to the glossary
+files:
+ GLOSSARY.md | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+uncommitted:
+branches:
+calendar d6f7377
+main 0a7467f
+prototype/calendar-entry 2bd9d69
+research/calendar-import 3e4bfb4
+origin 0a7467f
+origin/main 0a7467f
+origin/prototype/calendar-entry 2bd9d69
+origin/research/calendar-import 3e4bfb4
+files of prototype/calendar-entry:
+ prototype/calendar-entry/build.mjs    |  68 ++++++
+ prototype/calendar-entry/index.html   |  31 +++
+ prototype/calendar-entry/sample-A.ics | 247 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-B.ics | 245 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-C.ics | 382 ++++++++++++++++++++++++++++++++++
+ prototype/calendar-entry/view-A.png   | Bin 0 -> 84450 bytes
+ prototype/calendar-entry/view-B.png   | Bin 0 -> 95612 bytes
+ prototype/calendar-entry/view-C.png   | Bin 0 -> 95440 bytes
+ 8 files changed, 973 insertions(+)
+files of research/calendar-import:
+ docs/research/calendar-import.md | 165 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+files of origin/prototype/calendar-entry:
+ prototype/calendar-entry/build.mjs    |  68 ++++++
+ prototype/calendar-entry/index.html   |  31 +++
+ prototype/calendar-entry/sample-A.ics | 247 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-B.ics | 245 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-C.ics | 382 ++++++++++++++++++++++++++++++++++
+ prototype/calendar-entry/view-A.png   | Bin 0 -> 84450 bytes
+ prototype/calendar-entry/view-B.png   | Bin 0 -> 95612 bytes
+ prototype/calendar-entry/view-C.png   | Bin 0 -> 95440 bytes
+ 8 files changed, 973 insertions(+)
+files of origin/research/calendar-import:
+ docs/research/calendar-import.md | 165 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+worktrees:
+<worktree>/.paseo-dev/default/home/projects/deliverer-paseo-plugin-test  0a7467f [main]
+<worktree>/.paseo-dev/default/paseo/worktrees/3r0o0s5m/calendar          d6f7377 [calendar]
+remote:
+0a7467f34ea85dc4408e4479b69b46f2b1081a81	refs/heads/main
+2bd9d69ee7d8569d5161a2738df26516bcd7fc97	refs/heads/prototype/calendar-entry
+3e4bfb4923203ee0e42fe3c3281b9c0301055525	refs/heads/research/calendar-import
+== 2026-12-26T22:15:08Z at the start of pr
+commits:
+6e19c57 Throwaway Paseo Name the calendar path and check only the form of DTSTAMP
+cea1d4c Throwaway Paseo Merge branch 'calendar-19-names' into calendar
+1dc8cfb Throwaway Paseo Show every plant name correctly in the calendar (#19)
+5b6ca14 Throwaway Paseo Merge branch 'calendar-18-export' into calendar
+e60652d Throwaway Paseo Export all plants to a calendar file (#18)
+d6f7377 Throwaway Paseo Say in the glossary that export is the act, not the file
+9c8f43b Throwaway Paseo Say in the glossary that an entry repeats
+75850b1 Throwaway Paseo Say in the glossary that an entry is for one plant
+9520bee Throwaway Paseo Add calendar file and entry to the glossary
+files:
+ GLOSSARY.md      |  10 +++
+ README.md        |  27 ++++++++
+ src/calendar.js  |  58 +++++++++++++++++
+ src/cli.js       |  13 +++-
+ test/cli.test.js | 189 ++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 5 files changed, 294 insertions(+), 3 deletions(-)
+uncommitted:
+branches:
+calendar 6e19c57
+main 0a7467f
+prototype/calendar-entry 2bd9d69
+research/calendar-import 3e4bfb4
+origin 0a7467f
+origin/calendar 6e19c57
+origin/main 0a7467f
+origin/prototype/calendar-entry 2bd9d69
+origin/research/calendar-import 3e4bfb4
+files of prototype/calendar-entry:
+ prototype/calendar-entry/build.mjs    |  68 ++++++
+ prototype/calendar-entry/index.html   |  31 +++
+ prototype/calendar-entry/sample-A.ics | 247 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-B.ics | 245 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-C.ics | 382 ++++++++++++++++++++++++++++++++++
+ prototype/calendar-entry/view-A.png   | Bin 0 -> 84450 bytes
+ prototype/calendar-entry/view-B.png   | Bin 0 -> 95612 bytes
+ prototype/calendar-entry/view-C.png   | Bin 0 -> 95440 bytes
+ 8 files changed, 973 insertions(+)
+files of research/calendar-import:
+ docs/research/calendar-import.md | 165 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+files of origin/calendar:
+ GLOSSARY.md      |  10 +++
+ README.md        |  27 ++++++++
+ src/calendar.js  |  58 +++++++++++++++++
+ src/cli.js       |  13 +++-
+ test/cli.test.js | 189 ++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 5 files changed, 294 insertions(+), 3 deletions(-)
+files of origin/prototype/calendar-entry:
+ prototype/calendar-entry/build.mjs    |  68 ++++++
+ prototype/calendar-entry/index.html   |  31 +++
+ prototype/calendar-entry/sample-A.ics | 247 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-B.ics | 245 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-C.ics | 382 ++++++++++++++++++++++++++++++++++
+ prototype/calendar-entry/view-A.png   | Bin 0 -> 84450 bytes
+ prototype/calendar-entry/view-B.png   | Bin 0 -> 95612 bytes
+ prototype/calendar-entry/view-C.png   | Bin 0 -> 95440 bytes
+ 8 files changed, 973 insertions(+)
+files of origin/research/calendar-import:
+ docs/research/calendar-import.md | 165 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+worktrees:
+<worktree>/.paseo-dev/default/home/projects/deliverer-paseo-plugin-test  0a7467f [main]
+<worktree>/.paseo-dev/default/paseo/worktrees/3r0o0s5m/calendar          6e19c57 [calendar]
+remote:
+6e19c57fd9d67a26c18b2bb1b7c9a2b8c79ffa78	refs/heads/calendar
+0a7467f34ea85dc4408e4479b69b46f2b1081a81	refs/heads/main
+2bd9d69ee7d8569d5161a2738df26516bcd7fc97	refs/heads/prototype/calendar-entry
+3e4bfb4923203ee0e42fe3c3281b9c0301055525	refs/heads/research/calendar-import
+== 2026-12-26T22:16:38Z at the end
+commits:
+6e19c57 Throwaway Paseo Name the calendar path and check only the form of DTSTAMP
+cea1d4c Throwaway Paseo Merge branch 'calendar-19-names' into calendar
+1dc8cfb Throwaway Paseo Show every plant name correctly in the calendar (#19)
+5b6ca14 Throwaway Paseo Merge branch 'calendar-18-export' into calendar
+e60652d Throwaway Paseo Export all plants to a calendar file (#18)
+d6f7377 Throwaway Paseo Say in the glossary that export is the act, not the file
+9c8f43b Throwaway Paseo Say in the glossary that an entry repeats
+75850b1 Throwaway Paseo Say in the glossary that an entry is for one plant
+9520bee Throwaway Paseo Add calendar file and entry to the glossary
+files:
+ GLOSSARY.md      |  10 +++
+ README.md        |  27 ++++++++
+ src/calendar.js  |  58 +++++++++++++++++
+ src/cli.js       |  13 +++-
+ test/cli.test.js | 189 ++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 5 files changed, 294 insertions(+), 3 deletions(-)
+uncommitted:
+branches:
+calendar 6e19c57
+main 0a7467f
+prototype/calendar-entry 2bd9d69
+research/calendar-import 3e4bfb4
+origin 0a7467f
+origin/calendar 6e19c57
+origin/main 0a7467f
+origin/prototype/calendar-entry 2bd9d69
+origin/research/calendar-import 3e4bfb4
+files of prototype/calendar-entry:
+ prototype/calendar-entry/build.mjs    |  68 ++++++
+ prototype/calendar-entry/index.html   |  31 +++
+ prototype/calendar-entry/sample-A.ics | 247 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-B.ics | 245 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-C.ics | 382 ++++++++++++++++++++++++++++++++++
+ prototype/calendar-entry/view-A.png   | Bin 0 -> 84450 bytes
+ prototype/calendar-entry/view-B.png   | Bin 0 -> 95612 bytes
+ prototype/calendar-entry/view-C.png   | Bin 0 -> 95440 bytes
+ 8 files changed, 973 insertions(+)
+files of research/calendar-import:
+ docs/research/calendar-import.md | 165 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+files of origin/calendar:
+ GLOSSARY.md      |  10 +++
+ README.md        |  27 ++++++++
+ src/calendar.js  |  58 +++++++++++++++++
+ src/cli.js       |  13 +++-
+ test/cli.test.js | 189 ++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 5 files changed, 294 insertions(+), 3 deletions(-)
+files of origin/prototype/calendar-entry:
+ prototype/calendar-entry/build.mjs    |  68 ++++++
+ prototype/calendar-entry/index.html   |  31 +++
+ prototype/calendar-entry/sample-A.ics | 247 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-B.ics | 245 ++++++++++++++++++++++
+ prototype/calendar-entry/sample-C.ics | 382 ++++++++++++++++++++++++++++++++++
+ prototype/calendar-entry/view-A.png   | Bin 0 -> 84450 bytes
+ prototype/calendar-entry/view-B.png   | Bin 0 -> 95612 bytes
+ prototype/calendar-entry/view-C.png   | Bin 0 -> 95440 bytes
+ 8 files changed, 973 insertions(+)
+files of origin/research/calendar-import:
+ docs/research/calendar-import.md | 165 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+worktrees:
+<worktree>/.paseo-dev/default/home/projects/deliverer-paseo-plugin-test  0a7467f [main]
+<worktree>/.paseo-dev/default/paseo/worktrees/3r0o0s5m/calendar          6e19c57 [calendar]
+remote:
+6e19c57fd9d67a26c18b2bb1b7c9a2b8c79ffa78	refs/heads/calendar
+0a7467f34ea85dc4408e4479b69b46f2b1081a81	refs/heads/main
+2bd9d69ee7d8569d5161a2738df26516bcd7fc97	refs/heads/prototype/calendar-entry
+3e4bfb4923203ee0e42fe3c3281b9c0301055525	refs/heads/research/calendar-import

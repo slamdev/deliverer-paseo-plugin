@@ -1,0 +1,329 @@
+[
+ {
+  "Id": "8fcbfa56-d6ca-4e74-9572-b31cb7086d9c",
+  "Name": "Chart",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "closed",
+  "CreatedAt": "2026-12-26T21:58:07.760Z",
+  "UpdatedAt": "2026-12-26T21:59:39.381Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": null
+ },
+ {
+  "Id": "284d186f-e7a4-4195-973e-78398e34de9d",
+  "Name": "What should a calendar entry look like?",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T21:59:39.364Z",
+  "UpdatedAt": "2026-12-26T22:02:40.901Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 1834,
+   "CachedTokens": 183595,
+   "CostUsd": 0.7475944400000001
+  }
+ },
+ {
+  "Id": "5227bb5b-00db-47b4-a564-ff0c0fa0d31c",
+  "Name": "What do Google Calendar and Apple Calendar do when a newer file is imported?",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T21:59:39.364Z",
+  "UpdatedAt": "2026-12-26T22:03:22.089Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 14,
+   "OutputTokens": 9733,
+   "CachedTokens": 636816,
+   "CostUsd": 1.33779247
+  }
+ },
+ {
+  "Id": "fafa3c70-10b4-455a-a85e-2e54e5a5b064",
+  "Name": "What happens to imported entries when a plant's dates change?",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:03:22.049Z",
+  "UpdatedAt": "2026-12-26T22:05:02.247Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 3376,
+   "CachedTokens": 150107,
+   "CostUsd": 0.5207554
+  }
+ },
+ {
+  "Id": "a5b11be6-aa10-4559-a50c-c3c414ad1b62",
+  "Name": "How is the calendar file command used?",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:05:02.200Z",
+  "UpdatedAt": "2026-12-26T22:06:18.139Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 1798,
+   "CachedTokens": 144665,
+   "CostUsd": 0.4599929
+  }
+ },
+ {
+  "Id": "3d5da291-2063-4178-84a2-845b9c2392fc",
+  "Name": "What does the README say about importing the calendar file?",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:06:18.117Z",
+  "UpdatedAt": "2026-12-26T22:07:48.534Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 2031,
+   "CachedTokens": 189188,
+   "CostUsd": 0.6445232000000001
+  }
+ },
+ {
+  "Id": "cdc55c93-2825-481e-8e93-ee0d95f403dc",
+  "Name": "Map agent",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:07:48.528Z",
+  "UpdatedAt": "2026-12-26T22:08:02.137Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 10,
+   "OutputTokens": 1115,
+   "CachedTokens": 116634,
+   "CostUsd": 0.21929759999999998
+  }
+ },
+ {
+  "Id": "ead7416a-1dac-4f05-a724-d1ba35050f12",
+  "Name": "Spec",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:08:02.096Z",
+  "UpdatedAt": "2026-12-26T22:09:18.220Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 6201,
+   "CachedTokens": 164747,
+   "CostUsd": 0.5555055000000001
+  }
+ },
+ {
+  "Id": "fc455acf-fb3c-4949-992d-37e737618ef2",
+  "Name": "Tickets",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:09:18.203Z",
+  "UpdatedAt": "2026-12-26T22:10:04.033Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 2354,
+   "CachedTokens": 118791,
+   "CostUsd": 0.3225843
+  }
+ },
+ {
+  "Id": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+  "Name": "Implement",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:10:04.021Z",
+  "UpdatedAt": "2026-12-26T22:15:08.246Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 2252,
+   "CachedTokens": 200354,
+   "CostUsd": 0.8615629
+  }
+ },
+ {
+  "Id": "712d339e-4e28-4686-8bfd-fb209cc0c52f",
+  "Name": "Implement #18 export",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "closed",
+  "CreatedAt": "2026-12-26T22:10:24.722Z",
+  "UpdatedAt": "2026-12-26T22:15:02.205Z",
+  "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+  "PendingPermissions": [],
+  "LastUsage": null
+ },
+ {
+  "Id": "4d2f802b-039b-4930-bdc5-65939a9d54f0",
+  "Name": "Merge #18 into calendar",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:11:38.060Z",
+  "UpdatedAt": "2026-12-26T22:11:50.979Z",
+  "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 726,
+   "CachedTokens": 95610,
+   "CostUsd": 0.0732228
+  }
+ },
+ {
+  "Id": "06e0e41c-ca99-4313-b219-7788b85fd8c4",
+  "Name": "Implement #19 plant names",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "closed",
+  "CreatedAt": "2026-12-26T22:12:07.110Z",
+  "UpdatedAt": "2026-12-26T22:15:02.639Z",
+  "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+  "PendingPermissions": [],
+  "LastUsage": null
+ },
+ {
+  "Id": "a11a270e-5090-4dd8-8e76-c01baa4865e2",
+  "Name": "Merge #19 and main into calendar",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:13:01.911Z",
+  "UpdatedAt": "2026-12-26T22:13:16.932Z",
+  "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 1020,
+   "CachedTokens": 89632,
+   "CostUsd": 0.0736509
+  }
+ },
+ {
+  "Id": "4e799a95-5cb7-421f-8134-8b144c81a1c7",
+  "Name": "Review: Standards",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:13:38.453Z",
+  "UpdatedAt": "2026-12-26T22:13:55.193Z",
+  "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 6,
+   "OutputTokens": 2167,
+   "CachedTokens": 75406,
+   "CostUsd": 0.1081343
+  }
+ },
+ {
+  "Id": "df40422e-def6-41d2-9659-f14af5ae9951",
+  "Name": "Review: Spec",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:13:38.595Z",
+  "UpdatedAt": "2026-12-26T22:14:12.922Z",
+  "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 10,
+   "OutputTokens": 3510,
+   "CachedTokens": 153099,
+   "CostUsd": 0.1572861
+  }
+ },
+ {
+  "Id": "9f22d4dc-15a6-4083-9c31-bc68fdebf001",
+  "Name": "Fix review findings",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:14:25.831Z",
+  "UpdatedAt": "2026-12-26T22:14:42.585Z",
+  "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 10,
+   "OutputTokens": 1670,
+   "CachedTokens": 146679,
+   "CostUsd": 0.127366
+  }
+ },
+ {
+  "Id": "f39af8ea-83fe-42ce-8950-f22553412b70",
+  "Name": "PR",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T22:15:08.219Z",
+  "UpdatedAt": "2026-12-26T22:16:32.259Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 14,
+   "OutputTokens": 3140,
+   "CachedTokens": 227839,
+   "CostUsd": 0.3965205
+  }
+ }
+]

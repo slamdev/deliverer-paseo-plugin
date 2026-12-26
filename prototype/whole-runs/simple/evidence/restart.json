@@ -1,0 +1,61 @@
+{
+ "at": "2026-12-26T21:45:33.973Z",
+ "table": [
+  {
+   "id": "99aca8d2",
+   "name": "refine",
+   "wasInTurn": false,
+   "byPlugin": 0,
+   "byPaseo": 0
+  },
+  {
+   "id": "bd48f916",
+   "name": "spec",
+   "wasInTurn": false,
+   "byPlugin": 0,
+   "byPaseo": 0
+  },
+  {
+   "id": "94d5b9e5",
+   "name": "tickets",
+   "wasInTurn": false,
+   "byPlugin": 0,
+   "byPaseo": 0
+  },
+  {
+   "id": "c91fd801",
+   "name": "implement",
+   "wasInTurn": false,
+   "byPlugin": 0,
+   "byPaseo": 0
+  },
+  {
+   "id": "5bfc735e",
+   "name": "Implement ticket 7",
+   "wasInTurn": false,
+   "byPlugin": 0,
+   "byPaseo": 0
+  },
+  {
+   "id": "fdbffb4a",
+   "name": "Merge ticket 7 and open draft PR",
+   "wasInTurn": false,
+   "byPlugin": 0,
+   "byPaseo": 0
+  },
+  {
+   "id": "52193782",
+   "name": "Implement ticket 8",
+   "wasInTurn": true,
+   "byPlugin": 1,
+   "byPaseo": 0
+  },
+  {
+   "id": "206f59de",
+   "name": "Implement ticket 9",
+   "wasInTurn": true,
+   "byPlugin": 1,
+   "byPaseo": 0
+  }
+ ]
+}

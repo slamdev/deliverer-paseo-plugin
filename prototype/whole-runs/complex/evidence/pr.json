@@ -1,0 +1,41 @@
+{
+ "additions": 294,
+ "baseRefName": "main",
+ "changedFiles": 5,
+ "closingIssuesReferences": [
+  {
+   "number": 11,
+   "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/11"
+  },
+  {
+   "number": 17,
+   "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/17"
+  },
+  {
+   "number": 18,
+   "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/18"
+  },
+  {
+   "number": 19,
+   "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/19"
+  }
+ ],
+ "deletions": 3,
+ "headRefOid": "6e19c57fd9d67a26c18b2bb1b7c9a2b8c79ffa78",
+ "isDraft": false,
+ "number": 20,
+ "state": "OPEN",
+ "statusCheckRollup": [
+  {
+   "__typename": "CheckRun",
+   "completedAt": "2026-12-26T22:16:09Z",
+   "conclusion": "SUCCESS",
+   "detailsUrl": "https://github.com/slamdev/deliverer-paseo-plugin-test/actions/runs/52016633854/job/160831111033",
+   "name": "check",
+   "startedAt": "2026-12-26T22:15:11Z",
+   "status": "COMPLETED",
+   "workflowName": "check"
+  }
+ ],
+ "title": "Export a calendar file with all plants"
+}

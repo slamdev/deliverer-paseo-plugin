@@ -1,0 +1,68 @@
+{
+ "at": "2026-12-26T22:01:31.885Z",
+ "back": "2026-12-26T22:01:36.329Z",
+ "asker": "284d186f-e7a4-4195-973e-78398e34de9d",
+ "sameRoundOpen": true,
+ "draftBefore": [
+  {
+   "picks": [
+    "One entry per plant"
+   ],
+   "text": "Called \"Water Monstera\". One that repeats with the plant's interval, not one entry for each watering."
+  },
+  {
+   "picks": [],
+   "text": ""
+  }
+ ],
+ "draftAfter": [
+  {
+   "picks": [
+    "One entry per plant"
+   ],
+   "text": "Called \"Water Monstera\". One that repeats with the plant's interval, not one entry for each watering."
+  },
+  {
+   "picks": [],
+   "text": ""
+  }
+ ],
+ "page": {
+  "shownWithoutAPress": true,
+  "own": "Called \"Water Monstera\". One that repeats with the plant's interval, not one entry for each watering.",
+  "picked": [
+   "One entry per plant Recommended\nThree plants on a Monday give three entries.\nWhy: A change to one plant then touches only its own entries, and each entry says plainly which plant it is about."
+  ],
+  "labels": [
+   "Chart, finished",
+   "What do Google Calendar and Apple Calendar do when a newer file is imported?, research · running",
+   "What should a calendar entry look like?, prototype · 2 questions"
+  ]
+ },
+ "table": [
+  {
+   "id": "8fcbfa56",
+   "name": "chart",
+   "wasInTurn": false,
+   "byPlugin": 0,
+   "byPaseo": 0,
+   "inTurnNow": false
+  },
+  {
+   "id": "5227bb5b",
+   "name": "What do Google Calendar and Apple Calendar do when a newer file is imported?",
+   "wasInTurn": true,
+   "byPlugin": 0,
+   "byPaseo": 1,
+   "inTurnNow": true
+  },
+  {
+   "id": "284d186f",
+   "name": "What should a calendar entry look like?",
+   "wasInTurn": false,
+   "byPlugin": 0,
+   "byPaseo": 0,
+   "inTurnNow": false
+  }
+ ]
+}

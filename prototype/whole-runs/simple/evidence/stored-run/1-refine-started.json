@@ -1,0 +1,23 @@
+{
+ "format": 1,
+ "workspaceId": "wks_2cd2c0c4b54087bd",
+ "route": "simple",
+ "work": "Let me say which room a plant is in. I want to see the room in the list, show only the plants of one room, and move a plant to another room.",
+ "agents": [
+  {
+   "id": "99aca8d2-e44c-449c-ab4d-9805ca73899f",
+   "stage": "refine",
+   "skills": {
+    "from": "tried",
+    "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+    "date": "2026-12-23",
+    "copy": "0b89fe9a7e48ef399ec86828a92d9f7ce5d163ee93ce3983b50fded854827983"
+   },
+   "created": true,
+   "rounds": [],
+   "inTurn": false,
+   "finished": false,
+   "children": []
+  }
+ ]
+}

@@ -1,0 +1,1420 @@
+{
+ "06e0e41c-ca99-4313-b219-7788b85fd8c4": [
+  {
+   "type": "tool_call",
+   "agentMessage": {
+    "event": "message",
+    "sender": {
+     "id": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+     "title": "Implement"
+    }
+   }
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "failed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "284d186f-e7a4-4195-973e-78398e34de9d": [
+  {
+   "type": "user_message",
+   "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Read",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Read",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Read",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 1 (2 of 2)\n\n**One entry per plant or per day**\nOne entry per pl"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 2 (2 of 2)\n\n**Reminder**\nNo reminder\n\n**Description**\nNo descri"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "3d5da291-2063-4178-84a2-845b9c2392fc": [
+  {
+   "type": "user_message",
+   "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "failed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 1 (4 of 4)\n\n**Emptying the plants' calendar**\nDelete the calend"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 2 (1 of 1)\n\n**The README text**\nYes, use this text"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "4d2f802b-039b-4930-bdc5-65939a9d54f0": [
+  {
+   "type": "tool_call",
+   "agentMessage": {
+    "event": "message",
+    "sender": {
+     "id": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+     "title": "Implement"
+    }
+   }
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "4e799a95-5cb7-421f-8134-8b144c81a1c7": [
+  {
+   "type": "tool_call",
+   "agentMessage": {
+    "event": "message",
+    "sender": {
+     "id": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+     "title": "Implement"
+    }
+   }
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "5227bb5b-00db-47b4-a564-ff0c0fa0d31c": [
+  {
+   "type": "user_message",
+   "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebFetch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebFetch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebFetch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebFetch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebFetch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebFetch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebFetch",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "canceled"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "canceled"
+  },
+  {
+   "type": "tool_call",
+   "name": "WebSearch",
+   "status": "canceled"
+  },
+  {
+   "type": "user_message",
+   "text": "Resume working."
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "712d339e-4e28-4686-8bfd-fb209cc0c52f": [
+  {
+   "type": "tool_call",
+   "agentMessage": {
+    "event": "message",
+    "sender": {
+     "id": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+     "title": "Implement"
+    }
+   }
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "8fcbfa56-d6ca-4e74-9572-b31cb7086d9c": [
+  {
+   "type": "user_message",
+   "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 1 (4 of 4)\n\n**Which calendar apps**\nGoogle Calendar, Apple Cale"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 2 (1 of 1)\n\n**Publish this map**\nPublish it"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "928515ae-7ebf-42dd-8aba-5f6114ff7ce6": [
+  {
+   "type": "user_message",
+   "text": "You have been provided a spec. This spec should have tickets associated with it,"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__create_workspace",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__create_agent",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "agent_finished",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__create_agent",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "agent_finished",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__create_workspace",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__create_agent",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "agent_finished",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__create_agent",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "agent_finished",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__create_agent",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__create_agent",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "agent_finished",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "agent_finished",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__create_agent",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "agent_finished",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__archive_workspace",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__archive_workspace",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "9f22d4dc-15a6-4083-9c31-bc68fdebf001": [
+  {
+   "type": "tool_call",
+   "agentMessage": {
+    "event": "message",
+    "sender": {
+     "id": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+     "title": "Implement"
+    }
+   }
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Read",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "a11a270e-5090-4dd8-8e76-c01baa4865e2": [
+  {
+   "type": "tool_call",
+   "agentMessage": {
+    "event": "message",
+    "sender": {
+     "id": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+     "title": "Implement"
+    }
+   }
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "a5b11be6-aa10-4559-a50c-c3c414ad1b62": [
+  {
+   "type": "user_message",
+   "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 1 (6 of 6)\n\n**Name of the command**\n`export`, so `plant-care ex"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 2 (3 of 3)\n\n**A name that does not end in .ics**\nRefuse with a "
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "cdc55c93-2825-481e-8e93-ee0d95f403dc": [
+  {
+   "type": "user_message",
+   "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "df40422e-def6-41d2-9659-f14af5ae9951": [
+  {
+   "type": "tool_call",
+   "agentMessage": {
+    "event": "message",
+    "sender": {
+     "id": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+     "title": "Implement"
+    }
+   }
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "ead7416a-1dac-4f05-a724-d1ba35050f12": [
+  {
+   "type": "user_message",
+   "text": "This skill takes the current conversation context and codebase understanding and"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 1 (1 of 1)\n\n**Where the export command is tested**\nOnly through"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "f39af8ea-83fe-42ce-8950-f22553412b70": [
+  {
+   "type": "user_message",
+   "text": "Use this template for writing the PR body:\n\n```markdown\n## Summary\n\n<diagram, di"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "failed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "fafa3c70-10b4-455a-a85e-2e54e5a5b064": [
+  {
+   "type": "user_message",
+   "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_skill",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 1 (2 of 2)\n\n**How old entries go away**\nA calendar only for the"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 2 (2 of 2)\n\n**Repeating entries**\nRepeat without an end\n\n**What"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ],
+ "fc455acf-fb3c-4949-992d-37e737618ef2": [
+  {
+   "type": "user_message",
+   "text": "# To Tickets\n\nBreak a plan, spec, or conversation into a set of **tickets**: tra"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "ToolSearch",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_ask",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  },
+  {
+   "type": "user_message",
+   "text": "Answers to round 1 (1 of 1)\n\n**Approve the ticket breakdown**\nPublish these two "
+  },
+  {
+   "type": "tool_call",
+   "name": "Bash",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "task_notification",
+   "status": "completed"
+  },
+  {
+   "type": "tool_call",
+   "name": "mcp__paseo__deliverer_report",
+   "status": "completed"
+  },
+  {
+   "type": "assistant_message"
+  }
+ ]
+}

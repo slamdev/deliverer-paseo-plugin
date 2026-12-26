@@ -1,0 +1,233 @@
+[
+ {
+  "Id": "99aca8d2-e44c-449c-ab4d-9805ca73899f",
+  "Name": "Refine",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "closed",
+  "CreatedAt": "2026-12-26T21:39:43.624Z",
+  "UpdatedAt": "2026-12-26T21:41:23.239Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": null
+ },
+ {
+  "Id": "bd48f916-19fb-4878-9f92-ada0e7c56c9e",
+  "Name": "Spec",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "closed",
+  "CreatedAt": "2026-12-26T21:41:23.244Z",
+  "UpdatedAt": "2026-12-26T21:42:21.403Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": null
+ },
+ {
+  "Id": "94d5b9e5-2ad4-4ac1-97fb-ea4bfa7b0318",
+  "Name": "Tickets",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "closed",
+  "CreatedAt": "2026-12-26T21:42:21.365Z",
+  "UpdatedAt": "2026-12-26T21:43:16.721Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": null
+ },
+ {
+  "Id": "c91fd801-5f1c-495b-bb23-884d925fb515",
+  "Name": "Implement",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T21:43:16.702Z",
+  "UpdatedAt": "2026-12-26T21:50:33.141Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 692,
+   "CachedTokens": 215301,
+   "CostUsd": 0.9689442000000001
+  }
+ },
+ {
+  "Id": "5bfc735e-5802-478c-a53e-0a5d95cbdbae",
+  "Name": "Implement ticket 7",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "closed",
+  "CreatedAt": "2026-12-26T21:43:45.645Z",
+  "UpdatedAt": "2026-12-26T21:48:35.704Z",
+  "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+  "PendingPermissions": [],
+  "LastUsage": null
+ },
+ {
+  "Id": "fdbffb4a-aa74-4b94-84ed-ac3e01bdcccb",
+  "Name": "Merge ticket 7 and open draft PR",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "closed",
+  "CreatedAt": "2026-12-26T21:44:49.467Z",
+  "UpdatedAt": "2026-12-26T21:45:05.404Z",
+  "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+  "PendingPermissions": [],
+  "LastUsage": null
+ },
+ {
+  "Id": "52193782-0fe5-43ee-b546-afe96a4dc290",
+  "Name": "Implement ticket 8",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "closed",
+  "CreatedAt": "2026-12-26T21:45:24.165Z",
+  "UpdatedAt": "2026-12-26T21:48:35.791Z",
+  "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+  "PendingPermissions": [],
+  "LastUsage": null
+ },
+ {
+  "Id": "206f59de-dd7c-4a81-8bcb-7256db550f3b",
+  "Name": "Implement ticket 9",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "closed",
+  "CreatedAt": "2026-12-26T21:45:24.316Z",
+  "UpdatedAt": "2026-12-26T21:48:36.265Z",
+  "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+  "PendingPermissions": [],
+  "LastUsage": null
+ },
+ {
+  "Id": "0727c012-0447-4103-b0b0-4f6915f36217",
+  "Name": "Merge ticket 8",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T21:46:21.664Z",
+  "UpdatedAt": "2026-12-26T21:46:47.059Z",
+  "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 12,
+   "OutputTokens": 1406,
+   "CachedTokens": 176415,
+   "CostUsd": 0.12101589999999998
+  }
+ },
+ {
+  "Id": "7b7157ab-7960-4b53-bb2a-da6dc8e6844c",
+  "Name": "Merge ticket 9 and main",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T21:46:56.082Z",
+  "UpdatedAt": "2026-12-26T21:47:25.651Z",
+  "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 14,
+   "OutputTokens": 2096,
+   "CachedTokens": 229032,
+   "CostUsd": 0.14755590000000002
+  }
+ },
+ {
+  "Id": "3e52c4bc-094c-46a3-9251-fd3a2a665fa0",
+  "Name": "Review: Standards",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T21:47:43.438Z",
+  "UpdatedAt": "2026-12-26T21:47:56.613Z",
+  "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 8,
+   "OutputTokens": 1652,
+   "CachedTokens": 68093,
+   "CostUsd": 0.0993439
+  }
+ },
+ {
+  "Id": "557bd9d6-e3be-41cb-a365-6184d06198d3",
+  "Name": "Review: Spec",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T21:47:43.584Z",
+  "UpdatedAt": "2026-12-26T21:48:12.991Z",
+  "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 10,
+   "OutputTokens": 2905,
+   "CachedTokens": 160518,
+   "CostUsd": 0.14472639999999998
+  }
+ },
+ {
+  "Id": "d4ec45c5-006b-4253-9bd5-3a2a27229922",
+  "Name": "Fix review findings",
+  "Provider": "claude",
+  "Model": "claude-sonnet-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T21:48:35.579Z",
+  "UpdatedAt": "2026-12-26T21:50:18.129Z",
+  "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 10,
+   "OutputTokens": 2076,
+   "CachedTokens": 130418,
+   "CostUsd": 0.0925317
+  }
+ },
+ {
+  "Id": "ee470d24-6875-4164-b408-fb32dd4f6eec",
+  "Name": "PR",
+  "Provider": "claude",
+  "Model": "claude-opus-5-6",
+  "Thinking": "auto",
+  "Mode": "auto",
+  "Status": "idle",
+  "CreatedAt": "2026-12-26T21:50:33.128Z",
+  "UpdatedAt": "2026-12-26T21:51:21.575Z",
+  "ParentAgentId": null,
+  "PendingPermissions": [],
+  "LastUsage": {
+   "InputTokens": 14,
+   "OutputTokens": 3416,
+   "CachedTokens": 222721,
+   "CostUsd": 0.3836544
+  }
+ }
+]

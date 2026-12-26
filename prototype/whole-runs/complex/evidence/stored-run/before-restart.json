@@ -1,0 +1,280 @@
+{
+ "format": 1,
+ "workspaceId": "wks_cea372eca0d7d996",
+ "route": "complex",
+ "work": "I want to see in my phone's calendar when each plant needs water, so that I don't have to run plant-care every morning. It should write a calendar file that I import. I don't know what calendar apps do when I import a newer file later, so that has to be found out from the standard and from the apps' own documentation. I haven't decided yet what an entry should look like either. What has to happen when a plant's interval changes depends on both.",
+ "agents": [
+  {
+   "id": "8fcbfa56-d6ca-4e74-9572-b31cb7086d9c",
+   "stage": "chart",
+   "skills": {
+    "from": "tried",
+    "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+    "date": "2026-12-23",
+    "copy": "0b89fe9a7e48ef399ec86828a92d9f7ce5d163ee93ce3983b50fded854827983"
+   },
+   "created": true,
+   "rounds": [
+    {
+     "id": "d6f4be94-5619-43c1-8063-3da8048b21c2",
+     "questions": [
+      {
+       "title": "Which calendar apps",
+       "body": "What happens on importing a newer file differs per app, so the research needs to know which apps matter. It would read the iCalendar standard plus the documentation of the apps you pick.\n\nPlease also say if you would import the file on a computer (for example Google Calendar in the browser) and only look at it on the phone. That can matter as much as the app itself.",
+       "options": [
+        {
+         "label": "Google Calendar",
+         "detail": "On Android or iPhone, including import through its website"
+        },
+        {
+         "label": "Apple Calendar",
+         "detail": "On iPhone, including import through a Mac"
+        },
+        {
+         "label": "Outlook",
+         "detail": "The phone app and Outlook on the web"
+        }
+       ],
+       "multiple": true,
+       "recommended": "Google Calendar and Apple Calendar: they are the usual ones on Android and iPhone. If you only use one of them, name just that one, which makes the later decisions simpler."
+      },
+      {
+       "title": "Changing an interval",
+       "body": "You ask what has to happen when a plant's interval changes. Today plant-care **cannot change an interval**: `add` refuses a plant that is there already, and there is no edit or remove command. The only way is to edit `plants.json` by hand.\n\nShould the spec include a command that changes a plant's interval, next to the calendar file?",
+       "options": [
+        {
+         "label": "Include the command",
+         "detail": "The spec covers both the calendar file and a way to change an interval. What the command is called is decided later."
+        },
+        {
+         "label": "Calendar file only",
+         "detail": "You keep editing plants.json by hand. The spec only says what the next calendar file contains after that."
+        }
+       ],
+       "recommended": "Include the command",
+       "why": "Otherwise the interval change you want handled can only happen by editing the data file by hand."
+      },
+      {
+       "title": "Import only, or also subscription",
+       "body": "A calendar can get a file in two ways:\n\n- **Import**: you open the file yourself, each time you want newer dates.\n- **Subscription**: the calendar fetches the file from a web address by itself. That needs the file hosted somewhere the calendar can reach.\n\nYou asked for import. The research may show that importing a newer file leaves old or duplicate entries in your calendar. Should subscription stay ruled out even then?",
+       "options": [
+        {
+         "label": "Import only",
+         "detail": "Subscription is out of scope. If import has limits, we design around them, for example with a separate calendar for the plants that you empty before importing."
+        },
+        {
+         "label": "Keep subscription open",
+         "detail": "The research also looks at subscription, and you decide once the limits of import are known."
+        }
+       ],
+       "recommended": "Import only",
+       "why": "It is what you asked for, and hosting a file is a lot of extra machinery for a small tool that runs locally."
+      },
+      {
+       "title": "Where a watering is recorded",
+       "body": "The dates in the calendar count from the last watering that plant-care knows of. If you water Monstera two days late, later dates only shift once you run `water Monstera` and import a new file.\n\nI assume you keep recording waterings with the `water` command, and that the calendar only shows dates. Marking an entry as done on the phone would not reach plant-care. Is that right?",
+       "options": [
+        {
+         "label": "Calendar only shows dates",
+         "detail": "Waterings are still recorded with the water command. Reading anything back from the calendar is out of scope."
+        },
+        {
+         "label": "Calendar should report back",
+         "detail": "What you do in the calendar should reach plant-care. This makes the work much larger."
+        }
+       ],
+       "recommended": "Calendar only shows dates",
+       "why": "An imported file goes one way, so reporting back would need access to your calendar account."
+      }
+     ],
+     "answers": [
+      {
+       "picks": [
+        "Google Calendar",
+        "Apple Calendar"
+       ],
+       "text": "Apple's on the iPhone."
+      },
+      {
+       "picks": [
+        "Calendar file only"
+       ],
+       "text": "The spec covers one command that writes one calendar file with all plants, nothing else."
+      },
+      {
+       "picks": [
+        "Import only"
+       ],
+       "text": "No account, no server, no syncing."
+      },
+      {
+       "picks": [
+        "Calendar only shows dates"
+       ],
+       "text": ""
+      }
+     ],
+     "sent": true
+    },
+    {
+     "id": "955d4237-aa3c-40b4-b739-ba231f392256",
+     "questions": [
+      {
+       "title": "Publish this map",
+       "body": "This is what I would publish as GitHub issues in this repository. Nothing is decided in the tickets yet, they only hold the questions.\n\n**Destination**: a spec for one plant-care command that writes one calendar file with all plants, which you import into Google Calendar or into Apple Calendar on the iPhone to see when each plant needs water.\n\n**Tickets**\n\n| Ticket | Type | Waits for |\n| --- | --- | --- |\n| **What do Google Calendar and Apple Calendar do when a newer file is imported?** From the iCalendar standard and the apps' own documentation: are entries updated, duplicated or left behind, can an import remove one, how does each app take a file, and are repeating entries and reminders kept? | Research, an agent does it alone | nothing |\n| **What should a calendar entry look like?** You react to sample files: title, all day or at a time, reminder or not, one entry per plant or one per day listing all plants. | Prototype, with you | nothing |\n| **What happens to imported entries when a plant's dates change?** After a changed interval, and also after a late watering, which shifts dates in the same way. Includes whether the file holds only the next watering, several, or a repeating entry. | Conversation with you | both others |\n\n**Not sharp enough for a ticket yet**: the command's name, where it writes the file, and what the README tells you to do at each import. These depend on whether a newer import needs any special steps.\n\n**Out of scope**: a command to change an interval (you keep editing `plants.json`), subscription by web address, accounts, servers and syncing, reading anything back from the calendar, and other calendar apps.\n\nThe first two tickets can run at the same time. The catch: if the research finds that an app ignores something you liked in the samples, such as reminders, the third ticket has to settle that.\n\nDoes this match what you want?",
+       "options": [
+        {
+         "label": "Publish it",
+         "detail": "The map and its three tickets are created as described, and the first two start."
+        },
+        {
+         "label": "Research first",
+         "detail": "The same map, but the entry's look waits for the research. Slower, but the samples only show what both apps support."
+        }
+       ],
+       "recommended": "Publish it",
+       "why": "What you would like to see in an entry can be judged without the research, and the third ticket brings both together."
+      }
+     ],
+     "answers": [
+      {
+       "picks": [
+        "Publish it"
+       ],
+       "text": ""
+      }
+     ],
+     "sent": true
+    }
+   ],
+   "inTurn": false,
+   "finished": true,
+   "children": [],
+   "told": [],
+   "endedTurnId": "foreground-turn-014fceab-fa2d-4b68-a3e8-a9d9bc0cf007-3",
+   "reminded": false,
+   "report": {
+    "map": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/11",
+    "workable": [
+     {
+      "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/12",
+      "title": "What do Google Calendar and Apple Calendar do when a newer file is imported?",
+      "type": "research"
+     },
+     {
+      "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/13",
+      "title": "What should a calendar entry look like?",
+      "type": "prototype"
+     }
+    ]
+   },
+   "lastTurn": {
+    "kind": "completed"
+   }
+  },
+  {
+   "id": "5227bb5b-00db-47b4-a564-ff0c0fa0d31c",
+   "stage": "workTheMap",
+   "ticket": {
+    "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/12",
+    "title": "What do Google Calendar and Apple Calendar do when a newer file is imported?",
+    "type": "research",
+    "needsHuman": false
+   },
+   "skills": {
+    "from": "tried",
+    "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+    "date": "2026-12-23",
+    "copy": "0b89fe9a7e48ef399ec86828a92d9f7ce5d163ee93ce3983b50fded854827983"
+   },
+   "created": true,
+   "rounds": [],
+   "inTurn": true,
+   "finished": false,
+   "children": []
+  },
+  {
+   "id": "284d186f-e7a4-4195-973e-78398e34de9d",
+   "stage": "workTheMap",
+   "ticket": {
+    "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/13",
+    "title": "What should a calendar entry look like?",
+    "type": "prototype",
+    "needsHuman": true
+   },
+   "skills": {
+    "from": "tried",
+    "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+    "date": "2026-12-23",
+    "copy": "0b89fe9a7e48ef399ec86828a92d9f7ce5d163ee93ce3983b50fded854827983"
+   },
+   "created": true,
+   "rounds": [
+    {
+     "id": "06ac931c-42f8-4709-9c5a-508b4fd68f07",
+     "questions": [
+      {
+       "title": "One entry per plant or per day",
+       "body": "When several plants need water on the same day, do you want one entry for each plant, or a single entry that lists them all?\n\nI drew three samples with five made-up plants. Each picture shows the month, one day with a tapped entry, and the lock screen that morning. They are sketches, not screenshots of the real apps:\n\n- [Sample A](https://github.com/slamdev/deliverer-paseo-plugin-test/blob/prototype/calendar-entry/prototype/calendar-entry/view-A.png): one entry per plant, all day, no reminder\n- [Sample B](https://github.com/slamdev/deliverer-paseo-plugin-test/blob/prototype/calendar-entry/prototype/calendar-entry/view-B.png): one entry per day, all day, one reminder at 9:00\n- [Sample C](https://github.com/slamdev/deliverer-paseo-plugin-test/blob/prototype/calendar-entry/prototype/calendar-entry/view-C.png): one entry per plant at 8:00, each with its own reminder\n\nYou can mix them. This question is only about the number of entries.\n\n| | Per plant | Per day |\n|---|---|---|\n| Monday with 3 plants | 3 entries: \"Water Monstera\", \"Water Pothos\", \"Water Snake plant\" | 1 entry: \"Water 3 plants: Monstera, Pothos, Snake plant\" |\n| Month view on a phone | Fills up on busy days | Stays tidy, but the names are cut off |\n| Reminders, if you want them | One for each plant | One for the day |\n| When one plant's dates change | Only that plant's entries are wrong | The shared entries of the old and the new day are wrong, also for the other plants on them |\n\nThe last row matters because you water late or early now and then, and then import a newer file. How the apps treat a newer file is being looked up in another ticket.\n\nTo try the real thing, import a [sample file](https://github.com/slamdev/deliverer-paseo-plugin-test/tree/prototype/calendar-entry/prototype/calendar-entry) (`sample-A.ics`, `sample-B.ics` or `sample-C.ics`). Put it in a new, separate calendar, so that you can delete it all at once: each file adds entries throughout January 2027.",
+       "options": [
+        {
+         "label": "One entry per plant",
+         "detail": "Three plants on a Monday give three entries."
+        },
+        {
+         "label": "One entry per day",
+         "detail": "Three plants on a Monday give one entry that names all three."
+        }
+       ],
+       "recommended": "One entry per plant",
+       "why": "A change to one plant then touches only its own entries, and each entry says plainly which plant it is about."
+      },
+      {
+       "title": "All day or at a time",
+       "body": "Should an entry cover the whole day, or sit at a fixed time such as 8:00?\n\n- **All day**: it stands at the top of the day, above your appointments, and takes no time slot. See [sample A](https://github.com/slamdev/deliverer-paseo-plugin-test/blob/prototype/calendar-entry/prototype/calendar-entry/view-A.png).\n- **At a time**: it stands between your appointments. With one entry per plant, several entries share the same slot and get narrow. See [sample C](https://github.com/slamdev/deliverer-paseo-plugin-test/blob/prototype/calendar-entry/prototype/calendar-entry/view-C.png).\n\nplant-care itself only knows dates, so a time would be a new thing to choose. An all-day entry can still have a reminder at a time of day. I ask about reminders, the title and the description next, because they depend on these two answers.",
+       "options": [
+        {
+         "label": "All day",
+         "detail": "At the top of the day, without a time."
+        },
+        {
+         "label": "At a time of day",
+         "detail": "Between your appointments. Please say which time."
+        }
+       ],
+       "recommended": "All day",
+       "why": "A plant needs water on a day, not at an hour, and the entry then does not crowd your appointments."
+      }
+     ],
+     "answers": [
+      {
+       "picks": [
+        "One entry per plant"
+       ],
+       "text": "Called \"Water Monstera\". One that repeats with the plant's interval, not one entry for each watering."
+      },
+      {
+       "picks": [],
+       "text": ""
+      }
+     ],
+     "sent": false
+    }
+   ],
+   "inTurn": false,
+   "finished": false,
+   "children": [],
+   "told": [
+    "06ac931c-42f8-4709-9c5a-508b4fd68f07"
+   ],
+   "endedTurnId": "foreground-turn-f854405a-b08a-4733-8cc5-5b0a8b57b782-1",
+   "lastTurn": {
+    "kind": "completed"
+   }
+  }
+ ],
+ "branch": "calendar",
+ "branchCreated": "0a7467f34ea85dc4408e4479b69b46f2b1081a81 1798322148",
+ "root": "<worktree>/.paseo-dev/default/paseo/worktrees/3r0o0s5m/calendar",
+ "waitingTickets": []
+}
