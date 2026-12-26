@@ -36,6 +36,8 @@ interface Turn {
   stop: AbortSignal;
 }
 
+// Paseo joins messages that arrive while an agent is busy into one prompt, each with this marker at its end.
+const MESSAGE_END = /(?<=\n<paseo-message [^>]*\/>)\n+/;
 const MODELS = [
   { value: "large", name: "Large" },
   { value: "small", name: "Small" },
@@ -169,17 +171,19 @@ agent({ name: "fake-agent" })
     session.turn = new AbortController();
     // The request's own signal ends a wait whose Paseo is gone.
     const stop = AbortSignal.any([session.turn.signal, signal]);
-    const text = prompt.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
+    const messages = prompt.flatMap((block) => (block.type === "text" ? block.text.split(MESSAGE_END) : []));
     const folder = await findScriptFolder(session.cwd);
     const results = new Results(folder, sessionId);
     const tools = await connect(session.mcpServers);
     const turn = { sessionId, cwd: session.cwd, folder, tools, paseo, stop };
     try {
-      for (const step of findSteps(folder, text)) {
-        stop.throwIfAborted();
-        const result = await play(turn, results.fillIn(step));
-        if (result) await say(turn, typeof result === "string" ? result : JSON.stringify(result));
-        if ("save" in step && step.save) results.save(step.save, result);
+      for (const message of messages) {
+        for (const step of findSteps(folder, message)) {
+          stop.throwIfAborted();
+          const result = await play(turn, results.fillIn(step));
+          if (result) await say(turn, typeof result === "string" ? result : JSON.stringify(result));
+          if ("save" in step && step.save) results.save(step.save, result);
+        }
       }
       return { stopReason: "end_turn" };
     } catch (error) {

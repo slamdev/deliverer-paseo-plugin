@@ -136,7 +136,8 @@ writeScript(workspace, [
 
 - **The first entry whose `prompt` is contained in the agent's prompt** gives the steps of that turn. A prompt that none
   fits is taken literally, as above, which mostly fails the turn and names the line. Every message is a prompt: also the
-  one Paseo wakes an agent with when its child agent is done, whose end is in the first entry above.
+  one Paseo wakes an agent with when its child agent is done, whose end is in the first entry above. When several are
+  done at about the same time, they arrive in one prompt, and each message finds its own entry.
 - **It belongs to the test's project.** The file is `.git/fake-agent/script.json`, so it is never an uncommitted file,
   every worktree of the project follows it, and tests that run at the same time don't see each other's. By hand, write it
   there yourself, and only in a made-up project: this repository's `.git` is shared by all its worktrees.

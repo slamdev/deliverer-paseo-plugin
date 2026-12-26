@@ -1,5 +1,8 @@
 import { cli, expect, goOn, runFakeAgent, startFakeAgent, test, whatAgentSaid, writeScript } from "./test";
 
+// Paseo wakes a parent only a while after its child agent is done.
+const wakeUp = { timeout: 20_000 };
+
 // A stage with a child agent: its prompts are not the test's, its child works in another worktree of the project, and
 // what it did in its first turn is needed in the next one.
 test("a fake agent and its child follow their project's script", async ({ workspace }) => {
@@ -56,7 +59,34 @@ test("a fake agent and its child follow their project's script", async ({ worksp
   expect(child).toMatchObject({ Model: "small", Mode: "auto", Status: "running" });
 
   goOn(workspace, "build");
-  await expect.poll(() => whatAgentSaid(agentId)).toContain("Merged Add the login from wks_");
+  await expect.poll(() => whatAgentSaid(agentId), wakeUp).toContain("Merged Add the login from wks_");
+});
+
+// Paseo tells the parent about all of them in one prompt when they finish while it is busy.
+test("a fake agent hears of every child agent that finished", async ({ workspace }) => {
+  const children = ["Login", "Logout", "Signup"];
+  writeScript(workspace, [
+    ...children.map((title) => ({
+      prompt: `source-agent-title="${title}" event="finished"`,
+      steps: [{ say: `${title} is built` }],
+    })),
+    { prompt: "Build one ticket", steps: [{ wait: "build" }] },
+    {
+      prompt: "Implement the spec",
+      steps: children.map((title) => ({
+        tool: "create_agent",
+        input: { title, provider: "fake/small", initialPrompt: "Build one ticket" },
+      })),
+    },
+  ]);
+  const { agentId } = await startFakeAgent(workspace, "Implement the spec");
+
+  goOn(workspace, "build");
+  const heardOf = async () => {
+    const said = await whatAgentSaid(agentId);
+    return children.filter((title) => said.includes(`${title} is built`));
+  };
+  await expect.poll(heardOf, wakeUp).toEqual(children);
 });
 
 // Paseo sees a turn that failed with the agent's own message.
