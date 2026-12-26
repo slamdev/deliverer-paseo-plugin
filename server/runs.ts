@@ -19,7 +19,7 @@ import {
   withChildren,
 } from "./run-store";
 import { keepTriedSkills, readOwnSkills, type SkillCopies } from "./skills";
-import { findStage, firstPrompt, stageAfter } from "./stages";
+import { findStage, firstPrompt, rowNamesOf, stageAfter } from "./stages";
 import { findReasons, findRowFaults } from "./start-checks";
 import { endsRun, isOver } from "./states";
 
@@ -57,9 +57,9 @@ interface Rows {
 export function rowsFor(settings: Awaited<ReturnType<Settings["read"]>>, id: StageId): Rows | null {
   if (settings.status !== "ready") return null;
   const { rows } = settings.values;
-  const { row, childRow = row } = findStage({ stage: id });
-  const agent = rowInEffect(rows, row);
-  const children = rowInEffect(rows, childRow);
+  const names = rowNamesOf(id);
+  const agent = rowInEffect(rows, names.agent);
+  const children = rowInEffect(rows, names.children);
   return agent && children && { agent, children };
 }
 

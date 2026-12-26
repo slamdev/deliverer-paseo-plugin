@@ -4,21 +4,11 @@ import type { Reason } from "../shared/run";
 import { ROW_LABELS, type RowName, rowNameInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
 import { type Route, ROUTES, type StageId } from "../shared/stages";
 import { currentBranch, defaultBranches, git } from "./git";
+import { rowNamesOf } from "./stages";
 
 type Paseo = PluginServerContext["paseo"];
 type StoredSettings = Awaited<ReturnType<PluginSettings<typeof settingsDocument.schema>["read"]>>;
 type PaseoConfig = Awaited<ReturnType<Paseo["config"]["get"]>>["config"];
-
-// The settings rows of all agents that a stage can start.
-const ROWS: Record<StageId, RowName[]> = {
-  refine: ["refine"],
-  chart: ["chart"],
-  workTheMap: ["mapTicket"],
-  spec: ["spec"],
-  tickets: ["tickets"],
-  implement: ["implement", "implementer"],
-  pr: ["pr"],
-};
 
 const FIELD_NAMES: Record<Field, string> = {
   provider: "provider",
@@ -55,7 +45,8 @@ function defaultRowReasons(settings: StoredSettings): Reason[] {
 // The rows whose values the agents of these stages get. `null` while the Default row is not set.
 function usedRows(settings: StoredSettings, stages: readonly StageId[]): Map<RowName, SettingsRow | null> {
   const rows = settings.status === "ready" ? settings.values.rows : null;
-  const names = stages.flatMap((stage) => ROWS[stage]).map((name) => (rows ? rowNameInEffect(rows, name) : name));
+  const all = stages.map(rowNamesOf).flatMap(({ agent, children }) => [agent, children]);
+  const names = all.map((name) => (rows ? rowNameInEffect(rows, name) : name));
   return new Map(names.map((name) => [name, rows?.[name] ?? null]));
 }
 
