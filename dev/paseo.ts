@@ -38,13 +38,16 @@ const AGENTS: Record<string, ProviderConfig> = {
 
 const USAGE = `node dev/paseo.ts [--instance <name>] <command>
 
-up [--with <agent>] …       start this worktree's Paseo with the plugin loaded, or reuse the running one;
-                            --with switches an agent on: ${Object.keys(AGENTS).join(", ")}
+up [--with <agent>] … [--github]
+                            start this worktree's Paseo with the plugin loaded, or reuse the running one;
+                            --with switches an agent on: ${Object.keys(AGENTS).join(", ")};
+                            --github lends it your GitHub login
 reload                      load edits, and fail on build and load errors
 logs                        show the plugin's output
 browser <playwright-cli …>  drive this worktree's headless Chrome
 cli <paseo …>               run any paseo command against this Paseo
-share                       open it to the tailnet too, behind a new one-off password
+share                       open it to the tailnet too, behind a new one-off password;
+                            not with Claude or your GitHub login switched on
 down                        stop it and delete everything it wrote
 
 --instance <name>           a separate Paseo with its own state (default: "default")`;
@@ -88,6 +91,9 @@ const paseoConfig = path.join(paseoHome, "config.json");
 const userHome = path.join(stateFolder, "home");
 const tmp = path.join(stateFolder, "tmp");
 const shots = path.join(stateFolder, "shots");
+// Always on the PATH, so that a running Paseo gets the command when the GitHub login is switched on.
+const lentCommands = path.join(stateFolder, "bin");
+const lentGh = path.join(lentCommands, "gh");
 
 function fail(message: string): never {
   console.error(message);
@@ -105,7 +111,7 @@ function bin(name: string): string {
 // An allowlist, because agents run inside the live Paseo and inherit its PASEO_* variables.
 function isolatedEnv(tmpLink: string): NodeJS.ProcessEnv {
   return {
-    PATH: process.env.PATH,
+    PATH: `${lentCommands}${path.delimiter}${process.env.PATH ?? ""}`,
     LANG: process.env.LANG ?? "C.UTF-8",
     HOME: userHome,
     TMPDIR: tmpLink,
@@ -260,8 +266,39 @@ function switchOn(instance: Instance, agents: string[]): void {
   });
 }
 
+function readConfig(): PaseoConfig {
+  return JSON.parse(readFileSync(paseoConfig, "utf8")) as PaseoConfig;
+}
+
+function lendGitHubLogin(): void {
+  if (existsSync(lentGh)) return;
+  // Renews a login that is about to expire, which `dev/github-login.ts` never does.
+  if (spawnSync("gh", ["auth", "token"], { stdio: ["ignore", "ignore", "inherit"] }).status !== 0) {
+    fail("There is no GitHub login to lend");
+  }
+  writeFileSync(
+    path.join(userHome, ".gitconfig"),
+    `[user]
+	name = Throwaway Paseo
+	email = throwaway-paseo@example.invalid
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+`,
+  );
+  mkdirSync(lentCommands, { recursive: true });
+  symlinkSync(path.join(import.meta.dirname, "github-login.ts"), lentGh);
+}
+
+function lentLogins(): string[] {
+  const logins = [];
+  if (readConfig().agents.providers.claude?.enabled) logins.push("Claude");
+  if (existsSync(lentGh)) logins.push("GitHub");
+  return logins;
+}
+
 function changeConfig(instance: Instance, change: (config: PaseoConfig) => void): void {
-  const config = JSON.parse(readFileSync(paseoConfig, "utf8")) as PaseoConfig;
+  const config = readConfig();
   change(config);
   writeJson(paseoConfig, config);
   const reloaded = paseo(instance, ["daemon", "reload"]);
@@ -269,6 +306,10 @@ function changeConfig(instance: Instance, change: (config: PaseoConfig) => void)
 }
 
 async function share(instance: Instance): Promise<void> {
+  const logins = lentLogins();
+  if (logins.length > 0) {
+    fail(`Not shared: whoever is connected could use your ${logins.join(" and ")} login. Run down, then up without it`);
+  }
   const ip = spawnSync("tailscale", ["ip", "-4"], { encoding: "utf8" }).stdout?.trim() ?? "";
   if (!isIPv4(ip)) fail("This machine has no tailnet address: `tailscale ip -4` gave none");
 
@@ -395,10 +436,20 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
   if (existsSync(instanceFile)) utimesSync(instanceFile, new Date(), new Date());
   switch (command) {
     case "up": {
-      const { values } = parseArgs({ args, options: { with: { type: "string", multiple: true, default: [] } } });
+      const { values } = parseArgs({
+        args,
+        options: {
+          with: { type: "string", multiple: true, default: [] },
+          github: { type: "boolean", default: false },
+        },
+      });
       const unknown = values.with.filter((name) => !Object.hasOwn(AGENTS, name));
       if (unknown.length > 0) fail(`No such agent: ${unknown.join(", ")}\n\n${USAGE}`);
       const instance = runningInstance() ?? (await start());
+      if ((values.github || values.with.includes("claude")) && readConfig().daemon.auth) {
+        fail("This Paseo is shared, and whoever is connected could use the login. Run down first");
+      }
+      if (values.github) lendGitHubLogin();
       switchOn(instance, values.with);
       if (!findPlugin(instance)) return loadPlugin(instance, ["install", worktree]);
       printStatusAndSetExitCode(instance);
