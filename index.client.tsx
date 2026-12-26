@@ -1,7 +1,7 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { addDeliverCommand } from "./client/deliver";
 import { foldFirstPrompts } from "./client/first-prompt";
-import { followRuns } from "./client/follow-runs";
+import { followRuns, openRun } from "./client/follow-runs";
 import { RunTab } from "./client/run-tab";
 import { summarizeSentAnswers } from "./client/sent-answers";
 import { SettingsScreen } from "./client/settings";
@@ -11,7 +11,13 @@ export default function contribute(client: PluginClientContext) {
     id: "run",
     title: "Deliverer",
     icon: "Package",
-    Component: (props) => <RunTab {...props} openSettings={() => client.openSettings("settings")} />,
+    Component: (props) => (
+      <RunTab
+        {...props}
+        openSettings={() => client.openSettings("settings")}
+        openRun={(workspaceId) => openRun(client, props.navigation, workspaceId)}
+      />
+    ),
   });
   client.addCommandCenterItem({
     id: "run",

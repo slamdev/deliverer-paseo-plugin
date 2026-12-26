@@ -337,7 +337,7 @@ test("archiving the run's workspace stops the run, and a restored one shows it a
   child.waitFor({ childAgents: 1 });
   child.endTurn();
   await aWhile();
-  await paseo.archiveWorkspace(workspaceId);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(() => grandchild.isInTurn).toBe(false);
   await aWhile();
   expect(paseo.notifications).toEqual([]);
@@ -358,7 +358,7 @@ test("a report from before the workspace was archived counts after it is restore
   run,
 }) => {
   await refine.callTool("deliverer_report", { briefing });
-  await paseo.archiveWorkspace(workspaceId);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
   refine.unarchive();
   await expect.poll(() => run()?.stages[0]?.state).toBe("finished");
 });
@@ -366,7 +366,7 @@ test("a report from before the workspace was archived counts after it is restore
 test("archiving another workspace stops nothing", async ({ paseo, refine, run }) => {
   paseo.workspaces.push({ id: "wks_2", directory: paseo.workspace("wks_1").directory });
   await refine.createChild({ ...explore, workspaceId: "wks_2" });
-  await paseo.archiveWorkspace("wks_2");
+  await paseo.archiveWorkspace("wks_2", { force: true });
   await aWhile();
   expect(refine.isInTurn).toBe(true);
   expect(run()).not.toHaveProperty("stopped");

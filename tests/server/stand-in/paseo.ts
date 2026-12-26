@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { vi } from "vitest";
 import { type Agent, agentHandle, createAgent } from "./agents";
@@ -11,10 +13,23 @@ type Config = Awaited<ReturnType<Api["config"]["get"]>>["config"];
 
 type Notification = Parameters<PluginServerContext["notifications"]["send"]>[0];
 
-interface Workspace {
+type Archived = Pick<
+  Awaited<ReturnType<ReturnType<Api["workspaces"]["ref"]>["archive"]>>,
+  "archivedAt" | "error" | "warnings"
+>;
+
+export interface Workspace {
   id: string;
   directory: string;
+  name?: string;
+  // Of the agent that created it. A human's has none.
+  parentWorkspaceId?: string;
+  // Whether Paseo created its folder, and so deletes it when the workspace is archived.
+  isWorktree?: boolean;
 }
+
+const git = (folder: string, ...args: string[]) =>
+  execFileSync("git", ["-C", folder, ...args], { encoding: "utf8", stdio: "pipe" });
 
 const modes = [
   { id: "default", label: "Always Ask" },
@@ -79,6 +94,10 @@ export class Paseo {
   cannotList: string | undefined;
   // What a message waits for before it reaches its agent or fails.
   sendTakes: Promise<void> | undefined;
+  // What an agent does right after it was stopped.
+  afterCancel: ((agent: Agent) => void) | undefined;
+  // What happens to a workspace that is being archived: before Paseo looks at it, or before it deletes its folder.
+  duringArchive: ((workspace: Workspace, moment: "before checks" | "before deletion") => void) | undefined;
   // Whether the plugin has sent so many notifications that Paseo drops the next ones.
   tooManyNotifications = false;
   // What reached the human, in order.
@@ -113,6 +132,65 @@ export class Paseo {
     return workspace;
   }
 
+  addWorktree(parentWorkspaceId: string, branch: string): Workspace {
+    const directory = path.join(this.dataDir, "worktrees", branch);
+    git(this.workspace(parentWorkspaceId).directory, "worktree", "add", "--quiet", "-b", branch, directory);
+    const workspace = { id: `wks_${branch}`, directory, name: branch, parentWorkspaceId, isWorktree: true };
+    this.workspaces.push(workspace);
+    return workspace;
+  }
+
+  // With `force` as when the human archives it in spite of the warnings.
+  async archiveWorkspace(id: string, { force = false } = {}): Promise<Archived> {
+    const workspace = this.workspace(id);
+    const { directory, isWorktree = false, name = id } = workspace;
+    const forHooks = {
+      id,
+      projectId: "project-1",
+      cwd: directory,
+      name,
+      archivedAt: null,
+      untrusted: false,
+      metadata: {},
+    };
+    this.duringArchive?.(workspace, "before checks");
+    const warnings: NonNullable<Archived["warnings"]> = force ? [] : await this.plugin.archiveWarnings(forHooks);
+    const isShared = this.workspaces.some((other) => other !== workspace && other.directory === directory);
+    if (!force) {
+      const running = this.agents.filter(({ workspaceId, snapshot }) => {
+        return workspaceId === id && snapshot.status === "running";
+      }).length;
+      if (running > 0) warnings.push({ code: "agents.running", message: `${running} agents are still running` });
+      if (isWorktree && !isShared && git(directory, "status", "--porcelain") !== "") {
+        warnings.push({ code: "worktree.uncommitted_changes", message: "Files have uncommitted changes" });
+      }
+    }
+    if (warnings.length > 0) {
+      return { archivedAt: null, error: warnings.map(({ message }) => message).join(" "), warnings };
+    }
+    // Their child agents go with them, in whatever workspace these work.
+    let gone = this.agents.filter(({ workspaceId }) => workspaceId === id);
+    while (gone.length > 0) {
+      const ids = gone.map((agent) => agent.id);
+      gone.forEach((agent) => agent.archive({ withWorkspace: true }));
+      gone = this.agents.filter(({ forHooks: { parentAgentId } }) => ids.includes(parentAgentId ?? ""));
+    }
+    // Paseo tells of the agents a moment earlier.
+    await new Promise(setImmediate);
+    this.workspaces.splice(this.workspaces.indexOf(workspace), 1);
+    const archivedAt = new Date().toISOString();
+    this.plugin.emit("workspace.archive.after", { workspace: { ...forHooks, archivedAt } });
+    this.duringArchive?.(workspace, "before deletion");
+    if (isWorktree && !isShared) {
+      try {
+        git(directory, "worktree", "remove", ...(force ? ["--force"] : []), directory);
+      } catch {
+        // Paseo leaves the folder behind then, and says so only in its log.
+      }
+    }
+    return { archivedAt, error: null };
+  }
+
   readonly api: Api = only<Api>("paseo", {
     agents: only<Api["agents"]>("agents", {
       ref: (agent) => agentHandle(this, typeof agent === "string" ? agent : agent.id),
@@ -121,6 +199,11 @@ export class Paseo {
         return () => this.#agentListeners.delete(listener);
       },
       list: (async ({ subscribe, filter, sort } = {}) => {
+        const { workspaceId } = filter ?? {};
+        if (workspaceId && filter?.includeBackground && !subscribe) {
+          const found = this.agents.filter((agent) => agent.workspaceId === workspaceId && !agent.snapshot.archivedAt);
+          return { entries: found.map(({ snapshot }) => ({ agent: snapshot, project: null })) };
+        }
         if (!filter?.includeBackground || !filter.includeArchived) {
           throw new Error("The stand-in for Paseo only lists hidden and archived agents together with the others");
         }
@@ -151,7 +234,18 @@ export class Paseo {
           refresh: async () => {
             const known = this.workspaces.find((workspace) => workspace.id === id);
             directory = known?.directory ?? null;
-            return known ? only<NonNullable<Refreshed>>("workspace descriptor", { id }) : null;
+            if (!known) return null;
+            return only<NonNullable<Refreshed>>("workspace descriptor", {
+              id,
+              name: known.name ?? id,
+              workspaceDirectory: known.directory,
+              parentWorkspaceId: known.parentWorkspaceId,
+              worktreeSlug: known.isWorktree ? path.basename(known.directory) : undefined,
+            });
+          },
+          archive: async (options) => {
+            if (options && typeof options === "object" && options.force) throw new Error("The plugin never forces it");
+            return { requestId: "request-1", workspaceId: id, ...(await this.archiveWorkspace(id)) };
           },
           agents: { create: (options) => createAgent(this, this.workspace(id).id, options) },
         });
@@ -180,24 +274,6 @@ export class Paseo {
       for (const listener of this.#agentListeners) {
         listener(only<Parameters<typeof listener>[0]>("agent update", { kind: "upsert", agent: agentSnapshot }));
       }
-    });
-  }
-
-  // With its agents, which Paseo archives first and tells of a moment earlier.
-  async archiveWorkspace(id: string): Promise<void> {
-    const { directory: cwd } = this.workspace(id);
-    for (const agent of this.agents) if (agent.workspaceId === id) agent.archive({ withWorkspace: true });
-    await new Promise(setImmediate);
-    this.plugin.emit("workspace.archive.after", {
-      workspace: {
-        id,
-        cwd,
-        projectId: null,
-        name: null,
-        archivedAt: new Date(0).toISOString(),
-        untrusted: false,
-        metadata: {},
-      },
     });
   }
 

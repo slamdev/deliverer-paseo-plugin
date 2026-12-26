@@ -23,7 +23,7 @@ export function offerAgentTools(
       return { ...request, tools: [...request.tools, ...refusingTools] };
     }
     // An agent that Paseo has already is not refused, whatever the settings say by now.
-    if (reason === "create" && !runs.findByAgent(agentId)) await admitChild(request, runs, settings);
+    if (reason === "create" && !runs.findByAgent(agentId)) await admitChild(server.paseo, request, runs, settings);
     const agent = findStageAgent(runs.findByAgent(agentId), agentId);
     if (!agent) return;
     // Paseo asks again after a reload or a restart, and reopens the agent when the answer differs.

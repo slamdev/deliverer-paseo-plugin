@@ -191,7 +191,7 @@ test("a run whose last agent has reported finishes in spite of a stop, and can't
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr });
 
   await paseo.plugin.call(stopRunRpc, { workspaceId });
-  await paseo.archiveWorkspace(workspaceId);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(events.at(-1)?.run).not.toHaveProperty("stopped");
   expect(all.events.at(-1)).toMatchObject({ runs: [{ stage: "PR", state: "finished" }] });

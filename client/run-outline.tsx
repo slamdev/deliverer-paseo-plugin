@@ -1,7 +1,7 @@
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { Fragment } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { AgentView, ChildView, RunView, SkillsView, StageState, StageView } from "../shared/run";
+import type { AgentView, ChildView, Leftovers, RunView, SkillsView, StageState, StageView } from "../shared/run";
 import { type Look, useStyles } from "./look";
 import { describe, STATES } from "./state-words";
 
@@ -82,7 +82,38 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
           );
         })}
       </View>
+      {/* The summary of a finished run names them. */}
+      {run.leftovers && !run.summary && <LeftoverList look={look} leftovers={run.leftovers} />}
     </ScrollView>
+  );
+}
+
+function LeftoverList({ look, leftovers: { workspaces, branches } }: { look: Look; leftovers: Leftovers }) {
+  const { title, text, detail } = useStyles(look);
+  const lines = [
+    ...branches.map((branch) => ({ name: branch, why: "This branch is not merged into the run's.", directory: null })),
+    // By its folder's name, because the whole path is too long for a title.
+    ...workspaces.map(({ directory, why }) => ({ name: directory.split(/[\\/]/).at(-1), why, directory })),
+  ];
+  return (
+    <View style={{ gap: 8, padding: 8, paddingTop: 16 }}>
+      <Text style={title}>Left by child agents</Text>
+      {lines.map(({ name, why, directory }) => (
+        <View key={directory ?? `branch ${name}`}>
+          <Text style={text} selectable>
+            {name}
+          </Text>
+          <Text style={detail} selectable>
+            {why}
+          </Text>
+          {directory && (
+            <Text style={detail} selectable>
+              {directory}
+            </Text>
+          )}
+        </View>
+      ))}
+    </View>
   );
 }
 

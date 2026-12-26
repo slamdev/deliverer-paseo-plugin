@@ -1,9 +1,15 @@
 import type { PluginPaseoApi, PluginSurfaceProps, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { PaseoApiProvider, PluginRpcProvider } from "@getpaseo/plugin/client/host";
+import {
+  PaseoApiProvider,
+  PluginClientStateProvider,
+  type PluginClientStateSource,
+  PluginRpcProvider,
+} from "@getpaseo/plugin/client/host";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import { type ComponentType, Profiler, type ReactElement, useState } from "react";
 import { afterEach } from "vitest";
+import { only } from "../only";
 import { Subscriptions } from "./subscriptions";
 
 type Answer = (method: string, input: unknown) => Promise<unknown>;
@@ -17,7 +23,21 @@ export const noPaseo: Paseo = {
   providers: { waitForReady: () => Promise.reject(new Error("This test gives no answer for Paseo's providers")) },
 };
 
+type Workspace = NonNullable<ReturnType<PluginClientStateSource["getWorkspace"]>>;
+
+// The names of the workspaces that the app knows, by id. `useWorkspace` finds no other.
+export const workspaceNames = new Map<string, string>();
+
+const clientState = only<PluginClientStateSource>("client state", {
+  subscribe: () => () => {},
+  getWorkspace: (ref) => {
+    const name = workspaceNames.get(typeof ref === "string" ? ref : ref.id);
+    return name === undefined ? null : only<Workspace>("workspace", { name });
+  },
+});
+
 afterEach(cleanup);
+afterEach(() => workspaceNames.clear());
 
 function rejectLooseText() {
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -36,10 +56,12 @@ export function renderInPaseo(ui: ReactElement, answer: Answer, paseo = noPaseo,
     <QueryClientProvider client={new QueryClient()}>
       <PluginRpcProvider invoke={answer} subscribe={subscribe}>
         <PaseoApiProvider paseo={paseo as PluginPaseoApi}>
-          {/* Runs the check after every change of the page, not only the first. */}
-          <Profiler id="loose-text" onRender={rejectLooseText}>
-            {ui}
-          </Profiler>
+          <PluginClientStateProvider source={clientState}>
+            {/* Runs the check after every change of the page, not only the first. */}
+            <Profiler id="loose-text" onRender={rejectLooseText}>
+              {ui}
+            </Profiler>
+          </PluginClientStateProvider>
         </PaseoApiProvider>
       </PluginRpcProvider>
     </QueryClientProvider>,

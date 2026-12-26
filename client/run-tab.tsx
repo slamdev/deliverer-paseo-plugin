@@ -13,6 +13,8 @@ import { useRun } from "./use-run";
 
 interface Props extends PluginWorkspacePanelProps {
   openSettings: () => void;
+  // The Run tab of another workspace.
+  openRun: (workspaceId: string) => void;
 }
 
 export function RunTab(props: Props) {
@@ -21,7 +23,7 @@ export function RunTab(props: Props) {
   return <Tab key={attempt} {...props} tryAgain={() => setAttempt(attempt + 1)} />;
 }
 
-function Tab({ theme, layout, workspaceId, tab, openSettings, tryAgain }: Props & { tryAgain: () => void }) {
+function Tab({ theme, layout, workspaceId, tab, openSettings, openRun, tryAgain }: Props & { tryAgain: () => void }) {
   const look = { theme, layout };
   const styles = useStyles(look);
   const start = useStart(workspaceId);
@@ -32,7 +34,7 @@ function Tab({ theme, layout, workspaceId, tab, openSettings, tryAgain }: Props 
   function content() {
     // Also before the first answer about the run, because this page has the typed work.
     if (refused && !run && !unreadable) {
-      return <RefusedStart look={look} workspaceId={workspaceId} start={refused} openSettings={openSettings} />;
+      return <RefusedStart look={look} workspaceId={workspaceId} start={refused} {...{ openSettings, openRun }} />;
     }
     if (error !== null) {
       return (
@@ -54,7 +56,9 @@ function Tab({ theme, layout, workspaceId, tab, openSettings, tryAgain }: Props 
       return (
         <>
           {refused && <HasRunNotice look={look} workspaceId={workspaceId} work={refused.work} />}
-          {run.summary && <RunSummary look={look} workspaceId={workspaceId} summary={run.summary} />}
+          {run.summary && (
+            <RunSummary look={look} workspaceId={workspaceId} summary={run.summary} leftovers={run.leftovers} />
+          )}
           <Run look={look} workspaceId={workspaceId} run={run} tab={tab} openSettings={openSettings} />
         </>
       );

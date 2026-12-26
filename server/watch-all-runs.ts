@@ -32,6 +32,7 @@ function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
       questions: run.stopped
         ? 0
         : run.agents.reduce((sum, agent) => sum + (openRound(agent)?.questions.length ?? 0), 0),
+      ...(run.childWorkspaces && { childWorkspaces: run.childWorkspaces.map(({ id }) => id) }),
     },
   ];
 }

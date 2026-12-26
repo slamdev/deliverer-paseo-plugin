@@ -1,9 +1,9 @@
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { saveAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
 import { triedSkills } from "../../server/skills";
-import { expect, git, test } from "./test";
+import { expect, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 
@@ -24,10 +24,8 @@ test("a run is there again after a reload of the plugin", async ({ paseo, worksp
 test("a run is one file with a format number", async ({ paseo, workspaceId }) => {
   await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
   const refine = await paseo.waitForAgent("Refine");
-  const directory = path.join(paseo.dataDir, "../sign-up");
-  git(paseo.workspace(workspaceId).directory, "worktree", "add", "--quiet", "-b", "sign-up", directory);
-  paseo.workspaces.push({ id: "wks_2", directory });
-  const child = await refine.createChild({ title: "Sign up", provider: "fake/large", workspaceId: "wks_2" });
+  const { id, directory } = refine.createWorkspace("sign-up");
+  const child = await refine.createChild({ title: "Sign up", provider: "fake/large", workspaceId: id });
   child.endTurn();
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   await expect.poll(() => events.at(-1)?.run?.stages[0]?.agents[0]?.children[0]?.state).toBe("finished");
@@ -56,13 +54,22 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
             id: child.id,
             parentId: refine.id,
             title: "Sign up",
-            workspaceId: "wks_2",
+            workspaceId: id,
             branch: "sign-up",
             created: true,
             inTurn: false,
             lastTurn: { kind: "completed" },
           },
         ],
+      },
+    ],
+    childWorkspaces: [
+      {
+        id,
+        directory,
+        isWorktree: true,
+        repository: realpathSync(path.join(paseo.workspace(workspaceId).directory, ".git")),
+        branches: ["sign-up"],
       },
     ],
   });
@@ -75,14 +82,17 @@ test("a field of a newer version survives a change by this one", async ({ paseo,
   const question = { title: "Where it shows", body: "On every page?", recommended: "Only at the end" };
   await refine.callTool("deliverer_report", { briefing: "https://github.com/slamdev/newsletter/issues/7" });
   await refine.callTool("deliverer_ask", { questions: [question] });
-  await refine.createChild({ title: "Explore", provider: "fake/large" });
+  const { id } = refine.createWorkspace("explore");
+  await refine.createChild({ title: "Explore", provider: "fake/large", workspaceId: id });
   await paseo.stopPlugin();
 
   const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
   const run = JSON.parse(readFileSync(file, "utf8"));
   const [agent] = run.agents;
   const [round] = agent.rounds;
-  for (const part of [run, agent, agent.skills, agent.report, round, round.questions[0], agent.children[0]])
+  const [firstQuestion] = round.questions;
+  const [workspace] = run.childWorkspaces;
+  for (const part of [run, agent, agent.skills, agent.report, round, firstQuestion, agent.children[0], workspace])
     part.newer = true;
   writeFileSync(file, JSON.stringify(run));
 

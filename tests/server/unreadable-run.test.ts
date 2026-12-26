@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { allRunsSubscription, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Paseo } from "./stand-in/paseo";
-import { expect, git, test } from "./test";
+import { expect, git, test, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const report = { briefing: "https://github.com/slamdev/newsletter/issues/7" };
@@ -27,6 +27,8 @@ async function replaceFile(paseo: Paseo, workspaceId: string, edit: (text: strin
   writeFileSync(file, edit(readFileSync(file, "utf8")));
   await paseo.reloadPlugin();
 }
+
+const hookWorkspace = { projectId: "project-1", cwd: "", name: null, archivedAt: null, untrusted: false, metadata: {} };
 
 const inNewerFormat = () => JSON.stringify({ format: 2, phases: ["Refine"] });
 
@@ -118,7 +120,7 @@ test("neither its agents, the human nor Paseo can change an unreadable run", asy
   await refine.createChild({ title: "Explore", provider: "fake/small" });
   refine.endTurn();
   await paseo.plugin.call(stopRunRpc, { workspaceId });
-  await paseo.archiveWorkspace(workspaceId);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
   await paseo.reloadPlugin();
   // Longer than the plugin holds a notification back.
   await new Promise((resolve) => setTimeout(resolve, 300));
@@ -195,4 +197,24 @@ test("the reason is there even if Paseo cannot list the agents", async ({ paseo,
       ],
       agents: [],
     });
+});
+
+// Which workspaces belong to it is not known.
+test("archiving the workspace of an unreadable run leaves its file and every other workspace alone", async ({
+  paseo,
+  workspaceId,
+}) => {
+  await start(paseo, workspaceId);
+  const refine = await paseo.waitForAgent("Refine");
+  const child = refine.createWorkspace("sign-up");
+  await refine.createChild({ title: "Sign up", provider: "fake/large", workspaceId: child.id });
+  write(child.directory, "form.txt");
+  await replaceFile(paseo, workspaceId, inNewerFormat);
+  const before = stored(paseo);
+  expect(await paseo.plugin.archiveWarnings({ ...hookWorkspace, id: workspaceId })).toEqual([]);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(stored(paseo)).toEqual(before);
+  expect(paseo.workspaces).toEqual([child]);
+  expect(git(child.directory, "status", "--porcelain")).toBe("?? form.txt\n");
 });

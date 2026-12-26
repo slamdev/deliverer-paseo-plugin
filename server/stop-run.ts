@@ -13,7 +13,7 @@ const isIn = (agent: StoredAgent | StoredChild, runWorkspaceId: string) =>
   !("parentId" in agent) || agent.workspaceId === runWorkspaceId;
 
 // Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.
-function endTurnUnheard(agent: StoredAgent | StoredChild): void {
+export function endTurnUnheard(agent: StoredAgent | StoredChild): void {
   agent.inTurn = false;
   agent.lastTurn = { kind: "canceled" };
   delete agent.notStopped;

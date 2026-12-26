@@ -201,6 +201,35 @@ test("the summary of a run without a forge names the branch and links files", as
   ]);
 });
 
+const directory = "/home/ada/.paseo/worktrees/sign-up";
+const leftovers = {
+  workspaces: [{ directory, why: "Its uncommitted files could not be committed. error:\n3 problems" }],
+  branches: ["leave", "admin"],
+};
+
+// They hold work that is nowhere else.
+test("names what clearing the child workspaces left, under the run outline", async () => {
+  server.send(runSubscription, { run: run(refine) });
+  openRunTab();
+  await screen.findByRole("list", { name: "Run outline" });
+  expect(screen.queryByText("Left by child agents")).toBeNull();
+  server.send(runSubscription, { run: { ...run(refine), leftovers } });
+  for (const text of ["Left by child agents", "leave", "admin", "sign-up", directory, /could not be committed/]) {
+    expect(screen.getByText(text)).toBeTruthy();
+  }
+});
+
+test("the summary of a finished run names what was left, and the outline doesn't repeat it", async () => {
+  server.send(runSubscription, { run: { ...finished({ branch: "newsletter" }), leftovers } });
+  openRunTab();
+  await screen.findByText("The run is finished");
+  const summary = screen.getByText(/Branch:/).textContent;
+  expect(summary).toContain("- **Branches not merged into the run's:** `leave`, `admin`\n");
+  // One line, or it would end the list.
+  expect(summary).toMatch(/\n {2}- `\/home\/ada\/.paseo\/worktrees\/sign-up`: Its uncommitted .* 3 problems$/);
+  expect(screen.queryByText("Left by child agents")).toBeNull();
+});
+
 // A Complex run began with a map, and has no briefing.
 test("the summary links the map where there was one", async () => {
   server.send(runSubscription, { run: finished({ map: `${forge}/issues/1`, spec: `${forge}/issues/9` }) });

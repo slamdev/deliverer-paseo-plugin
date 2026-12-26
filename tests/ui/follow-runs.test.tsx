@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { allRunsSubscription, type Standing } from "../../shared/run";
 import { only } from "../only";
 import { loadClientPart } from "./client-part";
-import { renderInPaseo, surfaceProps } from "./render";
+import { renderInPaseo, surfaceProps, workspaceNames } from "./render";
 import { Subscriptions } from "./subscriptions";
 
 let server: Subscriptions;
@@ -89,4 +89,35 @@ test("a tap on a notification opens the Run tab of its run", async () => {
 // Paseo then follows the notification's own target.
 test("a tap on a notification that this version doesn't know is left to Paseo", async () => {
   await expect(tap({ run: "run-1" }).opened).rejects.toThrow();
+});
+
+const withChild: Standing = { ...standing, childWorkspaces: ["workspace-8", "workspace-9"] };
+
+// It has no state of its own: the badge of the run's workspace says where the run stands.
+test("the badge of a child workspace names its run", () => {
+  workspaceNames.set("workspace-1", "Newsletter");
+  stand(withChild);
+  drawBadge("workspace-9");
+  expect(screen.getByLabelText("muted badge").textContent).toBe("Part of Newsletter");
+});
+
+test("the badge of a child workspace says so too when the run's workspace is archived", () => {
+  stand(withChild);
+  drawBadge("workspace-9");
+  expect(screen.getByLabelText("muted badge").textContent).toBe("Part of a run");
+});
+
+test("the header button of a child workspace opens the Run tab of its run", () => {
+  stand(standing);
+  stand(withChild);
+  stand(withChild);
+  expect([...client.headerButtons.keys()]).toEqual(["workspace-1", "workspace-8", "workspace-9"]);
+  const behavior = client.headerButtons.get("workspace-9")?.behavior;
+  if (behavior?.kind !== "popover") throw new Error("Only what a button shows can go to another workspace");
+  const openWorkspace = vi.fn<PluginHostNavigationActions["openWorkspace"]>();
+  const props = { ...surfaceProps, context: "workspace", workspaceId: "workspace-9", close() {} } as const;
+  const answer = () => Promise.reject(new Error("The button makes no calls"));
+  renderInPaseo(<behavior.Content {...props} navigation={{ openWorkspace, openAgent() {} }} />, answer);
+  expect(openWorkspace).toHaveBeenCalledExactlyOnceWith({ workspaceId: "workspace-1" });
+  expect(client.open).toHaveBeenCalledExactlyOnceWith("workspace-1", { panelId: "run" });
 });

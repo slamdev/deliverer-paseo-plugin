@@ -1,4 +1,4 @@
-import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import type { PluginHostNavigationActions, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { act, fireEvent, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -63,9 +63,12 @@ const refusedFor = (...reasons: Reason[]) => vi.fn(async (..._call: unknown[]) =
 const deliver = (args: string, answer: (...call: unknown[]) => Promise<unknown>) =>
   submit(client.commands.get("deliver"), args, workspaceId, answer as never);
 
+const openWorkspace = vi.fn<PluginHostNavigationActions["openWorkspace"]>();
+
 function openRunTab(answer: (method: string, input: unknown) => Promise<unknown>) {
   const RunTab = client.panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
-  renderInPaseo(<RunTab {...panelProps} workspaceId={workspaceId} />, answer, noPaseo, server);
+  const props = { ...panelProps, workspaceId, navigation: { openWorkspace, openAgent() {} } };
+  renderInPaseo(<RunTab {...props} />, answer, noPaseo, server);
 }
 
 const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
@@ -183,4 +186,15 @@ test("says when the typed work could not be copied", async () => {
   await press("Copy");
   expect(toast.error).toHaveBeenCalledExactlyOnceWith("Copying is not allowed here");
   expect(screen.getByText(work)).toBeTruthy();
+});
+
+test("in a child workspace, leads to the run that it belongs to", async () => {
+  server.send(runSubscription, { run: null });
+  const title = "This workspace belongs to the run “Newsletter”";
+  deliver(`simple ${work}`, refusedFor({ title, detail: "", inSettings: false, run: "workspace-1" }, onDefaultBranch));
+  openRunTab(refusedFor());
+  expect(await screen.findByText(title)).toBeTruthy();
+  await press("Open the run");
+  expect(openWorkspace).toHaveBeenCalledExactlyOnceWith({ workspaceId: "workspace-1" });
+  expect(client.open).toHaveBeenCalledExactlyOnceWith("workspace-1", { panelId: "run" });
 });
