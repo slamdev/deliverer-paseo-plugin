@@ -5,7 +5,7 @@ import { rowInEffect, type settingsDocument, type SettingsRow } from "../shared/
 import { ROUTES, type StageId } from "../shared/stages";
 import { agentSettings, providerAndModel } from "./agent-config";
 import { childWorkspaceReasons, markForClearing } from "./child-workspaces";
-import { queueTickets, startableTickets } from "./map-tickets";
+import { needsMapAgent, queueTickets, startableTickets } from "./map-tickets";
 import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
@@ -54,7 +54,7 @@ interface Rows {
 export function rowsFor(settings: Awaited<ReturnType<Settings["read"]>>, id: StageId): Rows | null {
   if (settings.status !== "ready") return null;
   const { rows } = settings.values;
-  const { row, childRow = row } = findStage(id);
+  const { row, childRow = row } = findStage({ stage: id });
   const agent = rowInEffect(rows, row);
   const children = rowInEffect(rows, childRow);
   return agent && children && { agent, children };
@@ -85,7 +85,7 @@ function createAgent(
         ...(ticket && { "deliverer/ticket": ticket.reference }),
       },
       config: { provider: providerAndModel(rows.agent), ...agentSettings(rows.agent) },
-      prompt: firstPrompt(findStage(stage), copies.read(skills.copy), run, rows.children, agent),
+      prompt: firstPrompt(findStage(agent), copies.read(skills.copy), run, rows.children, agent),
     });
   create().catch((error: unknown) => {
     runs.changeAgent(id, (failed) => {
@@ -107,8 +107,8 @@ export function noteCreatedAgents(server: PluginServerContext, runs: RunStore): 
   });
 }
 
-// Starts the next stage once an agent has reported and that turn has ended, and on Work the map an agent for each ticket
-// as soon as it can start. Returns what to call after a report, because the end of a turn that was cancelled during the
+// Starts the next stage once an agent has reported and that turn has ended. On Work the map it starts an agent for each
+// ticket as soon as that can start, and a map agent when no ticket is left. Returns what to call after a report, because the end of a turn that was cancelled during the
 // call comes before the report.
 export function moveRunsOn(
   server: PluginServerContext,
@@ -144,20 +144,23 @@ export function moveRunsOn(
     if (started && next && rows && faults.length === 0) createAgent(server.paseo, runs, copies, changed, next, rows);
   }
 
-  async function startTickets(workspaceId: string): Promise<void> {
+  async function goOnWithMap(workspaceId: string): Promise<void> {
     const run = runs.get(workspaceId);
-    if (!run?.waitingTickets?.length) return;
+    if (!run || !(run.waitingTickets?.length || needsMapAgent(run))) return;
     const stored = await settings.read();
     const cap = stored.status === "ready" ? stored.values.parallelConversations : 1;
-    if (startableTickets(run, cap, agents).length === 0) return;
+    // What each new agent works on. The map agent has no ticket.
+    const findWork = (current: StoredRun) =>
+      needsMapAgent(current) ? [undefined] : startableTickets(current, cap, agents);
+    if (findWork(run).length === 0) return;
     const rows = rowsFor(stored, "workTheMap");
     const faults = await findRowFaults(server.paseo, stored, "workTheMap");
     const started: StoredAgent[] = [];
     const changed = runs.change(workspaceId, (current) => {
       // Anew, because another agent may have reported or failed meanwhile.
-      const startable = startableTickets(current, cap, agents);
+      const work = findWork(current);
       // One is enough to show why none can start.
-      for (const ticket of faults.length > 0 ? startable.slice(0, 1) : startable) {
+      for (const ticket of faults.length > 0 ? work.slice(0, 1) : work) {
         const agent = newAgent("workTheMap", current.skills ?? keepTriedSkills(copies), ticket);
         if (faults.length > 0) agent.startFaults = faults;
         current.waitingTickets = current.waitingTickets?.filter((waiting) => waiting !== ticket);
@@ -170,20 +173,20 @@ export function moveRunsOn(
   }
 
   // A ticket can start when another one was reported, when a failed agent goes on, or when the human raises the cap.
-  const checkTickets = (workspaceId: string) => {
-    startTickets(workspaceId).catch((error: unknown) =>
-      console.error(`Could not start the tickets of ${workspaceId}:`, error),
+  const checkMap = (workspaceId: string) => {
+    goOnWithMap(workspaceId).catch((error: unknown) =>
+      console.error(`Could not go on with the map of ${workspaceId}:`, error),
     );
   };
-  runs.subscribe(checkTickets);
-  const checkAllTickets = () => runs.all().forEach(({ workspaceId }) => checkTickets(workspaceId));
-  settings.subscribe(checkAllTickets);
+  runs.subscribe(checkMap);
+  const checkAllMaps = () => runs.all().forEach(({ workspaceId }) => checkMap(workspaceId));
+  settings.subscribe(checkAllMaps);
   agents.subscribe((agentId) => {
     const run = runs.findByAgent(agentId);
-    if (run) checkTickets(run.workspaceId);
+    if (run) checkMap(run.workspaceId);
   });
   // Also what happened while the plugin was not running.
-  checkAllTickets();
+  checkAllMaps();
 
   const check = (agentId: string) => {
     moveOn(agentId).catch((error: unknown) => console.error(`Could not move on after agent ${agentId}:`, error));

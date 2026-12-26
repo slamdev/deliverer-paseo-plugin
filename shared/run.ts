@@ -80,7 +80,9 @@ const summarySchema = z.object({
   // Its web address. `null` without a forge, where the run ends with a branch.
   pr: z.string().nullable(),
   branch: z.string().nullable(),
-  briefing: z.string(),
+  // One of the two: a map unless there was none.
+  briefing: z.string().nullable(),
+  map: z.string().nullable(),
   spec: z.string(),
   tickets: z.array(z.object({ reference: z.string(), title: z.string() })),
 });

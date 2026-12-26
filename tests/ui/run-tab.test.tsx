@@ -145,7 +145,15 @@ function finished(summary: Partial<Summary>): RunView {
     state: "finished" as const,
     agents: [{ ...refine, name, state: "finished" as const, id: `agent-${index + 1}` }],
   }));
-  const produced = { root: "/home/ada/newsletter", pr: null, branch: null, briefing: "", spec: "", tickets: [] };
+  const produced = {
+    root: "/home/ada/newsletter",
+    pr: null,
+    branch: null,
+    briefing: null,
+    map: null,
+    spec: "",
+    tickets: [],
+  };
   return { work, stages, summary: { ...produced, ...summary } };
 }
 
@@ -220,6 +228,18 @@ test("the summary of a finished run names what was left, and the outline doesn't
   // One line, or it would end the list.
   expect(summary).toMatch(/\n {2}- `\/home\/ada\/.paseo\/worktrees\/sign-up`: Its uncommitted .* 3 problems$/);
   expect(screen.queryByText("Left by child agents")).toBeNull();
+});
+
+// A Complex run began with a map, and has no briefing.
+test("the summary links the map where there was one", async () => {
+  server.send(runSubscription, { run: finished({ map: `${forge}/issues/1`, spec: `${forge}/issues/9` }) });
+  openRunTab();
+  expect(await screen.findByText(/Map:/)).toBeTruthy();
+  expect(screen.queryByText(/Briefing/)).toBeNull();
+  expect(links()).toEqual([
+    [`${forge}/issues/1`, `${forge}/issues/1`],
+    [`${forge}/issues/9`, `${forge}/issues/9`],
+  ]);
 });
 
 // Before the first answer, nothing claims that there is no run.

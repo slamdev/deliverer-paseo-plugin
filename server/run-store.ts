@@ -33,6 +33,8 @@ const reportSchema = z.looseObject({
   // What became of an agent's ticket, and why if it was not closed.
   outcome: z.enum(["closed", "handed back"]).optional(),
   reason: z.string().optional(),
+  // Whether nothing of the map is left to work.
+  complete: z.boolean().optional(),
   spec: z.string().optional(),
   tickets: z.array(z.looseObject({ reference: z.string(), title: z.string() })).optional(),
   pr: z.string().optional(),
@@ -155,7 +157,8 @@ export type Report = z.infer<typeof reportSchema>;
 export type StoredRound = StoredAgent["rounds"][number];
 
 // What the human knows an agent by.
-export const nameOf = ({ stage, ticket }: StoredAgent) => ticket?.title ?? STAGE_NAMES[stage];
+export const nameOf = ({ stage, ticket }: StoredAgent) =>
+  ticket?.title ?? (stage === "workTheMap" ? "Map agent" : STAGE_NAMES[stage]);
 
 export function openRound({ rounds }: StoredAgent): StoredRound | undefined {
   const last = rounds.at(-1);
@@ -169,9 +172,13 @@ export const findAgent = (run: StoredRun | undefined, agentId: string) => run?.a
 export const findStageAgent = (run: StoredRun | undefined, agentId: string) =>
   run?.agents.find(({ id, children }) => id === agentId || children.some((child) => child.id === agentId));
 
-// What a stage before has reported in this field.
-export function handedOn<Field extends keyof Report>({ agents }: StoredRun, field: Field): NonNullable<Report[Field]> {
-  const value = agents.findLast(({ report }) => report?.[field] !== undefined)?.report?.[field];
+// What a stage before has reported in this field, if any has.
+export const findHandedOn = <Field extends keyof Report>({ agents }: StoredRun, field: Field): Report[Field] =>
+  agents.findLast(({ report }) => report?.[field] !== undefined)?.report?.[field];
+
+// The same where one has to have reported it.
+export function handedOn<Field extends keyof Report>(run: StoredRun, field: Field): NonNullable<Report[Field]> {
+  const value = findHandedOn(run, field);
   if (value === undefined || value === null) throw new Error(`No agent of this run has reported "${String(field)}"`);
   return value;
 }

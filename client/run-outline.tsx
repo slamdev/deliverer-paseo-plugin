@@ -140,9 +140,14 @@ function Line({ look, under = 0, name, state, words, detail, selected = false, o
     <>
       <Icon name={icon} size={16} color={styles.colors[color]} />
       <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        {/* Wraps, so that long words about its state don't cut off a stage's name. */}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8 }}>
           <Text
-            style={{ ...(state === "not started" ? styles.muted : under ? styles.text : styles.title), flex: 1 }}
+            style={{
+              ...(state === "not started" ? styles.muted : under ? styles.text : styles.title),
+              flexGrow: 1,
+              flexShrink: 1,
+            }}
             numberOfLines={1}
           >
             {name}

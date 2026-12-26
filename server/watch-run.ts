@@ -3,7 +3,16 @@ import type { RoundView } from "../shared/questions";
 import { type ChildView, type Leftovers, type RunView, runSubscription, type Summary } from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
-import { handedOn, nameOf, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
+import {
+  findHandedOn,
+  handedOn,
+  nameOf,
+  openRound,
+  reportOf,
+  type RunStore,
+  type StoredAgent,
+  type StoredRun,
+} from "./run-store";
 import { findStage } from "./stages";
 import { endsRun, readChildState, readState, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
@@ -30,7 +39,8 @@ function toSummary(run: StoredRun): Summary | null {
     root: run.root,
     pr: pr ?? null,
     branch: branch ?? null,
-    briefing: handedOn(run, "briefing"),
+    briefing: findHandedOn(run, "briefing") ?? null,
+    map: findHandedOn(run, "map") ?? null,
     spec: handedOn(run, "spec"),
     tickets: handedOn(run, "tickets").map(({ reference, title }) => ({ reference, title })),
   };
@@ -73,7 +83,7 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
           name: nameOf(agent),
           ...(agent.ticket && { ticketType: agent.ticket.type }),
           ...readState(agent, seen),
-          startedWith: findStage(stage).startedWith(run, agent),
+          startedWith: findStage(agent).startedWith(run, agent),
           skills: agent.skills,
           created: agent.created,
           ...toRounds(agent),
@@ -81,7 +91,7 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
         }));
       return {
         name: STAGE_NAMES[stage],
-        state: stageState(stage, agents),
+        state: stageState(run, stage, agents),
         agents,
         ...(stage === "workTheMap" && { waitingTickets: run.waitingTickets ?? [] }),
       };

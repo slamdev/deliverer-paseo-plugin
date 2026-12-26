@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
 import { type AgentToolDefinition, type AgentToolResult, defineAgentTool } from "@getpaseo/plugin/server";
-import type { StageId } from "../shared/stages";
 import { currentBranch, git, uncommittedFiles, wasRenamed } from "./git";
 import { findFault, type Reference } from "./references";
 import { openRound, type Report, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
@@ -38,10 +37,14 @@ function answer(
   references: (report: Report) => Reference[],
 ): AgentToolResult {
   if (agent.report) {
-    const { outcome } = agent.report;
+    const { outcome, complete } = agent.report;
     // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
     if (isDeepStrictEqual(agent.report, report)) return { text: "This was already accepted. End your turn." };
-    const first = [...(outcome ? [outcome] : []), ...references(agent.report).map(({ value }) => value)];
+    const first = [
+      ...(complete ? ["that the map is complete"] : []),
+      ...(outcome ? [outcome] : []),
+      ...references(agent.report).map(({ value }) => value),
+    ];
     return refuse(
       `this stage already reported ${first.join(", ")} and the run has moved on. Tell the user what changed. They can pass it on to the next stage or retry that stage.`,
     );
@@ -77,10 +80,10 @@ function answer(
 // `afterReport` is called for refused reports too.
 export function createReportTool(
   runs: RunStore,
-  stage: StageId,
+  agent: StoredAgent,
   afterReport: (agentId: string) => void,
 ): AgentToolDefinition {
-  const { fields, references } = findStage(stage).report;
+  const { fields, references } = findStage(agent).report;
   return defineAgentTool({
     name: "deliverer_report",
     description:

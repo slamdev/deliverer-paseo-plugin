@@ -17,13 +17,14 @@ const nameLeftovers = ({ workspaces, branches }: Leftovers): string[] => [
   ...workspaces.map(({ directory, why }) => `  - \`${directory}\`: ${plain(why.replace(/\s+/g, " "))}`),
 ];
 
-function toMarkdown({ root, pr, branch, briefing, spec, tickets }: Summary, leftovers?: Leftovers): string {
+function toMarkdown({ root, pr, branch, briefing, map, spec, tickets }: Summary, leftovers?: Leftovers): string {
   // Whole paths, because Paseo looks for a relative one below the workspace's folder and opens none above it.
   const linkIssue = (reference: string, text = reference) =>
     link(isAddress(reference) ? reference : `${root}/${reference}`, text);
   return [
     pr === null ? `- **Branch:** \`${branch}\`` : `- **PR:** ${link(pr)}`,
-    `- **Briefing:** ${linkIssue(briefing)}`,
+    ...(briefing === null ? [] : [`- **Briefing:** ${linkIssue(briefing)}`]),
+    ...(map === null ? [] : [`- **Map:** ${linkIssue(map)}`]),
     `- **Spec:** ${linkIssue(spec)}`,
     "- **Tickets:**",
     ...tickets.map(({ reference, title }) => `  - ${linkIssue(reference, title)}`),

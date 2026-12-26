@@ -1,5 +1,5 @@
-import type { Locator } from "@playwright/test";
 import type { Script } from "../../dev/fake-script";
+import { answerRound, ask, deliver, publish, report } from "./play-run";
 import { expect, goOn, test, writeScript } from "./test";
 
 const folder = ".scratch/booking";
@@ -10,17 +10,6 @@ const tickets = [
   { reference: `${folder}/issues/02-cancel.md`, title: "Visitors cancel a table" },
 ];
 const pr = "https://github.com/slamdev/booking/pull/7";
-
-const ask = (...titles: string[]) => ({
-  tool: "deliverer_ask",
-  input: { questions: titles.map((title) => ({ title, body: `Settle this: ${title}`, recommended: "Yes" })) },
-});
-
-const publish = (...files: string[]) => ({
-  shell: `mkdir -p ${folder}/issues && for file in ${files.join(" ")}; do echo "# About $file" > "$file"; done && git add . && git commit --quiet --message "Add ${files.length} files"`,
-});
-
-const report = (input: object) => ({ tool: "deliverer_report", input: { ...input } });
 
 const createChild = (settings: object) => ({
   tool: "create_agent",
@@ -67,22 +56,10 @@ const script: Script = [
   { prompt: "Take bookings for tables", steps: [ask("Do visitors pay a deposit?", "Can they cancel?")] },
 ];
 
-// Goes through the whole round and agrees with what the agent recommends.
-async function answerRound(runTab: Locator, ...titles: string[]): Promise<void> {
-  for (const [index, title] of titles.entries()) {
-    await expect(runTab.getByText(`Settle this: ${title}`)).toBeVisible();
-    await runTab.getByRole("button", { name: index === titles.length - 1 ? "Review" : "Next", exact: true }).click();
-  }
-  await runTab.getByRole("button", { name: "Agree with the rest" }).click();
-  await runTab.getByRole("button", { name: "Send answers" }).click();
-}
-
 // The human types the command and from then on only answers questions.
 test("a Simple run goes from /deliver to its summary", async ({ page, runTab, workspace }) => {
   writeScript(workspace, script);
-  await page.keyboard.press("Control+Shift+A");
-  await page.getByRole("textbox").fill("/deliver simple Take bookings for tables");
-  await page.keyboard.press("Enter");
+  await deliver(page, "simple Take bookings for tables");
 
   await answerRound(runTab, "Do visitors pay a deposit?", "Can they cancel?");
   await expect(runTab.getByText(/Accepted\. The run moves on without you\./)).toBeVisible();

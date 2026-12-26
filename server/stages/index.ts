@@ -7,6 +7,7 @@ import type { Report, StoredAgent, StoredRun } from "../run-store";
 import { withoutFrontmatter } from "../skills";
 import { chart } from "./chart";
 import { implement } from "./implement";
+import { mapAgent } from "./map-agent";
 import { pr } from "./pr";
 import { refine } from "./refine";
 import { spec } from "./spec";
@@ -32,26 +33,27 @@ export interface Stage {
   };
 }
 
-export const STAGES: Partial<Record<StageId, Stage>> = {
+// Work the map has two, one for each kind of its agents.
+export const STAGES = {
   refine,
   chart,
-  workTheMap: ticketAgent,
+  ticketAgent,
+  mapAgent,
   spec,
   tickets,
   implement,
   pr,
-};
+} satisfies Record<string, Stage>;
 
-export function findStage(id: StageId): Stage {
-  const stage = STAGES[id];
-  if (!stage) throw new Error(`This version of the plugin has no stage "${id}"`);
-  return stage;
+export function findStage({ stage, ticket }: Pick<StoredAgent, "stage" | "ticket">): Stage {
+  if (stage === "workTheMap") return ticket ? ticketAgent : mapAgent;
+  return STAGES[stage];
 }
 
 // The stage whose agent starts when this one has finished. None after the last stage of the route, and none before and on
-// Work the map, whose agents start ticket by ticket.
+// Work the map, whose agents start round by round, until the map is complete.
 export function stageAfter(route: Route, { stage, report }: StoredAgent): StageId | undefined {
-  if (report?.map !== undefined || stage === "workTheMap") return undefined;
+  if (report?.map !== undefined || (stage === "workTheMap" && !report?.complete)) return undefined;
   const stages: readonly StageId[] = ROUTES[route];
   // Without a map, there is none to work.
   return stages.slice(stages.indexOf(stage) + 1).find((id) => id !== "workTheMap");

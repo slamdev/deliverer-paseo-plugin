@@ -80,8 +80,10 @@ export const endsRun = ({ route }: StoredRun, { stage, finished }: StoredAgent) 
 // What needs the human most counts for the whole stage.
 const URGENCY: AgentState[] = ["failed", "waiting", "running", "finished"];
 
-export function stageState(stage: StageId, agents: { state: AgentState }[]): StageState {
+// `agents` are those of the stage.
+export function stageState(run: StoredRun, stage: StageId, agents: { state: AgentState }[]): StageState {
   const state = URGENCY.find((urgent) => agents.some((agent) => agent.state === urgent)) ?? "not started";
-  // The end of its ticket agents is not the end of the map.
-  return stage === "workTheMap" && state === "finished" ? "running" : state;
+  // The end of its agents is not the end of the map.
+  const goesOn = stage === "workTheMap" && !run.agents.some(({ report }) => report?.complete);
+  return goesOn && state === "finished" ? "running" : state;
 }
