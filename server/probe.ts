@@ -1,10 +1,5 @@
 // Throwaway probe for "Running, waiting or failed". Never merged.
-import {
-  appendFileSync,
-  existsSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
@@ -12,18 +7,11 @@ export function probe(server: PluginServerContext): void {
   const started = Date.now();
   const at = (name: string) => path.join(server.dataDir, name);
   const log = (event: string, data: unknown = {}) =>
-    appendFileSync(
-      at("probe.jsonl"),
-      `${JSON.stringify({ ms: Date.now() - started, event, data })}\n`,
-    );
+    appendFileSync(at("probe.jsonl"), `${JSON.stringify({ ms: Date.now() - started, event, data })}\n`);
   const turns: Record<string, string | null> = existsSync(at("turns.json"))
-    ? (JSON.parse(readFileSync(at("turns.json"), "utf8")) as Record<
-        string,
-        string | null
-      >)
+    ? (JSON.parse(readFileSync(at("turns.json"), "utf8")) as Record<string, string | null>)
     : {};
-  const saveTurns = () =>
-    writeFileSync(at("turns.json"), JSON.stringify(turns));
+  const saveTurns = () => writeFileSync(at("turns.json"), JSON.stringify(turns));
   log("START", { openTurns: Object.values(turns) });
 
   const seen = new Map<string, string>();
@@ -38,11 +26,7 @@ export function probe(server: PluginServerContext): void {
         lastError: agent.lastError,
         archived: agent.archivedAt ? true : undefined,
       });
-      if (seen.get(agent.id) !== state)
-        log(
-          `${first ? "FIRST LIST" : "state"} ${agent.title}`,
-          JSON.parse(state),
-        );
+      if (seen.get(agent.id) !== state) log(`${first ? "FIRST LIST" : "state"} ${agent.title}`, JSON.parse(state));
       seen.set(agent.id, state);
     }
   };
@@ -61,10 +45,7 @@ export function probe(server: PluginServerContext): void {
           );
   };
   void begin().catch((error) => log("begin failed", String(error)));
-  const timer = setInterval(
-    () => void poll().catch((error) => log("poll failed", String(error))),
-    300,
-  );
+  const timer = setInterval(() => void poll().catch((error) => log("poll failed", String(error))), 300);
   timer.unref();
 
   for (const name of [
@@ -75,8 +56,7 @@ export function probe(server: PluginServerContext): void {
     "agent.permission.after",
   ] as const)
     server.addHook(name as "agent.turn.after", async (event) => {
-      if (name === "agent.turn.before")
-        turns[event.agent.id] = event.agent.title;
+      if (name === "agent.turn.before") turns[event.agent.id] = event.agent.title;
       if (name === "agent.turn.after") delete turns[event.agent.id];
       saveTurns();
       log(`hook ${name} ${event.agent.title}`, {

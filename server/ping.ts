@@ -12,16 +12,8 @@ export function createPings() {
   const byWorkspace = new Map<string, Ping[]>();
   return {
     add({ workspaceId, agent, message }: NewPing) {
-      const ping = {
-        id: randomUUID(),
-        message,
-        agent,
-        sentAt: new Date().toISOString(),
-      };
-      byWorkspace.set(workspaceId, [
-        ping,
-        ...(byWorkspace.get(workspaceId) ?? []),
-      ]);
+      const ping = { id: randomUUID(), message, agent, sentAt: new Date().toISOString() };
+      byWorkspace.set(workspaceId, [ping, ...(byWorkspace.get(workspaceId) ?? [])]);
     },
     list(workspaceId: string): Ping[] {
       return byWorkspace.get(workspaceId) ?? [];
@@ -32,8 +24,7 @@ export function createPings() {
 export function createPingTool(pings: ReturnType<typeof createPings>) {
   return defineAgentTool({
     name: "deliverer_ping",
-    description:
-      "Show the human a short message in this workspace's Deliverer panel.",
+    description: "Show the human a short message in this workspace's Deliverer panel.",
     input: z.object({ message: z.string().min(1).max(200) }),
     execute({ message }, { agent }) {
       if (agent.workspaceId === null) {
@@ -42,11 +33,7 @@ export function createPingTool(pings: ReturnType<typeof createPings>) {
           text: "Not shown: this agent belongs to no workspace, and pings appear in a workspace's panel.",
         };
       }
-      pings.add({
-        workspaceId: agent.workspaceId,
-        agent: { id: agent.id, title: agent.title },
-        message,
-      });
+      pings.add({ workspaceId: agent.workspaceId, agent: { id: agent.id, title: agent.title }, message });
       return { text: "Shown in the Deliverer panel." };
     },
   });
