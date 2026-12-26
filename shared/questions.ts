@@ -48,6 +48,12 @@ export const isAnswered = ({ picks, text }: Answer) => picks.length > 0 || text.
 
 export const answerText = ({ picks, text }: Answer) => [picks.join(", "), text.trim()].filter(Boolean).join(" - ");
 
+// The options as the question sheet shows them, in that order. An agent can recommend something else, such as two of the
+// options. That needs an entry too, to agree with it.
+export function shownOptions({ options = [], recommended }: Pick<Question, "options" | "recommended">) {
+  return options.some(({ label }) => label === recommended) ? options : [{ label: recommended }, ...options];
+}
+
 export const countQuestions = (count: number) => (count === 1 ? "1 question" : `${count} questions`);
 
 const target = { agentId: z.string(), roundId: z.string() };

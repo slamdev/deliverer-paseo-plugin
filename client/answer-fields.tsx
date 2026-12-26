@@ -1,6 +1,6 @@
 import { TextInput } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
-import type { Answer, Question } from "../shared/questions";
+import { type Answer, type Question, shownOptions } from "../shared/questions";
 import { type Look, useStyles } from "./look";
 import { OptionRow } from "./option-row";
 
@@ -16,9 +16,6 @@ export function AnswerFields({ look, question, answer, onChange }: Props) {
   const styles = useStyles(look);
   const { colors } = styles;
   const { title, multiple = false, recommended, why } = question;
-  const options: NonNullable<Question["options"]> = [...(question.options ?? [])];
-  // An agent can recommend something else, such as two of the options. That needs an entry too, to agree with it.
-  if (!options.some(({ label }) => label === recommended)) options.unshift({ label: recommended });
 
   function press(label: string) {
     const others = multiple ? answer.picks.filter((pick) => pick !== label) : [];
@@ -28,7 +25,7 @@ export function AnswerFields({ look, question, answer, onChange }: Props) {
   return (
     <View style={{ gap: 10 }}>
       <View role={multiple ? "group" : "radiogroup"} aria-label={title} style={{ gap: 6 }}>
-        {options.map(({ label, detail }) => (
+        {shownOptions(question).map(({ label, detail }) => (
           <OptionRow
             key={label}
             look={look}

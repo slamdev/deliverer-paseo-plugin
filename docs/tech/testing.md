@@ -26,7 +26,8 @@ by itself, and takes all words in quotation marks for a quote, except those it l
 the reader that both the bundling script and the server part use.
 
 Of `dev`, they run what could do harm where nobody looks: the sync logic of `dev/sync-paseo.ts`, the clearing of
-`dev/test-repo.ts` against a made-up GitHub, and the lent login of `dev/github-login.ts` against a made-up `gh`.
+`dev/test-repo.ts` against a made-up GitHub, the lent login of `dev/github-login.ts` against a made-up `gh`, and the
+check in `dev/made-up-human.ts` of what Claude answers to a question round, with the rounds of two recorded runs.
 
 The fake agent has end-to-end tests, because a mistake in it would look like one of the plugin. The rest of `dev` gets
 no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`, and so proves it. A
