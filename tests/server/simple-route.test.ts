@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { startRunRpc } from "../../shared/run";
+import { runSubscription, startRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import { commit, expect, fake, settings, test as base } from "./test";
 
@@ -115,3 +115,61 @@ for (const stage of ["Implement", "PR"]) {
     expect(await report(agent, { branch: "newsletter" })).toEqual(ACCEPTED);
   });
 }
+
+// The human goes on asking why something was done, and an agent then likes to report again.
+test("a finished run has a summary, and writing to its agents changes nothing in it", async ({
+  paseo,
+  workspaceId,
+  play,
+  ticketsAgent,
+}) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const implement = await play(ticketsAgent, { tickets }, "Implement");
+  const prAgent = await play(implement, { pr }, "PR");
+  expect(await report(prAgent, { pr })).toEqual(ACCEPTED);
+  expect(events.at(-1)?.run?.summary).toBeNull();
+
+  prAgent.endTurn();
+  const summary = { pr, branch: null, briefing, spec, tickets };
+  await expect.poll(() => events.at(-1)?.run?.summary).toEqual(summary);
+  const finished = events.at(-1);
+  expect(finished?.run?.stages.map(({ agents }) => agents.length)).toEqual([1, 1, 1, 1, 1]);
+
+  for (const agent of paseo.agents) {
+    agent.startTurn();
+    expect(await report(agent, agent === prAgent ? { branch: "newsletter" } : { pr })).not.toEqual(ACCEPTED);
+    agent.endTurn();
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(paseo.agents).toHaveLength(5);
+  expect(events.at(-1)).toEqual(finished);
+
+  await paseo.reloadPlugin();
+  expect(paseo.plugin.watch(runSubscription, { workspaceId }).events).toEqual([finished]);
+});
+
+// What a stage started with stays, whatever it reports itself.
+test("the Run tab shows what each stage started with", async ({ paseo, workspaceId, play, ticketsAgent }) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const implement = await play(ticketsAgent, { tickets }, "Implement");
+  const prAgent = await play(implement, { branch: "newsletter" }, "PR");
+  await report(prAgent, { pr });
+  prAgent.endTurn();
+  await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, branch: null });
+  expect(events.at(-1)?.run?.stages.map(({ agents }) => agents[0]?.startedWith)).toEqual([
+    work,
+    briefing,
+    spec,
+    `${spec}\n${folder}/issues/01-sign-up.md: Visitors sign up\n${folder}/issues/02-leave.md: Visitors leave again`,
+    `newsletter\n${spec}`,
+  ]);
+});
+
+test("the summary names the branch where there is no PR", async ({ paseo, workspaceId, play, ticketsAgent }) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const implement = await play(ticketsAgent, { tickets }, "Implement");
+  const prAgent = await play(implement, { branch: "newsletter" }, "PR");
+  await report(prAgent, { branch: "newsletter" });
+  prAgent.endTurn();
+  await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr: null, branch: "newsletter" });
+});

@@ -1,8 +1,8 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { RoundView } from "../shared/questions";
-import { type RunView, runSubscription } from "../shared/run";
+import { type RunView, runSubscription, type Summary } from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
-import { openRound, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
+import { handedOn, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
 
 function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
@@ -15,6 +15,19 @@ function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: Ro
   return {
     round: (openRound(agent) && rounds.at(-1)) ?? null,
     sentRounds: rounds.filter((_, index) => agent.rounds[index]?.sent),
+  };
+}
+
+function toSummary(run: StoredRun): Summary | null {
+  const last = ROUTES[run.route].at(-1);
+  if (!last || !run.agents.some(({ stage, finished }) => stage === last && finished)) return null;
+  const { pr, branch } = reportOf(run, last);
+  return {
+    pr: pr ?? null,
+    branch: branch ?? null,
+    briefing: handedOn(run, "briefing"),
+    spec: handedOn(run, "spec"),
+    tickets: handedOn(run, "tickets").map(({ reference, title }) => ({ reference, title })),
   };
 }
 
@@ -33,6 +46,7 @@ function toView(run: StoredRun): RunView {
           ...toRounds(agent),
         })),
     })),
+    summary: toSummary(run),
   };
 }
 

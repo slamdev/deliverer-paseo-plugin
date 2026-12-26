@@ -28,8 +28,20 @@ export const ScrollView: typeof PaseoUi.ScrollView = forwardRef((props, ref) => 
 
 export const TextInput: typeof PaseoUi.TextInput = forwardRef((props, ref) => <NativeTextInput {...props} ref={ref} />);
 
-// Shows the text as it was written.
-export const Markdown: typeof PaseoUi.Markdown = ({ children }) => <Text>{children}</Text>;
+// Shows the text as it was written, but for links whose target is in angle brackets.
+export const Markdown: typeof PaseoUi.Markdown = ({ children }) => (
+  <Text>
+    {children.split(/(\[(?:\\.|[^\]\\])*\]\(<[^>]*>\))/).map((part, index) => {
+      const [, text, href] = /^\[(.*)\]\(<(.*)>\)$/.exec(part) ?? [];
+      if (text === undefined) return part;
+      return (
+        <Text key={index} role="link" {...{ href }}>
+          {text.replace(/\\(.)/g, "$1")}
+        </Text>
+      );
+    })}
+  </Text>
+);
 
 // Like Paseo's: a dialog with a title and a way out.
 const ModalFrame = ({ title, open, onOpenChange, children }: PaseoUi.ModalProps) =>

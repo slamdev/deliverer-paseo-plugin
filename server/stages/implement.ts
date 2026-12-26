@@ -5,10 +5,7 @@ import { REPORT, SKILLS, subagents, TRACKER_LATER, USER } from "./texts";
 import type { Stage } from "./index";
 
 const specOf = (run: StoredRun) => handedOn(run, "spec");
-const ticketsOf = (run: StoredRun) =>
-  handedOn(run, "tickets")
-    .map(({ reference, title }) => `- ${reference}: ${title}`)
-    .join("\n");
+const ticketsOf = (run: StoredRun) => handedOn(run, "tickets").map(({ reference, title }) => `${reference}: ${title}`);
 
 function branchOf({ branch }: StoredRun): string {
   if (!branch) throw new Error("No agent of this run has reported yet, so its branch is not known");
@@ -19,14 +16,16 @@ export const implement: Stage = {
   row: "implement",
   childRow: "implementer",
   skill: "implement-spec",
-  startedWith: (run) => `${specOf(run)}\n${ticketsOf(run)}`,
+  startedWith: (run) => [specOf(run), ...ticketsOf(run)].join("\n"),
   suffix: (run, childRow) => `${RUN}
 
 ## Your input
 
 The spec is ${specOf(run)}. Its tickets are:
 
-${ticketsOf(run)}
+${ticketsOf(run)
+  .map((ticket) => `- ${ticket}`)
+  .join("\n")}
 
 ${USER}
 

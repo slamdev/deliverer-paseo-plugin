@@ -62,7 +62,7 @@ beforeEach(() => {
 
 function tell(...sentRounds: RoundView[]): void {
   const agent = { id: "agent-1", startedWith: "", created: true, error: null, round: null, sentRounds };
-  server.send(runSubscription, { run: { work: "", stages: [{ name: "Refine", agents: [agent] }] } });
+  server.send(runSubscription, { run: { work: "", stages: [{ name: "Refine", agents: [agent] }], summary: null } });
 }
 
 function showMessage(): void {

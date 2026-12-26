@@ -1,4 +1,4 @@
-import { cli, expect, goOn, runFakeAgent, test, writeScript } from "./test";
+import { cli, expect, runFakeAgent, test, writeScript } from "./test";
 
 // The human types the command in a new agent's message box and ends up in the chat of the agent that the plugin started.
 test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, runTab, workspace }) => {
@@ -33,36 +33,6 @@ test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, run
   };
   expect(await listed()).toEqual([]);
   expect(await listed("--background")).toEqual(["Refine"]);
-});
-
-// Each stage is an agent of its own, and the tab moves on to it by itself.
-test("Refine's report leads to Spec's chat", async ({ page, runTab, workspace }) => {
-  const briefing = ".scratch/booking/briefing.md";
-  writeScript(workspace, [
-    { prompt: `## Your input\n\n${briefing}`, steps: [{ say: "I will test it at the booking form" }] },
-    {
-      prompt: "Visitors book a table",
-      steps: [
-        { shell: `mkdir -p .scratch/booking && echo "# Booking" > ${briefing}` },
-        { shell: "git add . && git commit --quiet --message 'Add the briefing'" },
-        { tool: "deliverer_report", input: { briefing }, save: "answer" },
-        { wait: "end the turn" },
-      ],
-    },
-  ]);
-
-  await page.keyboard.press("Control+Shift+A");
-  await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
-  await page.keyboard.press("Enter");
-  await expect(runTab.getByText(/Accepted\. The run moves on without you\./)).toBeVisible();
-  const spec = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem").nth(1);
-  await expect(spec).toHaveText("Specnot started");
-
-  goOn(workspace, "end the turn");
-  await expect(runTab.getByText("Spec started with")).toBeVisible();
-  await expect(runTab.getByText(briefing, { exact: true })).toBeVisible();
-  await expect(runTab.getByText("I will test it at the booking form")).toBeVisible();
-  await expect(spec).toHaveText("Spec");
 });
 
 test("the Command Center opens the Run tab", async ({ page, runTab }) => {

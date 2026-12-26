@@ -11,6 +11,7 @@ import { Subscriptions } from "./subscriptions";
 const work = "Visitors leave their address to get the newsletter";
 const run: RunView = {
   work: "Visitors book a table",
+  summary: null,
   stages: [
     {
       name: "Refine",

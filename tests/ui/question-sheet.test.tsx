@@ -55,7 +55,7 @@ class Server {
     };
     const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, agents: [] }));
     const stages = [{ name: "Refine", agents: [refine] }, ...later];
-    this.subscriptions.send(runSubscription, { run: { work: "Visitors book a table", stages } });
+    this.subscriptions.send(runSubscription, { run: { work: "Visitors book a table", stages, summary: null } });
   }
 
   readonly answer = async (method: string, input: unknown): Promise<unknown> => {
