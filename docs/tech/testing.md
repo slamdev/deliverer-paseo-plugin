@@ -18,7 +18,8 @@ There is no coverage percentage: it counts lines run, not behaviour proven.
 
 ## Unit tests
 
-They run server and shared logic, and the sync logic of `dev/sync-paseo.ts`, in Node. They prove nothing on screen, and
+They run server and shared logic, the sync logic of `dev/sync-paseo.ts`, and the reading of the tried skills in
+`dev/bundle-skills.ts`, in Node. One looks at the skills the plugin really ships. They prove nothing on screen, and
 nothing about Paseo: the real caller of a function may never call it, or call it differently.
 
 The rest of `dev` gets no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`,
