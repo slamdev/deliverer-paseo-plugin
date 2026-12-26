@@ -94,6 +94,18 @@ export function readState(
 export const isWorking = (child: StoredChild, seen: Seen) =>
   !seen.isGone && (isInTurn(child, seen) || seen.waitsForAgents || seen.waitsForCommands);
 
+// Whether a stop would cut something off. Of an archived agent, Paseo no longer says that it waits for its child agents.
+export function isAtWork(
+  { id, created, inTurn, lastTurn }: StoredAgent | StoredChild,
+  children: StoredChild[],
+  agents: Pick<PaseoAgents, "get">,
+): boolean {
+  if (!created) return false;
+  const seen = agents.get(id);
+  if (inTurn || seen.inTurn || !lastTurn || seen.waitsForAgents || seen.waitsForCommands) return true;
+  return children.some((child) => child.parentId === id && isAtWork(child, children, agents));
+}
+
 // The same for a child agent. It never reports: it is finished when its last message has gone to its parent. Its stage
 // takes nothing from this, because the parent hears how a child ended and deals with it.
 export function readChildState(run: StoredRun, stageAgent: StoredAgent, child: StoredChild, seen: Seen): AgentState {

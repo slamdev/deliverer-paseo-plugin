@@ -13,7 +13,7 @@ import {
   type StoredRun,
   withChildren,
 } from "./run-store";
-import { isFinished } from "./states";
+import { isAtWork, isFinished } from "./states";
 
 // An agent that hangs takes Paseo long to stop, and Paseo refuses the human's message if a hook takes 30 seconds.
 const LONGEST_WAIT_MS = 25_000;
@@ -88,17 +88,12 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     }
     runs.changeAnyAgent(agentId, (agent) => {
       if (!agent.inTurn) return;
+      // A restart cut off the reply, so it goes on once the run is continued.
+      const isCutOff = isStageAgent(agent) && agent.openAnswer && agent.endedTurnId === seen.endedTurnId;
+      if (isCutOff) agent.stoppedAtWork = true;
       endTurnUnheard(agent, seen);
       delete agent.byHuman;
     });
-  }
-
-  // Of an archived agent, Paseo no longer says that it waits for its child agents.
-  function isAtWork({ id, created, inTurn, lastTurn }: StoredAgent | StoredChild, children: StoredChild[]): boolean {
-    if (!created) return false;
-    const seen = agents.get(id);
-    if (inTurn || seen.inTurn || !lastTurn || seen.waitsForAgents || seen.waitsForCommands) return true;
-    return children.some((child) => child.parentId === id && isAtWork(child, children));
   }
 
   function stopAgents(
@@ -111,7 +106,7 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     const atWork = new Set(
       chosen(runs.get(workspaceId)).flatMap((agent) =>
         withChildren(agent)
-          .filter((one) => isAtWork(one, agent.children))
+          .filter((one) => isAtWork(one, agent.children, agents))
           .map(({ id }) => id),
       ),
     );

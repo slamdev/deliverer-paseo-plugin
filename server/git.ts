@@ -26,10 +26,12 @@ async function runGit(
   }
 }
 
+// A look at the worktree must not lock it for the agent that works there.
+const LOOK = { env: { GIT_OPTIONAL_LOCKS: "0" }, timeout: 10_000 };
+
 // What Git prints, or `null` where it fails or takes too long.
 export async function git(directory: string, ...args: string[]): Promise<string | null> {
-  // A look at the worktree must not lock it for the agent that works there.
-  const result = await runGit(directory, args, { env: { GIT_OPTIONAL_LOCKS: "0" }, timeout: 10_000 });
+  const result = await runGit(directory, args, LOOK);
   return "output" in result ? result.output : null;
 }
 
@@ -46,10 +48,12 @@ export async function wasRenamed(directory: string, from: string, to: string): P
   return changes?.split("\n").some((change) => change.startsWith(`Branch: renamed refs/heads/${from} to `)) ?? false;
 }
 
-// Relative to the repository root. A folder that is new as a whole counts as one.
-export async function uncommittedFiles(directory: string): Promise<string[]> {
-  const status = await git(directory, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal");
-  return (status ?? "").split("\0").flatMap((line) => line.slice("XY ".length) || []);
+// Relative to the repository root. A folder that is new as a whole counts as one. `failure` says why Git listed none.
+export async function uncommittedFiles(directory: string): Promise<{ files: string[]; failure: string | null }> {
+  const args = ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal"];
+  const result = await runGit(directory, args, LOOK);
+  if ("failure" in result) return { files: [], failure: result.failure };
+  return { files: result.output.split("\0").flatMap((line) => line.slice("XY ".length) || []), failure: null };
 }
 
 // Commits everything that is in the worktree and not ignored. Returns why that failed, or `null`.

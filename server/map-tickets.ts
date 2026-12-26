@@ -23,18 +23,27 @@ const isWorking = ({ ticket, report, dismissed }: StoredAgent) =>
   ticket !== undefined && report === undefined && !dismissed;
 
 // Lets the tickets that a finished agent has reported wait for their start, except those that already wait or are being
-// worked. One that was closed or handed back before waits again.
-export function queueTickets(run: StoredRun, { ticket: own, report }: StoredAgent): void {
+// worked. One that was closed or handed back before waits again, unless it was closed after the report.
+export function queueTickets(run: StoredRun, { ticket: own, report, closedSince }: StoredAgent): void {
   if (isMapComplete(run)) return;
   const waiting = (run.waitingTickets ??= []);
   const known = [...waiting, ...run.agents.filter(isWorking).map(({ ticket }) => ticket)];
   // Its own ticket would go round in circles if the agent that hands it back could start it again.
-  const references = new Set([own, ...known].map((ticket) => ticket?.reference));
+  const references = new Set([...[own, ...known].map((ticket) => ticket?.reference), ...(closedSince ?? [])]);
   for (const ticket of report?.workable ?? []) {
     const { reference, title, type } = ticket;
     if (references.has(reference)) continue;
     references.add(reference);
     waiting.push({ reference, title, type, needsHuman: NEEDS_HUMAN[type](ticket) });
+  }
+}
+
+// Lets a ticket that was closed wait no longer, nor again because of an earlier report whose agent is still in its turn.
+export function closeTicket(run: StoredRun, reference: string): void {
+  run.waitingTickets = run.waitingTickets?.filter((ticket) => ticket.reference !== reference);
+  for (const agent of run.agents) {
+    if (agent.finished || !agent.report?.workable?.some((ticket) => ticket.reference === reference)) continue;
+    agent.closedSince = [...(agent.closedSince ?? []), reference];
   }
 }
 

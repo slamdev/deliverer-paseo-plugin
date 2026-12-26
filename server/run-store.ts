@@ -54,7 +54,7 @@ const lastTurnSchema = z.looseObject({
   message: z.string().optional(),
 });
 
-// Which turn begins, or began, with a message that the human wrote in the chat.
+// Which turn begins, or began, with something of the human.
 const byHumanSchema = z.enum(["next turn", "last turn"]);
 
 // A message of the plugin.
@@ -83,6 +83,7 @@ const anyAgentShape = {
   endedTurnId: z.string().optional(),
   // What Paseo has not confirmed yet, and so is sent again after a restart.
   sending: z.array(outgoingSchema).optional(),
+  // Only for what the human wrote in the chat.
   byHuman: byHumanSchema.optional(),
   // Whether Stop run found it at work: in a turn, or waiting for a child agent or a command.
   stoppedAtWork: z.boolean().optional(),
@@ -194,6 +195,10 @@ const storedRunSchema = z.looseObject({
       // What it calls the human for at the moment, as far as they were notified of it.
       told: z.array(z.string()).optional(),
       report: reportSchema.optional(),
+      // There while it has not fully answered what the human wrote or changed after its report.
+      openAnswer: byHumanSchema.optional(),
+      // References of workable tickets in its report that were closed before its turn ended.
+      closedSince: z.array(z.string()).optional(),
       // Whether a report was refused because of uncommitted files, which happens once.
       heardOfFiles: z.boolean().optional(),
       // Whether it has reported and that turn has ended, which starts the next stage. Later turns don't change it.

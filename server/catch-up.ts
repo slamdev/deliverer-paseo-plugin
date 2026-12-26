@@ -117,6 +117,7 @@ export async function catchUp(
       agent.endedTurnId = endedTurnId;
       agent.lastTurn = error === undefined ? { kind: "completed" } : { kind: "failed", message: error };
       if (agent.byHuman === "next turn") agent.byHuman = "last turn";
+      if (isStageAgent(agent) && agent.openAnswer) agent.openAnswer = "last turn";
     });
   }
 
@@ -181,6 +182,14 @@ export async function catchUp(
     if (!agent?.created || agent.inTurn || inTurn || agent.endedTurnId === endedTurnId) return;
     runs.changeAnyAgent(agentId, (current) => {
       current.endedTurnId = endedTurnId;
+    });
+  }
+
+  // Paseo had taken all the others before the plugin stopped, and says itself whether a turn is still to come.
+  for (const { id, openAnswer, sending } of runs.all().flatMap((run) => run.agents)) {
+    if (openAnswer !== "next turn" || sending) continue;
+    runs.changeAgent(id, (agent) => {
+      agent.openAnswer = "last turn";
     });
   }
 
