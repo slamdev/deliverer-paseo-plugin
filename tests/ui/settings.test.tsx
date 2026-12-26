@@ -1,0 +1,482 @@
+import type { PluginPaseoApi } from "@getpaseo/plugin/client";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { SettingsScreen } from "../../client/settings";
+import { settingsDocument } from "../../shared/settings";
+import { renderInPaseo, surfaceProps } from "./render";
+
+type Snapshot = Awaited<ReturnType<PluginPaseoApi["providers"]["waitForReady"]>>;
+type Entry = Snapshot["entries"][number];
+
+const thinking = (...ids: string[]) => ids.map((id) => ({ id, label: id[0]?.toUpperCase() + id.slice(1) }));
+
+const claude: Entry = {
+  provider: "claude",
+  label: "Claude",
+  status: "ready",
+  enabled: true,
+  models: [
+    {
+      provider: "claude",
+      id: "claude-haiku",
+      label: "Haiku",
+      thinkingOptions: thinking("off", "low"),
+      defaultThinkingOptionId: "off",
+    },
+    {
+      provider: "claude",
+      id: "claude-opus",
+      label: "Opus",
+      isDefault: true,
+      thinkingOptions: thinking("low", "medium", "high"),
+      defaultThinkingOptionId: "medium",
+    },
+    { provider: "claude", id: "claude-old", label: "Old one" },
+    { provider: "claude", id: "claude-hidden", label: "Hidden one", isSelectable: false },
+  ],
+  modes: [
+    { id: "default", label: "Always Ask" },
+    { id: "auto", label: "Auto mode" },
+    { id: "bypassPermissions", label: "Bypass", isUnattended: true },
+  ],
+  defaultModeId: "default",
+};
+const codex: Entry = {
+  provider: "codex",
+  label: "Codex",
+  status: "ready",
+  enabled: true,
+  models: [{ provider: "codex", id: "gpt", label: "GPT", isDefault: true }],
+  modes: [
+    { id: "auto", label: "Default Permissions" },
+    { id: "full-access", label: "Full Access", isUnattended: true },
+  ],
+  defaultModeId: "auto",
+};
+// Has modes, but none that Paseo marks as unattended.
+const asking: Entry = {
+  provider: "asking",
+  label: "Asking",
+  status: "ready",
+  enabled: true,
+  models: [],
+  modes: [
+    { id: "plan", label: "Plan" },
+    { id: "build", label: "Build" },
+  ],
+  defaultModeId: "build",
+};
+const plain: Entry = { provider: "plain", label: "Plain", status: "ready", enabled: true, models: [], modes: [] };
+const off: Entry = { provider: "off", label: "Switched off", status: "unavailable", enabled: false };
+
+const onClaude = { provider: "claude", model: "claude-opus", thinking: "medium", mode: "auto" };
+
+function offering(...entries: Entry[]) {
+  return { providers: { waitForReady: async () => ({ entries, generatedAt: "", requestId: "" }) as Snapshot } };
+}
+
+// Keeps the settings as Paseo's own store does: defaults for what is missing, and a revision that every save changes.
+function store(stored: unknown = {}) {
+  let values = settingsDocument.schema.parse(stored);
+  let revision = 0;
+  return {
+    get values() {
+      return values;
+    },
+    answer: vi.fn(async (method: string, input: unknown): Promise<unknown> => {
+      if (method === "settings.settings.write") {
+        const change = input as { revision: string; values: unknown };
+        if (change.revision !== String(revision)) return { status: "conflict", error: "Changed elsewhere" };
+        values = settingsDocument.schema.parse(change.values);
+        revision += 1;
+        return { status: "saved", values, revision: String(revision) };
+      }
+      return { status: "ready", values, revision: String(revision) };
+    }),
+  };
+}
+
+const row = async (name: string) => within(await screen.findByTestId(`settings-row-${name}`));
+
+async function choose(name: string, field: string, label: string) {
+  fireEvent.click((await row(name)).getByRole("button", { name: new RegExp(`^${field}: `) }));
+  fireEvent.click((await row(name)).getByRole("menuitem", { name: label }));
+}
+
+async function shows(name: string, fields: Record<string, string>) {
+  for (const [field, value] of Object.entries(fields)) {
+    await (await row(name)).findByRole("button", { name: `${field}: ${value}` });
+  }
+}
+
+// For Claude the mode is Auto, although Paseo marks only Bypass as unattended.
+test("picking Claude fills in its default model, that model's thinking level and Auto", async () => {
+  const saved = store();
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(codex, claude));
+
+  await choose("default", "Provider", "Claude");
+  await shows("default", { Provider: "Claude", Model: "Opus", Thinking: "Medium", Mode: "Auto mode" });
+  expect(saved.values.rows.default).toEqual(onClaude);
+});
+
+// Until then nothing would run, so the row does not look as if something were chosen.
+test("an unset Default row asks for a provider only", async () => {
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, store().answer, offering(claude));
+
+  await shows("default", { Provider: "Choose a provider" });
+  expect((await row("default")).getAllByRole("button")).toHaveLength(1);
+});
+
+test("picking another provider fills everything in again, with the mode Paseo marks as unattended", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
+
+  await choose("default", "Provider", "Codex");
+  await shows("default", { Provider: "Codex", Model: "GPT", Thinking: "Provider's choice", Mode: "Full Access" });
+  expect(saved.values.rows.default).toEqual({ provider: "codex", model: "gpt", thinking: null, mode: "full-access" });
+});
+
+// Thinking levels belong to a model, so the old one may not exist for the new model.
+test("picking another model fills in its thinking level and leaves the mode", async () => {
+  const saved = store({ rows: { default: { ...onClaude, thinking: "high", mode: "bypassPermissions" } } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+
+  await choose("default", "Model", "Haiku");
+  await shows("default", { Model: "Haiku", Thinking: "Off", Mode: "Bypass" });
+  await choose("default", "Model", "Old one");
+  await shows("default", { Model: "Old one", Thinking: "Provider's choice", Mode: "Bypass" });
+});
+
+test("picking a thinking level or a mode changes nothing else", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+
+  await choose("default", "Thinking", "High");
+  await shows("default", { Thinking: "High" });
+  await choose("default", "Mode", "Bypass");
+  await shows("default", { Mode: "Bypass" });
+  expect(saved.values.rows.default).toEqual({ ...onClaude, thinking: "high", mode: "bypassPermissions" });
+});
+
+// Paseo lists more than can be chosen: switched-off providers, and models it only keeps for old agents.
+test("offers only what can be chosen", async () => {
+  renderInPaseo(
+    <SettingsScreen {...surfaceProps} />,
+    store({ rows: { default: onClaude } }).answer,
+    offering(claude, off),
+  );
+  const offered = async (field: string) => {
+    fireEvent.click((await row("default")).getByRole("button", { name: new RegExp(`^${field}: `) }));
+    const items = (await row("default")).getAllByRole("menuitem").map((item) => item.textContent);
+    fireEvent.click((await row("default")).getByRole("button", { name: new RegExp(`^${field}: `) }));
+    return items;
+  };
+
+  await row("default");
+  expect(await offered("Provider")).toEqual(["Claude"]);
+  expect(await offered("Model")).toEqual(["Haiku", "Opus", "Old one"]);
+});
+
+const mayStop = "This mode can stop a run to ask for permission.";
+
+test.each([
+  { name: "warns at a mode that is not marked unattended", mode: "default", warns: true },
+  { name: "does not warn at Claude's Auto", mode: "auto", warns: false },
+  { name: "does not warn at an unattended mode", mode: "bypassPermissions", warns: false },
+])("$name", async ({ mode, warns }) => {
+  const saved = store({ rows: { default: { ...onClaude, mode } } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  expect((await row("default")).queryAllByText(mayStop)).toHaveLength(warns ? 1 : 0);
+});
+
+// Codex has a mode with the ID `auto` too, and that one asks.
+test("warns at another provider's mode that is called auto", async () => {
+  const saved = store({ rows: { default: { provider: "codex", model: "gpt", thinking: null, mode: "auto" } } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(codex));
+  expect((await row("default")).getByText(mayStop)).toBeTruthy();
+});
+
+test("a provider without an unattended mode gets its default mode, with the warning", async () => {
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, store().answer, offering(asking));
+  await choose("default", "Provider", "Asking");
+  await shows("default", { Mode: "Build" });
+  expect((await row("default")).getByText(mayStop)).toBeTruthy();
+});
+
+test("a provider without models and modes shows Provider's choice, which is valid", async () => {
+  const saved = store();
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(plain));
+
+  await choose("default", "Provider", "Plain");
+  const chosen = "Provider's choice";
+  await shows("default", { Provider: "Plain", Model: chosen, Thinking: chosen, Mode: chosen });
+  expect(saved.values.rows.default).toEqual({ provider: "plain", model: null, thinking: null, mode: null });
+  expect((await row("default")).queryByRole("alert")).toBeNull();
+  expect((await row("default")).queryByText(mayStop)).toBeNull();
+});
+
+const gone = "No longer offered";
+
+// Only the choice that is gone is marked. What depends on it cannot be judged, and stays as it is.
+test.each([
+  { field: "Provider", stored: { ...onClaude, provider: "gone" }, shown: "gone" },
+  { field: "Provider", stored: { ...onClaude, provider: "off" }, shown: "Switched off" },
+  { field: "Model", stored: { ...onClaude, model: "claude-gone" }, shown: "claude-gone" },
+  { field: "Thinking", stored: { ...onClaude, thinking: "ultra" }, shown: "ultra" },
+  { field: "Mode", stored: { ...onClaude, mode: "yolo" }, shown: "yolo" },
+])("keeps and marks the $field $shown", async ({ field, stored, shown }) => {
+  const saved = store({ rows: { default: stored } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, off));
+
+  await shows("default", { [field]: shown });
+  const marks = (await row("default")).getAllByRole("alert");
+  expect(marks.map((mark) => mark.textContent)).toEqual([gone]);
+  expect(marks[0]?.parentElement?.textContent).toContain(field);
+  expect(saved.answer).toHaveBeenCalledExactlyOnceWith("settings.settings.read", {});
+});
+
+// Paseo still runs a model that it no longer offers for new choices.
+test("does not mark a model that Paseo only hides", async () => {
+  const saved = store({ rows: { default: { ...onClaude, model: "claude-hidden", thinking: null } } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  await shows("default", { Model: "Hidden one" });
+  expect((await row("default")).queryByRole("alert")).toBeNull();
+});
+
+test("a choice that is gone can be replaced", async () => {
+  const saved = store({ rows: { default: { ...onClaude, model: "claude-gone" } } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  await choose("default", "Model", "Opus");
+  await shows("default", { Model: "Opus" });
+  expect((await row("default")).queryByRole("alert")).toBeNull();
+});
+
+const onCodex = { provider: "codex", model: "gpt", thinking: null, mode: "full-access" };
+
+const optionalRows = [
+  ["refine", "Refine"],
+  ["chart", "Chart"],
+  ["mapTicket", "Map ticket"],
+  ["spec", "Spec"],
+  ["tickets", "Tickets"],
+  ["implement", "Implement"],
+  ["pr", "PR"],
+  ["implementer", "Implementer"],
+] as const;
+
+const turn = async (name: string) => fireEvent.click((await row(name)).getByRole("switch"));
+
+test("every other row is off at first, and says what it follows", async () => {
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, store({ rows: { default: onClaude } }).answer, offering(claude));
+
+  for (const [name, label] of optionalRows) {
+    const shown = await row(name);
+    expect(shown.getByRole("switch", { name: label })).toHaveProperty("checked", false);
+    expect(shown.getByText(name === "implementer" ? /^Same as Implement\./ : "Same as Default")).toBeTruthy();
+    expect(shown.queryAllByRole("button")).toHaveLength(0);
+  }
+});
+
+test("the Implementer row says that it applies to every child agent under Implement, on or off", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  const hint = /Applies to every child agent under Implement\./;
+
+  expect((await row("implementer")).getByText(hint)).toBeTruthy();
+  await turn("implementer");
+  await shows("implementer", { Model: "Opus" });
+  expect((await row("implementer")).getByText(hint)).toBeTruthy();
+});
+
+test.each(optionalRows)("switching %s on copies the values it had until then", async (name) => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
+
+  await turn(name);
+  await shows(name, { Provider: "Claude", Model: "Opus", Thinking: "Medium", Mode: "Auto mode" });
+  expect((await row(name)).queryByText(/Same as/)).toBeNull();
+  expect(saved.values.rows).toEqual({ ...store().values.rows, default: onClaude, [name]: onClaude });
+});
+
+test("switching Implementer on copies the Implement row when that is on", async () => {
+  const saved = store({ rows: { default: onClaude, implement: onCodex } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
+  await turn("implementer");
+  await shows("implementer", { Provider: "Codex" });
+  expect(saved.values.rows.implementer).toEqual(onCodex);
+});
+
+test("a row that is on no longer follows the Default row", async () => {
+  const saved = store({ rows: { default: onClaude, spec: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
+
+  await choose("default", "Provider", "Codex");
+  await shows("default", { Provider: "Codex" });
+  await shows("spec", { Provider: "Claude" });
+  await choose("spec", "Model", "Haiku");
+  await shows("spec", { Model: "Haiku" });
+  expect(saved.values.rows).toMatchObject({ default: onCodex, spec: { model: "claude-haiku" } });
+});
+
+test("a row can be switched off again", async () => {
+  const saved = store({ rows: { default: onClaude, chart: onCodex } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
+  await shows("chart", { Provider: "Codex" });
+
+  await turn("chart");
+  expect(await (await row("chart")).findByText("Same as Default")).toBeTruthy();
+  expect(saved.values.rows.chart).toBeNull();
+});
+
+// There is nothing to copy yet, and a row is never partly set.
+test("no other row can be switched on before the Default row is set", async () => {
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, store().answer, offering(claude));
+  for (const [name] of optionalRows) {
+    expect((await row(name)).getByRole("switch")).toHaveProperty("disabled", true);
+  }
+  await choose("default", "Provider", "Claude");
+  await shows("default", { Provider: "Claude" });
+  expect((await row("refine")).getByRole("switch")).toHaveProperty("disabled", false);
+});
+
+const press = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+
+test("the cap on parallel conversations is 2 at first, and goes up and down in whole numbers from 1", async () => {
+  const saved = store();
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  const cap = async (value: string) => expect(await (await row("cap")).findByText(value)).toBeTruthy();
+  await cap("2");
+
+  await press("More parallel conversations");
+  await cap("3");
+  expect(saved.values.parallelConversations).toBe(3);
+  await press("Fewer parallel conversations");
+  await cap("2");
+  await press("Fewer parallel conversations");
+  await cap("1");
+  expect(screen.getByRole("button", { name: "Fewer parallel conversations" })).toHaveProperty("disabled", true);
+  expect(saved.values.parallelConversations).toBe(1);
+});
+
+test("shows that it is loading until both the settings and the providers are there", async () => {
+  const providers = Promise.withResolvers<Snapshot>();
+  const settings = Promise.withResolvers<unknown>();
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, () => settings.promise, {
+    providers: { waitForReady: () => providers.promise },
+  });
+  expect(screen.getByText("Loading…")).toBeTruthy();
+
+  settings.resolve({ status: "ready", values: { rows: { default: onClaude } }, revision: "1" });
+  await settings.promise;
+  expect(screen.getByText("Loading…")).toBeTruthy();
+
+  providers.resolve(await offering(claude).providers.waitForReady());
+  await shows("default", { Model: "Opus" });
+  expect(screen.queryByText("Loading…")).toBeNull();
+});
+
+test("shows why the settings could not be loaded, and tries again", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  saved.answer.mockRejectedValueOnce(new Error("The plugin stopped"));
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+
+  expect(await screen.findByText("Could not load the settings")).toBeTruthy();
+  expect(screen.getByText("The plugin stopped")).toBeTruthy();
+  await press("Try again");
+  await shows("default", { Model: "Opus" });
+  expect(screen.queryByText("Could not load the settings")).toBeNull();
+});
+
+// Without the providers nothing could be judged or chosen, and the stored choices must not look gone.
+test("shows why the providers could not be loaded, and tries again", async () => {
+  const waitForReady = vi
+    .fn(offering(claude).providers.waitForReady)
+    .mockRejectedValueOnce(new Error("Timed out after 60 seconds"));
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, { providers: { waitForReady } });
+
+  expect(await screen.findByText("Could not load the providers")).toBeTruthy();
+  expect(screen.getByText("Timed out after 60 seconds")).toBeTruthy();
+  expect(screen.queryByText(gone)).toBeNull();
+  await press("Try again");
+  await shows("default", { Model: "Opus" });
+});
+
+test("says when Paseo offers no provider at all", async () => {
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, store().answer, offering(off));
+  expect((await row("default")).getByText("Paseo has no provider that is switched on and works.")).toBeTruthy();
+});
+
+// Paseo refuses to read them, and only a reset would overwrite them. The screen offers none.
+test("leaves settings alone that a newer version of the plugin stored, and says so", async () => {
+  const answer = vi.fn(async () => ({
+    status: "invalid",
+    revision: "1",
+    error: "Settings were saved by a newer plugin version",
+  }));
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, answer, offering(claude));
+
+  expect(await screen.findByText("These settings cannot be read")).toBeTruthy();
+  expect(screen.getByText("Settings were saved by a newer plugin version")).toBeTruthy();
+  expect(screen.getByText(/They are left as they are\./)).toBeTruthy();
+  expect(screen.queryAllByRole("button")).toHaveLength(0);
+  expect(screen.queryAllByRole("switch")).toHaveLength(0);
+  expect(answer).toHaveBeenCalledExactlyOnceWith("settings.settings.read", {});
+});
+
+// A second change on top of one that is not stored yet would be refused.
+test("takes no second change while one is being saved", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  const written = Promise.withResolvers<void>();
+  const answer = async (method: string, input: unknown) => {
+    if (method === "settings.settings.write") await written.promise;
+    return saved.answer(method, input);
+  };
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, answer, offering(claude));
+
+  await choose("default", "Model", "Haiku");
+  await waitFor(() => expect(screen.getByRole("switch", { name: "Refine" })).toHaveProperty("disabled", true));
+  expect(screen.getByRole("button", { name: "Mode: Auto mode" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "More parallel conversations" })).toHaveProperty("disabled", true);
+
+  written.resolve();
+  await shows("default", { Model: "Haiku" });
+  expect(screen.getByRole("switch", { name: "Refine" })).toHaveProperty("disabled", false);
+});
+
+// Another device changed the settings since this one read them.
+test("says when a change was not saved, and shows the stored settings after a reload", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  await row("default");
+  await saved.answer("settings.settings.write", { revision: "0", values: { rows: { default: onCodex } } });
+
+  await choose("default", "Model", "Haiku");
+  expect(await screen.findByText("The last change was not saved")).toBeTruthy();
+  expect(screen.getByText("Changed elsewhere")).toBeTruthy();
+  await shows("default", { Model: "Opus" });
+
+  await press("Reload");
+  await shows("default", { Provider: "codex", Model: "gpt" });
+  expect(screen.queryByText("The last change was not saved")).toBeNull();
+  expect(saved.values.rows.default).toEqual(onCodex);
+});
+
+// Paseo passes on what another device saves, also while the human is choosing here. The choice then starts from that.
+test("an open menu stays open when another device sets the row, and its choice counts", async () => {
+  const saved = store();
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
+  fireEvent.click(await screen.findByRole("button", { name: "Provider: Choose a provider" }));
+
+  await saved.answer("settings.settings.write", {
+    revision: "0",
+    values: { rows: { default: onClaude }, parallelConversations: 5 },
+  });
+  // Makes the stand-in read again, in place of Paseo's push.
+  document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  await shows("default", { Provider: "Claude" });
+
+  fireEvent.click((await row("default")).getByRole("menuitem", { name: "Codex" }));
+  await shows("default", { Provider: "Codex" });
+  expect(saved.values).toMatchObject({ rows: { default: onCodex }, parallelConversations: 5 });
+});

@@ -1,6 +1,6 @@
 import type * as PaseoUi from "@getpaseo/plugin/client/ui";
-import { forwardRef } from "react";
-import { ScrollView as NativeScrollView, Text } from "react-native";
+import { forwardRef, useState } from "react";
+import { Pressable, ScrollView as NativeScrollView, Switch, Text, View } from "react-native";
 
 // The published package has only the types of Paseo's components, so each one the plugin uses gets a stand-in here.
 
@@ -9,3 +9,68 @@ export const Loading: typeof PaseoUi.Loading = () => <Text>Loading file...</Text
 export const ScrollView: typeof PaseoUi.ScrollView = forwardRef((props, ref) => (
   <NativeScrollView {...props} ref={ref} />
 ));
+
+export const SettingsSection: typeof PaseoUi.SettingsSection = ({ title, children }) => (
+  <View>
+    <Text>{title}</Text>
+    {children}
+  </View>
+);
+
+export const SettingsCard: typeof PaseoUi.SettingsCard = ({ children, testID }) => (
+  <View testID={testID}>{children}</View>
+);
+
+export const SettingsRow: typeof PaseoUi.SettingsRow = ({ label, hint, error, children }) => (
+  <View>
+    <Text>{label}</Text>
+    {hint && <Text>{hint}</Text>}
+    {error && <Text accessibilityRole="alert">{error}</Text>}
+    {children}
+  </View>
+);
+
+export const SettingsSwitch: typeof PaseoUi.SettingsSwitch = ({ value, onValueChange, disabled, ...row }) => (
+  <SettingsRow {...row}>
+    <Switch accessibilityLabel={row.label} value={value} onValueChange={onValueChange} disabled={disabled} />
+  </SettingsRow>
+);
+
+// Like Paseo's: a button that names the field and its value, and opens a menu.
+export const SettingsSelect: typeof PaseoUi.SettingsSelect = ({ value, options, onValueChange, disabled, ...row }) => {
+  const [open, setOpen] = useState(false);
+  const shown = options.find((option) => option.value === value)?.label ?? value;
+  return (
+    <SettingsRow {...row}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${row.label}: ${shown}`}
+        disabled={disabled}
+        onPress={() => setOpen(!open)}
+      >
+        <Text>{shown}</Text>
+      </Pressable>
+      {open &&
+        options.map((option) => (
+          <Pressable
+            key={option.value}
+            accessibilityRole="menuitem"
+            onPress={() => {
+              setOpen(false);
+              onValueChange(option.value);
+            }}
+          >
+            <Text>{option.label}</Text>
+          </Pressable>
+        ))}
+    </SettingsRow>
+  );
+};
+
+export const SettingsAction: typeof PaseoUi.SettingsAction = ({ actionLabel, onPress, disabled, ...row }) => (
+  <SettingsRow {...row}>
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}>
+      <Text>{actionLabel}</Text>
+    </Pressable>
+  </SettingsRow>
+);
