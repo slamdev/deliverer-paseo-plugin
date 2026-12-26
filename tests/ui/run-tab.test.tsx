@@ -323,15 +323,40 @@ test("leads to the settings when a stage's row no longer works", async () => {
   expect(client.openSettings).toHaveBeenCalledExactlyOnceWith("settings");
 });
 
-// A reload of the plugin closes the subscription, for example.
+// The handler of the subscription failed, for example.
 test("shows that the run could not be loaded, and tries again", async () => {
   openRunTab();
-  server.fail(runSubscription, "The plugin stopped");
+  server.fail(runSubscription, "The disk is full");
   expect(screen.getByText("Could not load the run")).toBeTruthy();
-  expect(screen.getByText("The plugin stopped")).toBeTruthy();
+  expect(screen.getByText("The disk is full")).toBeTruthy();
 
   server.send(runSubscription, { run: run(refine) });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
   expect(screen.getByLabelText("Chat of agent-1")).toBeTruthy();
   expect(screen.queryByText("Could not load the run")).toBeNull();
+});
+
+test("goes on after a restart of Paseo", async () => {
+  server.send(runSubscription, { run: run(refine) });
+  openRunTab();
+  const chat = await screen.findByLabelText("Chat of agent-1");
+
+  server.stopPlugin();
+  expect(screen.getByLabelText("Chat of agent-1")).toBe(chat);
+  expect(screen.queryByText("Could not load the run")).toBeNull();
+
+  server.send(runSubscription, { run: run({ ...refine, state: "failed" }) });
+  await act(async () => server.reconnect());
+  expect(screen.getByLabelText("Refine, failed")).toBeTruthy();
+  expect(screen.getByLabelText("Chat of agent-1")).toBe(chat);
+});
+
+test("a tab opened while Paseo restarts shows the run afterwards", async () => {
+  server.stopPlugin();
+  await act(async () => openRunTab());
+  expect(screen.queryByText("Could not load the run")).toBeNull();
+
+  server.send(runSubscription, { run: run(refine) });
+  await act(async () => server.reconnect());
+  expect(screen.getByLabelText("Chat of agent-1")).toBeTruthy();
 });

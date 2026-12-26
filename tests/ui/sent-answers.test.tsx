@@ -200,7 +200,7 @@ test("the message is shown as it is when the run doesn't have the round", async 
 test("the message is shown as it is when the run can't be loaded", async () => {
   showMessage();
   await waitFor(() => expect(server.inputs(runSubscription)).toHaveLength(1));
-  server.fail(runSubscription, "The plugin stopped");
+  server.fail(runSubscription, "The disk is full");
   expect(screen.getByText(/Do not assume an answer/).textContent).toBe(message);
 });
 
