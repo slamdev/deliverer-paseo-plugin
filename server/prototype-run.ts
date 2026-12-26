@@ -125,12 +125,19 @@ export function contributePrototypeRun(server: PluginServerContext) {
         source: { kind: "directory", path: workspace.cwd },
       });
       const create = async (
-        { name, script, children = [] }: DemoAgent,
+        { name, script, apart, children = [] }: DemoAgent,
         stage: string,
         input: string,
         parent?: string,
       ) => {
-        const agent = await target.agents.create({
+        const place = apart
+          ? await paseo.workspaces.create({
+              title: name,
+              background: true,
+              source: { kind: "directory", path: workspace.cwd },
+            })
+          : target;
+        const agent = await place.agents.create({
           config: { provider: "fake/default" },
           title: name,
           background: demo.background ?? true,

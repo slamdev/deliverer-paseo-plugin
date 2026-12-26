@@ -48,7 +48,7 @@ interface Start {
   state: "starting" | "refused" | "exists";
   refused: Refusal[];
 }
-let variant: Variant = "A";
+let variant: Variant = "B";
 let starts: Record<string, Start | undefined> = {};
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
@@ -156,7 +156,12 @@ function toView(run: Run, agents: readonly AgentFacts[]): View_ {
 function useView(workspaceId: string): View_ | null {
   const run = toRun(useWorkspace(workspaceId, (workspace) => workspace.metadata[RUN_KEY]));
   // Called for its re-render: the rows below read more than an agent's reference.
-  const refs = useAgents({ where: (agent) => agent.workspaceId === workspaceId, orderBy: ["createdAt", "asc"] });
+  // A child can work in another workspace, so it is found through its parent.
+  const mine = new Set(run?.stages.flatMap(({ agents }) => agents.map(({ id }) => id)));
+  const refs = useAgents({
+    where: (agent) => mine.has(agent.id) || mine.has(agent.parentAgentId ?? ""),
+    orderBy: ["createdAt", "asc"],
+  });
   const facts = useFacts(refs.map(({ id }) => id));
   return run ? toView(run, facts) : null;
 }

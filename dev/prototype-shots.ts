@@ -18,9 +18,20 @@ async function shoot(size: "wide" | "phone", name: keyof typeof CASES) {
   context.setDefaultTimeout(8000);
   const page = await context.newPage();
   page.on("pageerror", (error) => console.log(size, name, "pageerror", error.message));
+  const hideHost = () =>
+    page.evaluate(`(() => {
+    const w = document.createTreeWalker(document.body, 4);
+    while (w.nextNode()) if (w.currentNode.data.includes("workstation-")) w.currentNode.data = "my-computer";
+  })()`);
   try {
     await page.goto(url);
     await page.getByRole("button", { name: "Allow", exact: true }).click();
+    const more = page.getByText(/^Show \d+ more$/);
+    await page
+      .getByRole("button", { name: /^Compare/ })
+      .first()
+      .waitFor();
+    if (await more.count()) await more.click();
     await page
       .getByRole("button", { name: new RegExp(`^${CASES[name]}`) })
       .first()
@@ -31,6 +42,7 @@ async function shoot(size: "wide" | "phone", name: keyof typeof CASES) {
     for (const variant of ["A", "B", "C"]) {
       await page.getByLabel(`Variant ${variant}`).click();
       await page.waitForTimeout(900);
+      await hideHost();
       await page.screenshot({ path: `${folder}/${size}-${name}-${variant}.png` });
       if (variant === "C" && name !== "one") {
         await page.getByLabel("All agents of this run").click();

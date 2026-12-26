@@ -12,7 +12,14 @@ const context = await browser.newContext({
 context.setDefaultTimeout(8000);
 const page = await context.newPage();
 page.on("pageerror", (error) => console.log("pageerror", error.message));
-const shot = (name: string) => page.screenshot({ path: `${folder}/${size}-path-${kind}-${name}.png` });
+const shot = async (name: string) => {
+  // The machine's name does not belong in a picture.
+  await page.evaluate(`(() => {
+    const w = document.createTreeWalker(document.body, 4);
+    while (w.nextNode()) if (w.currentNode.data.includes("workstation-")) w.currentNode.data = "my-computer";
+  })()`);
+  await page.screenshot({ path: `${folder}/${size}-path-${kind}-${name}.png` });
+};
 const type = async (command: string) => {
   const box = page.getByRole("textbox").last();
   await box.click();
@@ -60,11 +67,11 @@ try {
     await page.getByText("I turn the briefing into a spec.").waitFor({ timeout: 15000 });
     await page.waitForTimeout(500);
     await shot("6-next-stage");
-    await page
-      .getByRole("tab", { name: /^Refine/ })
-      .or(page.getByRole("button", { name: "Earlier stage" }))
-      .first()
-      .click();
+    if (size === "phone") {
+      await page.getByRole("button", { name: "Back to the run" }).click();
+      await shot("6b-list");
+    }
+    await page.getByRole("button", { name: /^Refine, / }).click();
     await page.waitForTimeout(900);
     await shot("7-earlier");
     await type("Which day did we settle on?");

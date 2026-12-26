@@ -9,6 +9,8 @@ export interface DemoAgent {
   error?: string;
   script: string[];
   children?: DemoAgent[];
+  // Works in a hidden workspace of its own, as implementers do.
+  apart?: boolean;
 }
 interface Demo {
   title: string;
@@ -237,7 +239,7 @@ export const demoRuns: Demo[] = [
               { name: "02 Several addresses", script: ["say Merged."] },
               { name: "03 Find duplicates", script: ["say Merged."] },
               busy("04 Preview before import", "I write the first test."),
-              busy("05 Import job", "The job runs, the error list is next."),
+              { ...busy("05 Import job", "The job runs, the error list is next."), apart: true },
               busy("06 Undo an import", "I look at how orders are undone."),
               busy("Review: 03 Find duplicates", "I compare the change with its ticket."),
             ],
