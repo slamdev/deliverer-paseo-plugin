@@ -547,7 +547,7 @@ test("Continue lets a failed ticket agent go on, and then the tickets start that
   expect(await started(paseo)).toEqual(titles(law, wording));
   await paseo.plugin.call(continueRunRpc, { workspaceId });
   await paseo.waitForAgent(measure.title);
-  expect(first!.messages).toHaveLength(1);
+  await expect.poll(() => first!.messages).toHaveLength(1);
   expect(shown()).toMatchObject({ state: "running" });
 });
 

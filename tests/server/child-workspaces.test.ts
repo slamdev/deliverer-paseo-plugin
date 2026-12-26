@@ -86,6 +86,7 @@ test("the stage's report clears a workspace, and deletes its branch once that is
   expect(paseo.workspaces).not.toContain(workspace);
   expect(existsSync(workspace.directory)).toBe(false);
   expect(play.read("newsletter", "form.txt")).toBe(text);
+  await aMoment();
   expect(play.leftovers()).toBeUndefined();
 });
 
@@ -381,6 +382,7 @@ test("a workspace of the human stays as it is, also when a child agent works in 
   const { workspace } = await play.startChild("sign-up");
   await play.report();
   await expect.poll(() => paseo.workspaces).not.toContain(workspace);
+  await expect.poll(play.branches).toEqual(["newsletter", "own"]);
   await aMoment();
   expect(paseo.workspaces).toContain(own);
   expect(agent.snapshot.status).toBe("running");
@@ -578,6 +580,7 @@ test("the run's own branch is never deleted", async ({ paseo, workspaceId, play 
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(() => paseo.workspaces).toEqual([]);
   await expect.poll(play.branches).toEqual(["newsletter"]);
+  await aMoment();
   expect(play.leftovers()).toBeUndefined();
 });
 
@@ -683,6 +686,7 @@ test("a branch of the human that once had the name of a child's branch is not ta
   git(workspace.directory, "branch", "--delete", "--force", "sign-up");
   await play.report();
   await expect.poll(() => paseo.workspaces).not.toContain(workspace);
+  await expect.poll(play.branches).toEqual(["idea", "newsletter"]);
   await aMoment();
   expect(play.branches()).toEqual(["idea", "newsletter"]);
 });
@@ -1000,8 +1004,8 @@ test("commits that were made without a branch get one", async ({ paseo, play }) 
   // Like any other branch, it is gone once it is merged.
   git(play.root, "merge", "--quiet", ...names);
   await paseo.archiveWorkspace("wks_1", { force: true });
-  await expect.poll(play.branches).toEqual(["newsletter"]);
-  expect(play.leftovers()).toBeUndefined();
+  await expect.poll(play.leftovers).toBeUndefined();
+  expect(play.branches()).toEqual(["newsletter"]);
 });
 
 test("a workspace that is on such a commit is cleared too", async ({ paseo, play }) => {
