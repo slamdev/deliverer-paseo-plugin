@@ -189,6 +189,31 @@ test("a ticket that waits for its start can be closed too, and never gets an age
   expect(paseo.agents.map(({ created }) => created.title)).toEqual(["Chart", wording.title, form.title, "Map agent"]);
 });
 
+test("a ticket that was closed by hand doesn't start again when the agent that named it before ends its turn", async ({
+  paseo,
+  start,
+  set,
+  stage,
+}) => {
+  paseo.settings = { rows: { default: fake }, parallelConversations: 1 };
+  await workTheMap(await start("complex", "Chart"), [wording, law, rhythm]);
+  const agent = await paseo.waitForAgent(wording.title);
+  const other = await paseo.waitForAgent(law.title);
+  await agent.callTool("deliverer_report", { outcome: "closed", workable: [rhythm, form] });
+  await paseo.waitForAgent(rhythm.title);
+  expect(await set("workTheMap", "ticket", rhythm.reference)).toBeNull();
+  agent.endTurn();
+  await paseo.waitForAgent(form.title);
+  await aWhile();
+  expect(paseo.agents.filter(({ created }) => created.title === rhythm.title)).toHaveLength(1);
+  expect(stage("Work the map")?.waitingTickets).toEqual([]);
+
+  // It was opened again since.
+  await other.callTool("deliverer_report", { outcome: "closed", workable: [rhythm] });
+  other.endTurn();
+  await expect.poll(() => stage("Work the map")?.waitingTickets).toMatchObject([{ title: rhythm.title }]);
+});
+
 test("the whole map can be complete by hand while its tickets are worked and wait", async ({
   paseo,
   start,

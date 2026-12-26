@@ -3,6 +3,7 @@ import type { Settable } from "../shared/run";
 import { RESULT_FIELDS, type ResultField, setResultRpc, uncommittedFilesRpc } from "../shared/set-result";
 import type { StageId } from "../shared/stages";
 import type { Dismiss } from "./dismiss";
+import { closeTicket } from "./map-tickets";
 import type { PaseoAgents } from "./paseo-agents";
 import { accept, lookAtWorktree } from "./report-tool";
 import {
@@ -157,7 +158,7 @@ export function handleSetResult(
         agent.setByHand = true;
         accept(current, agent, report, branch, worktree);
         if (field === "complete") current.waitingTickets = [];
-        if (ticket) current.waitingTickets = current.waitingTickets?.filter(({ reference }) => reference !== typed);
+        if (field === "ticket") closeTicket(current, typed);
       },
       goOn: () => moveOn(stand.id),
     });
