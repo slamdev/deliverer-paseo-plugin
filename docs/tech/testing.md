@@ -21,9 +21,10 @@ There is no coverage percentage: it counts lines run, not behaviour proven.
 They run server and shared logic, and the sync logic of `dev/sync-paseo.ts`, in Node. They prove nothing on screen, and
 nothing about Paseo: the real caller of a function may never call it, or call it differently.
 
-The rest of `dev` gets no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`,
-and so proves it. A change to what no run uses, such as `share` or the stop after an idle hour, is tried by hand and
-reported in the pull request.
+The fake agent has end-to-end tests, because a mistake in it would look like one of the plugin. The rest of `dev` gets
+no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`, and so proves it. A
+change to what no run uses, such as `share` or the stop after an idle hour, is tried by hand and reported in the pull
+request.
 
 ## UI tests
 
@@ -77,7 +78,8 @@ All tests of a run share the Paseo and the plugin's server part, and can run at 
 its own workspace, and one that restarts Paseo or reloads the plugin starts its own.
 
 `runFakeAgent` starts the fake agent in a workspace, waits for the end of its turn and returns what it said. It throws
-when the turn failed.
+when the turn failed. `startFakeAgent` returns the agent's id instead, and with `--no-wait` it doesn't wait. An agent
+that the test doesn't start itself follows a script, as described below.
 
 `npm run check:e2e -- --repeat-each 20` shows whether a new test is steady.
 
@@ -87,7 +89,7 @@ The **fake agent**, `dev/fake-agent.ts`, is a scripted agent that stands in for 
 model and no credential. Paseo starts it as a provider of its own configuration, over the Agent Client Protocol, so the
 plugin does not know about it. All other providers stay off.
 
-Its prompt is its script, one step per line:
+A prompt is its script, one step per line:
 
 - **`deliverer_ping {"message": "Login works"}`** calls that tool with that input, and the agent says the result. A tool's
   own error is a result too. A tool that it is not offered, or a line it cannot read, fails the turn.
@@ -96,6 +98,69 @@ Its prompt is its script, one step per line:
 
 It gets its tools as other ACP agents do: Paseo hands it the address and token of Paseo's MCP server, which serves
 Paseo's own tools and the plugin's together. It asks for them anew in each turn.
+
+It offers the models `large`, its default, and `small`, and the modes `default` and `auto`. They change nothing in what
+it does. A throwaway that ran before a change of these keeps showing the old ones until `down`.
+
+### The script file
+
+An agent whose prompt a test doesn't control, such as one that starts with a skill's text, takes its steps from a script
+file. A test writes it with `writeScript`:
+
+```ts
+writeScript(workspace, [
+  { prompt: 'source-agent-title="Login" event="finished"', steps: [{ say: "The login is built" }] },
+  {
+    prompt: "Implement the spec",
+    steps: [
+      {
+        tool: "create_workspace",
+        input: { isolation: "worktree", baseBranch: "refs/heads/work", background: true },
+        save: "child",
+      },
+      {
+        tool: "create_agent",
+        input: {
+          title: "Login",
+          provider: "fake/small",
+          settings: { modeId: "auto" },
+          workspaceId: "{{child.workspaceId}}",
+          initialPrompt: "Build the login",
+        },
+      },
+    ],
+  },
+  { prompt: "Build the login", steps: [{ wait: "build" }, { shell: "echo login > login.txt" }] },
+]);
+```
+
+- **The first entry whose `prompt` is contained in the agent's prompt** gives the steps of that turn. A prompt that none
+  fits is taken literally, as above, which mostly fails the turn and names the line. Every message is a prompt: also the
+  one Paseo wakes an agent with when its child agent is done, whose end is in the first entry above.
+- **It belongs to the test's project.** The file is `.git/fake-agent/script.json`, so it is never an uncommitted file,
+  every worktree of the project follows it, and tests that run at the same time don't see each other's. By hand, write it
+  there yourself, and only in a made-up project: this repository's `.git` is shared by all its worktrees.
+- **It is read anew for each prompt**, so a test can replace it in the middle.
+
+The steps:
+
+- **`{ tool, input }`** calls the tool and says the result, as above.
+- **`{ tools: true }`** says the name of every tool it is offered.
+- **`{ shell: "git add ." }`** runs the command with `sh` in its working folder and says what it printed. An exit code
+  other than 0 fails the turn.
+- **`{ say: "Done" }`** says the text.
+- **`{ wait: "build" }`** waits until the test calls `goOn(workspace, "build")`, or by hand until
+  `.git/fake-agent/go/build` exists. After that no agent of the project waits for this name again.
+- **`{ fail: "You have hit your limit" }`** fails the turn with this message.
+- **`{ permission: "Push the branch" }`** shows a permission prompt with this title, says `allowed` or `denied`, and
+  goes on in both cases.
+
+**Cancelling the turn** ends any step, also a command and everything it started, and the steps after it are not played.
+
+**`save` keeps the result** of a `tool`, `shell` or `permission` step under a name. Any text in a later step can use it
+as `{{name}}`, or one field of it as `{{child.workspaceId}}`. "Later" includes the agent's later turns, also after a
+restart of Paseo, but not other agents. Results of Paseo's own tools have fields. One of the plugin's tools gives
+`{{name.0.text}}`. A name or field that isn't there fails the turn.
 
 ### What they do not prove
 
