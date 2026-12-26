@@ -3,3 +3,123 @@
 Paseo plugin that runs the Matt Pocock skills flow as one run per workspace.
 
 ## Language
+
+**Run**:
+One pass of the skills flow for one piece of work, bound to one workspace.
+_Avoid_: Job, pipeline, session
+
+**Route**:
+The way a run gets to its spec: Simple starts with Refine, Complex with Chart and Work the map.
+_Avoid_: Flow, mode, track
+
+**Stage**:
+One step of a run: Refine, Chart, Work the map, Spec, Tickets, Implement or PR.
+_Avoid_: Phase, step
+
+**Stage agent**:
+An agent that the plugin itself starts to do a stage. On Work the map these are the ticket agents and the map agent.
+_Avoid_: Main agent, parent agent
+
+**Run tab**:
+The plugin's tab in a workspace, where the human follows its run and answers.
+_Avoid_: Run panel, dashboard
+
+**Question round**:
+The questions an agent asks the human in one go, each with a recommended answer.
+_Avoid_: Form, questionnaire, batch
+
+**Question sheet**:
+The place under a chat in the Run tab where the human answers a question round, one question at a time.
+_Avoid_: Form, question card, dialog
+
+**Question tool**:
+The plugin tool an agent calls to ask a question round.
+_Avoid_: Ask tool
+
+**Workable ticket**:
+A ticket of a map that is open, unblocked and unclaimed.
+_Avoid_: Ready ticket, frontier ticket, available ticket
+
+**Ticket agent**:
+The agent that works exactly one ticket of a map.
+_Avoid_: Worker, map ticket agent
+
+**Map agent**:
+The agent that reads a whole map once no ticket is waiting or being worked, and decides with the human whether the map is complete.
+_Avoid_: Coordinator, fog agent, closing agent
+
+**Child agent**:
+An agent started by a stage agent, or by one of its child agents, for what a skill calls a subagent.
+_Avoid_: Subagent, helper
+
+**Implementer**:
+Any child agent under Implement: one that builds a ticket, merges, explores or reviews.
+_Avoid_: Worker, coder
+
+**Child workspace**:
+A workspace that a run's agent created and a child agent works in. It belongs to the run, but is not the run's workspace.
+_Avoid_: Implementer workspace, hidden workspace
+
+**Settings row**:
+The provider, model, thinking level and mode for one stage's agents or for implementers. The Default row stands in for every stage whose own row is off.
+_Avoid_: Profile, preset, agent config
+
+**Refused start**:
+A `/deliver` that was turned down before anything started, with the reasons shown. It is not a run, so it does not use up the workspace's one run.
+_Avoid_: Failed run, blocked run, start error
+
+**Tried skills**:
+The one version of Matt Pocock's skills that a version of the plugin ships and was tried with.
+_Avoid_: Skills checkout, pinned skills, bundled skills
+
+**Skills source**:
+Where a run takes its skills from: the tried skills, or a local directory the human names in the settings.
+_Avoid_: Skills repo, skills checkout
+
+**Run outline**:
+The list in the Run tab of a run's stages, their agents and the tickets that wait to start, each with its state. It stands beside the chat, and on a phone the two take turns.
+_Avoid_: Sidebar, tree, agent list
+
+**Handoff suffix**:
+The plugin's own text after the skill's text in an agent's first prompt. It says what the agent works on, where the run differs from the skill, and what to hand on.
+_Avoid_: Stage prompt, wrapper, instructions
+
+**Report tool**:
+The plugin tool an agent calls once to hand on what its stage produced, which moves the run on.
+_Avoid_: Result tool, handoff tool
+
+**Child rules**:
+The fixed text a stage agent copies into the prompt of every child agent it starts.
+_Avoid_: Child suffix, subagent prompt
+
+**Briefing**:
+What Refine hands on, and Chart when it finds no fog: the problem and every decision, for a Spec agent that saw none of the conversation.
+_Avoid_: Summary, brief, PRD
+
+**Waiting for the human**:
+The state of an agent, stage or run that goes on only once the human answers or writes. An agent that waits for its child agents or a command is running instead.
+_Avoid_: Blocked, paused, idle, needs input
+
+**Reminder**:
+The plugin's message to an agent that stopped without a question round and without a report.
+_Avoid_: Nudge, ping, retry
+
+**Cut-off agent**:
+An agent whose turn a restart of Paseo ended before it was done.
+_Avoid_: Interrupted agent, crashed agent, failed agent
+
+**Unreadable run**:
+A run whose stored form the installed version of the plugin cannot read, most often because a newer version wrote it. It counts as failed until a version that can read it is installed.
+_Avoid_: Lost run, corrupt run, broken run
+
+**Continue**:
+The control that lets the stopped and failed agents of a run go on with their conversations.
+_Avoid_: Resume, restart
+
+**Retry**:
+The control that replaces one stage, ticket or map agent with a fresh one, which carries on from what the old one left behind.
+_Avoid_: Restart, rerun
+
+**Replaced agent**:
+An agent whose place a fresh one took through Retry. Its chat stays, and its reports no longer count.
+_Avoid_: Discarded agent, old agent
