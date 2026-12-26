@@ -790,6 +790,27 @@ test("a new branch with the name of one that is gone is not taken for that", asy
   expect(play.leftovers()).toBeUndefined();
 });
 
+test("a branch of the human that took the name of a child's is not deleted once an agent has looked at it", async ({
+  paseo,
+  play,
+}) => {
+  const { agent, workspace } = await play.startChild("sign-up");
+  git(workspace.directory, "switch", "--quiet", "--create", "leave");
+  git(workspace.directory, "branch", "--delete", "--force", "sign-up");
+  vi.stubEnv("GIT_COMMITTER_DATE", "2036-01-01T12:00:00Z");
+  git(play.root, "branch", "sign-up");
+  vi.unstubAllEnvs();
+  git(workspace.directory, "switch", "--quiet", "sign-up");
+  agent.endTurn();
+  await aMoment();
+  git(workspace.directory, "switch", "--quiet", "leave");
+  await play.report();
+  await expect.poll(() => paseo.workspaces).not.toContain(workspace);
+  await expect.poll(play.branches).toEqual(["newsletter", "sign-up"]);
+  await aMoment();
+  expect(play.branches()).toEqual(["newsletter", "sign-up"]);
+});
+
 // Git drops that after some months.
 test("a branch is not deleted when Git no longer knows how it began", async ({ paseo, play }) => {
   const { workspace } = await play.startChild("sign-up");

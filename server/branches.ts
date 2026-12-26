@@ -133,7 +133,9 @@ export function mergeBranches(branches: Branches, known: KnownBranch[], seen: Kn
   const all = new Map<string, KnownBranch>();
   for (const branch of [...known, ...seen]) {
     const name = currentNameOf(branches, branch) ?? branch.name;
-    const before = all.get(name);
+    const last = all.get(name);
+    const isAnother = last?.created && branch.created && last.created !== branch.created;
+    const before = isAnother ? undefined : last;
     // Git can have dropped since how it began.
     const created = branch.created ?? before?.created ?? null;
     all.set(name, { ...before, ...branch, name, created, isOwn: branch.isOwn || (before?.isOwn ?? false) });
