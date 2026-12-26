@@ -1,6 +1,8 @@
 import { runSubscription, startRunRpc } from "../../shared/run";
+import { triedSkills } from "../../server/skills";
 import { expect, test } from "./test";
 
+const { commit, date } = triedSkills;
 const work = "Visitors leave their address to get the newsletter";
 const notStarted = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, agents: [] }));
 
@@ -13,7 +15,17 @@ test("the Run tab gets the whole run at first and after every change", async ({ 
   const { id } = await paseo.waitForAgent("Refine");
   const refine = {
     name: "Refine",
-    agents: [{ id, startedWith: work, created: true, error: null, round: null, sentRounds: [] }],
+    agents: [
+      {
+        id,
+        startedWith: work,
+        skills: { from: "tried", commit, date },
+        created: true,
+        error: null,
+        round: null,
+        sentRounds: [],
+      },
+    ],
   };
   await expect.poll(() => early.events.at(-1)).toEqual({ run: { work, stages: [refine, ...notStarted] } });
 

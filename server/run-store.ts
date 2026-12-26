@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
-import { routeSchema } from "../shared/run";
+import { routeSchema, skillsSchema } from "../shared/run";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 
 // Loose, so that a field which only a newer version of the plugin knows survives when this one writes the run.
@@ -20,12 +20,19 @@ const reportSchema = z.looseObject({
   spec: z.string().optional(),
 });
 
+// Loose for the same reason. `copy` names their copy in the plugin's data folder.
+const [tried, ownDirectory] = skillsSchema.options;
+const ownSkillsSchema = ownDirectory.loose().extend({ copy: z.string() });
+const storedSkillsSchema = z.discriminatedUnion("from", [tried.loose().extend({ copy: z.string() }), ownSkillsSchema]);
+
 // Loose for the same reason.
 const storedRunSchema = z.looseObject({
   format: z.literal(1),
   workspaceId: z.string(),
   route: routeSchema,
   work: z.string(),
+  // The human's own, where the settings named a directory at the start. They serve every stage.
+  skills: ownSkillsSchema.optional(),
   // The branch that holds the run's work, from the first report on. Before that, Paseo can still rename it.
   branch: z.string().optional(),
   // Stage agents, in the order they were started. A stage without one has not started.
@@ -33,6 +40,8 @@ const storedRunSchema = z.looseObject({
     z.looseObject({
       id: z.string(),
       stage: z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]),
+      // What it started with, and works with until its end.
+      skills: storedSkillsSchema,
       // Whether Paseo has it. The run knows its agent first.
       created: z.boolean(),
       // Why it could not be started.
@@ -53,6 +62,7 @@ const storedRunSchema = z.looseObject({
 
 export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
+export type StoredSkills = z.infer<typeof storedSkillsSchema>;
 export type Report = z.infer<typeof reportSchema>;
 export type StoredRound = StoredAgent["rounds"][number];
 

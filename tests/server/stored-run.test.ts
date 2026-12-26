@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { saveAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
+import { triedSkills } from "../../server/skills";
 import { expect, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
@@ -25,6 +26,8 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   await expect.poll(() => events.at(-1)?.run?.stages[0]?.agents[0]?.created).toBe(true);
 
+  const { commit, date } = triedSkills;
+  const skills = { from: "tried", commit, date, copy: expect.any(String) };
   const folder = path.join(paseo.dataDir, "runs");
   const files = readdirSync(folder);
   expect(files).toHaveLength(1);
@@ -33,7 +36,9 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
     workspaceId,
     route: "simple",
     work,
-    agents: [{ id: paseo.agents[0]?.id, stage: "refine", created: true, rounds: [], inTurn: true, finished: false }],
+    agents: [
+      { id: paseo.agents[0]?.id, stage: "refine", skills, created: true, rounds: [], inTurn: true, finished: false },
+    ],
   });
 });
 
@@ -50,7 +55,7 @@ test("a field of a newer version survives a change by this one", async ({ paseo,
   const run = JSON.parse(readFileSync(file, "utf8"));
   const [agent] = run.agents;
   const [round] = agent.rounds;
-  for (const part of [run, agent, agent.report, round, round.questions[0]]) part.newer = true;
+  for (const part of [run, agent, agent.skills, agent.report, round, round.questions[0]]) part.newer = true;
   writeFileSync(file, JSON.stringify(run));
 
   await paseo.startPlugin();

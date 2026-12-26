@@ -1,10 +1,10 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 import type { Answer, RoundView } from "../../shared/questions";
 import { runSubscription } from "../../shared/run";
 import { drawMessage, loadClientPart } from "./client-part";
 import { noPaseo, renderInPaseo } from "./render";
-import { Subscriptions } from "./subscriptions";
+import { Subscriptions, triedSkills } from "./subscriptions";
 
 // The messages that the server tests expect of the server part.
 const message = `Answers to round 2 (2 of 3)
@@ -61,7 +61,15 @@ beforeEach(() => {
 });
 
 function tell(...sentRounds: RoundView[]): void {
-  const agent = { id: "agent-1", startedWith: "", created: true, error: null, round: null, sentRounds };
+  const agent = {
+    id: "agent-1",
+    startedWith: "",
+    skills: triedSkills,
+    created: true,
+    error: null,
+    round: null,
+    sentRounds,
+  };
   server.send(runSubscription, { run: { work: "", stages: [{ name: "Refine", agents: [agent] }] } });
 }
 
@@ -150,7 +158,7 @@ test("a change is sent once, and stays with the reason when it does not reach th
   // Closed now, it could not say what became of the change.
   press("button", "Close");
   expect(sendButton()).toBeTruthy();
-  answerNow();
+  await act(async () => answerNow());
   expect((await screen.findByRole("alert")).textContent).toContain("The provider is switched off");
   expect(screen.getByRole("radio", { name: "Two hours before" }).getAttribute("aria-checked")).toBe("true");
 

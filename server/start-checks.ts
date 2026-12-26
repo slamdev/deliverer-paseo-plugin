@@ -2,10 +2,8 @@ import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/serve
 import { type Field, type Provider, readRow } from "../shared/choices";
 import type { Reason } from "../shared/run";
 import { ROW_LABELS, type RowName, rowNameInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
-import { SKILLS } from "../shared/skills";
 import { type Route, ROUTES, type StageId } from "../shared/stages";
 import { currentBranch, git } from "./git";
-import { triedSkills } from "./skills";
 
 type Paseo = PluginServerContext["paseo"];
 type StoredSettings = Awaited<ReturnType<PluginSettings<typeof settingsDocument.schema>["read"]>>;
@@ -109,18 +107,6 @@ function toolReasons({ tools, providers: configs }: PaseoConfig, used: string[],
   return reasons;
 }
 
-function skillReasons(): Reason[] {
-  const missing = Object.keys(SKILLS).filter((name) => !triedSkills.skills[name]);
-  if (missing.length === 0) return [];
-  return [
-    {
-      title: "Skills are missing",
-      detail: `The skills that ship with this version of the plugin lack ${quoted(missing)}.`,
-      inSettings: true,
-    },
-  ];
-}
-
 async function defaultBranches(directory: string): Promise<string[]> {
   const remotes = (await git(directory, "remote"))?.split("\n") ?? [];
   const remote = remotes.includes("origin") ? "origin" : remotes[0];
@@ -167,6 +153,7 @@ export async function findReasons(
   workspaceId: string,
   route: Route,
   settings: StoredSettings,
+  skillReasons: Reason[],
 ): Promise<Reason[]> {
   const [{ entries: providers }, { config }, branch] = await Promise.all([
     // The client part waits 30 seconds for its answer, and a run must not start after that.
@@ -182,7 +169,7 @@ export async function findReasons(
     ...defaultRowReasons(settings),
     ...[...used].flatMap(([name, row]) => (row ? rowReasons(name, row, providers) : [])),
     ...toolReasons(config, [...usedProviders], providers),
-    ...skillReasons(),
+    ...skillReasons,
     ...branch,
   ];
 }
