@@ -2,6 +2,14 @@ import type { PluginSubscriptionContract } from "@getpaseo/plugin";
 import type { PluginSubscribe } from "@getpaseo/plugin/client/host";
 import { act } from "@testing-library/react";
 import type { input as ZodInput, ZodType } from "zod";
+import type { SkillsView } from "../../shared/run";
+
+// For made-up runs.
+export const triedSkills: SkillsView = {
+  from: "tried",
+  commit: "0123456789abcdef0123456789abcdef01234567",
+  date: "2026-12-24",
+};
 
 interface Open {
   name: string;

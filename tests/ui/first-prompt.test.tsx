@@ -5,7 +5,7 @@ import { beforeEach, expect, test } from "vitest";
 import { runSubscription } from "../../shared/run";
 import { drawMessage, loadClientPart } from "./client-part";
 import { noPaseo, renderInPaseo } from "./render";
-import { Subscriptions } from "./subscriptions";
+import { Subscriptions, triedSkills } from "./subscriptions";
 
 // The first prompt that the server tests expect of the server part.
 const prompt = readFileSync(path.join(import.meta.dirname, "../server/prompts/refine.txt"), "utf8");
@@ -27,7 +27,9 @@ function showMessage(text: string): boolean {
 }
 
 test("folds the first prompt into a card with the stage and the typed work", async () => {
-  const agents = [{ id: "agent-1", startedWith: work, created: true, error: null, round: null, sentRounds: [] }];
+  const agents = [
+    { id: "agent-1", startedWith: work, skills: triedSkills, created: true, error: null, round: null, sentRounds: [] },
+  ];
   server.send(runSubscription, { run: { work, stages: [{ name: "Refine", agents }] } });
   expect(showMessage(prompt)).toBe(true);
   expect(await screen.findByText("Refine started with")).toBeTruthy();

@@ -30,6 +30,8 @@ export const settingsDocument = defineSettings({
       })
       .prefault({}),
     parallelConversations: z.int().min(1).default(2),
+    // The skills source where it is not the tried skills.
+    skillsDirectory: z.string().nullable().default(null),
   }),
 });
 

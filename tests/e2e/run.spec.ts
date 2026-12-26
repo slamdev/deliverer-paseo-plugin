@@ -62,7 +62,7 @@ test("Refine's report leads to Spec's chat", async ({ page, runTab, workspace })
   await expect(runTab.getByText("Spec started with")).toBeVisible();
   await expect(runTab.getByText(briefing, { exact: true })).toBeVisible();
   await expect(runTab.getByText("I will test it at the booking form")).toBeVisible();
-  await expect(spec).toHaveText("Spec");
+  await expect(spec).toHaveText(/^Spec[0-9a-f]{7} · \d{4}-\d{2}-\d{2}$/);
 });
 
 test("the Command Center opens the Run tab", async ({ page, runTab }) => {

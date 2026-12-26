@@ -1,9 +1,10 @@
 import type { z } from "zod";
 import type { RowName, SettingsRow } from "../../shared/settings";
+import type { Skills } from "../../shared/skills";
 import { type Route, ROUTES, type StageId } from "../../shared/stages";
 import type { Reference } from "../references";
 import type { Report, StoredRun } from "../run-store";
-import { triedSkills, withoutFrontmatter } from "../skills";
+import { withoutFrontmatter } from "../skills";
 import { refine } from "./refine";
 import { spec } from "./spec";
 
@@ -39,8 +40,8 @@ export function stageAfter(route: Route, id: StageId): StageId | undefined {
   return next && STAGES[next] && next;
 }
 
-export function firstPrompt({ skill, suffix }: Stage, run: StoredRun, row: SettingsRow): string {
-  const text = triedSkills.skills[skill]?.["SKILL.md"];
+export function firstPrompt({ skill, suffix }: Stage, skills: Skills, run: StoredRun, row: SettingsRow): string {
+  const text = skills[skill]?.["SKILL.md"];
   if (text === undefined) throw new Error(`The skill ${skill} is missing`);
   return `${withoutFrontmatter(text)}\n\n---\n\n${suffix(run, row)}`;
 }

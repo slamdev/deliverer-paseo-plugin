@@ -2,6 +2,7 @@ import type { PluginPaseoApi } from "@getpaseo/plugin/client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { SettingsScreen } from "../../client/settings";
+import bundled from "../../server/skills.generated.json";
 import { settingsDocument } from "../../shared/settings";
 import { renderInPaseo, surfaceProps } from "./render";
 
@@ -479,4 +480,44 @@ test("an open menu stays open when another device sets the row, and its choice c
   fireEvent.click((await row("default")).getByRole("menuitem", { name: "Codex" }));
   await shows("default", { Provider: "Codex" });
   expect(saved.values).toMatchObject({ rows: { default: onCodex }, parallelConversations: 5 });
+});
+
+const directoryField = async () =>
+  (await row("skills")).findByRole<HTMLInputElement>("textbox", { name: "Directory of your own" });
+
+async function nameDirectory(text: string) {
+  fireEvent.change(await directoryField(), { target: { value: text } });
+  fireEvent.blur(await directoryField());
+}
+
+test("shows the commit of the shipped skills", async () => {
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, store().answer, offering(claude));
+  const shipped = `mattpocock/skills at ${bundled.commit.slice(0, 7)}, ${bundled.date}`;
+  expect((await row("skills")).getByText(shipped)).toBeTruthy();
+  expect((await directoryField()).value).toBe("");
+});
+
+// Every keystroke would store a path that isn't there.
+test("saves the directory of the skills once it is typed, and takes it back when the field is emptied", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+
+  fireEvent.change(await directoryField(), { target: { value: " /home/ada/skills " } });
+  expect(saved.values.skillsDirectory).toBeNull();
+  fireEvent.blur(await directoryField());
+  await waitFor(async () => expect((await directoryField()).value).toBe("/home/ada/skills"));
+  expect(saved.values).toMatchObject({ rows: { default: onClaude }, skillsDirectory: "/home/ada/skills" });
+
+  await nameDirectory(" ");
+  await waitFor(() => expect(saved.values.skillsDirectory).toBeNull());
+  expect((await directoryField()).value).toBe("");
+});
+
+test("saves nothing when the directory stays the same", async () => {
+  const saved = store({ skillsDirectory: "/home/ada/skills" });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  expect((await directoryField()).value).toBe("/home/ada/skills");
+  await nameDirectory("/home/ada/skills ");
+  expect((await directoryField()).value).toBe("/home/ada/skills");
+  expect(saved.answer).toHaveBeenCalledExactlyOnceWith("settings.settings.read", {});
 });
