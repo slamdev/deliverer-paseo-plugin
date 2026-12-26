@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "npm run check:format && npm run check:lint && npm run check:types && npm run check:unit && npm run check:e2e",
+    "check": "npm run bundle-skills && npm run check:format && npm run check:lint && npm run check:types && npm run check:unit && npm run check:e2e",
     "check:format": "oxfmt --check",
     "check:lint": "oxlint",
     "check:types": "tsc -b",
     "check:unit": "vitest run",
     "format": "oxfmt",
+    "bundle-skills": "node dev/bundle-skills.ts",
     "sync-paseo": "node dev/sync-paseo.ts",
     "check:e2e": "playwright test"
   },

@@ -39,9 +39,9 @@ async function syncPaseo() {
     stdio: "inherit",
   });
 
-  const manifest = JSON.parse(readFileSync("paseo-plugin.json", "utf8")) as { requirements: { paseo: string } };
-  manifest.requirements.paseo = minimum;
-  writeFileSync("paseo-plugin.json", `${JSON.stringify(manifest, null, 2)}\n`);
+  // Replaced in the text, because JSON.stringify would lay out the rest in a way the format check rejects.
+  const manifest = readFileSync("paseo-plugin.json", "utf8");
+  writeFileSync("paseo-plugin.json", manifest.replace(/"paseo": "[^"]*"/, `"paseo": "${minimum}"`));
 
   console.log(`Paseo ${minimum}\n${specs.join("\n")}\nRun \`npm ci\` to install them.`);
 }

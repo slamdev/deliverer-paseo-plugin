@@ -1,9 +1,9 @@
 # Paseo updates
 
-Dependabot opens two pull requests a week. One raises Paseo's packages, and the `sync-paseo` workflow then adds a commit
-with everything that follows Paseo. The other raises everything else. Only the newest stable Paseo is supported: the
-plugin's minimum version rises with every Paseo update. There is no upper limit, because it would switch the plugin off
-at a Paseo update even where nothing broke.
+Dependabot opens three pull requests a week. One raises Paseo's packages, and the `sync-paseo` workflow then adds a
+commit with everything that follows Paseo. One raises the tried skills, as `tried-skills.md` describes. The third raises
+everything else. Only the newest stable Paseo is supported: the plugin's minimum version rises with every Paseo update.
+There is no upper limit, because it would switch the plugin off at a Paseo update even where nothing broke.
 
 ## Reading the Paseo pull request
 
