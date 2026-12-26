@@ -357,6 +357,9 @@ function Stepper({ look, agentId, round, onChat }: { look: Look; agentId: string
       </ScrollView>
       <View style={{ flexDirection: "row", gap: 8, padding: 8, justifyContent: "flex-end" }}>
         {at > 0 ? <Button look={look} label="Back" onPress={() => setAt(at - 1)} /> : null}
+        {!question && form.count < all ? (
+          <Button look={look} label="Agree with the rest" onPress={form.recommendRest} />
+        ) : null}
         {question ? (
           <Button look={look} kind="main" label={at === all - 1 ? "Review" : "Next"} onPress={() => setAt(at + 1)} />
         ) : (
