@@ -159,17 +159,16 @@ test("a workspace whose files cannot be committed stays, until they can", async 
   expect(play.read("sign-up", "form.txt")).toBe(text);
 });
 
-// Paseo itself would delete the folder: all of it is committed.
-test("a workspace whose commits belong to no branch stays", async ({ paseo, play }) => {
+// The plugin made neither the commit nor a branch for it, so nobody knows whose it is.
+test("a workspace on a commit from elsewhere that belongs to no branch stays", async ({ paseo, play }) => {
   const { workspace } = await play.startChild("sign-up");
-  git(workspace.directory, "switch", "--quiet", "--detach");
-  commit(workspace.directory, "form.txt");
+  const elsewhere = git(play.root, "commit-tree", "-m", "Elsewhere", "HEAD^{tree}").trim();
+  git(workspace.directory, "switch", "--quiet", "--detach", elsewhere);
   await play.report();
   await expect
     .poll(play.leftovers)
     .toEqual({ workspaces: [{ directory: workspace.directory, why: NO_BRANCH }], branches: [] });
   expect(paseo.workspaces).toContain(workspace);
-  expect(existsSync(path.join(workspace.directory, "form.txt"))).toBe(true);
 });
 
 test("uncommitted files without a branch to commit them to stay", async ({ paseo, play }) => {
@@ -461,7 +460,7 @@ test("an agent that was stopped by the clearing is finished, and waits for nobod
 }) => {
   const { workspace } = await play.startChild("sign-up");
   git(workspace.directory, "switch", "--quiet", "--detach");
-  commit(workspace.directory, "form.txt");
+  write(workspace.directory, "form.txt");
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   await play.report();
   await expect.poll(play.leftovers).toBeDefined();
@@ -610,6 +609,8 @@ test("a workspace in the run's own folder is not cleared", async ({ paseo, works
   expect(play.leftovers()).toBeUndefined();
 });
 
+const commitOf = (folder: string) => git(folder, "rev-parse", "HEAD").trim();
+
 const ignoreBuild = (folder: string) => {
   writeFileSync(path.join(folder, ".gitignore"), "build/\n");
   git(folder, "add", ".");
@@ -653,9 +654,12 @@ const innerWork: [string, (inner: string, root: string) => void][] = [
     },
   ],
   [
-    "a worktree whose commit is on no branch",
+    "a worktree of another repository whose commit is on no branch",
     (inner, root) => {
-      git(root, "worktree", "add", "--quiet", "--detach", inner);
+      git(root, "clone", "--quiet", ".", `${root}-other`);
+      git(`${root}-other`, "worktree", "add", "--quiet", "--detach", inner);
+      git(inner, "config", "user.name", "Test");
+      git(inner, "config", "user.email", "test@example.com");
       commit(inner, "form.txt");
     },
   ],
@@ -695,8 +699,13 @@ test("repositories in ignored folders that lose nothing don't keep a workspace",
   );
   git(workspace.directory, "worktree", "add", "--quiet", "-b", "inner", inner("worktree"), "newsletter");
   commit(inner("worktree"), "form.txt");
+  git(inner("worktree"), "switch", "--quiet", "--detach");
+  commit(inner("worktree"), "list.txt");
+  const made = `detached-${commitOf(inner("worktree")).slice(0, 12)}`;
   await play.report();
-  await expect.poll(play.leftovers).toEqual({ workspaces: [], branches: expect.arrayContaining(["sign-up", "inner"]) });
+  await expect
+    .poll(play.leftovers)
+    .toEqual({ workspaces: [], branches: expect.arrayContaining(["sign-up", "inner", made]) });
   expect(paseo.workspaces).not.toContain(workspace);
   expect(play.read("inner", "form.txt")).toBe(text);
 });
@@ -867,4 +876,171 @@ test("a child agent in the run's own folder has finished once it is archived wit
   await expect.poll(children).toMatchObject([{ state: "running" }]);
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(children).toMatchObject([{ state: "finished" }]);
+});
+
+const amend = (folder: string, file: string) => {
+  write(folder, file);
+  git(folder, "add", ".");
+  git(folder, "commit", "--quiet", "--amend", "--message", `Change ${file}`);
+};
+
+// Its reflog would be gone with the workspace.
+test("commits that were made without a branch get one", async ({ paseo, play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  const { directory } = workspace;
+  git(directory, "switch", "--quiet", "--detach");
+  commit(directory, "form.txt");
+  commit(directory, "list.txt");
+  const first = commitOf(directory);
+  git(directory, "switch", "--quiet", "--detach", "newsletter");
+  commit(directory, "map.txt");
+  const second = commitOf(directory);
+  git(directory, "switch", "--quiet", "sign-up");
+  await play.report();
+  await expect
+    .poll(play.leftovers)
+    .toMatchObject({ workspaces: [], branches: [expect.any(String), expect.any(String)] });
+  expect(paseo.workspaces).not.toContain(workspace);
+  const names = play.leftovers()?.branches ?? [];
+  expect(names.map((name) => git(play.root, "rev-parse", name).trim()).toSorted()).toEqual([first, second].toSorted());
+  expect(play.branches()).toEqual(["newsletter", ...names].toSorted());
+
+  // Like any other branch, it is gone once it is merged.
+  git(play.root, "merge", "--quiet", ...names);
+  await paseo.archiveWorkspace("wks_1", { force: true });
+  await expect.poll(play.branches).toEqual(["newsletter"]);
+  expect(play.leftovers()).toBeUndefined();
+});
+
+test("a workspace that is on such a commit is cleared too", async ({ paseo, play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  git(workspace.directory, "switch", "--quiet", "--detach");
+  commit(workspace.directory, "form.txt");
+  const made = commitOf(workspace.directory);
+  await play.report();
+  await expect.poll(play.leftovers).toMatchObject({ workspaces: [], branches: [expect.any(String)] });
+  expect(paseo.workspaces).not.toContain(workspace);
+  expect(git(play.root, "rev-parse", play.leftovers()?.branches[0] ?? "").trim()).toBe(made);
+});
+
+// An amend, three rebases, one of them with a stop to change a commit and one that is given up halfway, and a reset. The
+// agent also looks at a commit from elsewhere.
+test("commits that were replaced on a branch get none", async ({ paseo, play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  const { directory } = workspace;
+  commit(directory, "form.txt");
+  commit(directory, "list.txt");
+  amend(directory, "map.txt");
+  commit(play.root, "first.txt");
+  git(directory, "rebase", "--quiet", "newsletter");
+  vi.stubEnv("GIT_SEQUENCE_EDITOR", "sed -i 1s/pick/edit/");
+  git(directory, "rebase", "--quiet", "--interactive", "newsletter");
+  amend(directory, "changed.txt");
+  git(directory, "rebase", "--continue");
+  vi.unstubAllEnvs();
+  commit(play.root, "second.txt");
+  git(directory, "rebase", "--quiet", "newsletter");
+  git(play.root, "switch", "--quiet", "--create", "idea");
+  writeFileSync(path.join(play.root, "later.txt"), "Another one\n");
+  git(play.root, "add", ".");
+  git(play.root, "commit", "--quiet", "--message", "Add another one");
+  git(play.root, "switch", "--quiet", "newsletter");
+  commit(directory, "later.txt");
+  expect(() => git(directory, "rebase", "--quiet", "idea")).toThrow();
+  git(directory, "rebase", "--abort");
+  commit(directory, "wrong.txt");
+  git(directory, "reset", "--quiet", "--hard", "HEAD~1");
+  git(directory, "switch", "--quiet", "--detach", git(directory, "commit-tree", "-m", "Look", "HEAD^{tree}").trim());
+  git(directory, "switch", "--quiet", "sign-up");
+  await play.report();
+  await expect.poll(play.leftovers).toEqual({ workspaces: [], branches: ["sign-up"] });
+  expect(paseo.workspaces).not.toContain(workspace);
+  expect(play.branches()).toEqual(["idea", "newsletter", "sign-up"]);
+});
+
+test("of commits without a branch, one that an amend replaced gets none, unless it was gone back to", async ({
+  play,
+}) => {
+  const { workspace } = await play.startChild("sign-up");
+  const { directory } = workspace;
+  git(directory, "switch", "--quiet", "--detach");
+  commit(directory, "form.txt");
+  amend(directory, "list.txt");
+  const amended = commitOf(directory);
+  git(directory, "switch", "--quiet", "--detach", "newsletter");
+  commit(directory, "map.txt");
+  const kept = commitOf(directory);
+  amend(directory, "wrong.txt");
+  const wrong = commitOf(directory);
+  git(directory, "reset", "--quiet", "--hard", kept);
+  git(directory, "switch", "--quiet", "sign-up");
+  await play.report();
+  await expect.poll(play.leftovers).toMatchObject({ branches: { length: 3 } });
+  const commits = play.leftovers()?.branches.map((name) => git(play.root, "rev-parse", name).trim());
+  expect(commits?.toSorted()).toEqual([amended, kept, wrong].toSorted());
+});
+
+// Only a rebase made it, and its conflicts may have been resolved by hand.
+test("what a rebase without a branch left behind gets one", async ({ play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  const { directory } = workspace;
+  git(directory, "switch", "--quiet", "--detach");
+  commit(directory, "form.txt");
+  commit(play.root, "first.txt");
+  git(directory, "rebase", "--quiet", "newsletter");
+  const rebased = commitOf(directory);
+  git(directory, "switch", "--quiet", "sign-up");
+  await play.report();
+  await expect.poll(play.leftovers).toBeDefined();
+  const commits = play.leftovers()?.branches.map((name) => git(play.root, "rev-parse", name).trim());
+  expect(commits).toContain(rebased);
+});
+
+test("a workspace stays when such a commit cannot get a branch", async ({ paseo, play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  const { directory } = workspace;
+  git(directory, "switch", "--quiet", "--detach");
+  commit(directory, "form.txt");
+  const made = commitOf(directory);
+  git(directory, "switch", "--quiet", "sign-up");
+  const hook = path.join(play.root, ".git/hooks/reference-transaction");
+  writeFileSync(hook, "#!/bin/sh\necho 'No new branches' >&2\nexit 1\n", { mode: 0o755 });
+  await play.report();
+  const why = expect.stringMatching(/^A commit that is on no branch could not get one\. .*No new branches/s);
+  await expect.poll(play.leftovers).toEqual({ workspaces: [{ directory, why }], branches: [] });
+  expect(paseo.workspaces).toContain(workspace);
+  expect(git(directory, "reflog", "--format=%H")).toContain(made);
+});
+
+test("such commits also get a branch when the human archives the workspace", async ({ paseo, play }) => {
+  const { agent, workspace } = await play.startChild("sign-up");
+  git(workspace.directory, "switch", "--quiet", "--detach");
+  commit(workspace.directory, "form.txt");
+  const made = commitOf(workspace.directory);
+  git(workspace.directory, "switch", "--quiet", "sign-up");
+  agent.endTurn();
+  expect(await paseo.archiveWorkspace(workspace.id)).toMatchObject({ error: null });
+  await play.report();
+  await expect.poll(play.leftovers).toMatchObject({ workspaces: [], branches: [expect.any(String)] });
+  expect(git(play.root, "rev-parse", play.leftovers()?.branches[0] ?? "").trim()).toBe(made);
+});
+
+test("a new worktree of the human keeps its branches too, and gets none for the commits in it", async ({
+  paseo,
+  workspaceId,
+  play,
+}) => {
+  const { directory, createdAt } = paseo.addWorktree("wks_1", "idea");
+  git(directory, "switch", "--quiet", "--create", "plan");
+  git(directory, "switch", "--quiet", "--detach");
+  commit(directory, "notes.txt");
+  const look = { id: "wks_look", directory, parentWorkspaceId: workspaceId, isWorktree: true };
+  paseo.workspaces.push({ ...look, createdAt: new Date(Date.parse(createdAt ?? "") + 1000).toISOString() });
+  await play.implement.createChild({ title: "Look", provider: "fake/large", workspaceId: "wks_look" });
+  git(directory, "switch", "--quiet", "newsletter", "--detach");
+  await play.report();
+  await expect.poll(() => paseo.workspaces.map(({ id }) => id)).toEqual(["wks_1", "wks_idea"]);
+  await aMoment();
+  expect(play.branches()).toEqual(["idea", "newsletter", "plan"]);
+  expect(play.leftovers()).toBeUndefined();
 });

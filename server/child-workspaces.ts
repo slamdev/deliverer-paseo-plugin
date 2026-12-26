@@ -2,8 +2,16 @@ import { existsSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { Reason } from "../shared/run";
-import { type Branches, branchesSeenIn, currentNameOf, mergeBranches, readBranches, worktreeBegan } from "./branches";
-import { git, repositoryOf } from "./git";
+import {
+  type Branches,
+  branchesSeenIn,
+  currentNameOf,
+  findLostCommits,
+  mergeBranches,
+  readBranches,
+  worktreeBegan,
+} from "./branches";
+import { createBranch, git, repositoryOf, worktreesInside } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
 import type { KnownBranch, RunStore, StoredAgent, StoredChildWorkspace, StoredRun } from "./run-store";
 import { isWorking } from "./states";
@@ -14,6 +22,15 @@ type Paseo = PluginServerContext["paseo"];
 const LONGEST_CREATION = 180;
 
 const topOf = async (directory: string) => (await git(directory, "rev-parse", "--show-toplevel")) ?? directory;
+
+// When the other workspaces in this folder were created. Paseo deletes it only with the last one.
+async function othersIn(paseo: Paseo, root: string, workspaceId: string): Promise<number[]> {
+  const { entries } = await paseo.workspaces.list({
+    filter: { cwd: root, includeBackground: true },
+    page: { limit: 200 },
+  });
+  return entries.filter(({ id }) => id !== workspaceId).map(({ createdAt }) => Date.parse(createdAt ?? ""));
+}
 
 export const findByChildWorkspace = (runs: RunStore, workspaceId: string) =>
   runs.all().find(({ childWorkspaces = [] }) => childWorkspaces.some(({ id }) => id === workspaceId));
@@ -36,11 +53,13 @@ export async function readChildWorkspace(
   const began = isWorktree ? await worktreeBegan(root) : undefined;
   // Without the run's own folder, it can't be told whether this is the same one, which is never cleared.
   if (!runFolder?.workspaceDirectory) return null;
+  const others = isWorktree ? await othersIn(paseo, root, workspaceId) : [];
+  const isFirst = !others.some((createdAt) => createdAt < Date.parse(found.createdAt ?? ""));
   const workspace: StoredChildWorkspace = {
     id: workspaceId,
     directory,
     isWorktree,
-    isMade: began !== undefined && Math.abs(since - began) <= LONGEST_CREATION,
+    isMade: isFirst && began !== undefined && Math.abs(since - began) <= LONGEST_CREATION,
     ...(root === (await topOf(runFolder.workspaceDirectory)) && { isRunFolder: true }),
     since,
     repository: await repositoryOf(directory),
@@ -61,11 +80,12 @@ export interface Seen {
   seen: KnownBranch[];
 }
 
-// What can be known of the branches of a child workspace while its folder is there. `inner` are worktrees inside it.
+// What can be known of the branches of a child workspace while its folder is there. `inner` are worktrees inside it, and
+// `saved` branches that the plugin created for commits without one.
 export async function lookAtBranches(
   { directory, isMade, since }: StoredChildWorkspace,
   { branch, branchCreated }: StoredRun,
-  inner: string[] = [],
+  { inner = [], saved = [] }: { inner?: string[]; saved?: string[] } = {},
 ): Promise<Seen | null> {
   if (!existsSync(directory) || (await repositoryOf(directory)) === null) return null;
   const branches = await readBranches(directory);
@@ -74,15 +94,50 @@ export async function lookAtBranches(
   for (const root of [directory, ...inner]) {
     seen.push(...(await branchesSeenIn(root, branches, { isMade, since, into })));
   }
+  for (const name of saved) seen.push({ name, created: branches.get(name)?.created ?? null, isOwn: true });
   return { branches, seen };
 }
 
+// Gives a branch to each commit that would be lost with the folder of a workspace. `inner` are worktrees inside it.
+export async function saveCommits(
+  paseo: Paseo,
+  { id, isWorktree }: StoredChildWorkspace,
+  root: string,
+  inner: string[],
+): Promise<{ saved: string[]; failure: string | null }> {
+  const saved: string[] = [];
+  if (!isWorktree || (await othersIn(paseo, root, id)).length > 0) return { saved, failure: null };
+  for (const folder of [root, ...inner]) {
+    for (const commit of await findLostCommits(folder)) {
+      const name = `detached-${commit.slice(0, 12)}`;
+      const failure = await createBranch(folder, name, commit);
+      if (failure !== null) return { saved, failure };
+      saved.push(name);
+    }
+  }
+  return { saved, failure: null };
+}
+
 // Notes them, because an agent or the human can archive the workspace before it is cleared.
-async function noteBranches(runs: RunStore, runId: string, workspaceId: string | null): Promise<void> {
+async function noteBranches(
+  paseo: Paseo,
+  runs: RunStore,
+  runId: string,
+  workspaceId: string | null,
+  { isArchived }: { isArchived: boolean },
+): Promise<void> {
   const run = runs.get(runId);
   const workspace = run?.childWorkspaces?.find(({ id }) => id === workspaceId);
   if (!run || !workspace || workspace.isRunFolder) return;
-  const look = await lookAtBranches(workspace, run);
+  let saved: string[] = [];
+  // Clearing has done this itself.
+  if (isArchived && !workspace.clearing && existsSync(workspace.directory)) {
+    const root = await topOf(workspace.directory);
+    const result = await saveCommits(paseo, workspace, root, await worktreesInside(root));
+    if (result.failure !== null) console.error(`Could not save the commits of ${workspaceId}: ${result.failure}`);
+    saved = result.saved;
+  }
+  const look = await lookAtBranches(workspace, run, { saved });
   if (!look) return;
   const merge = (known: KnownBranch[]) => mergeBranches(look.branches, known, look.seen);
   if (isDeepStrictEqual(merge(workspace.branches), workspace.branches)) return;
@@ -152,17 +207,17 @@ export function followArchives(
     if (run.childWorkspaces) runs.change(workspaceId, (current) => markForClearing(current));
     await clear(workspaceId);
   }
-  const note = async (workspaceId: string | null) => {
+  const note = async (workspaceId: string | null, isArchived: boolean) => {
     const run = workspaceId === null ? undefined : findByChildWorkspace(runs, workspaceId);
     if (!run) return;
-    await noteBranches(runs, run.workspaceId, workspaceId).catch((error: unknown) =>
+    await noteBranches(server.paseo, runs, run.workspaceId, workspaceId, { isArchived }).catch((error: unknown) =>
       console.error(`Could not look at the branches of ${workspaceId}:`, error),
     );
   };
-  server.addHook("agent.turn.after", ({ agent }) => note(agent.workspaceId));
+  server.addHook("agent.turn.after", ({ agent }) => note(agent.workspaceId, false));
   // Also for a mere look at what archiving would do, so nothing is marked here.
   server.addHook("workspace.archive.before", async ({ workspace }) => {
-    await note(workspace.id);
+    await note(workspace.id, true);
     const run = runs.get(workspace.id);
     return { warnings: run ? archiveWarnings(run, agents) : [] };
   });

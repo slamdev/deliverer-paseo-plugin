@@ -274,6 +274,12 @@ export class Paseo {
       }) as Api["agents"]["list"],
     }),
     workspaces: only<Api["workspaces"]>("workspaces", {
+      list: (async ({ filter } = {}) => {
+        const { cwd, includeBackground } = filter ?? {};
+        if (!cwd || !includeBackground) throw new Error("The stand-in for Paseo only lists all workspaces of a folder");
+        const inside = this.workspaces.filter(({ directory }) => `${directory}/`.startsWith(`${cwd}/`));
+        return { entries: inside.map(({ id, createdAt }) => ({ id, createdAt })) };
+      }) as Api["workspaces"]["list"],
       ref: (workspace) => {
         const id = typeof workspace === "string" ? workspace : workspace.id;
         let directory: string | null = null;

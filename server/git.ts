@@ -65,6 +65,12 @@ export async function commitAll(root: string, message: string): Promise<string |
   return null;
 }
 
+// Returns why that failed, or `null`.
+export async function createBranch(root: string, name: string, commit: string): Promise<string | null> {
+  const result = await runGit(root, ["branch", "--no-track", name, commit], { timeout: 10_000 });
+  return "failure" in result ? result.failure : null;
+}
+
 // The folder that all worktrees of a repository share. It is there for as long as the repository is.
 export const repositoryOf = (directory: string) =>
   git(directory, "rev-parse", "--path-format=absolute", "--git-common-dir");
