@@ -1,6 +1,12 @@
-import type { PluginClientContext, PluginWorkspaceRowBadgeItemProps } from "@getpaseo/plugin/client";
+import {
+  type PluginButtonContentProps,
+  type PluginClientContext,
+  type PluginHostNavigationActions,
+  type PluginWorkspaceRowBadgeItemProps,
+  useWorkspace,
+} from "@getpaseo/plugin/client";
 import { WorkspaceRowBadge, type WorkspaceRowBadgeProps } from "@getpaseo/plugin/client/ui";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { countQuestions } from "../shared/questions";
 import { allRunsSubscription, notificationDataSchema, type Standing } from "../shared/run";
 import { STATES } from "./state-words";
@@ -15,18 +21,50 @@ function badgeOf({ stage, state, questions }: Standing): WorkspaceRowBadgeProps 
   return { label: stage, icon: STATES.running.icon, tone: "muted" };
 }
 
+const openRunTab = (client: PluginClientContext, workspaceId: string) =>
+  void client.workspaceLayout(workspaceId).open({ panelId: "run" });
+
+// Opens a run from any other workspace.
+export function openRun(
+  client: PluginClientContext,
+  // Older versions of the app lack it.
+  navigation: Pick<PluginHostNavigationActions, "openWorkspace"> | undefined,
+  workspaceId: string,
+): void {
+  navigation?.openWorkspace({ workspaceId });
+  openRunTab(client, workspaceId);
+}
+
+function ChildBadge({ runWorkspaceId }: { runWorkspaceId: string }) {
+  // None once the human has archived it.
+  const name = useWorkspace(runWorkspaceId, (workspace) => workspace.name);
+  return <WorkspaceRowBadge label={name ? `Part of ${name}` : "Part of a run"} icon="Package" tone="muted" />;
+}
+
 // What leads the human to a run from anywhere in Paseo: the badge on its workspace, the button in that workspace's
 // header, and the notifications.
 export function followRuns(client: PluginClientContext): void {
   // By workspace. One subscription for all, because Paseo draws a badge for every workspace in the list.
   let standings = new Map<string, Standing>();
+  // The workspace of its run, by child workspace.
+  let runOfChild = new Map<string, string>();
   const listeners = new Set<() => void>();
-  const openRunTab = (workspaceId: string) => void client.workspaceLayout(workspaceId).open({ panelId: "run" });
+
+  // Paseo gives a way to other workspaces to what a button shows, and not to its press. So this only goes there.
+  function OpenRunOfChild({ workspaceId, navigation }: PluginButtonContentProps) {
+    useEffect(() => {
+      const run = runOfChild.get(workspaceId);
+      if (run) openRun(client, navigation, run);
+    }, [workspaceId, navigation]);
+    return null;
+  }
 
   // Not from the badge: a phone draws the list only while it is open.
-  function addMissingButtons(before: Map<string, Standing>): void {
-    for (const workspaceId of standings.keys()) {
-      if (before.has(workspaceId)) continue;
+  const withButton = new Set<string>();
+  function addMissingButtons(): void {
+    for (const workspaceId of [...standings.keys(), ...runOfChild.keys()]) {
+      if (withButton.has(workspaceId)) continue;
+      withButton.add(workspaceId);
       client.addHeaderButton({
         id: "run",
         workspaceId,
@@ -34,35 +72,37 @@ export function followRuns(client: PluginClientContext): void {
           title: "Open the run",
           icon: "Package",
           label: "Deliverer",
-          behavior: { kind: "action", onPress: () => openRunTab(workspaceId) },
+          behavior: standings.has(workspaceId)
+            ? { kind: "action", onPress: () => openRunTab(client, workspaceId) }
+            : { kind: "popover", Content: OpenRunOfChild },
         },
       });
     }
   }
 
   client.subscribe(allRunsSubscription, {}, ({ runs }) => {
-    const before = standings;
     standings = new Map(runs.map((standing) => [standing.workspaceId, standing]));
-    addMissingButtons(before);
+    runOfChild = new Map(runs.flatMap((run) => (run.childWorkspaces ?? []).map((id) => [id, run.workspaceId])));
+    addMissingButtons();
     for (const listener of listeners) listener();
   });
 
+  function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
   function Badge({ workspaceId }: PluginWorkspaceRowBadgeItemProps) {
-    const standing = useSyncExternalStore(
-      (listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-      () => standings.get(workspaceId),
-    );
-    return standing ? <WorkspaceRowBadge {...badgeOf(standing)} /> : null;
+    const standing = useSyncExternalStore(subscribe, () => standings.get(workspaceId));
+    const run = useSyncExternalStore(subscribe, () => runOfChild.get(workspaceId));
+    if (standing) return <WorkspaceRowBadge {...badgeOf(standing)} />;
+    return run ? <ChildBadge runWorkspaceId={run} /> : null;
   }
   client.addWorkspaceRowBadgeItem({ id: "run", title: "Deliverer", icon: "Package", Component: Badge });
 
   // Paseo follows the notification's own target when this throws.
   client.onNotificationOpen(({ event, navigation }) => {
     const { workspaceId } = notificationDataSchema.parse(event.data);
-    navigation.openWorkspace({ workspaceId });
-    openRunTab(workspaceId);
+    openRun(client, navigation, workspaceId);
   });
 }

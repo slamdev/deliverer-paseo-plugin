@@ -1,5 +1,6 @@
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { vi } from "vitest";
 import { allRunsSubscription, runSubscription, startRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Workspace } from "./stand-in/paseo";
@@ -201,6 +202,30 @@ test("a workspace with a repository of its own inside stays", async ({ paseo, pl
     .toMatchObject({ workspaces: [{ why: expect.stringContaining("another repository inside") }] });
   expect(paseo.workspaces).toContain(workspace);
   expect(existsSync(path.join(inner, "form.txt"))).toBe(true);
+});
+
+// Someone commits to it from elsewhere, between the look and the deletion.
+test("a merged branch that gets another commit at the last moment is not deleted", async ({ paseo, play }) => {
+  const { agent, workspace } = await play.startChild("sign-up");
+  agent.endTurn();
+  await paseo.archive(workspace.id);
+  commit(play.root, "form.txt");
+  // Stands before Git, and moves the branch once Git was asked which worktrees use it.
+  const bin = path.join(paseo.dataDir, "bin");
+  mkdirSync(bin);
+  const script = `#!/bin/sh
+PATH="\${PATH#*:}"
+git "$@"
+code=$?
+[ "$1" = worktree ] && git update-ref refs/heads/sign-up "$(git commit-tree -p sign-up -m Later 'sign-up^{tree}')"
+exit $code
+`;
+  writeFileSync(path.join(bin, "git"), script, { mode: 0o755 });
+  vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+  await play.report();
+  await expect.poll(play.leftovers).toEqual({ workspaces: [], branches: ["sign-up"] });
+  vi.unstubAllEnvs();
+  expect(git(play.root, "log", "-1", "--format=%s", "sign-up")).toBe("Later\n");
 });
 
 // Paseo names the branch of a new workspace once it knows what its agent does.
@@ -436,4 +461,17 @@ test("the workspace list gets the child workspaces of every run", async ({ paseo
   expect(events.at(-1)?.runs[0]).not.toHaveProperty("childWorkspaces");
   const { workspace } = await play.startChild("sign-up");
   await expect.poll(() => events.at(-1)?.runs).toMatchObject([{ workspaceId, childWorkspaces: [workspace.id] }]);
+});
+
+// An agent can also create one for the run's own folder. Once that is gone, no worktree uses the run's branch.
+test("the run's own branch is never deleted", async ({ paseo, workspaceId, play }) => {
+  paseo.workspaces.push({ id: "wks_2", directory: play.root, parentWorkspaceId: workspaceId });
+  await play.implement.createChild({ title: "Look", provider: "fake/large", workspaceId: "wks_2" });
+  const { workspace } = await play.startChild("sign-up");
+  git(play.root, "switch", "--quiet", "--detach");
+  await paseo.archive(workspaceId, { force: true });
+  await expect.poll(() => paseo.workspaces).toEqual([]);
+  await expect.poll(play.branches).toEqual(["newsletter"]);
+  expect(existsSync(workspace.directory)).toBe(false);
+  expect(play.leftovers()).toBeUndefined();
 });

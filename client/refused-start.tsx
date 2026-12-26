@@ -16,9 +16,10 @@ interface Props {
   workspaceId: string;
   start: Start;
   openSettings: () => void;
+  openRun: (workspaceId: string) => void;
 }
 
-export function RefusedStart({ look, workspaceId, start, openSettings }: Props) {
+export function RefusedStart({ look, workspaceId, start, openSettings, openRun }: Props) {
   const styles = useStyles(look);
   const startRun = useRpc(startRunRpc);
   const { route, work, reasons } = start;
@@ -43,7 +44,7 @@ export function RefusedStart({ look, workspaceId, start, openSettings }: Props) 
   return (
     <Page look={look} title="The run did not start">
       <Work look={look} work={work} />
-      <Reasons look={look} reasons={reasons ?? []} openSettings={openSettings} />
+      <Reasons look={look} reasons={reasons ?? []} openSettings={openSettings} openRun={openRun} />
       <Button look={look} label="Start again" main onPress={() => begin(startRun, workspaceId, route, work)} />
     </Page>
   );

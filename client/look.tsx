@@ -91,10 +91,18 @@ export function Work({ look, work }: { look: Look; work: string }) {
   );
 }
 
+interface ReasonsProps {
+  look: Look;
+  reasons: Reason[];
+  openSettings: () => void;
+  // Only a refused start can be about the run of another workspace.
+  openRun?: (workspaceId: string) => void;
+}
+
 // What is wrong, and how to repair it.
-export function Reasons({ look, reasons, openSettings }: { look: Look; reasons: Reason[]; openSettings: () => void }) {
+export function Reasons({ look, reasons, openSettings, openRun }: ReasonsProps) {
   const { colors, text, muted } = useStyles(look);
-  return reasons.map(({ title, detail, inSettings }) => (
+  return reasons.map(({ title, detail, inSettings, run }) => (
     <View key={`${title} ${detail}`} style={{ flexDirection: "row", gap: 8 }}>
       <View style={{ paddingTop: 2 }}>
         <Icon name="CircleAlert" size={16} color={colors.statusDanger} />
@@ -105,6 +113,7 @@ export function Reasons({ look, reasons, openSettings }: { look: Look; reasons: 
           {detail}
         </Text>
         {inSettings && <Button look={look} label="Open the settings" onPress={openSettings} />}
+        {run && openRun && <Button look={look} label="Open the run" onPress={() => openRun(run)} />}
       </View>
     </View>
   ));

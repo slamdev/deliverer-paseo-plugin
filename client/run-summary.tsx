@@ -1,6 +1,6 @@
 import { Markdown, ScrollView } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
-import type { Summary } from "../shared/run";
+import type { Leftovers, Summary } from "../shared/run";
 import { type Look, useStyles } from "./look";
 
 // Titles and references come from agents, and may hold what means something in Markdown.
@@ -8,7 +8,16 @@ const plain = (text: string) => text.replace(/[!-/:-@[-`{-~]/g, "\\$&");
 const link = (target: string, text = target) => `[${plain(text)}](<${target}>)`;
 const isAddress = (reference: string) => /^https?:/.test(reference);
 
-function toMarkdown({ root, pr, branch, briefing, spec, tickets }: Summary): string {
+const nameLeftovers = ({ workspaces, branches }: Leftovers): string[] => [
+  ...(branches.length > 0
+    ? [`- **Branches not merged into the run's:** ${branches.map((branch) => `\`${branch}\``).join(", ")}`]
+    : []),
+  ...(workspaces.length > 0 ? ["- **Workspaces that were not cleared:**"] : []),
+  // Git says why in several lines, which would end the list.
+  ...workspaces.map(({ directory, why }) => `  - \`${directory}\`: ${plain(why.replace(/\s+/g, " "))}`),
+];
+
+function toMarkdown({ root, pr, branch, briefing, spec, tickets }: Summary, leftovers?: Leftovers): string {
   // Whole paths, because Paseo looks for a relative one below the workspace's folder and opens none above it.
   const linkIssue = (reference: string, text = reference) =>
     link(isAddress(reference) ? reference : `${root}/${reference}`, text);
@@ -18,18 +27,26 @@ function toMarkdown({ root, pr, branch, briefing, spec, tickets }: Summary): str
     `- **Spec:** ${linkIssue(spec)}`,
     "- **Tickets:**",
     ...tickets.map(({ reference, title }) => `  - ${linkIssue(reference, title)}`),
+    ...(leftovers ? nameLeftovers(leftovers) : []),
   ].join("\n");
 }
 
+interface Props {
+  look: Look;
+  workspaceId: string;
+  summary: Summary;
+  leftovers?: Leftovers | undefined;
+}
+
 // Above a finished run: where everything is that it produced.
-export function RunSummary({ look, workspaceId, summary }: { look: Look; workspaceId: string; summary: Summary }) {
+export function RunSummary({ look, workspaceId, summary, leftovers }: Props) {
   const { colors, padding, title } = useStyles(look);
   return (
     <View style={{ maxHeight: "35%", borderBottomWidth: 1, borderColor: colors.border }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: padding, paddingVertical: 12, gap: 8 }}>
         <Text style={title}>The run is finished</Text>
         {/* Paseo's own, because it opens a file of the workspace too. */}
-        <Markdown workspace={workspaceId}>{toMarkdown(summary)}</Markdown>
+        <Markdown workspace={workspaceId}>{toMarkdown(summary, leftovers)}</Markdown>
       </ScrollView>
     </View>
   );
