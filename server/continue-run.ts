@@ -128,12 +128,12 @@ export function continueRuns(
 
     const isContinued = (agentId: string) => texts.has(agentId) || toSendAgain.includes(agentId);
 
-    function continueChild({ childWorkspaces = [] }: StoredRun, child: StoredChild): void {
+    function continueChild({ childWorkspaces = [] }: StoredRun, { finished }: StoredAgent, child: StoredChild): void {
       const { id, created, stoppedAtWork, notStopped, workspaceId: where } = child;
       if (!created || notStopped || gone.has(where ?? "")) return;
       const seen = agents.get(id);
       // The agent that started a failed one archives it when it is done with it.
-      const hasFailed = !seen.isGone && readOwnState(child, seen) === "failed";
+      const hasFailed = !finished && !seen.isGone && readOwnState(child, seen) === "failed";
       if (!stoppedAtWork && !hasFailed) return;
       write(child, carryOn(child));
       delete child.cleared;
@@ -144,8 +144,14 @@ export function continueRuns(
     }
 
     // Tells of the workspaces that are gone once.
-    function whatOfItsAgents(run: StoredRun, { id, children }: StoredAgent): string[] {
-      const lost = children.filter(({ cleared, workspaceId: where }) => cleared && gone.has(where ?? ""));
+    function whatOfItsAgents(run: StoredRun, { id, children, finished }: StoredAgent): string[] {
+      const lost = children.filter(
+        ({ cleared, stoppedAtWork, workspaceId: where }) =>
+          cleared &&
+          gone.has(where ?? "") &&
+          // The others of a finished one were cleared at the end of its stage, and nobody needs them again.
+          (!finished || stoppedAtWork),
+      );
       const branches = (run.childWorkspaces ?? [])
         .filter((workspace) => lost.some((child) => child.workspaceId === workspace.id))
         .flatMap(({ unmerged = [] }) => unmerged);
@@ -172,7 +178,7 @@ export function continueRuns(
         toStart.push(id);
         return;
       }
-      for (const child of agent.children) continueChild(run, child);
+      for (const child of agent.children) continueChild(run, agent, child);
       const hasFailed = readState(run, agent, agents).failure.length > 0;
       if (openRound(agent)) {
         // The answers bring it back, so it waits for them again.
@@ -186,9 +192,10 @@ export function continueRuns(
     const continued = runs.change(workspaceId, (run) => {
       // Before anything is sent, because turns in a stopped run are cancelled.
       delete run.stopped;
-      for (const agent of run.agents.filter(({ finished }) => !finished)) {
-        if (isLeftOut(agent)) continue;
-        if (!agent.report) continueAgent(run, agent);
+      for (const agent of run.agents) {
+        if (isLeftOut(agent) || (agent.finished && agent.dismissed)) continue;
+        // A finished one can have been stopped in an answer to the human.
+        if (!agent.report || agent.finished) continueAgent(run, agent);
         // A message to it that a restart cut off has nothing more to bring about.
         else if (agent.sending && !agent.inTurn) {
           delete agent.sending;

@@ -16,6 +16,7 @@ import {
   type StoredRun,
   type StoredSkills,
   type StoredTicket,
+  withChildren,
 } from "./run-store";
 import { keepTriedSkills, readOwnSkills, type SkillCopies } from "./skills";
 import { findStage, firstPrompt, stageAfter } from "./stages";
@@ -161,6 +162,8 @@ export function moveRunsOn(
       const ended = findAgent(current, agentId);
       if (!ended || !isOver(ended) || (stage && current.stopped)) return;
       ended.finished = true;
+      // The report was all that the run needed of a turn that a stop cut off.
+      for (const one of withChildren(ended)) delete one.stoppedAtWork;
       markForClearing(current, agentId);
       queueTickets(current, ended);
       if (next) current.agents.push(next);

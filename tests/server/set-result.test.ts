@@ -457,6 +457,24 @@ test("in a stopped run, closing one ticket continues the agents of the others", 
   expect(agent.messages).toEqual([]);
 });
 
+test("an agent whose stage was set by hand is not continued, also when the stop cut off its answer", async ({
+  paseo,
+  workspaceId,
+  start,
+  set,
+}) => {
+  const refine = await start("simple", "Refine");
+  expect(await set("refine", "briefing", issue(1))).toBeNull();
+  const spec = await paseo.waitForAgent("Spec");
+  await refine.hear("What did you find?");
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => paseo.agents.some(({ isInTurn }) => isInTurn)).toBe(false);
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => spec.messages.map(({ text }) => text)).toEqual([STOPPED]);
+  await aWhile();
+  expect(refine.messages).toEqual([]);
+});
+
 test("a stage that has reported can't be set, also while the run is stopped", async ({
   paseo,
   workspaceId,
