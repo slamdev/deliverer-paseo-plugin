@@ -30,8 +30,9 @@ list in `shared/skills.ts` and whatever relies on the old name. Links inside cod
 ## The weekly pull request
 
 Dependabot raises the submodule to the newest commit of upstream's `main`, in a pull request of its own. The check shows
-only that no file is missing. Whether the new text still fits the handoff suffixes takes a reader, because each suffix
-overrules sentences of its skill. So before the human merges, an agent compares the two:
+only that no file is missing, and that every sentence which a handoff suffix in `server/stages` quotes is still in its
+skill. Whether the new text still fits the suffixes takes a reader, because each suffix overrules what it quotes. So
+before the human merges, an agent compares the two:
 
 1. **Get the change**: `gh pr checkout <number>`, `npm run bundle-skills`, then
    `git diff --submodule=diff origin/main...HEAD -- vendor/skills`. Only the 13 skills and the files they link to count.
@@ -42,5 +43,6 @@ overrules sentences of its skill. So before the human merges, an agent compares 
    both sides. When nothing changed in the 13 skills, or nothing clashes, it says that.
 
 A clash is repaired in a pull request of your own, from `main`, which raises the submodule and changes the suffix
-together: a commit pushed to Dependabot's is lost when it replaces that. The pull request may stay open for any length
-of time, because the shipped skills go on working.
+together: a commit pushed to Dependabot's is lost when it replaces that. It needs a try with a real Claude, as "The
+first-stage check" in `verifying-changes.md` says. The pull request may stay open for any length of time, because the
+shipped skills go on working.

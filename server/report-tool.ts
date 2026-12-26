@@ -1,0 +1,95 @@
+import { isDeepStrictEqual } from "node:util";
+import { type AgentToolDefinition, type AgentToolResult, defineAgentTool } from "@getpaseo/plugin/server";
+import type { StageId } from "../shared/stages";
+import { currentBranch, git, uncommittedFiles, wasRenamed } from "./git";
+import { findFault, type Reference } from "./references";
+import { openRound, type Report, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
+import { findStage } from "./stages";
+
+interface Worktree {
+  branch: string | null;
+  // Whether that is the run's branch.
+  isRunBranch: boolean;
+  fault: string | null;
+  uncommitted: string[];
+}
+
+async function look(directory: string, runBranch: string | undefined, references: Reference[]): Promise<Worktree> {
+  const root = (await git(directory, "rev-parse", "--show-toplevel")) ?? directory;
+  const branch = await currentBranch(root);
+  return {
+    branch,
+    isRunBranch: branch !== null && (!runBranch || branch === runBranch || (await wasRenamed(root, runBranch, branch))),
+    fault: await findFault(references, root),
+    uncommitted: await uncommittedFiles(root),
+  };
+}
+
+const refuse = (why: string): AgentToolResult => ({ isError: true, text: `Not accepted: ${why}` });
+
+// Changes the run and its agent according to the answer.
+function answer(
+  run: StoredRun,
+  agent: StoredAgent,
+  report: Report,
+  worktree: Worktree,
+  references: (report: Report) => Reference[],
+): AgentToolResult {
+  if (agent.report) {
+    // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
+    if (isDeepStrictEqual(agent.report, report)) return { text: "This was already accepted. End your turn." };
+    const first = references(agent.report).map(({ value }) => value);
+    return refuse(
+      `this stage already reported ${first.join(", ")} and the run has moved on. Tell the user what changed. They can pass it on to the next stage or retry that stage.`,
+    );
+  }
+  const { branch, isRunBranch, fault, uncommitted } = worktree;
+  if (branch === null || !isRunBranch) {
+    const other = run.branch ? `, but the run's branch is ${run.branch}` : "";
+    return refuse(
+      `this worktree is on ${branch ?? "no branch"}${other}. Another agent may be using it. Switch it back without losing anyone's changes, then report again.`,
+    );
+  }
+  if (fault) return refuse(`${fault} Correct it and report again.`);
+  const open = openRound(agent)?.questions.length;
+  if (open) {
+    return refuse(
+      `the user has not answered ${open} of your questions. Wait for the answers, or close questions that no longer matter with an empty \`deliverer_ask\`, then report again.`,
+    );
+  }
+  // Last, because it is said only once.
+  if (uncommitted.length > 0 && !agent.heardOfFiles) {
+    agent.heardOfFiles = true;
+    return {
+      isError: true,
+      text: `Not accepted yet: these files are not committed: ${uncommitted.join(", ")}. Commit those that this stage changed, then report again. Leave files that are not yours. The next report is accepted with them.`,
+    };
+  }
+  agent.report = report;
+  run.branch = branch;
+  return { text: "Accepted. The run moves on without you. End your turn." };
+}
+
+// `afterReport` is called for refused reports too.
+export function createReportTool(
+  runs: RunStore,
+  stage: StageId,
+  afterReport: (agentId: string) => void,
+): AgentToolDefinition {
+  const { fields, references } = findStage(stage).report;
+  return defineAgentTool({
+    name: "deliverer_report",
+    description:
+      "Report what your stage has produced, once it is published and committed. The run moves on at that moment.",
+    input: fields,
+    async execute(report, { agent: { id, cwd } }) {
+      const worktree = await look(cwd, runs.findByAgent(id)?.branch, references(report));
+      let result = refuse("this agent belongs to no run.");
+      runs.changeAgent(id, (agent, run) => {
+        result = answer(run, agent, report, worktree, references);
+      });
+      afterReport(id);
+      return result;
+    },
+  });
+}

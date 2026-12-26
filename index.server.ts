@@ -4,7 +4,7 @@ import { handleAnswers } from "./server/answers";
 import { declineOtherQuestionTools } from "./server/ask-tool";
 import { createPings, createPingTool } from "./server/ping";
 import { openRunStore } from "./server/run-store";
-import { handleStartRun, noteCreatedAgents } from "./server/runs";
+import { handleStartRun, moveRunsOn, noteCreatedAgents } from "./server/runs";
 import { handleWatchRun } from "./server/watch-run";
 import { listPingsRpc } from "./shared/ping";
 import { settingsDocument } from "./shared/settings";
@@ -19,7 +19,7 @@ export default function contribute(server: PluginServerContext) {
   });
   const settings = server.registerSettings(settingsDocument);
   const runs = openRunStore(server.dataDir);
-  offerAgentTools(server, runs);
+  offerAgentTools(server, runs, moveRunsOn(server, runs, settings));
   declineOtherQuestionTools(server, runs);
   noteCreatedAgents(server, runs);
   handleStartRun(server, runs, settings);

@@ -7,6 +7,7 @@ import type {
   PluginServerContext,
   PluginSessionOpenRequest,
 } from "@getpaseo/plugin/server";
+import { z } from "zod";
 import { only } from "../../only";
 import type { Paseo } from "./paseo";
 
@@ -39,6 +40,12 @@ export class Agent {
 
   describe(tool: string): string | undefined {
     return this.#tools.find(({ name }) => name === tool)?.description;
+  }
+
+  // The names of a tool's fields, from the JSON schema that Paseo hands to agents.
+  describeInput(tool: string): string[] {
+    const input = this.#tools.find(({ name }) => name === tool)?.input;
+    return input ? Object.keys(z.toJSONSchema(input).properties ?? {}) : [];
   }
 
   // What Paseo's hooks say about an agent, which lacks its labels, model and mode.
@@ -89,6 +96,15 @@ export class Agent {
     });
   }
 
+  // Paseo starts one for each message, and also for news of a child agent.
+  startTurn(): void {
+    this.#paseo.plugin.emit("agent.turn.before", { agent: this.forHooks, turnId: crypto.randomUUID() });
+  }
+
+  endTurn(outcome: PluginHookPayload<"agent.turn.after">["outcome"] = { kind: "completed" }): void {
+    this.#paseo.plugin.emit("agent.turn.after", { agent: this.forHooks, turnId: crypto.randomUUID(), outcome });
+  }
+
   // Asks the human for something in the provider's own way. Resolves to what the plugin answers in their place.
   async askPermission(
     request: Pick<PluginHookPayload<"agent.permission.before">["request"], "kind" | "name">,
@@ -127,7 +143,7 @@ export async function createAgent(paseo: Paseo, workspaceId: string, options: Cr
   agent.model = model === "default" ? undefined : model;
   paseo.agents.push(agent);
   paseo.plugin.emit("agent.create.after", { agent: agent.forHooks });
-  if (created.prompt) paseo.plugin.emit("agent.turn.before", { agent: agent.forHooks, turnId: crypto.randomUUID() });
+  if (created.prompt) agent.startTurn();
   if (paseo.answerLost) throw new Error(paseo.answerLost);
   return agentHandle(paseo, agent.id);
 }

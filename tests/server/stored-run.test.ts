@@ -33,7 +33,7 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
     workspaceId,
     route: "simple",
     work,
-    agents: [{ id: paseo.agents[0]?.id, stage: "refine", created: true, rounds: [] }],
+    agents: [{ id: paseo.agents[0]?.id, stage: "refine", created: true, rounds: [], inTurn: true, finished: false }],
   });
 });
 
@@ -42,6 +42,7 @@ test("a field of a newer version survives a change by this one", async ({ paseo,
   await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
   const refine = await paseo.waitForAgent("Refine");
   const question = { title: "Where it shows", body: "On every page?", recommended: "Only at the end" };
+  await refine.callTool("deliverer_report", { briefing: "https://github.com/slamdev/newsletter/issues/7" });
   await refine.callTool("deliverer_ask", { questions: [question] });
   await paseo.stopPlugin();
 
@@ -49,7 +50,7 @@ test("a field of a newer version survives a change by this one", async ({ paseo,
   const run = JSON.parse(readFileSync(file, "utf8"));
   const [agent] = run.agents;
   const [round] = agent.rounds;
-  for (const part of [run, agent, round, round.questions[0]]) part.newer = true;
+  for (const part of [run, agent, agent.report, round, round.questions[0]]) part.newer = true;
   writeFileSync(file, JSON.stringify(run));
 
   await paseo.startPlugin();

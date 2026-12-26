@@ -14,12 +14,20 @@ const storedRoundSchema = z.looseObject({
   sent: z.boolean(),
 });
 
+// What an agent reported. Each stage has fields of its own among these. Loose for the same reason.
+const reportSchema = z.looseObject({
+  briefing: z.string().optional(),
+  spec: z.string().optional(),
+});
+
 // Loose for the same reason.
 const storedRunSchema = z.looseObject({
   format: z.literal(1),
   workspaceId: z.string(),
   route: routeSchema,
   work: z.string(),
+  // The branch that holds the run's work, from the first report on. Before that, Paseo can still rename it.
+  branch: z.string().optional(),
   // Stage agents, in the order they were started. A stage without one has not started.
   agents: z.array(
     z.looseObject({
@@ -31,15 +39,32 @@ const storedRunSchema = z.looseObject({
       error: z.string().optional(),
       // Its question rounds, in order. Only the last one can be open, which is one that isn't sent.
       rounds: z.array(storedRoundSchema),
+      // Whether one of its turns has begun and not ended.
+      inTurn: z.boolean(),
+      report: reportSchema.optional(),
+      // Whether a report was refused because of uncommitted files, which happens once.
+      heardOfFiles: z.boolean().optional(),
+      // Whether it has reported and that turn has ended, which starts the next stage. Later turns don't change it.
+      finished: z.boolean(),
     }),
   ),
 });
 
 export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
+export type Report = z.infer<typeof reportSchema>;
 export type StoredRound = StoredAgent["rounds"][number];
 
 export const openRound = ({ rounds }: StoredAgent) => rounds.find(({ sent }) => !sent);
+
+export const findAgent = (run: StoredRun | undefined, agentId: string) => run?.agents.find(({ id }) => id === agentId);
+
+// What a stage before has reported in this field.
+export function handedOn<Field extends keyof Report>({ agents }: StoredRun, field: Field): NonNullable<Report[Field]> {
+  const value = agents.findLast(({ report }) => report?.[field] !== undefined)?.report?.[field];
+  if (value === undefined || value === null) throw new Error(`No agent of this run has reported "${String(field)}"`);
+  return value;
+}
 
 export interface RunStore {
   // By its workspace, because a workspace has one run at most.
@@ -50,7 +75,7 @@ export interface RunStore {
   // between.
   change(workspaceId: string, edit: (run: StoredRun) => void): StoredRun;
   // The same for one agent. Does nothing for an agent of no run, because Paseo's events tell of every agent.
-  changeAgent(agentId: string, edit: (agent: StoredAgent) => void): void;
+  changeAgent(agentId: string, edit: (agent: StoredAgent, run: StoredRun) => void): void;
   // Calls back after every change that is stored.
   subscribe(listener: (workspaceId: string) => void): () => void;
 }
@@ -98,7 +123,11 @@ export function openRunStore(dataDir: string): RunStore {
     change,
     changeAgent(agentId, edit) {
       const run = findByAgent(agentId);
-      if (run) change(run.workspaceId, ({ agents }) => agents.filter(({ id }) => id === agentId).forEach(edit));
+      if (!run) return;
+      change(run.workspaceId, (current) => {
+        const agent = findAgent(current, agentId);
+        if (agent) edit(agent, current);
+      });
     },
     subscribe(listener) {
       listeners.add(listener);

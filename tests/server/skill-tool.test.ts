@@ -69,10 +69,10 @@ test("only agents of a run are offered the plugin's tools, also after a reload",
     config: { provider: "fake/large" },
   });
   const tools = (id: string) => paseo.agents.find((agent) => agent.id === id)?.tools;
-  expect(tools(refine.id)).toEqual(["deliverer_skill", "deliverer_ask"]);
+  expect(tools(refine.id)).toEqual(["deliverer_skill", "deliverer_ask", "deliverer_report"]);
   expect(tools(everyday.id)).toEqual([]);
 
   await paseo.reloadPlugin();
-  expect(tools(refine.id)).toEqual(["deliverer_skill", "deliverer_ask"]);
+  expect(tools(refine.id)).toEqual(["deliverer_skill", "deliverer_ask", "deliverer_report"]);
   expect(tools(everyday.id)).toEqual([]);
 });
