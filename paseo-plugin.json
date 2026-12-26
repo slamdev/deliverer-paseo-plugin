@@ -1,6 +1,6 @@
 {
   "id": "deliverer",
   "requirements": {
-    "paseo": ">=0.22.4"
+    "paseo": ">=0.22.5-nightly.20261225.1"
   }
 }
