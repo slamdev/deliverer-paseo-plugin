@@ -22,6 +22,8 @@ stands in for the **live Paseo**, where the human's agents work. `node dev/paseo
      'deliverer_ping {"message": "Login works"}'
    ```
 
+   An agent whose prompt you don't write follows a script file, which `testing.md` describes too.
+
 6. **`down`**, once the screenshots you want to keep are attached: it deletes them with everything else.
 
 What surprises:
