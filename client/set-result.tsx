@@ -168,6 +168,11 @@ function Form({ look, workspaceId, run, stage, onClose, sending, setSending }: F
           {files.data.files}
         </Notice>
       )}
+      {files.error && (
+        <Notice look={look} text="It could not be checked which files are not committed.">
+          {[reasonOf(files.error)]}
+        </Notice>
+      )}
       {problem !== null && (
         <Text accessibilityRole="alert" style={styles.danger}>
           {problem}

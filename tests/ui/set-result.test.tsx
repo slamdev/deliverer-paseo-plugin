@@ -166,6 +166,19 @@ test("the form names who is stopped and what is not committed, and says that a s
   expect(canSend()).toBe(true);
 });
 
+test("the form says when it can't tell which files are not committed, and still takes the result", async () => {
+  answer.mockImplementation(async (method) => {
+    if (method === "run.uncommitted") throw new Error("Paseo is not reachable");
+    return { refused };
+  });
+  await openForm(only("refine"));
+  await form().findByText("Paseo is not reachable");
+  expect(notes()).toEqual(["It could not be checked which files are not committed.Paseo is not reachable"]);
+  type("Briefing", "docs/briefing.md");
+  await send();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 test("a refused result stays in the form with the reason, and can be put right", async () => {
   refused = "docs/brief.md does not exist in this worktree.";
   await openForm(only("spec"));
