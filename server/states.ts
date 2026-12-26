@@ -90,7 +90,7 @@ export function readChildState(run: StoredRun, child: StoredChild, seen: Seen): 
   return run.stopped && (child.stoppedAtWork || state !== "finished") ? "stopped" : state;
 }
 
-function readOwnState(child: StoredChild, seen: Seen): AgentState {
+export function readOwnState(child: StoredChild, seen: Seen): AgentState {
   if (seen.prompts.length > 0) return "waiting";
   if (child.cleared && !isInTurn(child, seen)) return "finished";
   if (isInTurn(child, seen) || seen.waitsForAgents || seen.waitsForCommands || !child.lastTurn) return "running";

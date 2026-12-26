@@ -276,8 +276,12 @@ export function agentHandle(paseo: Paseo, id: string): AgentHandle {
       await paseo.admitMessage({ agent: agent.forHooks, text, source: "user", messageId: options?.messageId });
       await paseo.untilPluginStops(paseo.sendTakes);
       if (paseo.cannotSend) throw new Error(paseo.cannotSend);
+      agent.unarchive();
       agent.messages.push({ text, options: structuredClone(options) });
       await paseo.untilPluginStops(paseo.sendAnswerTakes);
+    },
+    unarchive: async () => {
+      paseo.agents.find((known) => known.id === id)?.unarchive();
     },
     // Returns once the turn has ended. An agent that is in none is left as it is.
     cancel: async () => {

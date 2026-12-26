@@ -68,6 +68,9 @@ const TITLE_LENGTH = 200;
 // What Paseo answers if it was itself restarted during an earlier try. It takes the same id for no other agent then.
 const OUTCOME_UNKNOWN = "agent_request_outcome_unknown";
 
+// The ids of the agents that Paseo is creating.
+const starting = new Set<string>();
+
 // Returns before the agent runs: Paseo can take longer for that than the client part may wait for its call. `onUnknown`
 // is called instead of noting a failure when Paseo no longer knows what became of an earlier try.
 function createAgent(
@@ -96,7 +99,9 @@ function createAgent(
       config: { provider: providerAndModel(rows.agent), ...agentSettings(rows.agent) },
       prompt: firstPrompt(findStage(agent), copies.read(skills.copy), run, rows.children, agent),
     });
-  create().then(
+  starting.add(id);
+  const created = create().finally(() => starting.delete(id));
+  created.then(
     // Also when the hook that tells of it came during a reload.
     () => noteCreated(runs, id),
     (error: unknown) => {
@@ -121,9 +126,15 @@ export function noteCreatedAgents(server: PluginServerContext, runs: RunStore): 
   server.addHook("agent.create.after", async ({ agent }) => noteCreated(runs, agent.id));
 }
 
+export interface Moving {
+  // To be called after a report, because the end of a turn that was cancelled during the call comes before the report.
+  moveOn(agentId: string): void;
+  // Starts an agent that has none in Paseo yet, with today's settings.
+  startAgain(workspaceId: string, agentId: string): void;
+}
+
 // Starts the next stage once an agent has reported and that turn has ended. On Work the map it starts an agent for each
-// ticket as soon as that can start, and a map agent when no ticket is left. Returns what to call after a report, because the end of a turn that was cancelled during the
-// call comes before the report.
+// ticket as soon as that can start, and a map agent when no ticket is left.
 export function moveRunsOn(
   server: PluginServerContext,
   runs: RunStore,
@@ -132,7 +143,7 @@ export function moveRunsOn(
   agents: PaseoAgents,
   clear: (workspaceId: string) => Promise<void>,
   start: Start,
-): (agentId: string) => void {
+): Moving {
   async function moveOn(agentId: string): Promise<void> {
     const run = runs.findByAgent(agentId);
     const agent = findAgent(run, agentId);
@@ -211,8 +222,9 @@ export function moveRunsOn(
     moveOn(agentId).catch((error: unknown) => console.error(`Could not move on after agent ${agentId}:`, error));
   };
 
-  // Starts an agent whose start was cut off when the plugin or Paseo stopped.
+  // Starts an agent whose start was cut off when the plugin or Paseo stopped, or failed.
   async function startAgain(workspaceId: string, agentId: string): Promise<void> {
+    if (starting.has(agentId)) return;
     const earlier = server.paseo.agents.ref(agentId);
     const found = await earlier.refresh();
     const isUnused = findAgent(runs.get(workspaceId), agentId)?.created === false;
@@ -248,6 +260,12 @@ export function moveRunsOn(
     });
   }
 
+  const startOne = (workspaceId: string, agentId: string) => {
+    startAgain(workspaceId, agentId).catch((error: unknown) =>
+      console.error(`Could not start agent ${agentId}:`, error),
+    );
+  };
+
   const cutOffStarts = runs
     .all()
     .flatMap(({ workspaceId, agents: stageAgents }) =>
@@ -256,9 +274,7 @@ export function moveRunsOn(
   void start.caughtUp.then(() => {
     checkAllMaps();
     runs.all().forEach((run) => run.agents.forEach(({ id }) => check(id)));
-    for (const { id, workspaceId } of cutOffStarts) {
-      startAgain(workspaceId, id).catch((error: unknown) => console.error(`Could not start agent ${id}:`, error));
-    }
+    for (const { id, workspaceId } of cutOffStarts) startOne(workspaceId, id);
   });
   const cancelledAt = new Map<string, number>();
   server.addHook("agent.turn.before", async ({ agent }) => {
@@ -285,7 +301,7 @@ export function moveRunsOn(
     });
     check(agent.id);
   });
-  return check;
+  return { moveOn: check, startAgain: startOne };
 }
 
 export function handleStartRun(

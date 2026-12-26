@@ -2,7 +2,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { Icon, useToast } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { type RunView, stopRunRpc } from "../shared/run";
+import { continueRunRpc, type RunView, stopRunRpc } from "../shared/run";
 import { Header, type Look, useStyles } from "./look";
 import { STATES } from "./state-words";
 
@@ -11,9 +11,13 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
   const { colors, touch, text } = useStyles(look);
   const toast = useToast();
   const stopRun = useRpc(stopRunRpc);
+  const continueRun = useRpc(continueRunRpc);
   const [isOpen, setIsOpen] = useState(false);
 
   const controls = [];
+  if (run.stopped || run.stages.some(({ state }) => state === "failed")) {
+    controls.push({ label: "Continue", icon: "Play", act: () => continueRun({ workspaceId }) });
+  }
   if (!run.stopped && !run.summary) {
     controls.push({ label: "Stop run", icon: STATES.stopped.icon, act: () => stopRun({ workspaceId }) });
   }

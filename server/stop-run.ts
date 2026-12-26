@@ -105,8 +105,9 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     const stopped = runs.change(workspaceId, (current) => {
       current.stopped = true;
       for (const agent of current.agents.flatMap(withChildren)) {
-        // A message from before the stop doesn't let a turn go on after it.
-        delete agent.byHuman;
+        // A message from before the stop doesn't let a turn go on after it. That the last turn was a reply to the human
+        // still counts once the run is continued.
+        if (agent.inTurn || agent.byHuman === "next turn") delete agent.byHuman;
         if (atWork.has(agent.id)) agent.stoppedAtWork = true;
         if (archived && agent.inTurn && isIn(agent, workspaceId)) endTurnUnheard(agent, agents.get(agent.id));
       }

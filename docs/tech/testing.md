@@ -67,8 +67,10 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   that the tool answers when the plugin refuses it. **`createWorkspace`** plays `create_workspace`: a real Git worktree
   on a new branch.
 - **`paseo.archiveWorkspace`** archives a workspace as Paseo does: it asks the plugin, refuses while an agent runs or a
-  file is uncommitted, archives the agents, whose turns end without a word, and has Git delete a worktree's folder. With `force` it plays a human who archives in
-  spite of the warnings. The plugin itself must never force one, so the stand-in throws when it does.
+  file is uncommitted, archives its agents, whose turns end without a word, and has Git delete a worktree's folder.
+  Child agents in other workspaces go on. With `force` it plays a human who archives in spite of the warnings. The
+  plugin itself must never force one, so the stand-in throws when it does. **`paseo.restoreWorkspace`** brings a
+  workspace back with its agents.
 - **What the outside does** is a field to set before the call: `settings`, `providers`, `providersLate`, `config`,
   `cannotStart`, `createTakes`, `promptTakes`, `answerLost`, `cannotList`, `cannotSend`, `sendTakes`,
   `sendAnswerTakes`, `cannotStop`, `tooManyNotifications`. `afterCancel` and `duringArchive` are functions that Paseo

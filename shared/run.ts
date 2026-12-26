@@ -133,6 +133,14 @@ export const stopRunRpc = defineRpc({
   output: z.object({}),
 });
 
+// Lets every agent that was stopped at work or has failed go on. Does nothing in any other run. Returns before the agents
+// work again.
+export const continueRunRpc = defineRpc({
+  name: "run.continue",
+  input: z.object({ workspaceId: z.string() }),
+  output: z.object({}),
+});
+
 // What is known of a run whose file this version of the plugin cannot read.
 const unreadableRunSchema = z.object({
   // Why, and what helps.

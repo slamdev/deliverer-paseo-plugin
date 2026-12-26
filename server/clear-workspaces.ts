@@ -158,7 +158,7 @@ export function openClearing(
     // One that was left earlier may have been merged since.
     const affected = runs.get(runId)?.childWorkspaces?.filter(({ clearing, unmerged }) => clearing || unmerged?.length);
     for (const workspace of affected ?? []) await clearOne(runId, workspace);
-    // Those in a workspace that stays are archived too when Paseo archives the agent that started them.
+    // Those in the run's own workspace were archived with it.
     await endTurns(runId);
   }
 
