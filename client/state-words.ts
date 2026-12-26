@@ -1,5 +1,5 @@
 import { countQuestions } from "../shared/questions";
-import type { AgentView, StageState } from "../shared/run";
+import type { AgentView, StageState, StageView } from "../shared/run";
 
 interface Shown {
   words: string;
@@ -16,6 +16,15 @@ export const STATES: Record<StageState, Shown> = {
   finished: { words: "finished", icon: "CircleCheck", color: "statusSuccess", needsHuman: false },
   "not started": { words: "not started", icon: "Circle", color: "foregroundMuted", needsHuman: false },
 };
+
+// What the outline says of an agent.
+export const describeAgent = (agent: AgentView) => (agent.setByHand ? SET_BY_HAND : describe(agent.state, [agent]));
+
+// What it says of a stage.
+export const describeStage = ({ state, agents, setByHand }: StageView) =>
+  setByHand ? SET_BY_HAND : describe(state, agents);
+
+const SET_BY_HAND = "set by hand";
 
 // The state of a stage with all its agents, or of one agent, with the number of open questions.
 export function describe(state: StageState, agents: AgentView[]): string {

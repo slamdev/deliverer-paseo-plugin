@@ -35,7 +35,7 @@ const HAS_A_RUN: Reason = {
 };
 
 // It is stored before Paseo knows it, because Paseo asks for its tools while it creates it.
-const newAgent = (stage: StageId, skills: StoredSkills, ticket?: StoredTicket): StoredAgent => ({
+export const newAgent = (stage: StageId, skills: StoredSkills, ticket?: StoredTicket): StoredAgent => ({
   id: randomUUID(),
   stage,
   ...(ticket && { ticket }),
@@ -227,8 +227,8 @@ export function moveRunsOn(
     if (starting.has(agentId)) return;
     const earlier = server.paseo.agents.ref(agentId);
     const found = await earlier.refresh();
-    const isUnused = findAgent(runs.get(workspaceId), agentId)?.created === false;
-    if (!isUnused) return;
+    const agent = findAgent(runs.get(workspaceId), agentId);
+    if (!agent || agent.created || agent.dismissed) return;
     if (found) {
       // It never got its first prompt, and Paseo cannot give that again.
       earlier.archive().catch((error: unknown) => console.error(`Could not archive agent ${agentId}:`, error));
@@ -246,6 +246,8 @@ export function moveRunsOn(
   }
 
   async function startStored(workspaceId: string, agentId: string, onUnknown?: () => void): Promise<void> {
+    // Its first prompt names the branches that this leaves, and it works where the agent before it did.
+    if (findAgent(runs.get(workspaceId), agentId)?.replaces) await clear(workspaceId);
     const stored = await settings.read();
     const { stage } = findAgent(runs.get(workspaceId), agentId) ?? {};
     if (!stage) return;
@@ -253,7 +255,7 @@ export function moveRunsOn(
     const faults = await findRowFaults(server.paseo, stored, stage);
     const run = runs.get(workspaceId);
     const agent = findAgent(run, agentId);
-    if (!run || !agent || run.stopped) return;
+    if (!run || !agent || agent.dismissed || run.stopped) return;
     if (rows && faults.length === 0) return createAgent(server.paseo, runs, copies, run, agent, rows, onUnknown);
     runs.changeAgent(agentId, (current) => {
       current.startFaults = faults;
@@ -269,7 +271,9 @@ export function moveRunsOn(
   const cutOffStarts = runs
     .all()
     .flatMap(({ workspaceId, agents: stageAgents }) =>
-      stageAgents.filter(({ created, startFaults }) => !created && !startFaults).map(({ id }) => ({ id, workspaceId })),
+      stageAgents
+        .filter(({ created, startFaults, dismissed }) => !created && !startFaults && !dismissed)
+        .map(({ id }) => ({ id, workspaceId })),
     );
   void start.caughtUp.then(() => {
     checkAllMaps();

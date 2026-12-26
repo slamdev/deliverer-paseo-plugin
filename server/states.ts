@@ -1,12 +1,13 @@
 import type { AgentState, Reason, StageState } from "../shared/run";
 import { ROUTES, type StageId } from "../shared/stages";
 import type { PaseoAgents, Seen } from "./paseo-agents";
-import { openRound, type StoredAgent, type StoredChild, type StoredRun } from "./run-store";
+import { isHalted, isLeftOut, openRound, type StoredAgent, type StoredChild, type StoredRun } from "./run-store";
 
 // Whether it has reported and that turn has ended, before the run has moved on. Without a last turn it is about to begin
-// one, for example because a restart cut that turn off.
-export const isOver = ({ report, inTurn, lastTurn, finished }: StoredAgent) =>
-  report !== undefined && !inTurn && lastTurn !== undefined && !finished;
+// one, for example because a restart cut that turn off. A result that the human set waits for no turn: its agent may
+// never have started, or not let itself be stopped.
+export const isOver = ({ report, inTurn, lastTurn, finished, dismissed }: StoredAgent) =>
+  report !== undefined && !finished && (dismissed !== undefined || (!inTurn && lastTurn !== undefined));
 
 const hasFinished = (agent: StoredAgent) => agent.finished || isOver(agent);
 
@@ -50,6 +51,7 @@ export function needsReminder(agent: StoredAgent, seen: Seen): boolean {
     agent.lastTurn?.kind === "completed" &&
     !isInTurn(agent, seen) &&
     !hasFinished(agent) &&
+    !agent.dismissed &&
     !openRound(agent) &&
     !agent.reminded &&
     !agent.byHuman &&
@@ -71,6 +73,8 @@ export function readState(
 ): { state: AgentState; failure: Reason[] } {
   if (hasFinished(agent)) return { state: "finished", failure: [] };
   const seen = seenWithChildren(agents, agent.id, agent.children);
+  // The human can still talk to it.
+  if (agent.dismissed) return { state: isInTurn(agent, seen) ? "running" : "stopped", failure: [] };
   const failure = whyFailed(agent, seen);
   if (run.stopped) return { state: "stopped", failure };
   if (failure.length > 0) return { state: "failed", failure };
@@ -84,10 +88,10 @@ export const isWorking = (child: StoredChild, seen: Seen) =>
 
 // The same for a child agent. It never reports: it is finished when its last message has gone to its parent. Its stage
 // takes nothing from this, because the parent hears how a child ended and deals with it.
-export function readChildState(run: StoredRun, child: StoredChild, seen: Seen): AgentState {
+export function readChildState(run: StoredRun, stageAgent: StoredAgent, child: StoredChild, seen: Seen): AgentState {
   const state = readOwnState(child, seen);
   // One that was at work can have answered the human since, which finishes nothing.
-  return run.stopped && (child.stoppedAtWork || state !== "finished") ? "stopped" : state;
+  return isHalted(run, stageAgent) && (child.stoppedAtWork || state !== "finished") ? "stopped" : state;
 }
 
 export function readOwnState(child: StoredChild, seen: Seen): AgentState {
@@ -108,9 +112,11 @@ export const isFinished = (run: StoredRun) => run.agents.some((agent) => endsRun
 // What needs the human most counts for the whole stage.
 const URGENCY: AgentState[] = ["failed", "waiting", "running", "stopped", "finished"];
 
-// `agents` are those of the stage.
-export function stageState(run: StoredRun, stage: StageId, agents: { state: AgentState }[]): StageState {
-  const state = URGENCY.find((urgent) => agents.some((agent) => agent.state === urgent)) ?? "not started";
+export function stageState(run: StoredRun, stage: StageId, agents: Pick<PaseoAgents, "get">): StageState {
+  const states = run.agents
+    .filter((agent) => agent.stage === stage && !isLeftOut(agent))
+    .map((agent) => readState(run, agent, agents).state);
+  const state = URGENCY.find((urgent) => states.includes(urgent)) ?? "not started";
   // The end of its agents is not the end of the map.
   const goesOn = stage === "workTheMap" && !run.agents.some(({ report }) => report?.complete);
   if (!goesOn || state !== "finished") return state;

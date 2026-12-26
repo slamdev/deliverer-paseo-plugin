@@ -1,9 +1,11 @@
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { roundSchema } from "./questions";
-import { type Route, ROUTES } from "./stages";
+import { type Route, ROUTES, type StageId, STAGE_NAMES } from "./stages";
 
 export const routeSchema = z.enum(Object.keys(ROUTES) as [Route, ...Route[]]);
+
+export const stageIdSchema = z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]);
 
 export const reasonSchema = z.object({
   title: z.string(),
@@ -48,12 +50,16 @@ const agentSchema = z.object({
   name: z.string(),
   // Only for a ticket agent.
   ticketType: ticketTypeSchema.optional(),
+  // Whether a fresh agent took its place through Retry. The run no longer waits for it, and its chat stays.
+  replaced: z.boolean().optional(),
   state: z.enum(agentStates),
   // What the stage began with: the typed work, or what the stage before it reported.
   startedWith: z.string(),
   skills: skillsSchema,
   // Whether Paseo has it, so that there is a chat to show.
   created: z.boolean(),
+  // Only if the human set its result by hand, or that of its whole stage.
+  setByHand: z.boolean().optional(),
   // Why it has failed, if it has, also before the run was stopped.
   failure: z.array(reasonSchema),
   // Its open question round. None while the run is stopped, although the round and its answers are kept.
@@ -69,6 +75,8 @@ const stageSchema = z.object({
   state: z.enum([...agentStates, "not started"]),
   // None as long as the stage has not started.
   agents: z.array(agentSchema),
+  // Only if the human set its result by hand. On Work the map that is the end of the map, and not of one ticket.
+  setByHand: z.boolean().optional(),
   // Only on Work the map: the workable tickets without an agent so far, in the order they will start.
   waitingTickets: z.array(ticketSchema).optional(),
 });
@@ -95,6 +103,15 @@ const leftoversSchema = z.object({
   branches: z.array(z.string()),
 });
 
+// What the human can set the result of by hand: the stage that the run waits for, and on Work the map also its tickets.
+const settableSchema = z.object({
+  stage: stageIdSchema,
+  // The names of all agents and child agents that would be stopped with the whole stage.
+  working: z.array(z.string()),
+  // Those of the map that are not reported yet, also the ones that wait to start.
+  tickets: z.array(z.object({ reference: z.string(), title: z.string(), working: z.array(z.string()) })),
+});
+
 // A run as the client part shows it, worked out by the server part.
 const runSchema = z.object({
   work: z.string(),
@@ -104,12 +121,15 @@ const runSchema = z.object({
   leftovers: leftoversSchema.optional(),
   // Only while the run is stopped: the names of the agents that go on although they were to stop.
   stopped: z.object({ notStopped: z.array(z.string()) }).optional(),
+  // Missing while there is nothing to set.
+  settable: settableSchema.optional(),
   // Only once the run is finished.
   summary: summarySchema.nullable(),
 });
 
 export type RunView = z.infer<typeof runSchema>;
 export type Leftovers = z.infer<typeof leftoversSchema>;
+export type Settable = z.infer<typeof settableSchema>;
 export type Summary = z.infer<typeof summarySchema>;
 export type AgentView = z.infer<typeof agentSchema>;
 export type ChildView = z.infer<typeof childSchema>;
@@ -139,6 +159,15 @@ export const continueRunRpc = defineRpc({
   name: "run.continue",
   input: z.object({ workspaceId: z.string() }),
   output: z.object({}),
+});
+
+// Replaces a stage agent that has not reported with a fresh one, which carries on from what is there. A run that was
+// stopped is continued with it. Returns before the old agent has stopped.
+export const retryRpc = defineRpc({
+  name: "run.retry",
+  input: z.object({ agentId: z.string() }),
+  // Why nothing was done.
+  output: z.object({ refused: z.string().nullable() }),
 });
 
 // What is known of a run whose file this version of the plugin cannot read.

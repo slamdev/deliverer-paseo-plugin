@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { type AgentToolDefinition, type AgentToolResult, defineAgentTool } from "@getpaseo/plugin/server";
 import { readBranches } from "./branches";
+import { noLongerWaits } from "./dismiss";
 import { currentBranch, git, uncommittedFiles, wasRenamed } from "./git";
 import { findFault, type Reference } from "./references";
 import { openRound, type Report, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
@@ -16,7 +17,11 @@ interface Worktree {
   uncommitted: string[];
 }
 
-async function look(directory: string, runBranch: string | undefined, references: Reference[]): Promise<Worktree> {
+export async function lookAtWorktree(
+  directory: string,
+  runBranch: string | undefined,
+  references: Reference[],
+): Promise<Worktree> {
   const root = (await git(directory, "rev-parse", "--show-toplevel")) ?? directory;
   const branch = await currentBranch(root);
   return {
@@ -31,6 +36,21 @@ async function look(directory: string, runBranch: string | undefined, references
 
 const refuse = (why: string): AgentToolResult => ({ isError: true, text: `Not accepted: ${why}` });
 
+// Stores a report that passed every check, with the branch that it was made on.
+export function accept(
+  run: StoredRun,
+  agent: StoredAgent,
+  report: Report,
+  branch: string,
+  { root, branchCreated }: Worktree,
+): void {
+  agent.report = report;
+  run.branch = branch;
+  if (branchCreated === null) delete run.branchCreated;
+  else run.branchCreated = branchCreated;
+  run.root = root;
+}
+
 // Changes the run and its agent according to the answer.
 function answer(
   run: StoredRun,
@@ -39,6 +59,7 @@ function answer(
   worktree: Worktree,
   references: (report: Report) => Reference[],
 ): AgentToolResult {
+  if (agent.dismissed) return refuse(noLongerWaits(agent.dismissed));
   if (agent.report) {
     const { outcome, complete } = agent.report;
     // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
@@ -57,7 +78,7 @@ function answer(
       "the user stopped this run. Leave everything as it is, tell the user that you are ready to report, and end your turn. Report again when the run is continued.",
     );
   }
-  const { root, branch, branchCreated, isRunBranch, fault, uncommitted } = worktree;
+  const { branch, isRunBranch, fault, uncommitted } = worktree;
   if (branch === null || !isRunBranch) {
     const other = run.branch ? `, but the run's branch is ${run.branch}` : "";
     return refuse(
@@ -79,11 +100,7 @@ function answer(
       text: `Not accepted yet: these files are not committed: ${uncommitted.join(", ")}. Commit those that this stage changed, then report again. Leave files that are not yours. The next report is accepted with them.`,
     };
   }
-  agent.report = report;
-  run.branch = branch;
-  if (branchCreated === null) delete run.branchCreated;
-  else run.branchCreated = branchCreated;
-  run.root = root;
+  accept(run, agent, report, branch, worktree);
   return { text: "Accepted. The run moves on without you. End your turn." };
 }
 
@@ -100,7 +117,7 @@ export function createReportTool(
       "Report what your stage has produced, once it is published and committed. The run moves on at that moment.",
     input: fields,
     async execute(report, { agent: { id, cwd } }) {
-      const worktree = await look(cwd, runs.findByAgent(id)?.branch, references(report));
+      const worktree = await lookAtWorktree(cwd, runs.findByAgent(id)?.branch, references(report));
       let result = refuse("this agent belongs to no run.");
       runs.changeAgent(id, (agent, run) => {
         result = answer(run, agent, report, worktree, references);

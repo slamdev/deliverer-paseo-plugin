@@ -1,0 +1,255 @@
+import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import type { ComponentType } from "react";
+import { beforeEach, expect, test, vi } from "vitest";
+import { type AgentView, type RunView, runSubscription, type Settable, type StageView } from "../../shared/run";
+import { loadClientPart } from "./client-part";
+import { noPaseo, OpenPanel, renderInPaseo, surfaceProps } from "./render";
+import { Subscriptions, triedSkills } from "./subscriptions";
+
+const work = "Guests ask for a table by the window";
+const forge = "https://github.com/slamdev/tables/issues";
+
+const agent = (name: string, state: AgentView["state"], more: Partial<AgentView> = {}): AgentView => ({
+  id: name,
+  name,
+  state,
+  failure: [],
+  startedWith: work,
+  skills: triedSkills,
+  created: true,
+  round: null,
+  sentRounds: [],
+  children: [],
+  ...more,
+});
+
+let server: Subscriptions;
+let files: string[];
+// What the server says to a result: a reason to refuse it, or `null`.
+let refused: string | null;
+let answer: ReturnType<typeof vi.fn<(method: string, input: unknown) => Promise<unknown>>>;
+
+beforeEach(() => {
+  server = new Subscriptions();
+  files = [];
+  refused = null;
+  answer = vi.fn(async (method) => (method === "run.uncommitted" ? { files } : { refused }));
+});
+
+const running: StageView = { name: "Refine", state: "running", agents: [agent("Refine", "running")] };
+
+const tell = (settable: Settable | undefined, { stages = [running], ...more }: Partial<RunView> = {}) =>
+  act(() =>
+    server.send(runSubscription, { run: { work, stages, summary: null, ...(settable && { settable }), ...more } }),
+  );
+
+async function openRunTab(props: Partial<PluginWorkspacePanelProps> = {}) {
+  const RunTab = loadClientPart().panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
+  await act(async () => renderInPaseo(<OpenPanel Component={RunTab} {...props} />, answer, noPaseo, server));
+}
+
+const press = (element: HTMLElement) => act(async () => fireEvent.click(element));
+const form = () => within(screen.getByRole("dialog"));
+const type = (field: string, text: string) =>
+  fireEvent.change(form().getByRole("textbox", { name: field }), { target: { value: text } });
+const send = () => press(form().getByRole("button", { name: "Set result" }));
+const canSend = () => form().getByRole("button", { name: "Set result" }).getAttribute("aria-disabled") !== "true";
+const sent = () => answer.mock.calls.filter(([method]) => method === "run.set").map(([, input]) => input);
+const notes = () =>
+  form()
+    .queryAllByRole("note")
+    .map(({ textContent }) => textContent);
+
+async function openForm(settable: Settable, more?: Partial<RunView>) {
+  tell(settable, more);
+  await openRunTab();
+  await press(screen.getByRole("button", { name: "Run controls" }));
+  await press(screen.getByRole("menuitem", { name: "Set result by hand" }));
+}
+
+const only = (stage: Settable["stage"], working: string[] = []): Settable => ({ stage, working, tickets: [] });
+
+test("the form takes the result of the stage, and sending it is the confirmation", async () => {
+  await openForm(only("refine"));
+  expect(screen.getByRole("dialog", { name: "Set the result of Refine" })).toBeTruthy();
+  expect(canSend()).toBe(false);
+  type("Briefing", `${forge}/1`);
+  await send();
+  expect(sent()).toEqual([{ workspaceId: "workspace-1", stage: "refine", field: "briefing", value: `${forge}/1` }]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test.each<[Settable["stage"], string[]]>([
+  ["chart", ["Map", "Briefing"]],
+  ["implement", ["PR", "Branch, without a forge"]],
+  ["pr", ["PR", "Branch, without a forge"]],
+])("the form for %s asks which of two results it is", async (stage, choices) => {
+  await openForm(only(stage));
+  expect(form().queryByRole("textbox")).toBeNull();
+  expect(
+    form()
+      .getAllByRole("radio")
+      .map((radio) => radio.getAttribute("aria-label")),
+  ).toEqual(choices);
+  const [first = "", second = ""] = choices;
+  await press(form().getByRole("radio", { name: first }));
+  type(first, "one");
+  await press(form().getByRole("radio", { name: second }));
+  // Each keeps what was typed for it.
+  expect(form().getByRole<HTMLInputElement>("textbox", { name: second }).value).toBe("");
+  await press(form().getByRole("radio", { name: first }));
+  expect(form().getByRole<HTMLInputElement>("textbox", { name: first }).value).toBe("one");
+});
+
+test("tickets are typed one per line", async () => {
+  await openForm(only("tickets"));
+  const lines = `${forge}/3 The form\n${forge}/4 The mail`;
+  type("Tickets", lines);
+  await send();
+  expect(sent()).toMatchObject([{ stage: "tickets", field: "tickets", value: lines }]);
+});
+
+const onMap: Settable = {
+  stage: "workTheMap",
+  working: ["Which tables have a window", "Explore", "How far ahead"],
+  tickets: [
+    {
+      reference: `${forge}/2`,
+      title: "Which tables have a window",
+      working: ["Which tables have a window", "Explore"],
+    },
+    { reference: `${forge}/3`, title: "How far ahead", working: ["How far ahead"] },
+    { reference: `${forge}/4`, title: "What a guest sees", working: [] },
+  ],
+};
+
+const STOPS = "These agents still work on it. They are stopped, and their open questions close.";
+
+test("on the map, one ticket is closed, and only its agents are named", async () => {
+  await openForm(onMap);
+  await press(form().getByRole("radio", { name: "One ticket is closed" }));
+  expect(canSend()).toBe(false);
+  expect(notes()).toEqual([]);
+  await press(form().getByRole("radio", { name: "Which tables have a window" }));
+  expect(notes()).toEqual([`${STOPS}Which tables have a windowExplore`]);
+  await press(form().getByRole("radio", { name: "What a guest sees" }));
+  expect(notes()).toEqual([]);
+  await send();
+  expect(sent()).toMatchObject([{ stage: "workTheMap", field: "ticket", value: `${forge}/4` }]);
+});
+
+test("on the map, all of it can be complete, and all its agents are named", async () => {
+  await openForm(onMap);
+  await press(form().getByRole("radio", { name: "The whole map is complete" }));
+  expect(notes()).toEqual([`${STOPS}${onMap.working.join("")}`]);
+  await send();
+  expect(sent()).toMatchObject([{ field: "complete", value: "" }]);
+});
+
+test("a map without open tickets can only be complete", async () => {
+  await openForm(only("workTheMap", ["Map agent"]));
+  expect(form().queryByRole("radio")).toBeNull();
+  expect(canSend()).toBe(true);
+});
+
+test("the form names who is stopped and what is not committed, and says that a stopped run goes on", async () => {
+  files = ["docs/briefing.md", "notes.txt"];
+  await openForm(only("refine", ["Refine", "Explore"]), { stopped: { notStopped: [] } });
+  await form().findByText("notes.txt");
+  expect(notes()).toEqual([
+    `${STOPS}RefineExplore`,
+    "This run is stopped. It goes on with this, and so do all its other agents.",
+    "These files are not committed. They stay as they are.docs/briefing.mdnotes.txt",
+  ]);
+  type("Briefing", "docs/briefing.md");
+  expect(canSend()).toBe(true);
+});
+
+test("a refused result stays in the form with the reason, and can be put right", async () => {
+  refused = "docs/brief.md does not exist in this worktree.";
+  await openForm(only("spec"));
+  type("Spec", "docs/brief.md");
+  await send();
+  expect(form().getByRole("alert").textContent).toBe(refused);
+  refused = null;
+  type("Spec", "docs/spec.md");
+  expect(form().queryByRole("alert")).toBeNull();
+  await send();
+  expect(sent()).toHaveLength(2);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a result that doesn't reach the server is kept, and can't be sent twice meanwhile", async () => {
+  await openForm(only("spec"));
+  type("Spec", "docs/spec.md");
+  let fail = (_error: Error) => {};
+  answer.mockImplementation(() => new Promise((_resolve, reject) => (fail = reject)));
+  await send();
+  expect(canSend()).toBe(false);
+  await press(form().getByRole("button", { name: "Close" }));
+  await act(async () => fail(new Error("Paseo is not reachable")));
+  expect(form().getByRole("alert").textContent).toContain("Paseo is not reachable");
+  expect(canSend()).toBe(true);
+});
+
+// The server refuses a result for a stage that is over.
+test("the form stays with its stage when the run moves on", async () => {
+  await openForm(only("refine", ["Refine"]));
+  type("Briefing", "docs/briefing.md");
+  tell(only("spec", ["Spec"]));
+  expect(screen.getByRole("dialog", { name: "Set the result of Refine" })).toBeTruthy();
+  expect(notes()).toEqual([]);
+  await send();
+  expect(sent()).toMatchObject([{ stage: "refine" }]);
+});
+
+test("nothing to set, no control", async () => {
+  tell(undefined);
+  await openRunTab();
+  await press(screen.getByRole("button", { name: "Run controls" }));
+  expect(screen.queryByRole("menuitem", { name: "Set result by hand" })).toBeNull();
+});
+
+test("on a phone, the form opens from the outline", async () => {
+  tell(only("refine"));
+  await openRunTab({ layout: { ...surfaceProps.layout, compact: true } });
+  await press(screen.getByRole("button", { name: "Back to the run" }));
+  await press(screen.getByRole("button", { name: "Run controls" }));
+  await press(screen.getByRole("menuitem", { name: "Set result by hand" }));
+  expect(form().getByRole("textbox", { name: "Briefing" })).toBeTruthy();
+});
+
+const lines = () =>
+  within(screen.getByRole("list", { name: "Run outline" }))
+    .getAllByRole("listitem")
+    .map(({ textContent }) => textContent);
+
+test("a stage and a ticket that were set by hand are marked, also one that never had an agent", async () => {
+  const [window, ahead, guest] = onMap.tickets.map(({ title }) => title) as [string, string, string];
+  tell(only("workTheMap"), {
+    stages: [
+      { name: "Chart", state: "finished", setByHand: true, agents: [agent("Chart", "finished", { setByHand: true })] },
+      {
+        name: "Work the map",
+        state: "running",
+        agents: [
+          agent(window, "running", { ticketType: "research" }),
+          agent(ahead, "finished", { ticketType: "grilling", setByHand: true }),
+          agent(guest, "finished", { ticketType: "prototype", setByHand: true, created: false }),
+        ],
+      },
+    ],
+  });
+  await openRunTab();
+  expect(lines()).toEqual([
+    "Chartset by hand0123456 · 2026-12-24",
+    "Work the maprunning0123456 · 2026-12-24",
+    `${window}research · running`,
+    `${ahead}grilling · set by hand`,
+    `${guest}prototype · set by hand`,
+  ]);
+  await press(screen.getByRole("button", { name: `${guest}, prototype · set by hand` }));
+  expect(screen.getByText(`${guest} was set by hand`)).toBeTruthy();
+  expect(screen.queryByLabelText(/^Chat of /)).toBeNull();
+});

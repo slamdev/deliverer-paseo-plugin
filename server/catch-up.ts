@@ -5,6 +5,8 @@ import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
   findAgent,
   findAnyAgent,
+  findStageAgent,
+  isHalted,
   isStageAgent,
   type RunStore,
   type StoredAgent,
@@ -83,6 +85,12 @@ const isLeaving = ({ childWorkspaces = [] }: StoredRun, agent: AnyAgent) =>
   !isStageAgent(agent) &&
   (agent.cleared || childWorkspaces.some(({ id, clearing }) => clearing && id === agent.workspaceId));
 
+// Stopping looks after the others.
+function goesOnAlone(run: StoredRun, agentId: string): boolean {
+  const stageAgent = findStageAgent(run, agentId);
+  return stageAgent !== undefined && !isHalted(run, stageAgent);
+}
+
 // Stores what Paseo tells no hook about: what happened without the plugin, and which turns a restart cut off. Continues
 // the agents that were cut off, unless Paseo does.
 export async function catchUp(
@@ -150,7 +158,7 @@ export async function catchUp(
     for (const id of agentIds()) {
       const run = runs.findByAgent(id);
       const agent = findAnyAgent(run, id);
-      if (run && agent && !run.stopped && agents.knows(id)) compare(run, agent);
+      if (run && agent && goesOnAlone(run, id) && agents.knows(id)) compare(run, agent);
     }
   }
 
@@ -182,7 +190,7 @@ export async function catchUp(
   let isUp = false;
   const cutOffMessages = agentIds().filter((id) => {
     const run = runs.findByAgent(id);
-    return !run?.stopped && findAnyAgent(run, id)?.sending;
+    return run && goesOnAlone(run, id) && findAnyAgent(run, id)?.sending;
   });
   for (const id of cutOffMessages) void messages.sendAgain(id);
   compareAll();

@@ -3,7 +3,9 @@ import { Icon, useToast } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { continueRunRpc, type RunView, stopRunRpc } from "../shared/run";
+import type { StageId } from "../shared/stages";
 import { Header, type Look, useStyles } from "./look";
+import { SetResult } from "./set-result";
 import { STATES } from "./state-words";
 
 // At the top of the run outline, with the run's controls behind "···".
@@ -13,13 +15,29 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
   const stopRun = useRpc(stopRunRpc);
   const continueRun = useRpc(continueRunRpc);
   const [isOpen, setIsOpen] = useState(false);
+  const [stageToSet, setStageToSet] = useState<StageId | null>(null);
 
-  const controls = [];
+  const controls: { label: string; icon: string; act: () => void | Promise<unknown> }[] = [];
   if (run.stopped || run.stages.some(({ state }) => state === "failed")) {
     controls.push({ label: "Continue", icon: "Play", act: () => continueRun({ workspaceId }) });
   }
   if (!run.stopped && !run.summary) {
     controls.push({ label: "Stop run", icon: STATES.stopped.icon, act: () => stopRun({ workspaceId }) });
+  }
+
+  const { settable } = run;
+  if (settable) {
+    controls.push({ label: "Set result by hand", icon: "PencilLine", act: () => setStageToSet(settable.stage) });
+  }
+
+  // Asks first or starts a call, which can fail.
+  async function press(act: () => void | Promise<unknown>): Promise<void> {
+    setIsOpen(false);
+    try {
+      await act();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
   }
 
   return (
@@ -47,10 +65,7 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
             <Pressable
               key={label}
               role="menuitem"
-              onPress={() => {
-                setIsOpen(false);
-                act().catch((error: unknown) => toast.error(error instanceof Error ? error.message : String(error)));
-              }}
+              onPress={() => void press(act)}
               style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: touch, paddingHorizontal: 8 }}
             >
               <Icon name={icon} size={16} color={colors.foreground} />
@@ -59,6 +74,13 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
           ))}
         </View>
       )}
+      <SetResult
+        look={look}
+        workspaceId={workspaceId}
+        run={run}
+        stage={stageToSet}
+        onClose={() => setStageToSet(null)}
+      />
     </>
   );
 }

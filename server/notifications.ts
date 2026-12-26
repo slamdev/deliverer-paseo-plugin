@@ -5,6 +5,7 @@ import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
   findStageAgent,
+  isHalted,
   nameOf,
   openRound,
   type RunStore,
@@ -52,7 +53,8 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
     const run = runs.findByAgent(agentId);
     const agent = findAgent(run, agentId);
     // What they were told before a stop still applies after it, and calls them once.
-    if (!run || run.stopped || !agent) return undefined;
+    // The end of the run is news on their other devices also when they set its last result by hand.
+    if (!run || !agent || (isHalted(run, agent) && !endsRun(run, agent))) return undefined;
     const calls = callsOf(run, agent, agents);
     const { told = [] } = agent;
     return { run, agent, calls, told, untold: calls.filter(({ key }) => !told.includes(key)) };
@@ -74,6 +76,14 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
 
   async function tell(agentId: string): Promise<void> {
     if (find(agentId)?.agent.created) await agents.look(agentId);
+    const workspaceId = find(agentId)?.run.workspaceId;
+    if (workspaceId === undefined) return;
+    // Paseo archives a workspace's agents first and may need seconds for the rest, such as its terminals. The run is
+    // stopped only after that.
+    const workspace = await server.paseo.workspaces.ref(workspaceId).refresh();
+    // The human can still undo it.
+    if (workspace?.archivingAt) hold(agentId, HOLD_MS);
+    if (!workspace || workspace.archivingAt) return;
     const found = find(agentId);
     if (!found || found.untold.length === 0) return;
     // Before sending, so that a reload in between doesn't send it again.

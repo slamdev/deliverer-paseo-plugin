@@ -3,7 +3,8 @@ import { isDeepStrictEqual } from "node:util";
 import { type AgentToolDefinition, defineAgentTool, type PluginServerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import { questionSchema } from "../shared/questions";
-import { findAgent, openRound, type RunStore } from "./run-store";
+import { noLongerWaits } from "./dismiss";
+import { findAgent, openRound, type RunStore, type StoredAgent } from "./run-store";
 
 export function createAskTool(runs: RunStore): AgentToolDefinition {
   return defineAgentTool({
@@ -13,8 +14,11 @@ export function createAskTool(runs: RunStore): AgentToolDefinition {
     input: z.object({ questions: z.array(questionSchema) }),
     execute({ questions }, { agent }) {
       let isStopped = false;
+      let dismissed: StoredAgent["dismissed"];
       runs.changeAgent(agent.id, (asking, { stopped = false }) => {
         isStopped = stopped;
+        ({ dismissed } = asking);
+        if (dismissed) return;
         const open = openRound(asking);
         // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
         if (open && isDeepStrictEqual(open.questions, questions)) return;
@@ -24,6 +28,7 @@ export function createAskTool(runs: RunStore): AgentToolDefinition {
         const answers = questions.map(() => ({ picks: [], text: "" }));
         asking.rounds.push({ id: randomUUID(), questions, answers, sent: false });
       });
+      if (dismissed) return { isError: true, text: `Not shown to the user: ${noLongerWaits(dismissed)}` };
       if (questions.length === 0) return { text: "No questions are open now." };
       if (isStopped) {
         return {

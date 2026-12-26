@@ -1,5 +1,5 @@
 import type { PaseoAgents } from "./paseo-agents";
-import type { Report, StoredAgent, StoredRun, StoredTicket } from "./run-store";
+import { isLeftOut, type Report, type StoredAgent, type StoredRun, type StoredTicket } from "./run-store";
 import { readState } from "./states";
 
 type Workable = NonNullable<Report["workable"]>[number];
@@ -12,7 +12,8 @@ const NEEDS_HUMAN: Record<Workable["type"], (ticket: Workable) => boolean> = {
 };
 
 // A ticket is being worked until it is reported, also while its agent waits for an answer.
-const isWorking = ({ ticket, report }: StoredAgent) => ticket !== undefined && report === undefined;
+const isWorking = ({ ticket, report, dismissed }: StoredAgent) =>
+  ticket !== undefined && report === undefined && !dismissed;
 
 // Lets the tickets that a finished agent has reported wait for their start, except those that already wait or are being
 // worked. One that was closed or handed back before waits again.
@@ -61,7 +62,7 @@ export function listHandedBack({ agents }: StoredRun, { id }: StoredAgent): Hand
 export function needsMapAgent({ waitingTickets = [], agents }: StoredRun): boolean {
   const last = agents.at(-1);
   const isOnMap = last?.stage === "workTheMap" || last?.report?.map !== undefined;
-  return isOnMap && waitingTickets.length === 0 && agents.every(({ finished }) => finished);
+  return isOnMap && waitingTickets.length === 0 && agents.every((agent) => agent.finished || isLeftOut(agent));
 }
 
 // The waiting tickets that can start now. `cap` is how many that need the human may be worked at the same time.
