@@ -29,8 +29,9 @@ What surprises:
 - **The live Paseo's `PASEO_*` variables** are in every agent's shell, and a bare `paseo` command follows them to the
   live Paseo. `cli` drops them, so reach the throwaway through `cli` alone.
 - **It has a home folder of its own**, without your logins, Git identity or settings. All agent providers are
-  off, except those switched on with `up --with`, which stay on until `down`. Only Claude gets a login, as "The
-  real-Claude check" describes.
+  off, except those switched on with `up --with`, which stay on until `down`. Two logins can be lent to it, each only
+  through its switch: Claude's, as "The real-Claude check" describes, and GitHub's, as "A whole run with a real Claude"
+  does.
 - **`browser` runs in the screenshot folder** that `up` prints. The file names it prints, and relative ones you pass,
   are relative to that folder.
 - **It stops by itself** after an hour without a command, when the worktree is deleted, and when its Paseo workspace is
@@ -81,6 +82,54 @@ What surprises:
   but not available, because Claude Code refuses it to root.
 - **The login is only looked for in `~/.claude/.credentials.json`**, where Claude Code keeps it on Linux.
 
+## A whole run with a real Claude
+
+A run needs more than the real-Claude check: a GitHub login, a repository it may fill with issues and pull requests, and
+someone who answers. All three are ready. A whole run costs dollars and up to an hour, so it is started only where a
+ticket asks for one, and stopped and reported at $15 or after one hour.
+
+1. **`node dev/test-repo.ts clear`** removes what the last run left.
+2. **`up --with claude --github`**. The second switch lends the throwaway your GitHub login. It works on a running Paseo
+   too.
+3. **Clone the test repository into the throwaway's home**, so that `down` deletes it, and give the run a workspace on a
+   branch of its own:
+
+   ```sh
+   projects="$PWD/.paseo-dev/default/home/projects" && mkdir -p "$projects"
+   node dev/paseo.ts cli clone slamdev/deliverer-paseo-plugin-test --protocol https --dir "$projects"
+   node dev/paseo.ts cli workspace create --isolation worktree --path "$projects/deliverer-paseo-plugin-test" \
+     --title "Rooms" --new-branch rooms
+   ```
+
+4. **Play the human** from [the sheet](whole-run-sheet.md): it holds the work to submit for each route, and the answers.
+5. **`down`**, straight after the run. The issues and the pull request stay on GitHub for the human to read, until the
+   next run clears them. Never merge the pull request.
+
+### The test repository
+
+[`slamdev/deliverer-paseo-plugin-test`](https://github.com/slamdev/deliverer-paseo-plugin-test) is private and permanent.
+It holds `plant-care`, a small made-up command-line tool, with a tracker doc for GitHub issues and the labels it names.
+Its `CLAUDE.md` asks for green checks before a pull request is marked ready, and its check takes about a minute, most of
+it a `sleep`, so that an agent really has to wait.
+
+`node dev/test-repo.ts clear` deletes every issue and every branch but `main`, and closes the open pull requests, which
+GitHub cannot delete. It has no option for another repository. Two whole runs cannot share the repository: the clearing
+before the second would take the issues of the first.
+
+### What surprises
+
+- **The GitHub login reaches all your repositories**, not only the test repository. Claude's commands can use it and
+  could print it, so submit only the work on the sheet, and run `down` straight after.
+- **`gh` in the throwaway is `dev/github-login.ts`**. It reads your login each time and passes the access token alone to
+  the real `gh`, in the environment of that one process. Git asks this `gh` for the token too. It is written nowhere.
+- **"HTTP 401" or "Bad credentials"**: the access token lasts hours, and the throwaway never renews it, because a renewal
+  that is killed halfway signs you out everywhere. Any `gh` command outside the throwaway renews it, and the next command
+  inside picks it up.
+- **Commits are by "Throwaway Paseo"**, a made-up Git identity that comes with the switch. Issues and pull requests are
+  by you.
+- **Claude does not load the test repository's `CLAUDE.md` by itself**, as in the real-Claude check. An agent of a run
+  meets it when it looks up the tracker doc there.
+
 ## Sharing it with the human
 
 Share when a screenshot cannot settle whether a change is right: how something feels to use, or a risky change the human
@@ -98,8 +147,9 @@ machine. Give the human both printed lines in your reply, and put neither in a p
   has not been tried yet.
 - **Then** answer "Allow plugin in this app?" with Allow.
 
-**Never share a throwaway that has Claude switched on.** The commands Claude runs may see its access token, and whoever
-is connected can have it run some. Run `down` first, then `up` without Claude.
+**A throwaway with Claude or the GitHub login switched on can't be shared**, and a shared one takes neither switch. The
+commands an agent runs may see the access token, and whoever is connected can have it run some. Run `down` first, then
+`up` without them.
 
 What surprises:
 
