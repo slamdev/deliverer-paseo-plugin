@@ -9,6 +9,7 @@ export const chart: Stage = {
   row: "chart",
   skill: "wayfinder",
   startedWith: ({ work }) => work,
+  inputs: () => [],
   suffix: ({ work }, childRow) => `${RUN}
 
 ${PLAN}

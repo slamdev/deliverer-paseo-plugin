@@ -2,6 +2,7 @@ import { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
 import { listHandedBack } from "../map-tickets";
 import { handedOn, type StoredAgent, type StoredRun } from "../run-store";
+import { mapInput } from "./inputs";
 import { COMMIT, PLAN, REPORT, SKILLS, subagents, TRACKER_LATER, USER, WORKABLE } from "./texts";
 import { workable, workableReferences } from "./workable";
 import type { Stage } from "./index";
@@ -20,6 +21,8 @@ export const mapAgent: Stage = {
     const tickets = listHandedBack(run, agent).map(({ reference, title }) => `Handed back: ${reference}: ${title}`);
     return [handedOn(run, "map"), ...tickets].join("\n");
   },
+  // Not those that were handed back: what is wrong with them, this agent settles with the human.
+  inputs: (run) => [mapInput(run)],
   suffix: (run, childRow, agent) => `${RUN}
 
 ${PLAN}

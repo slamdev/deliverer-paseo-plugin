@@ -173,6 +173,10 @@ const storedRunSchema = z.looseObject({
       ticket: storedTicketSchema.optional(),
       // The id of the agent whose place it took through Retry.
       replaces: z.string().optional(),
+      // Whether it was handed the answers that the human had given to that one.
+      withAnswers: z.boolean().optional(),
+      // What the human corrected in the references that it starts from. This counts as reported for all that follows.
+      corrected: reportSchema.optional(),
       // Why the run no longer waits for it. Its chat stays, and what it reports or asks from then on doesn't count.
       dismissed: z.enum(["replaced", "set by hand"]).optional(),
       // What it started with, and works with until its end.
@@ -244,9 +248,17 @@ export const findStageAgent = (run: StoredRun | undefined, agentId: string) =>
 export const findAnyAgent = (run: StoredRun | undefined, agentId: string) =>
   run?.agents.flatMap(withChildren).find(({ id }) => id === agentId);
 
-// What a stage before has reported in this field, if any has.
+// The run as it was when this agent started.
+export const asOf = (run: StoredRun, { id }: StoredAgent): StoredRun => ({
+  ...run,
+  agents: run.agents.slice(0, run.agents.findIndex((agent) => agent.id === id) + 1),
+});
+
+// What a stage before has reported in this field, if any has, with the human's corrections.
 export const findHandedOn = <Field extends keyof Report>({ agents }: StoredRun, field: Field): Report[Field] =>
-  agents.findLast(({ report }) => report?.[field] !== undefined)?.report?.[field];
+  agents
+    .flatMap(({ corrected, report }) => [corrected?.[field], report?.[field]])
+    .findLast((value) => value !== undefined);
 
 // The same where one has to have reported it.
 export function handedOn<Field extends keyof Report>(run: StoredRun, field: Field): NonNullable<Report[Field]> {

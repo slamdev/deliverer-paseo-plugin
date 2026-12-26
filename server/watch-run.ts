@@ -1,9 +1,18 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { RoundView } from "../shared/questions";
-import { type ChildView, type Leftovers, type RunView, runSubscription, type Summary } from "../shared/run";
+import {
+  type AgentView,
+  type ChildView,
+  type Leftovers,
+  type RunView,
+  runSubscription,
+  type Summary,
+} from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
+import { canBeReplaced } from "./retry-run";
 import {
+  asOf,
   findHandedOn,
   handedOn,
   nameOf,
@@ -15,6 +24,7 @@ import {
   type StoredRun,
 } from "./run-store";
 import { findStage } from "./stages";
+import { answersKnownTo } from "./stages/retry";
 import { endsRun, readChildState, readState, seenWithChildren, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
 
@@ -78,6 +88,13 @@ const namesOfNotStopped = ({ agents }: StoredRun) =>
     ...agent.children.filter(({ notStopped }) => notStopped).map(nameOfChild),
   ]);
 
+const toRetry = (run: StoredRun, agent: StoredAgent): AgentView["retry"] => ({
+  answers: answersKnownTo(run, agent).length,
+  references: findStage(agent)
+    .inputs(run, agent)
+    .map(({ id, label, value }) => ({ id, label, value })),
+});
+
 function toView(run: StoredRun, seen: PaseoAgents): RunView {
   const leftovers = toLeftovers(run);
   return {
@@ -92,8 +109,9 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
           name: nameOf(agent),
           ...(agent.ticket && { ticketType: agent.ticket.type }),
           ...(agent.dismissed === "replaced" && { replaced: true }),
+          ...(canBeReplaced(agent) && { retry: toRetry(run, agent) }),
           ...readState(run, agent, seen),
-          startedWith: findStage(agent).startedWith(run, agent),
+          startedWith: findStage(agent).startedWith(asOf(run, agent), agent),
           skills: agent.skills,
           created: agent.created,
           ...toRounds(run, agent),

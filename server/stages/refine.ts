@@ -8,6 +8,7 @@ export const refine: Stage = {
   row: "refine",
   skill: "grill-with-docs",
   startedWith: ({ work }) => work,
+  inputs: () => [],
   suffix: ({ work }, childRow) => `${RUN}
 
 ${PLAN}

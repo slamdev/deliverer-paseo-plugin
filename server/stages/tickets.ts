@@ -2,6 +2,7 @@ import { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
 import { ISSUE, issue } from "../references";
 import { handedOn, type StoredRun } from "../run-store";
+import { specInput } from "./inputs";
 import { COMMIT, PLAN, REPORT, TRACKER_LATER, USER } from "./texts";
 import type { Stage } from "./index";
 
@@ -11,6 +12,7 @@ export const tickets: Stage = {
   row: "tickets",
   skill: "to-tickets",
   startedWith: input,
+  inputs: (run) => [specInput(run)],
   suffix: (run) => `${RUN}
 
 ${PLAN}

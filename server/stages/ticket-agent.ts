@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
 import { handedOn, type StoredAgent } from "../run-store";
+import { mapInput } from "./inputs";
 import { COMMIT, PLAN, REPORT, SKILLS, subagents, TRACKER_LATER, USER, WORKABLE } from "./texts";
 import { workable, workableReferences } from "./workable";
-import type { Stage } from "./index";
+import type { Input, Stage } from "./index";
 
 function ticketOf({ id, ticket }: StoredAgent) {
   if (!ticket) throw new Error(`Agent ${id} works on no ticket`);
@@ -16,6 +17,12 @@ export const ticketAgent: Stage = {
   startedWith(run, agent) {
     const { reference, title } = ticketOf(agent);
     return `${reference}: ${title}\n${handedOn(run, "map")}`;
+  },
+  inputs(run, agent) {
+    const correct: Input["correct"] = (_, { ticket }, value) => {
+      if (ticket) ticket.reference = value;
+    };
+    return [{ id: "ticket", label: "Ticket", kind: "issue", value: ticketOf(agent).reference, correct }, mapInput(run)];
   },
   suffix(run, childRow, agent) {
     const { reference, title } = ticketOf(agent);
