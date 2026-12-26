@@ -61,7 +61,7 @@ test("a skill or file that the plugin lacks", async ({ paseo, workspaceId }) => 
 });
 
 // Paseo asks again after a reload, and the agent would lose the tool in the middle of its work.
-test("only agents of a run are offered the tool, also after a reload", async ({ paseo, workspaceId }) => {
+test("only agents of a run are offered the plugin's tools, also after a reload", async ({ paseo, workspaceId }) => {
   const refine = await startRefine(paseo, workspaceId);
   const everyday = await paseo.api.workspaces.ref(workspaceId).agents.create({
     title: "Everyday",
@@ -69,10 +69,10 @@ test("only agents of a run are offered the tool, also after a reload", async ({ 
     config: { provider: "fake/large" },
   });
   const tools = (id: string) => paseo.agents.find((agent) => agent.id === id)?.tools;
-  expect(tools(refine.id)).toEqual(["deliverer_skill"]);
+  expect(tools(refine.id)).toEqual(["deliverer_skill", "deliverer_ask"]);
   expect(tools(everyday.id)).toEqual([]);
 
   await paseo.reloadPlugin();
-  expect(tools(refine.id)).toEqual(["deliverer_skill"]);
+  expect(tools(refine.id)).toEqual(["deliverer_skill", "deliverer_ask"]);
   expect(tools(everyday.id)).toEqual([]);
 });

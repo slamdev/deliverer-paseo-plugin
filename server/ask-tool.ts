@@ -1,0 +1,38 @@
+import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import { type AgentToolDefinition, defineAgentTool, type PluginServerContext } from "@getpaseo/plugin/server";
+import { z } from "zod";
+import { questionSchema } from "../shared/questions";
+import { openRound, type RunStore } from "./run-store";
+
+export function createAskTool(runs: RunStore): AgentToolDefinition {
+  return defineAgentTool({
+    name: "deliverer_ask",
+    description:
+      "Ask the user. This is the only way your questions reach them. Pass a whole round at once. The call returns immediately. Then end your turn: the answers arrive as your next message, perhaps hours later. A new call replaces the questions still open, and an empty list closes them.",
+    input: z.object({ questions: z.array(questionSchema) }),
+    execute({ questions }, { agent }) {
+      runs.changeAgent(agent.id, (asking) => {
+        const open = openRound(asking);
+        // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
+        if (open && isDeepStrictEqual(open.questions, questions)) return;
+        if (open) asking.rounds.pop();
+        if (questions.length === 0) return;
+        const answers = questions.map(() => ({ picks: [], text: "" }));
+        asking.rounds.push({ id: randomUUID(), questions, answers, sent: false });
+      });
+      if (questions.length === 0) return { text: "No questions are open now." };
+      return {
+        text: "The user sees the questions now. End your turn with one short sentence, without repeating them. If they write a message instead of answering, reply to it: the questions stay open. If that message settles some of them, call this tool again with only those still open, or with an empty list.",
+      };
+    },
+  });
+}
+
+// A provider's own question tool would show its questions outside the question sheet.
+export function declineOtherQuestionTools(server: PluginServerContext, runs: RunStore): void {
+  server.addHook("agent.permission.before", async ({ agent, request }) => {
+    if (request.kind !== "question" || !runs.findByAgent(agent.id)) return;
+    return { type: "deny", message: "Not shown to the user. Ask with `deliverer_ask` instead." };
+  });
+}

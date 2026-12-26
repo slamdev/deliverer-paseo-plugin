@@ -1,7 +1,9 @@
 import type {
   AgentToolDefinition,
   AgentToolResult,
+  PluginAgentPermissionDecision,
   PluginHookAgent,
+  PluginHookPayload,
   PluginServerContext,
   PluginSessionOpenRequest,
 } from "@getpaseo/plugin/server";
@@ -11,6 +13,7 @@ import type { Paseo } from "./paseo";
 type Handle = ReturnType<PluginServerContext["paseo"]["workspaces"]["ref"]>;
 type CreateOptions = Parameters<Handle["agents"]["create"]>[0];
 type AgentHandle = Awaited<ReturnType<Handle["agents"]["create"]>>;
+type SendOptions = Parameters<AgentHandle["send"]>[1];
 
 // An agent as Paseo runs it. A test plays its part: it calls the tools it was offered.
 export class Agent {
@@ -19,6 +22,8 @@ export class Agent {
   readonly workspaceId: string;
   readonly created: CreateOptions;
   model: string | undefined;
+  // What it was sent after its first prompt, in order.
+  readonly messages: { text: string; options: SendOptions }[] = [];
   #tools: AgentToolDefinition[] = [];
 
   constructor(paseo: Paseo, workspaceId: string, created: CreateOptions) {
@@ -30,6 +35,10 @@ export class Agent {
 
   get tools(): string[] {
     return this.#tools.map(({ name }) => name);
+  }
+
+  describe(tool: string): string | undefined {
+    return this.#tools.find(({ name }) => name === tool)?.description;
   }
 
   // What Paseo's hooks say about an agent, which lacks its labels, model and mode.
@@ -79,6 +88,30 @@ export class Agent {
       signal: new AbortController().signal,
     });
   }
+
+  // Asks the human for something in the provider's own way. Resolves to what the plugin answers in their place.
+  async askPermission(
+    request: Pick<PluginHookPayload<"agent.permission.before">["request"], "kind" | "name">,
+  ): Promise<PluginAgentPermissionDecision> {
+    return this.#paseo.plugin.decidePermission({
+      agent: this.forHooks,
+      request: { id: crypto.randomUUID(), provider: this.forHooks.provider, ...request },
+    });
+  }
+}
+
+// What Paseo's client gives the plugin for an agent that exists, or doesn't.
+export function agentHandle(paseo: Paseo, id: string): AgentHandle {
+  return only<AgentHandle>("agent", {
+    id,
+    // Returns once Paseo has the message, which can be long before the agent reads it.
+    send: async (text, options) => {
+      const agent = paseo.agents.find((known) => known.id === id);
+      if (!agent) throw new Error(`Agent not found: ${id}`);
+      if (paseo.cannotSend) throw new Error(paseo.cannotSend);
+      agent.messages.push({ text, options: structuredClone(options) });
+    },
+  });
 }
 
 // In Paseo's own order: the plugin hears of the agent and its first turn before its call returns.
@@ -96,5 +129,5 @@ export async function createAgent(paseo: Paseo, workspaceId: string, options: Cr
   paseo.plugin.emit("agent.create.after", { agent: agent.forHooks });
   if (created.prompt) paseo.plugin.emit("agent.turn.before", { agent: agent.forHooks, turnId: crypto.randomUUID() });
   if (paseo.answerLost) throw new Error(paseo.answerLost);
-  return only<AgentHandle>("agent", { id: agent.id });
+  return agentHandle(paseo, agent.id);
 }

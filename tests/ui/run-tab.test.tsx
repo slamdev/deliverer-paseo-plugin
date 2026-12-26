@@ -8,7 +8,7 @@ import { noPaseo, panelProps, renderInPaseo } from "./render";
 import { Subscriptions } from "./subscriptions";
 
 const work = "Visitors leave their address to get the newsletter";
-const refine = { id: "agent-1", startedWith: work, created: true, error: null };
+const refine = { id: "agent-1", startedWith: work, created: true, error: null, round: null };
 
 function run(...agents: RunView["stages"][number]["agents"]): RunView {
   const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, agents: [] }));

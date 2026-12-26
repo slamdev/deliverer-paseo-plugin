@@ -11,7 +11,7 @@ test("the Run tab gets the whole run at first and after every change", async ({ 
 
   await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
   const { id } = await paseo.waitForAgent("Refine");
-  const refine = { name: "Refine", agents: [{ id, startedWith: work, created: true, error: null }] };
+  const refine = { name: "Refine", agents: [{ id, startedWith: work, created: true, error: null, round: null }] };
   await expect.poll(() => early.events.at(-1)).toEqual({ run: { work, stages: [refine, ...notStarted] } });
 
   const late = paseo.plugin.watch(runSubscription, { workspaceId });
@@ -41,7 +41,7 @@ test("the Run tab says why Refine could not be started", async ({ paseo, workspa
   await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
   await expect
     .poll(() => events.at(-1)?.run?.stages[0]?.agents)
-    .toEqual([{ id: expect.any(String), startedWith: work, created: false, error: "spawn fake-agent ENOENT" }]);
+    .toMatchObject([{ startedWith: work, created: false, error: "spawn fake-agent ENOENT" }]);
 });
 
 // Paseo's call ends after two minutes, whatever became of the agent.

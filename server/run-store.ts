@@ -1,10 +1,20 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { answerSchema, questionSchema } from "../shared/questions";
 import { routeSchema } from "../shared/run";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 
 // Loose, so that a field which only a newer version of the plugin knows survives when this one writes the run.
+const storedRoundSchema = z.looseObject({
+  id: z.string(),
+  questions: z.array(questionSchema.loose()),
+  // The answers so far, one for each question.
+  answers: z.array(answerSchema.loose()),
+  sent: z.boolean(),
+});
+
+// Loose for the same reason.
 const storedRunSchema = z.looseObject({
   format: z.literal(1),
   workspaceId: z.string(),
@@ -19,12 +29,17 @@ const storedRunSchema = z.looseObject({
       created: z.boolean(),
       // Why it could not be started.
       error: z.string().optional(),
+      // Its question rounds, in order. Only the last one can be open, which is one that isn't sent.
+      rounds: z.array(storedRoundSchema),
     }),
   ),
 });
 
 export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
+export type StoredRound = StoredAgent["rounds"][number];
+
+export const openRound = ({ rounds }: StoredAgent) => rounds.find(({ sent }) => !sent);
 
 export interface RunStore {
   // By its workspace, because a workspace has one run at most.
