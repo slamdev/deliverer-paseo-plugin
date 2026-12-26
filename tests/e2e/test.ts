@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { test as base, type Page } from "@playwright/test";
+import { test as base, type Locator, type Page } from "@playwright/test";
 import type { Script } from "../../dev/fake-script";
 import { devPaseo, state, worktree } from "./paseo";
 
@@ -70,7 +70,7 @@ async function clientPartRan(page: Page): Promise<{ ran: Promise<void> }> {
   return { ran: ran.then(() => debug.detach()) };
 }
 
-export const test = base.extend<{ workspace: Workspace }>({
+export const test = base.extend<{ workspace: Workspace; runTab: Locator }>({
   // A workspace of the test's own, in an empty Git repository on the branch `work`, because a run needs one that isn't
   // the default branch.
   // oxlint-disable-next-line no-empty-pattern -- Playwright insists on a destructured first argument.
@@ -103,6 +103,10 @@ export const test = base.extend<{ workspace: Workspace }>({
     await page.mouse.move(640, 0);
     await use(page);
   },
+
+  // Paseo's own name for the place of a plugin's panel. The sidebar around it shows the workspaces of all tests, with
+  // labels such as "…, Ready to review", so a search of the whole page finds more the more tests have run.
+  runTab: async ({ page }, use) => use(page.getByTestId("plugin-panel-safe-area")),
 });
 
 export { expect } from "@playwright/test";

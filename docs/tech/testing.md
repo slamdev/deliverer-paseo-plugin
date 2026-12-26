@@ -139,6 +139,8 @@ fresh workspace of its own, in an empty Git repository on the branch `work`:
 
 - **`page`** is open in that workspace. "Allow plugin in this app?" is answered, and the browser has run the plugin's
   client part, so whatever it adds is there or appears without a further wait.
+- **`runTab`** is the Run tab on that page. Look for its contents there and not in the whole page, whose sidebar shows
+  the other tests' workspaces too. What isn't in the tab is found by its exact name.
 - **`workspace`** holds the workspace's id, title and folder, for a test that also needs them outside the browser.
 
 All tests of a run share the Paseo and the plugin's server part, and can run at the same time. So a test looks only at
@@ -151,7 +153,8 @@ is refused. A test that wants one brings about a reason of its own workspace, su
 when the turn failed. `startFakeAgent` returns the agent's id instead, and with `--no-wait` it doesn't wait. An agent
 that the test doesn't start itself follows a script, as described below.
 
-`npm run check:e2e -- --repeat-each 20` shows whether a new test is steady.
+`npm run check:e2e -- --repeat-each 20` shows whether a new test is steady, and `-- --workers 1` whether it also passes
+after all the others, one at a time as in CI.
 
 ### The fake agent
 

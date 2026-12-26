@@ -1,7 +1,7 @@
 import { cli, expect, goOn, runFakeAgent, test, writeScript } from "./test";
 
 // The human types the command in a new agent's message box and ends up in the chat of the agent that the plugin started.
-test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, workspace }) => {
+test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, runTab, workspace }) => {
   writeScript(workspace, [
     { prompt: "Until when can they cancel?", steps: [{ say: "Until the day before" }] },
     {
@@ -14,18 +14,18 @@ test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, wor
   await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
   await page.keyboard.press("Enter");
 
-  await expect(page.getByText("Refine started with")).toBeVisible();
-  const outline = page.getByRole("list", { name: "Run outline" });
+  await expect(runTab.getByText("Refine started with")).toBeVisible();
+  const outline = runTab.getByRole("list", { name: "Run outline" });
   await expect(outline.getByRole("listitem")).toContainText(["Refine", "Spec", "Tickets", "Implement", "PR"]);
-  await expect(page.getByText(/Call the Skill tool twice, for "grilling" and "domain-modeling"/)).toBeVisible();
-  await expect(page.getByText(/What time do you open\?/)).toBeVisible();
-  await expect(page.getByText("You are one stage of an automatic run.")).toHaveCount(0);
-  await page.getByRole("button", { name: "Show the full prompt" }).click();
-  await expect(page.getByText("You are one stage of an automatic run.")).toBeVisible();
+  await expect(runTab.getByText(/Call the Skill tool twice, for "grilling" and "domain-modeling"/)).toBeVisible();
+  await expect(runTab.getByText(/What time do you open\?/)).toBeVisible();
+  await expect(runTab.getByText("You are one stage of an automatic run.")).toHaveCount(0);
+  await runTab.getByRole("button", { name: "Show the full prompt" }).click();
+  await expect(runTab.getByText("You are one stage of an automatic run.")).toBeVisible();
 
-  await page.getByRole("textbox", { name: "Message agent..." }).fill("Until when can they cancel?");
+  await runTab.getByRole("textbox", { name: "Message agent..." }).fill("Until when can they cancel?");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Until the day before")).toBeVisible();
+  await expect(runTab.getByText("Until the day before")).toBeVisible();
 
   const listed = async (...options: string[]) => {
     const agents = await cli<{ name: string; workspaceId: string }[]>("ls", "--global", ...options);
@@ -36,7 +36,7 @@ test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, wor
 });
 
 // Each stage is an agent of its own, and the tab moves on to it by itself.
-test("Refine's report leads to Spec's chat", async ({ page, workspace }) => {
+test("Refine's report leads to Spec's chat", async ({ page, runTab, workspace }) => {
   const briefing = ".scratch/booking/briefing.md";
   writeScript(workspace, [
     { prompt: `## Your input\n\n${briefing}`, steps: [{ say: "I will test it at the booking form" }] },
@@ -54,22 +54,22 @@ test("Refine's report leads to Spec's chat", async ({ page, workspace }) => {
   await page.keyboard.press("Control+Shift+A");
   await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/Accepted\. The run moves on without you\./)).toBeVisible();
-  const spec = page.getByRole("list", { name: "Run outline" }).getByRole("listitem").nth(1);
+  await expect(runTab.getByText(/Accepted\. The run moves on without you\./)).toBeVisible();
+  const spec = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem").nth(1);
   await expect(spec).toHaveText("Specnot started");
 
   goOn(workspace, "end the turn");
-  await expect(page.getByText("Spec started with")).toBeVisible();
-  await expect(page.getByText(briefing, { exact: true })).toBeVisible();
-  await expect(page.getByText("I will test it at the booking form")).toBeVisible();
+  await expect(runTab.getByText("Spec started with")).toBeVisible();
+  await expect(runTab.getByText(briefing, { exact: true })).toBeVisible();
+  await expect(runTab.getByText("I will test it at the booking form")).toBeVisible();
   await expect(spec).toHaveText("Spec");
 });
 
-test("the Command Center opens the Run tab", async ({ page }) => {
+test("the Command Center opens the Run tab", async ({ page, runTab }) => {
   await page.keyboard.press("Control+K");
   await page.keyboard.type("Open Deliverer");
-  await page.getByRole("button", { name: "Open Deliverer" }).click();
-  await expect(page.getByText("No run here yet")).toBeVisible();
+  await page.getByRole("button", { name: "Open Deliverer", exact: true }).click();
+  await expect(runTab.getByText("No run here yet")).toBeVisible();
 });
 
 // Everyday agents do not carry the plugin's tools.
