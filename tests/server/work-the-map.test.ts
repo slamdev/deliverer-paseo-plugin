@@ -222,6 +222,16 @@ test("while a ticket agent has failed nothing new starts, and the others go on a
   expect(await started(paseo)).toEqual(titles(law, wording, form, measure));
 });
 
+// An archived agent counts as failed, and nothing but news from Paseo tells that it is back.
+test("nothing new starts while a ticket agent is archived", async ({ paseo, working, finish }) => {
+  const [archived, other] = await working(law, wording);
+  archived!.archive();
+  await finish(other!, closed(form));
+  expect(await started(paseo)).toEqual(titles(law, wording));
+  archived!.unarchive();
+  expect(await started(paseo)).toEqual(titles(law, wording, form));
+});
+
 // A provider has withdrawn the model, for example. One failed agent says it as well as five.
 test("only one ticket fails when the Map ticket row no longer works", async ({ paseo, chart, finish, shown }) => {
   paseo.settings = settings({ default: fake, mapTicket: { ...fake, model: "fable" } });
