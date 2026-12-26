@@ -62,10 +62,14 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   human.
 - **What an agent's state depends on**: `waitFor` says how many child agents and background commands it waits for after
   its turn. `hear` is a message that the human types in its chat, `archive` and `unarchive` what they do to it there.
+  `isInTurn` says whether it works or was stopped.
+- **`paseo.archiveWorkspace`** archives a workspace with its agents, whose turns end without a word, as in Paseo. A
+  restart of Paseo is `stopPlugin`, `cutOff` on each agent in a turn, and `startPlugin`.
 - **`createChild`** on an agent plays Paseo's tool `create_agent`: it returns the child agent, or rejects with the text
   that the tool answers when the plugin refuses it.
 - **What the outside does** is a field to set before the call: `settings`, `providers`, `providersLate`, `config`,
-  `cannotStart`, `answerLost`, `cannotList`, `cannotSend`, `sendTakes`, `tooManyNotifications`.
+  `cannotStart`, `createTakes`, `answerLost`, `cannotList`, `cannotSend`, `sendTakes`, `cannotStop`,
+  `tooManyNotifications`.
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
   none has to wait longer than that.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
@@ -86,7 +90,8 @@ them into it.
 - **Paseo.** The types keep the stand-in's shape, not its behaviour. That Paseo really calls a hook, accepts a
   create or keeps an agent hidden takes an end-to-end test.
 - **Time.** The stand-in answers at once. In Paseo a create returns only when the agent's first turn has begun, which can take
-  a minute.
+  a minute. News that wakes an agent and a message of the human can also cross within milliseconds. A server test plays
+  one such order at a time (`meanwhile` of `hear`), and which ones happen only shows in a real Paseo.
 - **An agent's own decisions.** The test calls the tools, whether or not a model would.
 
 ## UI tests

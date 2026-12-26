@@ -57,6 +57,12 @@ const anyAgentShape = {
   lastTurn: z
     .looseObject({ kind: z.enum(["completed", "failed", "canceled"]), message: z.string().optional() })
     .optional(),
+  // Which turn begins, or began, with a message that the human wrote in the chat.
+  byHuman: z.enum(["next turn", "last turn"]).optional(),
+  // Whether Stop run found it at work: in a turn, or waiting for a child agent or a command.
+  stoppedAtWork: z.boolean().optional(),
+  // Whether its turn goes on although the plugin tried to stop it.
+  notStopped: z.boolean().optional(),
 };
 
 // Loose for the same reason.
@@ -93,6 +99,8 @@ const storedRunSchema = z.looseObject({
   branch: z.string().optional(),
   // The repository's folder on this machine, where reported paths start. From the first report on too.
   root: z.string().optional(),
+  // Whether the human stopped it and has not continued it since.
+  stopped: z.boolean().optional(),
   // Workable tickets of the map that wait for their start, in the order they were reported.
   waitingTickets: z.array(storedTicketSchema).optional(),
   // Stage agents, in the order they were started. A stage without one has not started.
@@ -109,8 +117,6 @@ const storedRunSchema = z.looseObject({
       // Its question rounds, in order. The last one is open if it isn't sent. An earlier one that isn't sent never
       // reached the agent, which had asked again before the sending failed.
       rounds: z.array(storedRoundSchema),
-      // Which turn begins, or began, with a message that the human wrote in the chat.
-      byHuman: z.enum(["next turn", "last turn"]).optional(),
       // Whether it was reminded since the human last wrote or answered.
       reminded: z.boolean().optional(),
       // What it calls the human for at the moment, as far as they were notified of it.
@@ -142,6 +148,9 @@ export function openRound({ rounds }: StoredAgent): StoredRound | undefined {
   const last = rounds.at(-1);
   return last?.sent ? undefined : last;
 }
+
+// What the human knows a child agent by.
+export const nameOfChild = ({ title }: StoredChild) => title ?? "Child agent";
 
 // A stage agent by its own id.
 export const findAgent = (run: StoredRun | undefined, agentId: string) => run?.agents.find(({ id }) => id === agentId);
@@ -184,7 +193,7 @@ export interface RunStore {
   // The same for one stage agent. Does nothing for any other, because Paseo's events tell of every agent.
   changeAgent(agentId: string, edit: (agent: StoredAgent, run: StoredRun) => void): void;
   // The same for a stage agent or a child agent.
-  changeAnyAgent(agentId: string, edit: (agent: StoredAgent | StoredChild) => void): void;
+  changeAnyAgent(agentId: string, edit: (agent: StoredAgent | StoredChild, run: StoredRun) => void): void;
   // Calls back after every change that is stored.
   subscribe(listener: (workspaceId: string) => void): () => void;
 }
@@ -279,7 +288,7 @@ export function openRunStore(dataDir: string): RunStore {
       change(run.workspaceId, (current) => {
         const stageAgent = findStageAgent(current, agentId);
         const child = stageAgent?.children.find(({ id }) => id === agentId);
-        if (stageAgent) edit(child ?? stageAgent);
+        if (stageAgent) edit(child ?? stageAgent, current);
       });
     },
     subscribe(listener) {

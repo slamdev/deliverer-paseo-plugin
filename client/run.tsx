@@ -1,14 +1,15 @@
 import type { PluginTab } from "@getpaseo/plugin/client";
 import { AgentChat, Icon } from "@getpaseo/plugin/client/ui";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { AgentView, ChildView, RunView } from "../shared/run";
-import { type Look, Page, Reasons, useStyles, Work } from "./look";
+import { Header, type Look, Page, Reasons, useStyles, Work } from "./look";
+import { RunHeader } from "./run-header";
 import { RunOutline } from "./run-outline";
 import { needsHuman, useShownAgent } from "./shown-agent";
 import { StageChat } from "./stage-chat";
 import { describe } from "./state-words";
-import { type Elsewhere, Strip } from "./strip";
+import { type Elsewhere, StoppedStrip, Strip } from "./strip";
 
 interface Props {
   look: Look;
@@ -52,14 +53,17 @@ export function Run({ look, workspaceId, run, tab, openSettings }: Props) {
     ...children.map((other) => ({ ...other, words: describe(other.state, []), onOpen: () => open(other) })),
   ];
 
+  const stopped = run.stopped && <StoppedStrip look={look} {...run.stopped} />;
   const outline = (
     <>
-      <Header look={look} title="Run" detail={run.work} />
+      <RunHeader look={look} workspaceId={workspaceId} run={run} />
+      {look.layout.compact && stopped}
       <RunOutline look={look} run={run} shown={inChat} onOpen={open} />
     </>
   );
   const chat = (
     <>
+      {stopped}
       <Strip look={look} places={elsewhere} />
       {child ? (
         <View key={child.id} style={{ flex: 1 }}>
@@ -76,9 +80,12 @@ export function Run({ look, workspaceId, run, tab, openSettings }: Props) {
     const words = describe(inChat.state, child ? [] : [agent]);
     return (
       <View style={{ flex: 1 }}>
-        <Header look={look} title={name} detail={name === stage.name ? words : `${stage.name} · ${words}`}>
-          <BackToRun look={look} onPress={() => setInOutline(true)} />
-        </Header>
+        <Header
+          look={look}
+          title={name}
+          detail={name === stage.name ? words : `${stage.name} · ${words}`}
+          back={<BackToRun look={look} onPress={() => setInOutline(true)} />}
+        />
         {chat}
       </View>
     );
@@ -87,44 +94,6 @@ export function Run({ look, workspaceId, run, tab, openSettings }: Props) {
     <View style={{ flex: 1, flexDirection: "row" }}>
       <View style={{ width: 290, borderRightWidth: 1, borderColor: colors.border }}>{outline}</View>
       <View style={{ flex: 1 }}>{chat}</View>
-    </View>
-  );
-}
-
-export function Header({
-  look,
-  title,
-  detail,
-  children,
-}: {
-  look: Look;
-  title: string;
-  detail: string;
-  children?: ReactNode;
-}) {
-  const styles = useStyles(look);
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-        minHeight: 52,
-        paddingHorizontal: 16,
-        paddingVertical: 4,
-        borderBottomWidth: 1,
-        borderColor: styles.colors.border,
-      }}
-    >
-      {children}
-      <View style={{ flex: 1 }}>
-        <Text style={styles.title} numberOfLines={1}>
-          {title}
-        </Text>
-        <Text style={styles.detail} numberOfLines={1}>
-          {detail}
-        </Text>
-      </View>
     </View>
   );
 }

@@ -67,10 +67,14 @@ export class Paseo {
   };
   // Why no agent can start, for example because its provider's program is missing.
   cannotStart: string | undefined;
+  // What a new agent waits for before it runs.
+  createTakes: Promise<void> | undefined;
   // What the plugin's call fails with although the agent has started, for example after its time limit.
   answerLost: string | undefined;
   // Why no message reaches an agent.
   cannotSend: string | undefined;
+  // Why no agent's turn can be cancelled.
+  cannotStop: string | undefined;
   // Why Paseo gives no list of agents.
   cannotList: string | undefined;
   // What a message waits for before it reaches its agent or fails.
@@ -176,6 +180,24 @@ export class Paseo {
       for (const listener of this.#agentListeners) {
         listener(only<Parameters<typeof listener>[0]>("agent update", { kind: "upsert", agent: agentSnapshot }));
       }
+    });
+  }
+
+  // With its agents, which Paseo archives first and tells of a moment earlier.
+  async archiveWorkspace(id: string): Promise<void> {
+    const { directory: cwd } = this.workspace(id);
+    for (const agent of this.agents) if (agent.workspaceId === id) agent.archive({ withWorkspace: true });
+    await new Promise(setImmediate);
+    this.plugin.emit("workspace.archive.after", {
+      workspace: {
+        id,
+        cwd,
+        projectId: null,
+        name: null,
+        archivedAt: new Date(0).toISOString(),
+        untrusted: false,
+        metadata: {},
+      },
     });
   }
 

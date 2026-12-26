@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { allRunsSubscription, type RunView, runSubscription, startRunRpc } from "../../shared/run";
+import { allRunsSubscription, type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
 import { commit, expect, fake, settings, test as base, write } from "./test";
@@ -485,6 +485,39 @@ test("a ticket agent reports what became of its ticket, and every workable one",
     isError: true,
     text: expect.stringContaining(`this stage already reported closed, ${form.reference} and the run has moved on.`),
   });
+});
+
+test("a stopped run starts none of the tickets that wait, and Work the map shows as stopped", async ({
+  paseo,
+  workspaceId,
+  working,
+  finish,
+  shown,
+}) => {
+  const [first, second] = await working(law, wording);
+  await finish(first!, { outcome: "closed", workable: [] });
+  await report(second!, { outcome: "closed", workable: [measure] });
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(shown).toMatchObject({
+    state: "stopped",
+    agents: [{ state: "finished" }, { state: "finished" }],
+    waitingTickets: [{ title: measure.title }],
+  });
+  // The human changes the cap, for example.
+  paseo.settings = settings({ default: fake });
+  await aWhile();
+  expect(paseo.agents).toHaveLength(3);
+});
+
+test("a stopped run starts no map agent", async ({ paseo, workspaceId, working }) => {
+  const [first] = await working(law);
+  await report(first!, { outcome: "closed", workable: [] });
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => first!.isInTurn).toBe(false);
+  await aWhile();
+  await paseo.reloadPlugin();
+  await aWhile();
+  expect(paseo.agents).toHaveLength(2);
 });
 
 test("a map agent reports that the map is complete, or at least one workable ticket", async ({

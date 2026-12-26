@@ -7,6 +7,7 @@ import {
   findHandedOn,
   handedOn,
   nameOf,
+  nameOfChild,
   openRound,
   reportOf,
   type RunStore,
@@ -17,7 +18,7 @@ import { findStage } from "./stages";
 import { endsRun, readChildState, readState, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
 
-function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
+function toRounds({ stopped }: StoredRun, agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
   const rounds = agent.rounds.map(({ id, questions, answers }, index) => ({
     id,
     number: index + 1,
@@ -25,7 +26,7 @@ function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: Ro
     answers,
   }));
   return {
-    round: (openRound(agent) && rounds.at(-1)) ?? null,
+    round: (!stopped && openRound(agent) && rounds.at(-1)) || null,
     sentRounds: rounds.filter((_, index) => agent.rounds[index]?.sent),
   };
 }
@@ -46,7 +47,7 @@ function toSummary(run: StoredRun): Summary | null {
   };
 }
 
-function toChildren(agent: StoredAgent, seen: PaseoAgents): ChildView[] {
+function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): ChildView[] {
   const startedBy = (parentId: string, depth: number): ChildView[] =>
     agent.children
       // The others are about to start, or never did.
@@ -54,14 +55,20 @@ function toChildren(agent: StoredAgent, seen: PaseoAgents): ChildView[] {
       .flatMap((child) => [
         {
           id: child.id,
-          name: child.title ?? "Child agent",
-          state: readChildState(child, seen.get(child.id)),
+          name: nameOfChild(child),
+          state: readChildState(run, child, seen.get(child.id)),
           depth,
         },
         ...startedBy(child.id, depth + 1),
       ]);
   return startedBy(agent.id, 1);
 }
+
+const namesOfNotStopped = ({ agents }: StoredRun) =>
+  agents.flatMap((agent) => [
+    ...(agent.notStopped ? [nameOf(agent)] : []),
+    ...agent.children.filter(({ notStopped }) => notStopped).map(nameOfChild),
+  ]);
 
 function toView(run: StoredRun, seen: PaseoAgents): RunView {
   return {
@@ -73,12 +80,12 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
           id: agent.id,
           name: nameOf(agent),
           ...(agent.ticket && { ticketType: agent.ticket.type }),
-          ...readState(agent, seen),
+          ...readState(run, agent, seen),
           startedWith: findStage(agent).startedWith(run, agent),
           skills: agent.skills,
           created: agent.created,
-          ...toRounds(agent),
-          children: toChildren(agent, seen),
+          ...toRounds(run, agent),
+          children: toChildren(run, agent, seen),
         }));
       return {
         name: STAGE_NAMES[stage],
@@ -87,6 +94,7 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
         ...(stage === "workTheMap" && { waitingTickets: run.waitingTickets ?? [] }),
       };
     }),
+    ...(run.stopped && { stopped: { notStopped: namesOfNotStopped(run) } }),
     summary: toSummary(run),
   };
 }

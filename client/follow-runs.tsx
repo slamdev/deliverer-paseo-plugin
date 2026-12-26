@@ -7,6 +7,7 @@ import { STATES } from "./state-words";
 
 function badgeOf({ stage, state, questions }: Standing): WorkspaceRowBadgeProps {
   if (state === "finished") return { label: "PR ready", icon: STATES.finished.icon, tone: "success" };
+  if (state === "stopped") return { label: `${stage} stopped`, icon: STATES.stopped.icon, tone: "muted" };
   const open = questions > 0 ? ` · ${countQuestions(questions)}` : "";
   if (state === "failed") return { label: `${stage} failed${open}`, icon: STATES.failed.icon, tone: "danger" };
   if (state === "waiting" || open) {

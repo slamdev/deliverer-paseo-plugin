@@ -95,11 +95,17 @@ test('a field set to "Provider\'s choice" is not compared', async ({ paseo, star
   }
 });
 
-test("a child that cannot be checked is refused", async ({ paseo, startStage }) => {
+// A child agent doesn't talk to the human.
+test("a child that cannot be checked is refused, and its creator passes that on", async ({ paseo, startStage }) => {
   const refine = await startStage("Refine");
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
   paseo.settings = { rows: "damaged" };
-  await expect(refine.createChild({ title: "Explore", provider: "fake/large" })).rejects.toThrow(
-    "This agent was not created. The settings of its run cannot be read. Tell the user.",
+  const refused = "This agent was not created. The settings of its run cannot be read.";
+  await expect(refine.createChild({ title: "Look", provider: "fake/large" })).rejects.toThrow(
+    `${refused} Tell the user.`,
+  );
+  await expect(child.createChild({ title: "Look", provider: "fake/large" })).rejects.toThrow(
+    `${refused} End your turn with this as your last message.`,
   );
 });
 
