@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { changeAnswerRpc, sendAnswersRpc, saveAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import { expect, git, test as base } from "./test";
@@ -117,6 +118,37 @@ test("later turns of a finished agent start nothing", async ({ paseo, refine }) 
   refine.endTurn();
   await aWhile();
   expect(paseo.agents.map(({ created }) => created.title)).toEqual(["Refine", "Spec"]);
+});
+
+// Its artifact is handed on by then. What the change means for the later stages is up to the human.
+test("an answer that is changed after the report reaches the agent and doesn't move the run", async ({
+  paseo,
+  workspaceId,
+  refine,
+}) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const stages = () => events.at(-1)?.run?.stages;
+  const question = { title: "How it is sent", body: "By mail?", recommended: "By mail" };
+  await refine.callTool("deliverer_ask", { questions: [question] });
+  const target = { agentId: refine.id, roundId: stages()?.[0]?.agents[0]?.round?.id ?? "" };
+  await paseo.plugin.call(saveAnswersRpc, { ...target, answers: [{ picks: ["By mail"], text: "" }] });
+  await paseo.plugin.call(sendAnswersRpc, target);
+  await report(refine, briefing);
+  refine.endTurn();
+  const spec = await paseo.waitForAgent("Spec");
+  await expect.poll(() => stages()?.[1]?.agents[0]?.created).toBe(true);
+  const later = stages()?.slice(1);
+
+  const answer = { picks: [], text: "As a feed" };
+  expect(await paseo.plugin.call(changeAnswerRpc, { ...target, question: 0, answer })).toEqual({ refused: null });
+  expect(refine.messages.at(-1)?.text).toContain("Answers to round 1 (changed)\n\n**How it is sent**\nAs a feed\n\n");
+  refine.startTurn();
+  refine.endTurn();
+  await aWhile();
+  expect(paseo.agents).toEqual([refine, spec]);
+  expect(spec.messages).toEqual([]);
+  expect(stages()?.slice(1)).toEqual(later);
+  expect(stages()?.[0]?.agents[0]?.sentRounds[0]?.answers).toEqual([answer]);
 });
 
 // A turn that ends in an error after the report has done its work.

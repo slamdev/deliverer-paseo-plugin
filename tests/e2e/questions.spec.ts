@@ -45,9 +45,9 @@ test("a question round is answered in the Run tab, and the agent goes on with th
   await page.getByRole("button", { name: "Back to the questions" }).click();
 
   await page.getByRole("radio", { name: "Two hours before" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("textbox", { name: "Own words: The largest party" }).fill("Twenty, with the garden");
-  await page.getByRole("button", { name: "Review" }).click();
+  await page.getByRole("button", { name: "Review", exact: true }).click();
   await page.getByRole("button", { name: "Send answers" }).click();
 
   await expect(page.getByText("Then the kitchen is safe")).toBeVisible();
@@ -57,10 +57,10 @@ test("a question round is answered in the Run tab, and the agent goes on with th
   await expect(summary).toContainText(["Two hours before", "Twenty, with the garden"]);
   await expect(page.getByText("Answers to round 1 (2 of 2)")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Change: How late a table can be cancelled" }).click();
+  await page.getByRole("button", { name: "Change: How late a table can be cancelled", exact: true }).click();
   await page.getByRole("radio", { name: "The day before" }).click();
-  await page.getByRole("button", { name: "Send change" }).click();
-  await expect(page.getByRole("button", { name: "Send change" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Send change", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Send change", exact: true })).toHaveCount(0);
   await expect(page.getByText("Then the kitchen buys less")).toBeVisible();
   const changed = ["The day before", "Twenty, with the garden"];
   await expect(summary).toContainText(changed);
