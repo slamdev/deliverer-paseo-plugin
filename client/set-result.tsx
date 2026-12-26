@@ -87,6 +87,7 @@ function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
     refetchOnWindowFocus: false,
     networkMode: "always",
   });
+  const failure = files.error ? reasonOf(files.error) : files.data?.failure;
   // What the run waits for can change while the form is open. The server then refuses the result.
   const { working, tickets } = run.settable?.stage === stage ? run.settable : NOTHING;
   const offered: readonly ResultField[] = RESULT_FIELDS[stage];
@@ -164,9 +165,9 @@ function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
           {files.data.files}
         </Notice>
       )}
-      {files.error && (
+      {failure && (
         <Notice look={look} text="It could not be checked which files are not committed.">
-          {[reasonOf(files.error)]}
+          {[failure]}
         </Notice>
       )}
       {problem !== null && (

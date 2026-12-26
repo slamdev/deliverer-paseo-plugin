@@ -30,7 +30,7 @@ export async function lookAtWorktree(
     branchCreated: (branch !== null && (await readBranches(root)).get(branch)?.created) || null,
     isRunBranch: branch !== null && (!runBranch || branch === runBranch || (await wasRenamed(root, runBranch, branch))),
     fault: await findFault(references, root),
-    uncommitted: await uncommittedFiles(root),
+    uncommitted: (await uncommittedFiles(root)).files,
   };
 }
 

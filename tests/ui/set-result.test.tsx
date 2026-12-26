@@ -26,6 +26,8 @@ const agent = (name: string, state: AgentView["state"], more: Partial<AgentView>
 
 let server: Subscriptions;
 let files: string[];
+// Why the server could not list them, or `null`.
+let failure: string | null;
 // What the server says to a result: a reason to refuse it, or `null`.
 let refused: string | null;
 let answer: ReturnType<typeof vi.fn<(method: string, input: unknown) => Promise<unknown>>>;
@@ -33,8 +35,9 @@ let answer: ReturnType<typeof vi.fn<(method: string, input: unknown) => Promise<
 beforeEach(() => {
   server = new Subscriptions();
   files = [];
+  failure = null;
   refused = null;
-  answer = vi.fn(async (method) => (method === "run.uncommitted" ? { files } : { refused }));
+  answer = vi.fn(async (method) => (method === "run.uncommitted" ? { files, failure } : { refused }));
 });
 
 const running: StageView = { name: "Refine", state: "running", agents: [agent("Refine", "running")] };
@@ -177,6 +180,13 @@ test("the form says when it can't tell which files are not committed, and still 
   type("Briefing", "docs/briefing.md");
   await send();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("the form says why Git could not list the files that are not committed", async () => {
+  failure = "fatal: .git/index: index file smaller than expected";
+  await openForm(only("refine"));
+  await form().findByText(failure);
+  expect(notes()).toEqual([`It could not be checked which files are not committed.${failure}`]);
 });
 
 test("a refused result stays in the form with the reason, and can be put right", async () => {

@@ -3,6 +3,7 @@ import type { Settable } from "../shared/run";
 import { RESULT_FIELDS, type ResultField, setResultRpc, uncommittedFilesRpc } from "../shared/set-result";
 import type { StageId } from "../shared/stages";
 import type { Dismiss } from "./dismiss";
+import { uncommittedFiles } from "./git";
 import { closeTicket } from "./map-tickets";
 import type { PaseoAgents } from "./paseo-agents";
 import { accept, lookAtWorktree } from "./report-tool";
@@ -104,7 +105,7 @@ export function handleSetResult(
 
   server.handle(uncommittedFilesRpc, async ({ workspaceId }) => {
     const directory = await directoryOf(workspaceId);
-    return { files: directory ? (await lookAtWorktree(directory, undefined, [])).uncommitted : [] };
+    return directory ? uncommittedFiles(directory) : { files: [], failure: null };
   });
 
   server.handle(setResultRpc, async ({ workspaceId, stage, field, value }) => {

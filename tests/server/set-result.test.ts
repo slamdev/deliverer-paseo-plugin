@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import { continueRunRpc, type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import { type ResultField, setResultRpc, uncommittedFilesRpc } from "../../shared/set-result";
@@ -353,6 +354,23 @@ test("the form can list the files that are not committed", async ({ paseo, works
   write(directory, "docs/briefing.md");
   write(directory, "notes.txt");
   expect(await files()).toEqual(["docs/", "notes.txt"]);
+});
+
+test("the form hears why Git can't list the files, and the stage can still be set", async ({
+  paseo,
+  workspaceId,
+  directory,
+  start,
+  set,
+}) => {
+  await start("simple", "Refine");
+  writeFileSync(path.join(directory, ".git/index"), "damaged");
+  expect(await paseo.plugin.call(uncommittedFilesRpc, { workspaceId })).toEqual({
+    files: [],
+    failure: expect.stringContaining("index file"),
+  });
+  expect(await set("refine", "briefing", issue(1))).toBeNull();
+  await paseo.waitForAgent("Spec");
 });
 
 const question = { title: "By mail?", body: "Decide this", recommended: "Yes" };

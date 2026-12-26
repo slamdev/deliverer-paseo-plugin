@@ -38,6 +38,6 @@ export const setResultRpc = defineRpc({
 export const uncommittedFilesRpc = defineRpc({
   name: "run.uncommitted",
   input: z.object({ workspaceId: z.string() }),
-  // From the root of the repository.
-  output: z.object({ files: z.array(z.string()) }),
+  // From the root of the repository, or why they could not be listed.
+  output: z.object({ files: z.array(z.string()), failure: z.string().nullable() }),
 });
