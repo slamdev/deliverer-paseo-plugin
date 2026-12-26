@@ -38,7 +38,7 @@ function showMessage(text: string, agentId = "agent-1"): boolean {
 }
 
 test("folds the first prompt into a card with the stage and the typed work", async () => {
-  const agents = [{ id: "agent-1", startedWith: work, created: true, error: null }];
+  const agents = [{ id: "agent-1", startedWith: work, created: true, error: null, round: null }];
   server.send(runSubscription, { run: { work, stages: [{ name: "Refine", agents }] } });
   expect(showMessage(prompt)).toBe(true);
   expect(await screen.findByText("Refine started with")).toBeTruthy();

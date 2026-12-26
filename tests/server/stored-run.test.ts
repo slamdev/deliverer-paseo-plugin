@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { saveAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
 import { expect, test } from "./test";
 
@@ -32,6 +33,27 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
     workspaceId,
     route: "simple",
     work,
-    agents: [{ id: paseo.agents[0]?.id, stage: "refine", created: true }],
+    agents: [{ id: paseo.agents[0]?.id, stage: "refine", created: true, rounds: [] }],
   });
+});
+
+// Going back to an older version must not lose what the newer one stored, where the older one can do without it.
+test("a field of a newer version survives a change by this one", async ({ paseo, workspaceId }) => {
+  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  const refine = await paseo.waitForAgent("Refine");
+  const question = { title: "Where it shows", body: "On every page?", recommended: "Only at the end" };
+  await refine.callTool("deliverer_ask", { questions: [question] });
+  await paseo.stopPlugin();
+
+  const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
+  const run = JSON.parse(readFileSync(file, "utf8"));
+  const [agent] = run.agents;
+  const [round] = agent.rounds;
+  for (const part of [run, agent, round, round.questions[0]]) part.newer = true;
+  writeFileSync(file, JSON.stringify(run));
+
+  await paseo.startPlugin();
+  round.answers = [{ picks: ["Only at the end"], text: "" }];
+  await paseo.plugin.call(saveAnswersRpc, { agentId: refine.id, roundId: round.id, answers: round.answers });
+  expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(run);
 });

@@ -1,8 +1,16 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { RoundView } from "../shared/questions";
 import { type RunView, runSubscription } from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
-import type { RunStore, StoredRun } from "./run-store";
+import { openRound, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
+
+function toRound(agent: StoredAgent): RoundView | null {
+  const round = openRound(agent);
+  if (!round) return null;
+  const { id, questions, answers } = round;
+  return { id, number: agent.rounds.length, questions, answers };
+}
 
 function toView(run: StoredRun): RunView {
   return {
@@ -11,11 +19,12 @@ function toView(run: StoredRun): RunView {
       name: STAGE_NAMES[stage],
       agents: run.agents
         .filter((agent) => agent.stage === stage)
-        .map(({ id, created, error = null }) => ({
-          id,
+        .map((agent) => ({
+          id: agent.id,
           startedWith: findStage(stage).startedWith(run),
-          created,
-          error,
+          created: agent.created,
+          error: agent.error ?? null,
+          round: toRound(agent),
         })),
     })),
   };

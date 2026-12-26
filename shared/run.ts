@@ -1,5 +1,6 @@
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
+import { roundSchema } from "./questions";
 import { type Route, ROUTES } from "./stages";
 
 export const routeSchema = z.enum(Object.keys(ROUTES) as [Route, ...Route[]]);
@@ -12,6 +13,8 @@ const agentSchema = z.object({
   created: z.boolean(),
   // Why the agent could not be started.
   error: z.string().nullable(),
+  // Its open question round.
+  round: roundSchema.nullable(),
 });
 
 const stageSchema = z.object({
@@ -28,6 +31,7 @@ const runSchema = z.object({
 });
 
 export type RunView = z.infer<typeof runSchema>;
+export type AgentView = z.infer<typeof agentSchema>;
 
 const reasonSchema = z.object({
   title: z.string(),

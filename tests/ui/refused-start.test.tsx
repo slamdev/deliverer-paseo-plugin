@@ -12,7 +12,10 @@ const work = "Visitors leave their address to get the newsletter";
 const run: RunView = {
   work: "Visitors book a table",
   stages: [
-    { name: "Refine", agents: [{ id: "agent-1", startedWith: "Visitors book a table", created: true, error: null }] },
+    {
+      name: "Refine",
+      agents: [{ id: "agent-1", startedWith: "Visitors book a table", created: true, error: null, round: null }],
+    },
   ],
 };
 const noModel: Reason = {

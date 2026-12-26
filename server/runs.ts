@@ -20,7 +20,7 @@ const HAS_A_RUN: Reason = {
 function startStageAgent(paseo: Paseo, runs: RunStore, workspaceId: string, stage: StageId, row: SettingsRow): void {
   const agentId = randomUUID();
   // Before Paseo knows the agent, because it asks for the agent's tools while it creates it.
-  const run = runs.change(workspaceId, ({ agents }) => agents.push({ id: agentId, stage, created: false }));
+  const run = runs.change(workspaceId, ({ agents }) => agents.push({ id: agentId, stage, created: false, rounds: [] }));
   paseo.workspaces
     .ref(workspaceId)
     .agents.create({

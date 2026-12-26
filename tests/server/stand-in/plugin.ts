@@ -1,6 +1,7 @@
 import type { PluginRpcContract, PluginSubscriptionContract } from "@getpaseo/plugin";
 import type {
   PluginAccount,
+  PluginAgentPermissionDecision,
   PluginHandlerContext,
   PluginHookPayload,
   PluginHookRequests,
@@ -96,6 +97,17 @@ export class Plugin {
       current = { ...current, ...result };
     }
     return current;
+  }
+
+  // A denial wins over what other hooks say, and nothing leaves the request to the human.
+  async decidePermission(
+    payload: PluginHookPayload<"agent.permission.before">,
+  ): Promise<PluginAgentPermissionDecision> {
+    const decisions: PluginAgentPermissionDecision[] = [];
+    for (const hook of this.#hooks.get("agent.permission.before") ?? []) {
+      decisions.push((await hook(wire(payload), this.#hookContext())) as PluginAgentPermissionDecision);
+    }
+    return decisions.find((decision) => decision?.type === "deny") ?? decisions.find(Boolean);
   }
 
   // An event that Paseo doesn't wait for: the next one can come before the plugin is done with this one.

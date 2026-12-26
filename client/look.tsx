@@ -9,16 +9,26 @@ export type Look = Pick<PluginHostProps, "theme" | "layout">;
 export function useStyles({ theme, layout }: Look) {
   const { colors, fontSize } = theme;
   const base = fontSize?.base ?? 14;
+  // A finger needs more room than a mouse.
+  const touch = layout.compact ? 44 : 32;
   return {
     colors,
-    // A finger needs more room than a mouse.
-    touch: layout.compact ? 44 : 32,
+    touch,
     padding: layout.compact ? 16 : 24,
     title: { color: colors.foreground, fontSize: base, fontWeight: "600" },
     text: { color: colors.foreground, fontSize: base },
     muted: { color: colors.foregroundMuted, fontSize: base },
     detail: { color: colors.foregroundMuted, fontSize: fontSize?.sm ?? 12 },
     danger: { color: colors.statusDanger, fontSize: base },
+    // Something to press or to type in.
+    field: {
+      minHeight: touch,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 8,
+    },
     card: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, backgroundColor: colors.surface1 },
   } as const;
 }

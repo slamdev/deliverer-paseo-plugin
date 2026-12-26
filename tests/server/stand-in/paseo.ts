@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { vi } from "vitest";
-import { type Agent, createAgent } from "./agents";
+import { type Agent, agentHandle, createAgent } from "./agents";
 import { only } from "../../only";
 import { Plugin } from "./plugin";
 
@@ -66,6 +66,8 @@ export class Paseo {
   cannotStart: string | undefined;
   // What the plugin's call fails with although the agent has started, for example after its time limit.
   answerLost: string | undefined;
+  // Why no message reaches an agent.
+  cannotSend: string | undefined;
   #plugin: Plugin | undefined;
 
   constructor(dataDir: string) {
@@ -84,6 +86,9 @@ export class Paseo {
   }
 
   readonly api: Api = only<Api>("paseo", {
+    agents: only<Api["agents"]>("agents", {
+      ref: (agent) => agentHandle(this, typeof agent === "string" ? agent : agent.id),
+    }),
     workspaces: only<Api["workspaces"]>("workspaces", {
       ref: (workspace) => {
         const id = typeof workspace === "string" ? workspace : workspace.id;

@@ -54,9 +54,10 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **`paseo.plugin.call`** plays a call of the client part, and **`paseo.plugin.watch`** a subscription, whose `events`
   hold everything it was sent. Both check input and output against the contract, as Paseo does.
 - **`paseo.waitForAgent`** waits for the newest agent with that title: the plugin starts agents without letting its caller
-  wait. `created` on the agent holds what the plugin passed to Paseo, and `callTool` calls a tool that it was offered.
+  wait. `created` on the agent holds what the plugin passed to Paseo, and `messages` what it sent afterwards. `callTool`
+  calls a tool that the agent was offered, and `askPermission` returns what the plugin answers to a permission prompt.
 - **What the outside does** is a field to set before the call: `settings`, `providers`, `config`, `cannotStart`,
-  `answerLost`.
+  `answerLost`, `cannotSend`.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
   test watches anew.
@@ -234,8 +235,8 @@ restart of Paseo, but not other agents. Results of Paseo's own tools have fields
 - **Phones.** Chrome runs the plugin's client part through `react-native-web`. Code that only a phone rejects passes.
 - **Claude.** The plugin's hook and tool run as they would for Claude, but Paseo hands Claude its tools another way, in
   its own process instead of over HTTP. Nor does the fake agent show whether a model understands the tool's description
-  and decides to call it, or whether Claude asks for permission first. The real-Claude check in `verifying-changes.md`
-  does.
+  and decides to call it, or whether Claude asks for permission first. It has no question tool of its own that the plugin
+  could decline. The real-Claude check in `verifying-changes.md` shows all of this.
 - **Installing and updating.** The plugin runs from the worktree, not from a release.
 - **Errors nobody looks at.** The loading test covers both parts of the plugin while they load. What goes wrong later
   fails a test only where it changes what that test checks.

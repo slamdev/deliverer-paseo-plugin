@@ -1,0 +1,57 @@
+import { expect, test, writeScript } from "./test";
+
+const questions = [
+  {
+    title: "How late a table can be cancelled",
+    body: "The kitchen buys fresh food **in the morning**.",
+    options: [{ label: "The day before" }, { label: "Two hours before" }],
+    recommended: "The day before",
+    why: "Nothing is bought by then.",
+  },
+  { title: "The largest party", body: "The biggest table has ten seats.", recommended: "Ten" },
+];
+
+// The human first asks back in the chat, and then answers in the sheet.
+test("a question round is answered in the Run tab, and the agent goes on with the answers", async ({
+  page,
+  workspace,
+}) => {
+  writeScript(workspace, [
+    { prompt: "Answers to round 1 (2 of 2)", steps: [{ say: "Then the kitchen is safe" }] },
+    { prompt: "Is there a second table?", steps: [{ say: "Yes, in the garden" }] },
+    {
+      prompt: "Visitors book a table",
+      steps: [{ tool: "deliverer_ask", input: { questions } }, { say: "Two questions wait for you" }],
+    },
+  ]);
+
+  await page.keyboard.press("Control+Shift+A");
+  await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByText("1 of 2: How late a table can be cancelled")).toBeVisible();
+  await expect(page.getByText("The kitchen buys fresh food in the morning.")).toBeVisible();
+  await expect(page.getByText("Two questions wait for you")).toBeVisible();
+  const refine = page.getByRole("list", { name: "Run outline" }).getByRole("listitem").first();
+  await expect(refine).toContainText("2 questions");
+  const messageBox = page.getByRole("textbox", { name: "Message agent..." });
+  await expect(messageBox).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await messageBox.fill("Is there a second table?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Yes, in the garden")).toBeVisible();
+  await page.getByRole("button", { name: "Back to the questions" }).click();
+
+  await page.getByRole("radio", { name: "Two hours before" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("textbox", { name: "Own words: The largest party" }).fill("Twenty, with the garden");
+  await page.getByRole("button", { name: "Review" }).click();
+  await page.getByRole("button", { name: "Send answers" }).click();
+
+  await expect(page.getByText("Then the kitchen is safe")).toBeVisible();
+  await expect(page.getByText("Answers to round 1 (2 of 2)")).toBeVisible();
+  await expect(page.getByText("Twenty, with the garden")).toBeVisible();
+  await expect(messageBox).toBeVisible();
+  await expect(refine).not.toContainText("question");
+});

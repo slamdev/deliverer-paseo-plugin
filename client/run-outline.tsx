@@ -13,6 +13,7 @@ export function RunOutline({ look, run }: { look: Look; run: RunView }) {
       <View role="list" aria-label="Run outline" style={{ gap: 2 }}>
         {run.stages.map(({ name, agents }) => {
           const started = agents.length > 0;
+          const open = agents.reduce((sum, { round }) => sum + (round?.questions.length ?? 0), 0);
           return (
             <View
               key={name}
@@ -21,6 +22,11 @@ export function RunOutline({ look, run }: { look: Look; run: RunView }) {
             >
               <Text style={started ? styles.title : styles.muted}>{name}</Text>
               {!started && <Text style={styles.detail}>not started</Text>}
+              {open > 0 && (
+                <Text style={{ ...styles.detail, color: styles.colors.statusWarning }}>
+                  {open === 1 ? "1 question" : `${open} questions`}
+                </Text>
+              )}
             </View>
           );
         })}
