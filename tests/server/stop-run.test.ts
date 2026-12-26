@@ -109,9 +109,7 @@ test("a turn that began while the plugin was not running is stopped", async ({ p
   await expect.poll(() => refine.isInTurn).toBe(false);
   await refine.hear("What were you doing?");
   refine.endTurn();
-  await paseo.stopPlugin();
-  refine.startTurn({ unheard: true });
-  await paseo.startPlugin();
+  await paseo.reloadPlugin(() => refine.startTurn());
   await expect.poll(() => refine.isInTurn).toBe(false);
 });
 
@@ -124,9 +122,7 @@ test("a stopped agent whose answer a restart of Paseo cut off answers the next m
   await stop();
   await expect.poll(() => refine.isInTurn).toBe(false);
   await refine.hear("What were you doing?");
-  await paseo.stopPlugin();
-  refine.cutOff();
-  await paseo.startPlugin();
+  await paseo.restart();
   expect(states(run())).toEqual(["stopped"]);
   await refine.hear("What is left?", { into: "running turn" });
   await aWhile();

@@ -44,6 +44,8 @@ up [--with <agent>] … [--github]
                             --with switches an agent on: ${Object.keys(AGENTS).join(", ")};
                             --github lends it your GitHub login
 reload                      load edits, and fail on build and load errors
+restart [--resume]          restart Paseo itself and keep its data; --resume lets it continue the agents that this
+                            cuts off, as its own setting does
 logs                        show the plugin's output
 browser <playwright-cli …>  drive this worktree's headless Chrome
 cli <paseo …>               run any paseo command against this Paseo
@@ -61,7 +63,7 @@ interface Instance {
 
 interface PaseoConfig {
   daemon: { listen: string; auth?: { password: string } };
-  agents: { providers: Record<string, ProviderConfig> };
+  agents: { providers: Record<string, ProviderConfig>; resumeOnStartup?: boolean };
 }
 
 interface ProviderConfig {
@@ -256,7 +258,7 @@ function disableNewProviders(instance: Instance): void {
   const enabled = providers.filter((entry) => entry.enabled !== "Disabled").map((entry) => entry.provider);
   if (enabled.length === 0) return;
   changeConfig(instance, (config) => {
-    config.agents = { providers: providersOff([...KNOWN_PROVIDERS, ...enabled]) };
+    config.agents.providers = providersOff([...KNOWN_PROVIDERS, ...enabled]);
   });
 }
 
@@ -304,6 +306,17 @@ function changeConfig(instance: Instance, change: (config: PaseoConfig) => void)
   writeJson(paseoConfig, config);
   const reloaded = paseo(instance, ["daemon", "reload"]);
   if (reloaded.status !== 0) throw new Error(`Paseo did not take the changed config: ${reloaded.stderr}`);
+}
+
+async function restart(instance: Instance, resume: boolean): Promise<void> {
+  // Before it stops, because it notes then which agents to continue.
+  changeConfig(instance, ({ agents }) => {
+    agents.resumeOnStartup = resume;
+  });
+  const { status, stderr } = paseo(instance, ["daemon", "restart"]);
+  if (status !== 0) fail(`Paseo did not restart: ${stderr}`);
+  if (!(await waitUntil(() => isHealthy(instance.url), START_TIMEOUT_MS))) fail("Paseo did not come back");
+  printStatusAndSetExitCode(instance);
 }
 
 async function share(instance: Instance): Promise<void> {
@@ -460,6 +473,10 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
     }
     case "reload":
       return loadPlugin(requireRunning(), ["reload", pluginId()]);
+    case "restart": {
+      const { values } = parseArgs({ args, options: { resume: { type: "boolean", default: false } } });
+      return restart(requireRunning(), values.resume);
+    }
     case "logs":
       process.exitCode = passThrough(requireRunning(), "paseo", ["plugin", "logs", pluginId()], process.cwd());
       return;

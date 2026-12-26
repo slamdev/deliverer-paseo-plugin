@@ -34,12 +34,14 @@ export async function readChildWorkspace(
   const since = Math.floor(Date.parse(found.createdAt ?? "") / 1000) || Math.floor(Date.now() / 1000);
   const [root, runFolder] = await Promise.all([topOf(directory), paseo.workspaces.ref(run.workspaceId).refresh()]);
   const began = isWorktree ? await worktreeBegan(root) : undefined;
+  // Without the run's own folder, it can't be told whether this is the same one, which is never cleared.
+  if (!runFolder?.workspaceDirectory) return null;
   const workspace: StoredChildWorkspace = {
     id: workspaceId,
     directory,
     isWorktree,
     isMade: began !== undefined && Math.abs(since - began) <= LONGEST_CREATION,
-    ...(runFolder?.workspaceDirectory && root === (await topOf(runFolder.workspaceDirectory)) && { isRunFolder: true }),
+    ...(root === (await topOf(runFolder.workspaceDirectory)) && { isRunFolder: true }),
     since,
     repository: await repositoryOf(directory),
     branches: [],
@@ -136,13 +138,20 @@ function archiveWarnings(run: StoredRun, agents: PaseoAgents) {
   return [{ code: "children.running", message }];
 }
 
-// `clear` clears the marked workspaces of a run.
+// `clear` clears the marked workspaces of a run. Returns what to call for a run whose workspace was archived while the
+// plugin was away.
 export function followArchives(
   server: PluginServerContext,
   runs: RunStore,
   agents: PaseoAgents,
   clear: (workspaceId: string) => Promise<void>,
-): void {
+): (workspaceId: string) => void {
+  async function clearAll(workspaceId: string): Promise<void> {
+    const run = runs.get(workspaceId);
+    if (!run) return;
+    if (run.childWorkspaces) runs.change(workspaceId, (current) => markForClearing(current));
+    await clear(workspaceId);
+  }
   const note = async (workspaceId: string | null) => {
     const run = workspaceId === null ? undefined : findByChildWorkspace(runs, workspaceId);
     if (!run) return;
@@ -157,10 +166,13 @@ export function followArchives(
     const run = runs.get(workspace.id);
     return { warnings: run ? archiveWarnings(run, agents) : [] };
   });
-  server.addHook("workspace.archive.after", async ({ workspace }) => {
-    const run = runs.get(workspace.id);
-    if (!run) return;
-    if (run.childWorkspaces) runs.change(workspace.id, (current) => markForClearing(current));
-    await clear(workspace.id);
-  });
+  server.addHook("workspace.archive.after", ({ workspace }) => clearAll(workspace.id));
+  return (workspaceId) => {
+    const run = runs.get(workspaceId);
+    const children = run?.agents.flatMap((agent) => agent.children) ?? [];
+    // Those that were cleared before stay in the run.
+    const isLeft = ({ id, isRunFolder }: StoredChildWorkspace) =>
+      !isRunFolder && children.some((child) => child.workspaceId === id && !child.cleared);
+    if (run?.childWorkspaces?.some(isLeft)) void clearAll(workspaceId);
+  };
 }

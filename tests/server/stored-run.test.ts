@@ -59,6 +59,7 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
             created: true,
             inTurn: false,
             lastTurn: { kind: "completed" },
+            endedTurnId: expect.any(String),
           },
         ],
       },

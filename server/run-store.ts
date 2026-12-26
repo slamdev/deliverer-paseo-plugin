@@ -46,6 +46,27 @@ const [tried, ownDirectory] = skillsSchema.options;
 const ownSkillsSchema = ownDirectory.loose().extend({ copy: z.string() });
 const storedSkillsSchema = z.discriminatedUnion("from", [tried.loose().extend({ copy: z.string() }), ownSkillsSchema]);
 
+const lastTurnSchema = z.looseObject({
+  kind: z.enum(["completed", "failed", "canceled"]),
+  message: z.string().optional(),
+});
+
+// Which turn begins, or began, with a message that the human wrote in the chat.
+const byHumanSchema = z.enum(["next turn", "last turn"]);
+
+// A message of the plugin. Loose for the same reason.
+const outgoingSchema = z.looseObject({
+  // Paseo takes a message once, however often it is sent with the same id.
+  id: z.string(),
+  text: z.string(),
+  // What is true again if it doesn't arrive.
+  before: z.looseObject({
+    lastTurn: lastTurnSchema.optional(),
+    byHuman: byHumanSchema.optional(),
+    round: storedRoundSchema.optional(),
+  }),
+});
+
 // What is noted about every agent of a run.
 const anyAgentShape = {
   id: z.string(),
@@ -54,11 +75,12 @@ const anyAgentShape = {
   // Whether one of its turns has begun and not ended.
   inTurn: z.boolean(),
   // How the last one ended, with the provider's message if it failed.
-  lastTurn: z
-    .looseObject({ kind: z.enum(["completed", "failed", "canceled"]), message: z.string().optional() })
-    .optional(),
-  // Which turn begins, or began, with a message that the human wrote in the chat.
-  byHuman: z.enum(["next turn", "last turn"]).optional(),
+  lastTurn: lastTurnSchema.optional(),
+  // Paseo's id of the last one that has ended. A turn that Paseo's restart cuts off never ends for Paseo.
+  endedTurnId: z.string().optional(),
+  // What Paseo has not confirmed yet, and so is sent again after a restart.
+  sending: z.array(outgoingSchema).optional(),
+  byHuman: byHumanSchema.optional(),
   // Whether Stop run found it at work: in a turn, or waiting for a child agent or a command.
   stoppedAtWork: z.boolean().optional(),
   // Whether its turn goes on although the plugin tried to stop it.
@@ -158,6 +180,8 @@ const storedRunSchema = z.looseObject({
       rounds: z.array(storedRoundSchema),
       // Whether it was reminded since the human last wrote or answered.
       reminded: z.boolean().optional(),
+      // Whether it waited for a background command when Paseo last told of it. Paseo forgets that when it restarts.
+      waitsForCommand: z.boolean().optional(),
       // What it calls the human for at the moment, as far as they were notified of it.
       told: z.array(z.string()).optional(),
       report: reportSchema.optional(),
@@ -180,6 +204,7 @@ export type StoredTicket = z.infer<typeof storedTicketSchema>;
 export type StoredSkills = z.infer<typeof storedSkillsSchema>;
 export type Report = z.infer<typeof reportSchema>;
 export type StoredRound = StoredAgent["rounds"][number];
+export type Outgoing = z.infer<typeof outgoingSchema>;
 
 // What the human knows an agent by.
 export const nameOf = ({ stage, ticket }: StoredAgent) =>
@@ -190,6 +215,10 @@ export function openRound({ rounds }: StoredAgent): StoredRound | undefined {
   return last?.sent ? undefined : last;
 }
 
+export const isStageAgent = (agent: StoredAgent | StoredChild): agent is StoredAgent => !("parentId" in agent);
+
+export const withChildren = (agent: StoredAgent): (StoredAgent | StoredChild)[] => [agent, ...agent.children];
+
 // What the human knows a child agent by.
 export const nameOfChild = ({ title }: StoredChild) => title ?? "Child agent";
 
@@ -199,6 +228,10 @@ export const findAgent = (run: StoredRun | undefined, agentId: string) => run?.a
 // The stage agent that has this id, or this child agent.
 export const findStageAgent = (run: StoredRun | undefined, agentId: string) =>
   run?.agents.find(({ id, children }) => id === agentId || children.some((child) => child.id === agentId));
+
+// A stage agent or a child agent by its id.
+export const findAnyAgent = (run: StoredRun | undefined, agentId: string) =>
+  run?.agents.flatMap(withChildren).find(({ id }) => id === agentId);
 
 // What a stage before has reported in this field, if any has.
 export const findHandedOn = <Field extends keyof Report>({ agents }: StoredRun, field: Field): Report[Field] =>
@@ -237,6 +270,9 @@ export interface RunStore {
   changeAnyAgent(agentId: string, edit: (agent: StoredAgent | StoredChild, run: StoredRun) => void): void;
   // Calls back after every change that is stored.
   subscribe(listener: (workspaceId: string) => void): () => void;
+  // Stores nothing from now on. When the plugin stops, Paseo breaks off what it was asked for, and that is no failure:
+  // the next start takes it up again.
+  close(): void;
 }
 
 const newerSchema = z.looseObject({ format: z.number().gt(FORMAT) });
@@ -285,7 +321,9 @@ export function openRunStore(dataDir: string): RunStore {
     else unreadable.set(decodeURIComponent(path.basename(name, ".json")), read.why);
   }
 
+  let isClosed = false;
   function save(run: StoredRun): void {
+    if (isClosed) return;
     const file = path.join(folder, `${encodeURIComponent(run.workspaceId)}.json`);
     // Renamed into place, so that a crash leaves the old file or the new one, and never half of one.
     writeFileSync(`${file}.new`, JSON.stringify(run, null, 2));
@@ -335,6 +373,9 @@ export function openRunStore(dataDir: string): RunStore {
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    close() {
+      isClosed = true;
     },
   };
 }
