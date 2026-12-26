@@ -134,9 +134,9 @@ import in this one file.
 ## End-to-end tests
 
 They prove in a real Paseo, in headless Chrome, that a connection between the plugin and Paseo works. Each connection
-gets one, and its variations go into faster tests. Besides, one test plays the whole Simple route, from `/deliver` to
-the finished run's summary, with question rounds and a child agent: `simple-route.spec.ts`. A change of the stages goes
-into it. `complex-route.spec.ts` plays the Complex one from `/deliver` to its ticket agents.
+gets one, and its variations go into faster tests. Besides, two tests play the whole routes, from `/deliver` to the
+finished run's summary, with question rounds and child agents: `simple-route.spec.ts` and `complex-route.spec.ts`. A
+change of the stages goes into them. What the agents and the human do in both is in `play-run.ts`.
 
 A run starts one throwaway Paseo for all its tests, the instance `e2e`, and deletes it at the end, also when a test
 fails. It leaves an agent's own throwaway in the same worktree alone. Two runs at once in one worktree stop each other.

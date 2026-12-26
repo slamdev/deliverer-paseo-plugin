@@ -1,8 +1,11 @@
-import type { Script } from "../../dev/fake-script";
-import { cli, expect, goOn, test, writeScript } from "./test";
+import type { Script, Step } from "../../dev/fake-script";
+import { answerRound, ask, deliver, publish, report } from "./play-run";
+import { expect, goOn, test, writeScript } from "./test";
 
 const folder = ".scratch/booking";
 const map = `${folder}/map.md`;
+const spec = `${folder}/spec.md`;
+const pr = "https://github.com/slamdev/booking/pull/7";
 const ticket = (file: string, title: string, type: string) => ({
   reference: `${folder}/issues/${file}.md`,
   title,
@@ -11,70 +14,101 @@ const ticket = (file: string, title: string, type: string) => ({
 const law = ticket("01-law", "What does the law ask?", "research");
 const deposit = ticket("02-deposit", "Do visitors pay a deposit?", "grilling");
 const cancel = ticket("03-cancel", "Until when can they cancel?", "grilling");
-const reminder = ticket("04-reminder", "Is there a reminder?", "grilling");
-const files = [map, ...[law, deposit, cancel, reminder].map(({ reference }) => reference)].join(" ");
+// Blocked by the law and the deposit.
+const refund = ticket("04-refund", "Who gets the deposit back?", "grilling");
+const slice = { reference: `${folder}/slices/01-book.md`, title: "Visitors book a table" };
 
-const report = (input: object) => ({ tool: "deliverer_report", input: { ...input } });
 const promptOf = ({ reference, title }: typeof law) => `with this ticket: ${reference} (${title}).`;
+const finished = (title: string) => `source-agent-title="${title}" event="finished"`;
 
-const script: Script = [
+// An implementer in a workspace of its own, which is what Implement's suffix asks for.
+const implementer = (title: string, branchName: string): Step[] => [
   {
-    prompt: "**Which part is still unclear?**",
-    steps: [
-      {
-        shell: `mkdir -p ${folder}/issues && for file in ${files}; do echo "# About $file" > "$file"; done && git add . && git commit --quiet --message "Chart the map"`,
-      },
-      report({ map, workable: [deposit, law, cancel, reminder] }),
-    ],
+    tool: "create_workspace",
+    input: { isolation: "worktree", branchName, baseBranch: "refs/heads/work", background: true },
+    save: branchName,
   },
-  { prompt: promptOf(law), steps: [{ wait: "close the research" }, report({ outcome: "closed", workable: [] })] },
   {
-    prompt: promptOf(deposit),
-    steps: [{ wait: "close the deposit" }, report({ outcome: "closed", workable: [cancel, reminder] })],
-  },
-  { prompt: promptOf(cancel), steps: [{ wait: "never" }] },
-  { prompt: promptOf(reminder), steps: [{ say: "Shall I write to them the day before?" }, { wait: "never" }] },
-  {
-    prompt: "Take bookings for tables",
-    steps: [
-      {
-        tool: "deliverer_ask",
-        input: {
-          questions: [{ title: "Which part is still unclear?", body: "What do we chart?", recommended: "The deposit" }],
-        },
-      },
-    ],
+    tool: "create_agent",
+    input: {
+      title,
+      workspaceId: `{{${branchName}.workspaceId}}`,
+      provider: "fake/small",
+      settings: { modeId: "auto" },
+      initialPrompt: `Build ${branchName}`,
+    },
   },
 ];
 
-// Two of the tickets need the human at a time, and the research is done beside them.
-test("a Complex run goes from /deliver to an agent for each workable ticket", async ({ page, runTab, workspace }) => {
+const script: Script = [
+  // Paseo tells of both at once if they end together, and only the last one merged may report.
+  {
+    prompt: finished("Booking form"),
+    steps: [
+      { shell: "git merge --quiet booking" },
+      {
+        shell: 'go="$(git rev-parse --git-common-dir)/fake-agent/go" && mkdir -p "$go" && touch "$go/the booking form"',
+      },
+    ],
+  },
+  {
+    prompt: finished("Opening hours"),
+    steps: [{ shell: "git merge --quiet --no-edit hours" }, report({ pr })],
+  },
+  { prompt: "Build booking", steps: [publish("booking.txt")] },
+  { prompt: "Build hours", steps: [{ wait: "the booking form" }, publish("hours.txt")] },
+  {
+    prompt: "**Is the deposit still unclear?**",
+    steps: [
+      publish(map, ...[law, deposit, cancel, refund].map(({ reference }) => reference)),
+      report({ map, workable: [deposit, law, cancel] }),
+    ],
+  },
+  {
+    prompt: promptOf(law),
+    steps: [{ wait: "the deposit" }, report({ outcome: "closed", workable: [refund] })],
+  },
+  { prompt: promptOf(deposit), steps: [ask("Ten francs each?")] },
+  { prompt: "**Ten francs each?**", steps: [report({ outcome: "closed", workable: [] })] },
+  {
+    prompt: promptOf(cancel),
+    steps: [report({ outcome: "handed back", reason: "The cook has to say", workable: [] })],
+  },
+  { prompt: promptOf(refund), steps: [report({ outcome: "closed", workable: [] })] },
+  { prompt: `Read the whole map ${map}`, steps: [ask("Is cancelling out of scope?")] },
+  { prompt: "**Is cancelling out of scope?**", steps: [report({ complete: true })] },
+  { prompt: `## Your input\n\n${map}`, steps: [publish(spec), report({ spec })] },
+  { prompt: `The spec is ${spec}. Read it`, steps: [publish(slice.reference), report({ tickets: [slice] })] },
+  {
+    prompt: `The spec is ${spec}. Its tickets are:\n\n- ${slice.reference}: ${slice.title}`,
+    steps: [...implementer("Booking form", "booking"), ...implementer("Opening hours", "hours")],
+  },
+  { prompt: `Implement handed on the draft PR ${pr}.`, steps: [report({ pr })] },
+  { prompt: "Take bookings for tables", steps: [ask("Is the deposit still unclear?")] },
+];
+
+test("a Complex run goes from /deliver over its map to its summary", async ({ page, runTab, workspace }) => {
   writeScript(workspace, script);
-  await page.keyboard.press("Control+Shift+A");
-  await page.getByRole("textbox").fill("/deliver complex Take bookings for tables");
-  await page.keyboard.press("Enter");
+  await deliver(page, "complex Take bookings for tables");
+  await answerRound(runTab, "Is the deposit still unclear?");
 
-  await expect(runTab.getByText("Chart started with")).toBeVisible();
-  await runTab.getByRole("button", { name: "Review", exact: true }).click();
-  await runTab.getByRole("button", { name: "Agree with the rest" }).click();
-  await runTab.getByRole("button", { name: "Send answers" }).click();
-
-  const agents = async () => {
-    const listed = await cli<{ name: string; workspaceId: string }[]>("ls", "--global", "--background");
-    return listed.filter(({ workspaceId }) => workspaceId === workspace.id).map(({ name }) => name);
-  };
   const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
-  const waiting = outline.filter({ hasText: "waits to start" });
-  await expect(waiting).toHaveText([`${reminder.title}grilling · waits to start`]);
-  const first = ["Chart", deposit.title, law.title, cancel.title];
-  await expect.poll(agents, { timeout: 15_000 }).toEqual(expect.arrayContaining(first));
-  expect(await agents()).toHaveLength(first.length);
+  await expect(runTab.getByText(`${deposit.reference}: ${deposit.title}`)).toBeVisible();
+  await expect(outline.filter({ hasText: law.title })).toHaveText(`${law.title}research · running`);
+  await answerRound(runTab, "Ten francs each?");
+  await expect(outline.filter({ hasText: deposit.title })).toHaveText(`${deposit.title}grilling · finished`);
+  await expect(outline.filter({ hasText: refund.title })).toHaveCount(0);
+  goOn(workspace, "the deposit");
 
-  goOn(workspace, "close the research");
-  goOn(workspace, "close the deposit");
-  await expect(waiting).toHaveCount(0);
-  await runTab.getByRole("button", { name: `${reminder.title}, grilling · running` }).click();
-  await expect(runTab.getByText("Shall I write to them the day before?")).toBeVisible();
-  await expect(runTab.getByText("Work the map started with")).toBeVisible();
-  expect(await agents()).toHaveLength(first.length + 1);
+  await expect(runTab.getByText(`Handed back: ${cancel.reference}: ${cancel.title}`)).toBeVisible();
+  await expect(outline.filter({ hasText: refund.title })).toHaveText(`${refund.title}grilling · finished`);
+  await answerRound(runTab, "Is cancelling out of scope?");
+
+  // Nothing is asked from here on, and Paseo takes a while to tell Implement of each child agent.
+  await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 40_000 });
+  await expect(outline).toContainText(["Chart", "Work the map", "Map agent", "Spec", "Tickets", "Implement", "PR"]);
+  for (const child of ["Booking form", "Opening hours"]) {
+    await expect(outline.filter({ hasText: child })).toHaveText(`${child}finished`);
+  }
+  await expect(runTab.getByRole("link", { name: map })).toBeVisible();
 });

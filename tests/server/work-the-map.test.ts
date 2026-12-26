@@ -304,12 +304,119 @@ test("uncommitted files refuse no report on Work the map", async ({ paseo, works
   await finish(await paseo.waitForAgent(law.title), closed());
 });
 
-// Only the map agent decides that the map is complete.
-test("the run stays on Work the map when no ticket is left", async ({ paseo, working, finish, shown }) => {
-  const [agent] = await working(law);
-  await finish(agent!, closed());
-  expect(await started(paseo)).toEqual(titles(law));
-  expect(shown()).toMatchObject({ state: "running", agents: [{ state: "finished" }], waitingTickets: [] });
+// What the agent reads when nothing was handed back.
+const promptWithoutTickets = promptOf("map-agent").replace(
+  /(Tickets that were handed back:)\n\n(- .*\n)+/,
+  "$1 none\n",
+);
+
+const mapAgents = ({ agents }: Paseo) => agents.filter(({ created }) => created.title === "Map agent");
+
+test("a map agent starts when Chart has reported no workable ticket", async ({
+  paseo,
+  workspaceId,
+  chart,
+  finish,
+  shown,
+}) => {
+  paseo.settings = settings({ default: { ...fake, model: "small" }, mapTicket: fake });
+  await finish(chart, { map, workable: [] });
+  const agent = await paseo.waitForAgent("Map agent");
+  expect(agent.created).toMatchObject({
+    background: true,
+    config: { provider: "fake/large", modeId: "auto" },
+    prompt: promptWithoutTickets,
+  });
+  expect(agent.created.labels).toEqual({ "deliverer/run": workspaceId, "deliverer/stage": "workTheMap" });
+  await expect.poll(shown).toMatchObject({ state: "running", agents: [{ name: "Map agent", startedWith: map }] });
+});
+
+// "Handed back" says why, so that the map agent can ask the human about it.
+test("a map agent hears which tickets were handed back, and why", async ({ paseo, working, finish, shown }) => {
+  const [first, second, third] = await working(form, law, account);
+  await finish(first!, { outcome: "handed back", reason: "Nobody can judge this yet", workable: [] });
+  await finish(second!, closed());
+  expect(mapAgents(paseo)).toEqual([]);
+  await finish(third!, { outcome: "handed back", reason: "Only the user can sign the contract", workable: [] });
+  const agent = await paseo.waitForAgent("Map agent");
+  expect(agent.created.prompt).toBe(promptOf("map-agent"));
+  await expect
+    .poll(() => shown()?.agents.at(-1)?.startedWith)
+    .toBe(`${map}\nHanded back: ${form.reference}: ${form.title}\nHanded back: ${account.reference}: ${account.title}`);
+});
+
+test("only a complete map starts Spec, and each round of tickets ends with a fresh map agent", async ({
+  paseo,
+  working,
+  finish,
+  shown,
+}) => {
+  const [first] = await working(form);
+  await finish(first!, { outcome: "handed back", reason: "Nobody can judge this yet", workable: [] });
+  await finish(await paseo.waitForAgent("Map agent"), { workable: [form, law] });
+  expect(await started(paseo)).toEqual([form.title, "Map agent", form.title, law.title]);
+
+  await finish(paseo.agents.at(-2)!, closed());
+  await finish(paseo.agents.at(-1)!, closed());
+  expect((await started(paseo)).slice(4)).toEqual(["Map agent"]);
+  // The one that was handed back is closed by now.
+  expect(paseo.agents.at(-1)?.created.prompt).toBe(promptWithoutTickets);
+  expect(shown()).toMatchObject({ state: "running", waitingTickets: [] });
+  // What it started with stays, whatever became of the tickets since.
+  expect(shown()?.agents[1]?.startedWith).toContain(`Handed back: ${form.reference}`);
+
+  await finish(paseo.agents.at(-1)!, { complete: true });
+  const spec = await paseo.waitForAgent("Spec");
+  expect(spec.created.prompt).toBe(promptOf("spec").replaceAll(`${folder}/briefing.md`, map));
+  expect(await started(paseo)).toHaveLength(6);
+  expect(shown()?.state).toBe("finished");
+});
+
+// Both ends start the look for what comes next.
+test("two last tickets that end at the same moment start one map agent", async ({ paseo, working }) => {
+  const agents = await working(law, measure);
+  await Promise.all(agents.map((agent) => report(agent, closed())));
+  expect(mapAgents(paseo)).toEqual([]);
+  for (const agent of agents) agent.endTurn();
+  expect(await started(paseo)).toEqual([law.title, measure.title, "Map agent"]);
+});
+
+test("a failed ticket agent holds the map agent back", async ({ paseo, working, finish }) => {
+  const [failed, other] = await working(law, wording);
+  failed!.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
+  await finish(other!, closed());
+  expect(await started(paseo)).toEqual(titles(law, wording));
+  await failed!.hear("Go on");
+  await finish(failed!, closed());
+  expect(await started(paseo)).toEqual([law.title, wording.title, "Map agent"]);
+});
+
+test("the map agent fails when the Map ticket row no longer works", async ({ paseo, chart, finish, shown }) => {
+  paseo.settings = settings({ default: fake, mapTicket: { ...fake, model: "fable" } });
+  await finish(chart, { map, workable: [] });
+  expect(await started(paseo)).toEqual([]);
+  expect(shown()).toMatchObject({ state: "failed", agents: [{ name: "Map agent", created: false }] });
+  expect(shown()?.agents).toHaveLength(1);
+});
+
+test("a map agent calls the human by its own name", async ({ paseo, chart, finish }) => {
+  await finish(chart, { map, workable: [] });
+  const agent = await paseo.waitForAgent("Map agent");
+  await agent.callTool("deliverer_ask", { questions: [{ title: "Fog?", body: "Is any left?", recommended: "No" }] });
+  agent.endTurn();
+  await expect.poll(() => paseo.notifications).toMatchObject([{ title: "Map agent · 1 question" }]);
+});
+
+test("a reload of the plugin starts no second map agent, and the first one goes on", async ({
+  paseo,
+  chart,
+  finish,
+}) => {
+  await finish(chart, { map, workable: [] });
+  const agent = await paseo.waitForAgent("Map agent");
+  await paseo.reloadPlugin();
+  await finish(agent, { workable: [law] });
+  expect(await started(paseo)).toEqual(["Map agent", law.title]);
 });
 
 test("waiting tickets survive a reload of the plugin", async ({ paseo, finish, chart }) => {
@@ -376,4 +483,47 @@ test("a ticket agent reports what became of its ticket, and every workable one",
     isError: true,
     text: expect.stringContaining(`this stage already reported closed, ${form.reference} and the run has moved on.`),
   });
+});
+
+test("a map agent reports that the map is complete, or at least one workable ticket", async ({
+  paseo,
+  chart,
+  finish,
+}) => {
+  await finish(chart, { map, workable: [] });
+  const agent = await paseo.waitForAgent("Map agent");
+  expect(agent.describeInput("deliverer_report")).toEqual(["complete", "workable"]);
+  const either = "Give `complete` if the map is complete, otherwise the `workable` tickets, and not both.";
+  const refusals: [object, string][] = [
+    [{}, either],
+    [{ workable: [] }, either],
+    [{ complete: false }, either],
+    [{ complete: true, workable: [law] }, either],
+    [{ workable: [{ ...law, reference: "01" }] }, 'Not accepted: "01" is not the full web address of an issue'],
+  ];
+  for (const [value, why] of refusals) {
+    expect(await report(agent, value)).toEqual({ isError: true, text: expect.stringContaining(why) });
+  }
+  expect(await report(agent, { complete: true, workable: [] })).toEqual(ACCEPTED);
+  expect(await report(agent, { workable: [law] })).toEqual({
+    isError: true,
+    text: expect.stringContaining("this stage already reported that the map is complete and the run has moved on."),
+  });
+});
+
+test("a finished Complex run links its map", async ({ paseo, workspaceId, chart, finish }) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const pr = "https://github.com/slamdev/newsletter/pull/9";
+  await finish(chart, { map, workable: [] });
+  const [spec, tickets] = [law.reference, [{ reference: form.reference, title: form.title }]];
+  const reports = {
+    "Map agent": { complete: true },
+    Spec: { spec },
+    Tickets: { tickets },
+    Implement: { pr },
+    PR: { pr },
+  };
+  for (const [name, value] of Object.entries(reports)) await finish(await paseo.waitForAgent(name), value);
+  await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ map, briefing: null, spec, pr });
+  expect(events.at(-1)?.run?.stages.map(({ state }) => state)).toEqual(Array(6).fill("finished"));
 });
