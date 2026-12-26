@@ -168,11 +168,14 @@ export function moveRunsOn(
     );
   };
   runs.subscribe(checkTickets);
-  settings.subscribe(() => runs.all().forEach(({ workspaceId }) => checkTickets(workspaceId)));
+  const checkAllTickets = () => runs.all().forEach(({ workspaceId }) => checkTickets(workspaceId));
+  settings.subscribe(checkAllTickets);
   agents.subscribe((agentId) => {
     const run = runs.findByAgent(agentId);
     if (run) checkTickets(run.workspaceId);
   });
+  // Also what happened while the plugin was not running.
+  checkAllTickets();
 
   const check = (agentId: string) => {
     moveOn(agentId).catch((error: unknown) => console.error(`Could not move on after agent ${agentId}:`, error));

@@ -298,6 +298,15 @@ test("waiting tickets survive a reload of the plugin", async ({ paseo, finish, c
   expect(await started(paseo)).toEqual(titles(wording, form, rhythm));
 });
 
+test("a cap that was raised while the plugin was not running counts at its start", async ({ paseo, chart, finish }) => {
+  await finish(chart, { map, workable: [wording, form, rhythm] });
+  expect(await started(paseo)).toHaveLength(2);
+  await paseo.stopPlugin();
+  paseo.settings = parallel(3);
+  await paseo.startPlugin();
+  expect(await started(paseo)).toEqual(titles(wording, form, rhythm));
+});
+
 // Paseo refuses an agent whose title is longer than 200 characters.
 test("a ticket with a long title starts", async ({ paseo, chart, finish }) => {
   const title = "Why? ".repeat(60);
