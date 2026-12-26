@@ -4,7 +4,6 @@ import { RESULT_FIELDS, type ResultField, setResultRpc, uncommittedFilesRpc } fr
 import type { StageId } from "../shared/stages";
 import type { Dismiss } from "./dismiss";
 import { uncommittedFiles } from "./git";
-import { closeTicket } from "./map-tickets";
 import type { PaseoAgents } from "./paseo-agents";
 import { accept, lookAtWorktree } from "./report-tool";
 import {
@@ -159,7 +158,6 @@ export function handleSetResult(
         agent.setByHand = true;
         accept(current, agent, report, branch, worktree);
         if (field === "complete") current.waitingTickets = [];
-        if (field === "ticket") closeTicket(current, typed);
       },
       goOn: () => moveOn(stand.id),
     });

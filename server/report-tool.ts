@@ -3,6 +3,7 @@ import { type AgentToolDefinition, type AgentToolResult, defineAgentTool } from 
 import { readBranches } from "./branches";
 import { noLongerWaits } from "./dismiss";
 import { currentBranch, git, uncommittedFiles, wasRenamed } from "./git";
+import { closeTicket } from "./map-tickets";
 import { findFault, type Reference } from "./references";
 import { openRound, type Report, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
@@ -45,6 +46,7 @@ export function accept(
   { root, branchCreated }: Worktree,
 ): void {
   agent.report = report;
+  if (agent.ticket && report.outcome === "closed") closeTicket(run, agent.ticket.reference);
   run.branch = branch;
   if (branchCreated === null) delete run.branchCreated;
   else run.branchCreated = branchCreated;

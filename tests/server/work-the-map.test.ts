@@ -201,6 +201,22 @@ for (const outcome of [{ outcome: "closed" }, { outcome: "handed back", reason: 
   });
 }
 
+test("a ticket that its agent closed doesn't start again when an agent that named it before ends its turn later", async ({
+  paseo,
+  working,
+  finish,
+}) => {
+  const [first, second, third] = await working(form, wording, law);
+  expect(await report(second!, closed(form, measure))).toEqual(ACCEPTED);
+  await finish(first!, closed());
+  second!.endTurn();
+  expect(await started(paseo)).toEqual(titles(form, wording, law, measure));
+
+  // It was opened again since.
+  await finish(third!, closed(form));
+  expect(await started(paseo)).toEqual(titles(form, wording, law, measure, form));
+});
+
 // It would be handed back for the same reason again and again, without anybody hearing of it.
 test("an agent that hands its ticket back doesn't start it again itself", async ({ paseo, working, finish }) => {
   const [agent] = await working(form);

@@ -23,7 +23,7 @@ const isWorking = ({ ticket, report, dismissed }: StoredAgent) =>
   ticket !== undefined && report === undefined && !dismissed;
 
 // Lets the tickets that a finished agent has reported wait for their start, except those that already wait or are being
-// worked. One that was closed or handed back before waits again, unless the human closed it after the report.
+// worked. One that was closed or handed back before waits again, unless it was closed after the report.
 export function queueTickets(run: StoredRun, { ticket: own, report, closedSince }: StoredAgent): void {
   if (isMapComplete(run)) return;
   const waiting = (run.waitingTickets ??= []);
@@ -38,7 +38,7 @@ export function queueTickets(run: StoredRun, { ticket: own, report, closedSince 
   }
 }
 
-// Takes a ticket that the human closed from the map, also where a report names it whose agent is still in that turn.
+// Lets a ticket that was closed wait no longer, nor again because of an earlier report whose agent is still in its turn.
 export function closeTicket(run: StoredRun, reference: string): void {
   run.waitingTickets = run.waitingTickets?.filter((ticket) => ticket.reference !== reference);
   for (const agent of run.agents) {

@@ -195,7 +195,7 @@ const storedRunSchema = z.looseObject({
       // What it calls the human for at the moment, as far as they were notified of it.
       told: z.array(z.string()).optional(),
       report: reportSchema.optional(),
-      // References of workable tickets in its report that the human closed before its turn ended.
+      // References of workable tickets in its report that were closed before its turn ended.
       closedSince: z.array(z.string()).optional(),
       // Whether a report was refused because of uncommitted files, which happens once.
       heardOfFiles: z.boolean().optional(),
