@@ -13,8 +13,8 @@ import {
 } from "../shared/questions";
 import { AnswerFields } from "./answer-fields";
 import { Button, type Look, useStyles } from "./look";
-import { reasonOf } from "./use-answers";
 import { useRun } from "./use-run";
+import { useSending } from "./use-sending";
 
 const KIND = "sent-answers";
 const VERSION = 1;
@@ -95,26 +95,19 @@ function SentAnswer({ look, workspaceId, target, question, answer, canChange }: 
   const change = useRpc(changeAnswerRpc);
   // The new answer, while the human works on it.
   const [draft, setDraft] = useState<Answer | null>(null);
-  const [sending, setSending] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { sending, problem, setProblem, send } = useSending();
 
   function edit(next: Answer | null) {
     setDraft(next);
     setProblem(null);
   }
 
-  async function send(changed: Answer) {
-    setSending(true);
-    try {
-      const { refused } = await change({ ...target, answer: changed });
+  const press = (changed: Answer) =>
+    send(
+      () => change({ ...target, answer: changed }),
       // What was typed since stays, as the next change.
-      if (refused === null) setDraft((latest) => (latest === changed ? null : latest));
-      setProblem(refused);
-    } catch (error) {
-      setProblem(reasonOf(error));
-    }
-    setSending(false);
-  }
+      () => setDraft((latest) => (latest === changed ? null : latest)),
+    );
 
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
@@ -140,7 +133,7 @@ function SentAnswer({ look, workspaceId, target, question, answer, canChange }: 
               main
               label="Send change"
               disabled={sending || !isAnswered(draft) || answerText(draft) === answerText(answer)}
-              onPress={() => void send(draft)}
+              onPress={() => void press(draft)}
             />
           </Modal.Content>
         )}

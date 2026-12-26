@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
+import { reasonOf } from "../shared/reason-of";
 import { type Reason, startRunRpc } from "../shared/run";
 import { rowInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
 import { ROUTES, type StageId } from "../shared/stages";
@@ -10,6 +11,7 @@ import { needsMapAgent, queueTickets, startableTickets } from "./map-tickets";
 import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
+  FORMAT,
   nameOf,
   type RunStore,
   type StoredAgent,
@@ -22,6 +24,7 @@ import { keepTriedSkills, readOwnSkills, type SkillCopies } from "./skills";
 import { findStage, firstPrompt, rowNamesOf, stageAfter } from "./stages";
 import { findReasons, findRowFaults } from "./start-checks";
 import { endsRun, isOver } from "./states";
+import { beginTurn } from "./turns";
 
 type Paseo = PluginServerContext["paseo"];
 type Settings = PluginSettings<typeof settingsDocument.schema>;
@@ -106,7 +109,7 @@ function createAgent(
     // Also when the hook that tells of it came during a reload.
     () => noteCreated(runs, id),
     (error: unknown) => {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = reasonOf(error);
       if (detail === OUTCOME_UNKNOWN && onUnknown) return onUnknown();
       runs.changeAgent(id, (failed) => {
         // The call can also fail, for example time out, after the agent has started.
@@ -289,9 +292,7 @@ export function moveRunsOn(
     // at once, while Paseo keeps its news back for two seconds after a turn was cancelled.
     const replaces = Date.now() - (cancelledAt.get(agent.id) ?? 0) < 1000;
     runs.changeAnyAgent(agent.id, (current) => {
-      current.inTurn = true;
-      if (current.byHuman === "next turn" || (replaces && current.byHuman)) current.byHuman = "last turn";
-      else delete current.byHuman;
+      beginTurn(current, { forHuman: replaces && current.byHuman !== undefined });
     });
   });
   server.addHook("agent.turn.after", async ({ agent, turnId, outcome }) => {
@@ -335,7 +336,7 @@ export function handleStartRun(
     if (!rows || reasons.length > 0) return { reasons };
     const skills = own && { from: "directory" as const, directory: own.directory, copy: copies.keep(own.skills) };
     const agent = newAgent(stage, skills ?? keepTriedSkills(copies));
-    const run: StoredRun = { format: 1, workspaceId, route, work, ...(skills && { skills }), agents: [agent] };
+    const run: StoredRun = { format: FORMAT, workspaceId, route, work, ...(skills && { skills }), agents: [agent] };
     runs.add(run);
     createAgent(paseo, runs, copies, run, agent, rows);
     return { reasons: [] };

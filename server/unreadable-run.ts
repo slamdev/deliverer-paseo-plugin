@@ -1,8 +1,9 @@
 import { defineAgentTool, type PluginServerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
+import { reasonOf } from "../shared/reason-of";
 import type { Reason, UnreadableRun } from "../shared/run";
 import { PARENT } from "./child-agents";
-import type { PaseoAgents } from "./paseo-agents";
+import { listByLabels, type PaseoAgents } from "./paseo-agents";
 import { RUN_LABEL } from "./runs";
 
 type Paseo = PluginServerContext["paseo"];
@@ -25,13 +26,7 @@ export const refusingTools = ["deliverer_ask", "deliverer_report"].map((name) =>
 // The agents with these labels in the order they were created, each before its child agents. Paseo removes a child
 // agent's label when its parent is archived and the child is in another workspace, so such a one is missing.
 async function listAgents(paseo: Paseo, labels: Record<string, string>, depth = 0): Promise<ListedAgent[]> {
-  const { entries } = await paseo.agents.list({
-    filter: { labels, includeBackground: true, includeArchived: true },
-    sort: [{ key: "created_at", direction: "asc" }],
-    // The most that Paseo gives at once.
-    page: { limit: 200 },
-  });
-  const found = entries.map(async ({ agent: { id, title } }) => [
+  const found = (await listByLabels(paseo, labels)).map(async ({ id, title }) => [
     { id, name: title ?? "Agent", depth },
     ...(await listAgents(paseo, { [PARENT]: id }, depth + 1)),
   ]);
@@ -55,7 +50,7 @@ export function watchUnreadableRun(
     try {
       run.agents = await listAgents(paseo, { [RUN_LABEL]: workspaceId });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = reasonOf(error);
       const title = "Paseo could not list the agents of this run";
       run = { ...run, reasons: [why, { title, detail, inSettings: false }] };
     }

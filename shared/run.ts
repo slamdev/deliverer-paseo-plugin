@@ -19,8 +19,8 @@ export const reasonSchema = z.object({
 
 export type Reason = z.infer<typeof reasonSchema>;
 
-// "waiting" is waiting for the human.
-const agentStates = ["failed", "waiting", "running", "stopped", "finished"] as const;
+// "waiting" is waiting for the human. The one that needs them most comes first.
+export const agentStates = ["failed", "waiting", "running", "stopped", "finished"] as const;
 
 // Where an agent's skills came from.
 export const skillsSchema = z.discriminatedUnion("from", [

@@ -15,6 +15,7 @@ import {
   withChildren,
 } from "./run-store";
 import { endTurnUnheard } from "./stop-run";
+import { beginTurn } from "./turns";
 
 type AnyAgent = StoredAgent | StoredChild;
 
@@ -138,11 +139,7 @@ export async function catchUp(
     }
     if (seen.inTurn) {
       if (agent.inTurn) return;
-      runs.changeAnyAgent(id, (current) => {
-        current.inTurn = true;
-        if (current.byHuman === "next turn") current.byHuman = "last turn";
-        else delete current.byHuman;
-      });
+      runs.changeAnyAgent(id, (current) => beginTurn(current));
     } else if (agent.inTurn && (seen.isGone || (seen.isClosed && isLeaving(run, agent)))) {
       runs.changeAnyAgent(id, (current) => endTurnUnheard(current, seen));
     } else if (!seen.isGone && agent.endedTurnId !== seen.endedTurnId) {

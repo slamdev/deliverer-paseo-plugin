@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { currentNameOf, mergeBranches, readBranches } from "./branches";
+import { reasonOf } from "../shared/reason-of";
+import { currentNameOf, currentRunBranch, mergeBranches, readBranches } from "./branches";
 import { lookAtBranches, saveCommits, type Seen } from "./child-workspaces";
 import { commitAll, currentBranch, git, hasInnerWork, isMerged, isOnBranches, worktreesInside } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
@@ -83,13 +84,9 @@ async function archive(paseo: Paseo, run: StoredRun, child: StoredChildWorkspace
 
 // The branches that are not fully in the run's branch, under the names they have now. Deletes the others that are the
 // workspace's own.
-async function sortBranches(
-  repository: string,
-  known: KnownBranch[],
-  { branch, branchCreated }: StoredRun,
-): Promise<string[]> {
+async function sortBranches(repository: string, known: KnownBranch[], run: StoredRun): Promise<string[]> {
   const branches = await readBranches(repository);
-  const into = branch === undefined ? null : currentNameOf(branches, { name: branch, created: branchCreated ?? null });
+  const into = currentRunBranch(branches, run);
   const unmerged = new Set<string>();
   for (const one of known) {
     const name = currentNameOf(branches, one);
@@ -133,7 +130,7 @@ export function openClearing(
       result = await archive(paseo, run, workspace).catch((error: unknown) => {
         // Tried again the next time, for example after a reload of the plugin.
         isDone = false;
-        return { kept: error instanceof Error ? error.message : String(error), look: null };
+        return { kept: reasonOf(error), look: null };
       });
       await endTurns(runId);
     }

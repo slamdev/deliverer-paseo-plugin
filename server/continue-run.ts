@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
+import { reasonOf } from "../shared/reason-of";
 import { continueRunRpc } from "../shared/run";
 import type { settingsDocument } from "../shared/settings";
 import type { StageId } from "../shared/stages";
@@ -223,7 +224,7 @@ export function continueRuns(
     for (const [id, text] of texts) {
       messages.send(id, text).catch((error: unknown) => {
         // So that the human sees it and can try again.
-        const message = error instanceof Error ? error.message : String(error);
+        const message = reasonOf(error);
         runs.changeAnyAgent(id, (agent) => {
           agent.lastTurn = { kind: "failed", message };
         });

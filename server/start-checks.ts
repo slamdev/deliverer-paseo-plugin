@@ -1,5 +1,6 @@
 import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
 import { type Field, type Provider, readRow } from "../shared/choices";
+import { reasonOf } from "../shared/reason-of";
 import type { Reason } from "../shared/run";
 import { ROW_LABELS, type RowName, rowNameInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
 import { type Route, ROUTES, type StageId } from "../shared/stages";
@@ -70,7 +71,7 @@ export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stag
     const { entries } = await paseo.providers.waitForReady();
     return [...used].flatMap(([name, row]) => (row ? rowReasons(name, row, entries) : []));
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = reasonOf(error);
     return [{ title: "The settings could not be checked", detail, inSettings: false }];
   }
 }

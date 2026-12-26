@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
+import { reasonOf } from "../shared/reason-of";
 import { type Reason, reasonSchema, routeSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 
@@ -142,7 +143,7 @@ const storedTicketSchema = z.looseObject({
   needsHuman: z.boolean(),
 });
 
-const FORMAT = 1;
+export const FORMAT = 1;
 
 const storedRunSchema = z.looseObject({
   format: z.literal(FORMAT),
@@ -314,7 +315,7 @@ function readRun(file: string): { run: StoredRun } | { why: Reason } {
   try {
     content = JSON.parse(readFileSync(file, "utf8"));
   } catch (error) {
-    return damaged(file, error instanceof Error ? error.message : String(error));
+    return damaged(file, reasonOf(error));
   }
   const newer = newerSchema.safeParse(content);
   if (newer.success) {

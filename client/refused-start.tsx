@@ -1,6 +1,7 @@
 import { useRpc } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
+import { reasonOf } from "../shared/reason-of";
 import { startRunRpc } from "../shared/run";
 import { type Route, ROUTE_NAMES } from "../shared/stages";
 import { begin, forgetStart, type Start, USAGE } from "./deliver";
@@ -52,22 +53,19 @@ export function RefusedStart({ look, workspaceId, start, openSettings, openRun }
 
 // Above the run that the workspace has already.
 export function HasRunNotice({ look, workspaceId, work }: { look: Look; workspaceId: string; work: string }) {
-  const { colors, padding, text, muted } = useStyles(look);
+  const { band, text, muted } = useStyles(look);
   const toast = useToast();
   const copy = () =>
     copyText(work).then(
       () => toast.show("Copied"),
-      (error: unknown) => toast.error(error instanceof Error ? error.message : String(error)),
+      (error: unknown) => toast.error(reasonOf(error)),
     );
   return (
     <View
       style={{
         gap: 8,
-        paddingHorizontal: padding,
+        ...band,
         paddingVertical: 12,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface1,
       }}
     >
       <Text style={text}>This workspace already has a run. New work needs a new workspace.</Text>

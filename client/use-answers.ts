@@ -1,14 +1,13 @@
 import { useRpc } from "@getpaseo/plugin/client";
 import { useRef, useState } from "react";
 import { type Answer, isAnswered, type RoundView, saveAnswersRpc, sendAnswersRpc } from "../shared/questions";
+import { reasonOf } from "../shared/reason-of";
 
 type Changes = (Answer | null)[];
 
 const check = ({ refused }: { refused: string | null }) => {
   if (refused !== null) throw new Error(refused);
 };
-
-export const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // The answers to an open round. Each change is saved at once, so that it is there on another device. `onProblem` gets
 // what went wrong, and `null` once it works again.

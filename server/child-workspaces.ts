@@ -5,7 +5,7 @@ import type { Reason } from "../shared/run";
 import {
   type Branches,
   branchesSeenIn,
-  currentNameOf,
+  currentRunBranch,
   findLostCommits,
   mergeBranches,
   readBranches,
@@ -91,12 +91,12 @@ export interface Seen {
 // `saved` branches that the plugin created for commits without one.
 export async function lookAtBranches(
   { directory, isMade, since }: StoredChildWorkspace,
-  { branch, branchCreated }: StoredRun,
+  run: StoredRun,
   { inner = [], saved = [] }: { inner?: string[]; saved?: string[] } = {},
 ): Promise<Seen | null> {
   if (!existsSync(directory) || (await repositoryOf(directory)) === null) return null;
   const branches = await readBranches(directory);
-  const into = branch === undefined ? null : currentNameOf(branches, { name: branch, created: branchCreated ?? null });
+  const into = currentRunBranch(branches, run);
   const seen: KnownBranch[] = [];
   for (const root of [directory, ...inner]) {
     seen.push(...(await branchesSeenIn(root, branches, { isMade, since, into })));

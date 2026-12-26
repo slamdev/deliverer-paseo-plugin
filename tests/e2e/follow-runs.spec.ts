@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { deliver } from "./play-run";
 import { expect, goOn, testWithOwnPaseo, writeScript } from "./test";
 
 // Paseo shows a notification only on the device that was used last, and drops those that come too close together. In
@@ -43,9 +44,7 @@ test("the badge, a notification and the header button lead to a run", async ({ p
   await expect(row).not.toContainText("Refine");
   await expect(headerButton).toHaveCount(0);
 
-  await page.keyboard.press("Control+Shift+A");
-  await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
-  await page.keyboard.press("Enter");
+  await deliver(page, "simple Visitors book a table");
   await expect(runTab.getByText("Refine started with")).toBeVisible();
   await expect(row.getByText("Refine", { exact: true })).toBeVisible();
   await expect(headerButton).toBeVisible();

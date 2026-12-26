@@ -2,6 +2,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { Icon, useToast } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
+import { reasonOf } from "../shared/reason-of";
 import { continueRunRpc, type RunView, type StageState } from "../shared/run";
 import { Button, type Look, useStyles } from "./look";
 import { STATES } from "./state-words";
@@ -15,7 +16,7 @@ export interface Elsewhere {
 
 // Above a chat: what else goes on in the run that the human should know of.
 export function Strip({ look, places }: { look: Look; places: Elsewhere[] }) {
-  const { colors, padding, text } = useStyles(look);
+  const { colors, band, text } = useStyles(look);
   if (places.length === 0) return null;
   return (
     <View
@@ -23,11 +24,8 @@ export function Strip({ look, places }: { look: Look; places: Elsewhere[] }) {
       aria-label="Elsewhere in this run"
       style={{
         gap: 8,
-        paddingHorizontal: padding,
+        ...band,
         paddingVertical: 8,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface1,
       }}
     >
       {places.map(({ name, state, words, onOpen }, index) => (
@@ -49,7 +47,7 @@ export function StoppedStrip({
   workspaceId,
   notStopped,
 }: { look: Look; workspaceId: string } & NonNullable<RunView["stopped"]>) {
-  const { colors, padding, text, danger } = useStyles(look);
+  const { colors, band, text, danger } = useStyles(look);
   const toast = useToast();
   const continueRun = useRpc(continueRunRpc);
   const [isPressed, setIsPressed] = useState(false);
@@ -60,7 +58,7 @@ export function StoppedStrip({
     try {
       await continueRun({ workspaceId });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(reasonOf(error));
     } finally {
       setIsPressed(false);
     }
@@ -73,11 +71,8 @@ export function StoppedStrip({
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
-        paddingHorizontal: padding,
+        ...band,
         paddingVertical: 8,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface1,
       }}
     >
       <Icon name={STATES.stopped.icon} size={16} color={colors[STATES.stopped.color]} />

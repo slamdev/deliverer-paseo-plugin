@@ -128,7 +128,7 @@ interface AgentPaneProps {
 }
 
 function AgentPane({ look, workspaceId, agent, openSettings }: AgentPaneProps) {
-  const { colors, padding, muted } = useStyles(look);
+  const { band, muted } = useStyles(look);
   const { name, startedWith, created, failure, setByHand } = agent;
   if (!created && setByHand) {
     return (
@@ -154,11 +154,8 @@ function AgentPane({ look, workspaceId, agent, openSettings }: AgentPaneProps) {
         <View
           role="alert"
           style={{
-            paddingHorizontal: padding,
+            ...band,
             paddingVertical: 12,
-            borderBottomWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.surface1,
           }}
         >
           {reasons}

@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { deliver } from "./play-run";
 import { expect, testWithOwnPaseo, writeScript } from "./test";
 import { reloadPlugin, stateOf } from "./paseo";
 
@@ -22,9 +23,7 @@ test("a run in a newer format leaves the human its agents' chats", async ({ page
       steps: [{ tool: "create_agent", input: explore }, { say: "What time do you open?" }, { wait: "never" }],
     },
   ]);
-  await page.keyboard.press("Control+Shift+A");
-  await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
-  await page.keyboard.press("Enter");
+  await deliver(page, "simple Visitors book a table");
   await expect(runTab.getByText("What time do you open?")).toBeVisible();
   await expect(runTab.getByRole("button", { name: "Look at the menu, finished" })).toBeVisible();
 

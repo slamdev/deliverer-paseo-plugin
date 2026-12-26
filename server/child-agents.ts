@@ -4,7 +4,7 @@ import { agentSettings, providerAndModel } from "./agent-config";
 import { addChildWorkspace, readChildWorkspace } from "./child-workspaces";
 import { noLongerWaits } from "./dismiss";
 import { currentBranch } from "./git";
-import type { PaseoAgents } from "./paseo-agents";
+import { listByLabels, type PaseoAgents } from "./paseo-agents";
 import {
   findAnyAgent,
   findStageAgent,
@@ -57,14 +57,8 @@ async function readChild(paseo: Paseo, run: StoredRun, { cwd, ...child }: Child)
 // Adds the child agents to their runs that Paseo created without the plugin, so without a look at their settings.
 export async function adoptChildren(paseo: Paseo, runs: RunStore, agents: PaseoAgents): Promise<void> {
   async function adopt(parentId: string): Promise<void> {
-    const { entries } = await paseo.agents.list({
-      filter: { labels: { [PARENT]: parentId }, includeBackground: true, includeArchived: true },
-      sort: [{ key: "created_at", direction: "asc" }],
-      // The most that Paseo gives at once.
-      page: { limit: 200 },
-    });
     // One at a time, because the workspace of one can be created by another.
-    for (const { agent } of entries) {
+    for (const agent of await listByLabels(paseo, { [PARENT]: parentId })) {
       const run = runs.findByAgent(parentId);
       if (!run) return;
       if (!findAnyAgent(run, agent.id)) {
