@@ -14,7 +14,16 @@ const run: RunView = {
   stages: [
     {
       name: "Refine",
-      agents: [{ id: "agent-1", startedWith: "Visitors book a table", created: true, error: null, round: null }],
+      agents: [
+        {
+          id: "agent-1",
+          startedWith: "Visitors book a table",
+          created: true,
+          error: null,
+          round: null,
+          sentRounds: [],
+        },
+      ],
     },
   ],
 };

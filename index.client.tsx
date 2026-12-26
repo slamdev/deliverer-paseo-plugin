@@ -2,6 +2,7 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { addDeliverCommand } from "./client/deliver";
 import { foldFirstPrompts } from "./client/first-prompt";
 import { RunTab } from "./client/run-tab";
+import { summarizeSentAnswers } from "./client/sent-answers";
 import { SettingsScreen } from "./client/settings";
 
 export default function contribute(client: PluginClientContext) {
@@ -22,6 +23,7 @@ export default function contribute(client: PluginClientContext) {
   });
   addDeliverCommand(client);
   foldFirstPrompts(client);
+  summarizeSentAnswers(client);
   client.addSettingsScreen({ id: "settings", title: "Settings", icon: "Settings", Component: SettingsScreen });
   return () => {};
 }

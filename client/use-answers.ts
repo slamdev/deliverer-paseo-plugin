@@ -8,7 +8,7 @@ const check = ({ refused }: { refused: string | null }) => {
   if (refused !== null) throw new Error(refused);
 };
 
-const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // The answers to an open round. Each change is saved at once, so that it is there on another device. `onProblem` gets
 // what went wrong, and `null` once it works again.

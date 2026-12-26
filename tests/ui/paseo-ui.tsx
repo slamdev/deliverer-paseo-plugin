@@ -31,6 +31,20 @@ export const TextInput: typeof PaseoUi.TextInput = forwardRef((props, ref) => <N
 // Shows the text as it was written.
 export const Markdown: typeof PaseoUi.Markdown = ({ children }) => <Text>{children}</Text>;
 
+// Like Paseo's: a dialog with a title and a way out.
+const ModalFrame = ({ title, open, onOpenChange, children }: PaseoUi.ModalProps) =>
+  open && (
+    <View role="dialog" aria-label={title}>
+      <Pressable accessibilityRole="button" onPress={() => onOpenChange(false)}>
+        <Text>Close</Text>
+      </Pressable>
+      {children}
+    </View>
+  );
+export const Modal: typeof PaseoUi.Modal = Object.assign(ModalFrame, {
+  Content: ({ children }: PaseoUi.ModalContentProps) => <View>{children}</View>,
+});
+
 // Names the chat's agent, and shows the message box that the plugin asked for.
 export const AgentChat: typeof PaseoUi.AgentChat = ({ agentId, composer }) => (
   <View accessibilityLabel={`Chat of ${agentId}`}>

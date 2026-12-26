@@ -15,6 +15,8 @@ const agentSchema = z.object({
   error: z.string().nullable(),
   // Its open question round.
   round: roundSchema.nullable(),
+  // Those whose answers it was sent, in order.
+  sentRounds: z.array(roundSchema),
 });
 
 const stageSchema = z.object({

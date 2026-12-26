@@ -1,4 +1,4 @@
-import { type Answer, type RoundView, saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
+import { type Answer, changeAnswerRpc, type RoundView, saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
@@ -25,18 +25,23 @@ const STORED =
   "The user sees the questions now. End your turn with one short sentence, without repeating them. If they write a message instead of answering, reply to it: the questions stay open. If that message settles some of them, call this tool again with only those still open, or with an empty list.";
 
 // The agent of a run's first stage, and what the Run tab shows of its questions.
-const test = base.extend<{ refine: Agent; openRound: () => ReturnType<typeof lastRound> }>({
+const test = base.extend<{
+  refine: Agent;
+  openRound: () => RoundView | null | undefined;
+  sentRounds: () => RoundView[] | undefined;
+}>({
   refine: async ({ paseo, workspaceId }, use) => {
     await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work: "Visitors book a table" });
     await use(await paseo.waitForAgent("Refine"));
   },
-  openRound: async ({ paseo, workspaceId }, use) => use(() => lastRound(paseo, workspaceId)),
+  openRound: async ({ paseo, workspaceId }, use) => use(() => firstAgent(paseo, workspaceId)?.round),
+  sentRounds: async ({ paseo, workspaceId }, use) => use(() => firstAgent(paseo, workspaceId)?.sentRounds),
 });
 
-function lastRound(paseo: Paseo, workspaceId: string) {
+function firstAgent(paseo: Paseo, workspaceId: string) {
   const { events, close } = paseo.plugin.watch(runSubscription, { workspaceId });
   close();
-  return events[0]?.run?.stages[0]?.agents[0]?.round;
+  return events[0]?.run?.stages[0]?.agents[0];
 }
 
 function save(paseo: Paseo, { id }: Agent, round: RoundView | null | undefined, answers: (Answer | null)[]) {
@@ -175,6 +180,105 @@ test("answers that did not reach the agent can be sent again", async ({ paseo, r
 
   paseo.cannotSend = undefined;
   expect(await answer(paseo, refine, openRound(), [null])).toEqual({ refused: null });
+  expect(refine.messages).toHaveLength(1);
+});
+
+// Its turn still runs while Paseo takes the message, so it can ask again before the failure is known.
+test("answers that never arrived don't count as sent when the agent has asked again", async ({
+  paseo,
+  refine,
+  openRound,
+}) => {
+  await ask(refine, cancel);
+  let fail = () => {};
+  paseo.sendTakes = new Promise((resolve) => (fail = resolve));
+  paseo.cannotSend = "The provider is switched off";
+  const sending = answer(paseo, refine, openRound(), [{ picks: ["The day before"], text: "" }]);
+  await expect.poll(openRound).toBeNull();
+  await ask(refine, size);
+  fail();
+  expect((await sending).refused).toContain("The provider is switched off");
+
+  // What the agent asked last is open, and closing it leaves nothing open.
+  expect(openRound()).toMatchObject({ questions: [size], answers: [nothing] });
+  await ask(refine);
+  expect(openRound()).toBeNull();
+  await ask(refine, reminders);
+  expect(openRound()).toMatchObject({ number: 1, questions: [reminders] });
+});
+
+test("sent rounds stay, with what was not answered, also after a reload", async ({
+  paseo,
+  refine,
+  openRound,
+  sentRounds,
+}) => {
+  await ask(refine, cancel, size);
+  expect(sentRounds()).toEqual([]);
+  const picked = { picks: ["The day before"], text: "" };
+  await answer(paseo, refine, openRound(), [picked, null]);
+  await ask(refine, size);
+  const first = { id: expect.any(String), number: 1, questions: [cancel, size], answers: [picked, nothing] };
+  expect(sentRounds()).toEqual([first]);
+
+  await answer(paseo, refine, openRound(), [{ picks: ["Ten"], text: "" }]);
+  await paseo.reloadPlugin();
+  expect(sentRounds()).toEqual([first, expect.objectContaining({ number: 2, questions: [size] })]);
+});
+
+test("a changed answer reaches the agent as a correction", async ({ paseo, refine, openRound, sentRounds }) => {
+  await ask(refine, cancel, reminders);
+  const guests = { picks: ["Guests"], text: "" };
+  await answer(paseo, refine, openRound(), [{ picks: ["The day before"], text: "" }, guests]);
+  const target = { agentId: refine.id, roundId: sentRounds()?.[0]?.id ?? "", question: 0 };
+  // The agent has gone on, and its new questions stay open.
+  await ask(refine, size);
+
+  const changed = { picks: ["Two hours before"], text: "But call us\n" };
+  expect(await paseo.plugin.call(changeAnswerRpc, { ...target, answer: changed })).toEqual({ refused: null });
+  expect(refine.messages.slice(1)).toEqual([
+    {
+      text: `Answers to round 1 (changed)
+
+**How late a table can be cancelled**
+Two hours before - But call us
+
+This replaces the earlier answer. Rework what followed from it, and ask again where that opens a decision.`,
+      options: { activeTurnBehavior: "queue" },
+    },
+  ]);
+  expect(sentRounds()).toMatchObject([{ answers: [changed, guests] }]);
+  expect(openRound()).toMatchObject({ number: 2, questions: [size] });
+
+  await paseo.reloadPlugin();
+  expect(sentRounds()).toMatchObject([{ answers: [changed, guests] }]);
+});
+
+// What the summary shows is always what the agent was told.
+test("a change that did not reach the agent changes nothing", async ({ paseo, refine, openRound, sentRounds }) => {
+  await ask(refine, size);
+  await answer(paseo, refine, openRound(), [{ picks: ["Ten"], text: "" }]);
+  paseo.cannotSend = "The provider is switched off";
+  const target = { agentId: refine.id, roundId: sentRounds()?.[0]?.id ?? "", question: 0 };
+  const twelve = { picks: [], text: "Twelve" };
+  expect(await paseo.plugin.call(changeAnswerRpc, { ...target, answer: twelve })).toEqual({
+    refused: "The change did not reach the agent: The provider is switched off",
+  });
+  expect(sentRounds()).toMatchObject([{ answers: [{ picks: ["Ten"], text: "" }] }]);
+});
+
+// An open round takes its answers from the sheet, and what was left out of a sent one is asked again.
+test("only an answer that was sent can be changed", async ({ paseo, refine, openRound, sentRounds }) => {
+  const refused = "This answer can no longer be changed.";
+  const twelve = { picks: [], text: "Twelve" };
+  const change = (roundId: string | undefined, question: number) =>
+    paseo.plugin.call(changeAnswerRpc, { agentId: refine.id, roundId: roundId ?? "", question, answer: twelve });
+  await ask(refine, cancel, size);
+  expect(await change(openRound()?.id, 1)).toEqual({ refused });
+  await answer(paseo, refine, openRound(), [{ picks: ["The day before"], text: "" }, null]);
+  const id = sentRounds()?.[0]?.id;
+  expect(await change(id, 1)).toEqual({ refused });
+  expect(await change(id, 2)).toEqual({ refused });
   expect(refine.messages).toHaveLength(1);
 });
 
