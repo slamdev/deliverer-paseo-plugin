@@ -10,7 +10,9 @@ import {
   startRunRpc,
   stopRunRpc,
 } from "../../shared/run";
+import { setResultRpc } from "../../shared/set-result";
 import type { Agent } from "./stand-in/agents";
+import type { Paseo } from "./stand-in/paseo";
 import { commit, expect, fake, git, settings, test as base, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
@@ -40,11 +42,18 @@ const aWhile = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 const question = (title: string) => ({ title, body: "Decide this", recommended: "Yes" });
 
+interface Options {
+  withAnswers: boolean;
+  corrections: { id: string; value: string }[];
+}
+
+const AS_IT_IS: Options = { withAnswers: false, corrections: [] };
+
 type StageView = RunView["stages"][number];
 
 const test = base.extend<{
   refine: Agent;
-  retry: (agent: Agent) => Promise<{ refused: string | null }>;
+  retry: (agent: Agent, options?: Partial<Options>) => Promise<{ refused: string | null }>;
   // The agent that takes the place of another one, once it runs.
   freshAfter: (old: Agent) => Promise<Agent>;
   // Reports, and ends the turn.
@@ -58,7 +67,8 @@ const test = base.extend<{
     await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
     await use(await paseo.waitForAgent("Refine"));
   },
-  retry: async ({ paseo }, use) => use(async ({ id }) => paseo.plugin.call(retryRpc, { agentId: id })),
+  retry: async ({ paseo }, use) =>
+    use(async ({ id }, options) => paseo.plugin.call(retryRpc, { agentId: id, ...AS_IT_IS, ...options })),
   freshAfter: async ({ paseo }, use) =>
     use(async (old) => {
       const isNext = (agent: Agent) => agent.created.title === old.created.title && agent !== old && agent.isInTurn;
@@ -165,13 +175,15 @@ test("the replaced agent answers the human, and nobody else wakes or calls for i
   expect(paseo.notifications).toEqual([]);
 });
 
-test("Retry closes the open question round", async ({ paseo, workspaceId, refine, retry, freshAfter, shown }) => {
+test("Retry closes the open question round", async ({ paseo, workspaceId, refine, retry, freshAfter, shown, stop }) => {
   await refine.callTool("deliverer_ask", { questions: [question("By mail?")] });
   refine.endTurn();
   const { events } = paseo.plugin.watch(allRunsSubscription, {});
   await expect
     .poll(() => events.at(-1)?.runs)
     .toEqual([{ workspaceId, stage: "Refine", state: "waiting", questions: 1 }]);
+  await stop();
+  expect(shown("Refine")).toMatchObject({ agents: [{ round: null, retry: { questions: 1 } }] });
   await retry(refine);
   await freshAfter(refine);
   await expect
@@ -260,7 +272,7 @@ test("an agent that could not be started is replaced without a trace, with today
   paseo.settings = settings({ default: { ...fake, model: "gone" } });
   await finish(refine, { briefing: `${forge}/1` });
   await expect.poll(() => states(shown("Spec"))).toEqual(["failed"]);
-  const failed = () => paseo.plugin.call(retryRpc, { agentId: shown("Spec")?.agents[0]?.id ?? "" });
+  const failed = () => paseo.plugin.call(retryRpc, { agentId: shown("Spec")?.agents[0]?.id ?? "", ...AS_IT_IS });
   await failed();
   await expect.poll(() => states(shown("Spec"))).toEqual(["failed"]);
   paseo.settings = settings({ default: { ...fake, model: "small" } });
@@ -283,7 +295,7 @@ test("an agent that Paseo is still starting is stopped as soon as it runs", asyn
   await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
   const [starting] = shown("Refine")?.agents ?? [];
   paseo.createTakes = undefined;
-  await paseo.plugin.call(retryRpc, { agentId: starting?.id ?? "" });
+  await paseo.plugin.call(retryRpc, { agentId: starting?.id ?? "", ...AS_IT_IS });
   const fresh = await paseo.waitForAgent("Refine");
   run();
   await expect.poll(() => states(shown("Refine"))).toEqual(["replaced, stopped", "running"]);
@@ -302,6 +314,39 @@ test("Retry goes on with a stopped run", async ({ refine, stop, retry, freshAfte
   await aWhile();
   expect(refine.messages).toEqual([]);
   expect(refine.isInTurn).toBe(false);
+});
+
+test("the child agents of a replaced agent stay stopped when the run goes on", async ({
+  implement,
+  stop,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  await startChild(implement, "left");
+  await stop();
+  await retry(implement);
+  await freshAfter(implement);
+  await aWhile();
+  expect(shown("Implement")?.agents[0]?.children.map(({ state }) => state)).toEqual(["stopped"]);
+});
+
+test("the result of a fresh agent can be set by hand", async ({
+  paseo,
+  workspaceId,
+  refine,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  await retry(refine);
+  await freshAfter(refine);
+  const byHand = { workspaceId, stage: "refine", field: "briefing", value: `${forge}/1` } as const;
+  expect(await paseo.plugin.call(setResultRpc, byHand)).toEqual({ refused: null });
+  await paseo.waitForAgent("Spec");
+  await expect.poll(() => states(shown("Refine"))).toEqual(["replaced, stopped", "finished"]);
+  expect(shown("Refine")?.agents.map(({ setByHand = false }) => setByHand)).toEqual([false, true]);
+  expect(shown("Refine")?.agents.some(({ retry: offered }) => offered)).toBe(false);
 });
 
 test("Stop run during Retry holds the fresh agent back until Continue", async ({
@@ -340,7 +385,7 @@ test("an agent that has reported can't be replaced, nor can one that was, nor on
   await finish(fresh, { briefing: `${forge}/1` });
   const spec = await paseo.waitForAgent("Spec");
   expect(await retry(fresh)).toEqual(refused);
-  expect(await paseo.plugin.call(retryRpc, { agentId: "unknown" })).toEqual(refused);
+  expect(await paseo.plugin.call(retryRpc, { agentId: "unknown", ...AS_IT_IS })).toEqual(refused);
   expect(paseo.agents).toEqual([refine, fresh, spec]);
 });
 
@@ -389,6 +434,148 @@ test("a fresh agent whose start a reload cuts off starts after it", async ({ pas
   );
   await untilCaughtUp();
   expect(paseo.agents.filter(({ isInTurn }) => isInTurn)).toEqual([fresh]);
+});
+
+// Asks the questions of a round and answers those that have an answer here.
+async function answer(paseo: Paseo, agent: Agent, answers: Record<string, string | null>) {
+  await agent.callTool("deliverer_ask", { questions: Object.keys(answers).map(question) });
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId: agent.workspaceId });
+  const shown = events[0]?.run?.stages.flatMap(({ agents }) => agents).find(({ id }) => id === agent.id);
+  const target = { agentId: agent.id, roundId: shown?.round?.id ?? "" };
+  const given = Object.values(answers).map((text) => text && { picks: [], text });
+  await paseo.plugin.call(saveAnswersRpc, { ...target, answers: given.map((one) => one || null) });
+  return () => paseo.plugin.call(sendAnswersRpc, target);
+}
+
+const known = (...lines: [string, string][]) =>
+  [
+    "The user already answered these questions. Do not ask them again:",
+    ...lines.map(([title, text]) => `**${title}**\nDecide this\n\nAnswer: ${text}`),
+  ].join("\n\n");
+
+test("the fresh agent gets the answers that were sent, if the human hands them over", async ({
+  paseo,
+  refine,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  expect(shown("Refine")).toMatchObject({ agents: [{ retry: { answers: 0 } }] });
+  const send = await answer(paseo, refine, { "By mail?": "Yes, weekly", "In the footer?": null });
+  expect(await send()).toEqual({ refused: null });
+  // This round is never sent.
+  await answer(paseo, refine, { "In the footer?": "No" });
+  expect(shown("Refine")).toMatchObject({ agents: [{ retry: { answers: 1 } }] });
+  await retry(refine, { withAnswers: true });
+  const fresh = await freshAfter(refine);
+  expect(fresh.created.prompt).toBe(retried(refine.created.prompt, known(["By mail?", "Yes, weekly"])));
+
+  // It counts those as its own when it is replaced in turn.
+  await (
+    await answer(paseo, fresh, { "Who writes it?": "The office" })
+  )();
+  expect(shown("Refine")).toMatchObject({ agents: [{ replaced: true }, { retry: { answers: 2 } }] });
+  expect(shown("Refine")?.agents[0]).not.toHaveProperty("retry");
+  await retry(fresh, { withAnswers: true });
+  const second = await freshAfter(fresh);
+  const both = known(["By mail?", "Yes, weekly"], ["Who writes it?", "The office"]);
+  expect(second.created.prompt).toBe(retried(refine.created.prompt, both));
+
+  await retry(second);
+  expect((await freshAfter(second)).created.prompt).toBe(retried(refine.created.prompt));
+});
+
+test("Refine shows no reference, because the typed work can't be corrected", async ({ refine, retry, shown }) => {
+  expect(shown("Refine")).toMatchObject({ agents: [{ startedWith: work, retry: { references: [] } }] });
+  expect(await retry(refine, { corrections: [{ id: "work", value: "Something else" }] })).toEqual({ refused: null });
+});
+
+const reference = (id: string, label: string, value: string) => ({ id, label, value });
+
+test("a corrected reference is checked like a report, and holds for all later stages", async ({
+  paseo,
+  workspaceId,
+  implement,
+  retry,
+  freshAfter,
+  finish,
+  shown,
+}) => {
+  const sheet = () => shown("Implement")?.agents.at(-1)?.retry?.references;
+  const signUp = "Ticket: Visitors sign up";
+  expect(sheet()).toEqual([reference("spec", "Spec", `${forge}/2`), reference("tickets.0", signUp, `${forge}/3`)]);
+  const correct = (id: string, value: string) => retry(implement, { corrections: [{ id, value }] });
+  expect(await correct("spec", "#12")).toEqual({
+    refused: '"#12" is not the full web address of an issue or the path of a file from the repository root.',
+  });
+  expect(await correct("tickets.0", `${folder}/spec.md`)).toEqual({
+    refused: `${folder}/spec.md does not exist in this worktree.`,
+  });
+  expect(implement.isInTurn).toBe(true);
+
+  commit(paseo.workspace(workspaceId).directory, `${folder}/spec.md`);
+  const corrections = [
+    { id: "spec", value: ` ${folder}/spec.md ` },
+    { id: "tickets.0", value: `${forge}/4` },
+  ];
+  expect(await retry(implement, { corrections })).toEqual({ refused: null });
+  const fresh = await freshAfter(implement);
+  const corrected = implement.created.prompt
+    ?.replaceAll(`${forge}/2`, `${folder}/spec.md`)
+    .replaceAll(`${forge}/3`, `${forge}/4`);
+  expect(fresh.created.prompt).toBe(retried(corrected));
+  expect(sheet()).toEqual([
+    reference("spec", "Spec", `${folder}/spec.md`),
+    reference("tickets.0", signUp, `${forge}/4`),
+  ]);
+  // What the others started with stays what it was.
+  expect(shown("Tickets")).toMatchObject({ agents: [{ startedWith: `${forge}/2` }] });
+  expect(shown("Implement")).toMatchObject({
+    agents: [
+      { startedWith: `${forge}/2\n${forge}/3: Visitors sign up` },
+      { startedWith: `${folder}/spec.md\n${forge}/4: Visitors sign up` },
+    ],
+  });
+
+  await finish(fresh, { branch: "newsletter" });
+  const pr = await paseo.waitForAgent("PR");
+  expect(pr.created.prompt).toContain(`The spec is ${folder}/spec.md.`);
+  await finish(pr, { branch: "newsletter" });
+  const summary = () => paseo.plugin.watch(runSubscription, { workspaceId }).events[0]?.run?.summary;
+  await expect.poll(summary).toMatchObject({
+    spec: `${folder}/spec.md`,
+    tickets: [{ reference: `${forge}/4`, title: "Visitors sign up" }],
+  });
+  // A finished run offers nothing.
+  expect(shown("PR")?.agents[0]).not.toHaveProperty("retry");
+});
+
+test("PR gets the corrected pull request of Implement", async ({
+  paseo,
+  implement,
+  finish,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  const pulls = "https://github.com/slamdev/newsletter/pull";
+  await finish(implement, { pr: `${pulls}/8` });
+  const pr = await paseo.waitForAgent("PR");
+  expect(shown("PR")).toMatchObject({
+    agents: [{ retry: { references: [reference("pr", "PR", `${pulls}/8`), reference("spec", "Spec", `${forge}/2`)] } }],
+  });
+  expect(await retry(pr, { corrections: [{ id: "pr", value: "9" }] })).toEqual({
+    refused: '"9" is not the full web address of a PR.',
+  });
+  await retry(pr, { corrections: [{ id: "pr", value: `${pulls}/9` }] });
+  const fresh = await freshAfter(pr);
+  expect(fresh.created.prompt).toBe(retried(pr.created.prompt?.replaceAll(`${pulls}/8`, `${pulls}/9`)));
+  expect(shown("PR")).toMatchObject({
+    agents: [{ startedWith: `${pulls}/8\n${forge}/2` }, { startedWith: `${pulls}/9\n${forge}/2` }],
+  });
+  // A second one keeps the correction.
+  await retry(fresh);
+  expect((await freshAfter(fresh)).created.prompt).toBe(fresh.created.prompt);
 });
 
 const map = `${folder}/map.md`;
@@ -468,6 +655,30 @@ mapTest(
 );
 
 mapTest(
+  "a ticket that was set by hand before an agent worked on it is neither offered for Retry nor started by it",
+  async ({ paseo, workspaceId, chart, finish, stop, retry, freshAfter, shown }) => {
+    paseo.settings = { rows: { default: fake }, parallelConversations: 1 };
+    await finish(chart, { map, workable: [law, wording, rhythm] });
+    const lawyer = await paseo.waitForAgent(law.title);
+    await paseo.waitForAgent(wording.title);
+    const byHand = { workspaceId, stage: "workTheMap", field: "ticket", value: rhythm.reference } as const;
+    expect(await paseo.plugin.call(setResultRpc, byHand)).toEqual({ refused: null });
+    const isRhythm = ({ name }: { name: string }) => name === rhythm.title;
+    const set = shown("Work the map")?.agents.find(isRhythm);
+    expect(set).toMatchObject({ created: false, setByHand: true });
+    expect(set).not.toHaveProperty("retry");
+    const gone = { refused: "The run no longer waits for this agent, so it can't be replaced." };
+    expect(await paseo.plugin.call(retryRpc, { agentId: set?.id ?? "", ...AS_IT_IS })).toEqual(gone);
+    await stop();
+    await retry(lawyer);
+    await freshAfter(lawyer);
+    await aWhile();
+    expect(titlesOf(paseo)).toEqual(["Chart", law.title, wording.title, law.title]);
+    expect(shown("Work the map")?.agents.filter(isRhythm)).toEqual([set]);
+  },
+);
+
+mapTest(
   "a fresh map agent decides whether the map is complete",
   async ({ paseo, chart, finish, retry, freshAfter }) => {
     await finish(chart, { map, workable: [law] });
@@ -482,5 +693,100 @@ mapTest(
     expect(titlesOf(paseo)).toEqual(["Chart", law.title, "Map agent", "Map agent"]);
     await finish(fresh, { complete: true });
     expect((await paseo.waitForAgent("Spec")).created.prompt).toBe(promptOf("spec").replace("briefing.md", "map.md"));
+  },
+);
+
+mapTest(
+  "a ticket agent's ticket and map can be corrected",
+  async ({ paseo, chart, finish, retry, freshAfter, shown }) => {
+    const other = `${folder}/other-map.md`;
+    commit(paseo.workspace(chart.workspaceId).directory, other);
+    await finish(chart, { map, workable: [law, wording] });
+    const lawyer = await paseo.waitForAgent(law.title);
+    await paseo.waitForAgent(wording.title);
+    expect(shown("Work the map")).toMatchObject({
+      agents: [
+        { retry: { references: [reference("ticket", "Ticket", law.reference), reference("map", "Map", map)] } },
+        {},
+      ],
+    });
+    expect(await retry(lawyer, { corrections: [{ id: "ticket", value: wording.reference }] })).toEqual({
+      refused: `Another agent of this run works on ${wording.reference} or will do so.`,
+    });
+    await retry(lawyer, {
+      corrections: [
+        { id: "ticket", value: rhythm.reference },
+        { id: "map", value: other },
+      ],
+    });
+    const fresh = await freshAfter(lawyer);
+    expect(fresh.created.labels).toMatchObject({ "deliverer/ticket": rhythm.reference });
+    const corrected = lawyer.created.prompt?.replaceAll(law.reference, rhythm.reference).replaceAll(map, other);
+    expect(fresh.created.prompt).toBe(retried(corrected));
+
+    // The map of all that follows, Spec's too.
+    await finish(
+      paseo.agents.find(({ created }) => created.title === wording.title)!,
+      {
+        outcome: "closed",
+        workable: [],
+      },
+    );
+    await finish(fresh, { outcome: "closed", workable: [] });
+    const mapAgent = await paseo.waitForAgent("Map agent");
+    expect(mapAgent.created.prompt).toContain(`Read the whole map ${other}`);
+    await expect
+      .poll(() => shown("Work the map")?.agents.at(-1)?.retry?.references)
+      .toEqual([reference("map", "Map", other)]);
+  },
+);
+
+const KINDS = {
+  "a stage's agent": async (_: Paseo, chart: Agent) => chart,
+  "a ticket agent": async (paseo: Paseo, chart: Agent) => {
+    await chart.callTool("deliverer_report", { map, workable: [law] });
+    chart.endTurn();
+    return paseo.waitForAgent(law.title);
+  },
+  "the map agent": async (paseo: Paseo, chart: Agent) => {
+    await chart.callTool("deliverer_report", { map, workable: [] });
+    chart.endTurn();
+    return paseo.waitForAgent("Map agent");
+  },
+};
+
+const BEFORE = {
+  running: async () => {},
+  "waiting for the human": async (agent: Agent) => {
+    await agent.callTool("deliverer_ask", { questions: [question("By mail?")] });
+    agent.endTurn();
+  },
+  failed: async (agent: Agent) => agent.endTurn({ kind: "failed", error: { message: "You've hit your limit" } }),
+  stopped: async (_: Agent, stop: () => Promise<void>) => stop(),
+};
+
+mapTest.for(
+  Object.entries(KINDS).flatMap(([kind, find]) =>
+    Object.entries(BEFORE).map(([state, reach]) => ({ kind, state, find, reach })),
+  ),
+)(
+  "$kind is replaced in a run that is $state",
+  async ({ state, find, reach }, { paseo, workspaceId, chart, retry, freshAfter, stop }) => {
+    const old = await find(paseo, chart);
+    await reach(old, stop);
+    const { events } = paseo.plugin.watch(allRunsSubscription, {});
+    const standing = () => events.at(-1)?.runs[0]?.state;
+    await expect.poll(standing).toBe(state === "waiting for the human" ? "waiting" : state);
+    expect(await retry(old)).toEqual({ refused: null });
+    const fresh = await freshAfter(old);
+    expect(fresh.created.prompt).toBe(retried(old.created.prompt));
+    await expect.poll(standing).toBe("running");
+    await aWhile();
+    expect(old.isInTurn).toBe(false);
+    expect(paseo.agents.filter(({ isInTurn }) => isInTurn)).toEqual([fresh]);
+    const stages = paseo.plugin.watch(runSubscription, { workspaceId }).events[0]?.run?.stages ?? [];
+    expect(stages.flatMap(({ agents }) => agents).filter(({ replaced }) => replaced)).toMatchObject([
+      { id: old.id, state: "stopped" },
+    ]);
   },
 );

@@ -18,7 +18,13 @@ export const STATES: Record<StageState, Shown> = {
 };
 
 // What the outline says of an agent.
-export const describeAgent = (agent: AgentView) => (agent.setByHand ? SET_BY_HAND : describe(agent.state, [agent]));
+export function describeAgent(agent: AgentView): string {
+  if (agent.setByHand) return SET_BY_HAND;
+  const words = describe(agent.state, [agent]);
+  if (!agent.replaced) return words;
+  // It answers the human all the same.
+  return agent.state === "running" ? `replaced · ${words}` : "replaced";
+}
 
 // What it says of a stage.
 export const describeStage = ({ state, agents, setByHand }: StageView) =>

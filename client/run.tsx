@@ -2,7 +2,7 @@ import type { PluginTab } from "@getpaseo/plugin/client";
 import { AgentChat, Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { AgentView, ChildView, RunView } from "../shared/run";
+import type { AgentView, ChildView, RunView, StageView } from "../shared/run";
 import { Header, type Look, Page, Reasons, useStyles, Work } from "./look";
 import { RunHeader } from "./run-header";
 import { RunOutline } from "./run-outline";
@@ -19,12 +19,14 @@ interface Props {
   openSettings: () => void;
 }
 
+const countCurrent = ({ agents }: StageView) => agents.filter(({ replaced }) => !replaced).length;
+
 // The run outline and a chat: side by side, or on a phone by turns.
 export function Run({ look, workspaceId, run, tab, openSettings }: Props) {
   const { colors } = useStyles(look);
   const shown = useShownAgent(run, tab);
   // Only a choice of several agents is worth a look at the outline before the chat.
-  const [inOutline, setInOutline] = useState(shown !== null && !shown.opened && shown.active.agents.length > 1);
+  const [inOutline, setInOutline] = useState(shown !== null && !shown.opened && countCurrent(shown.active) > 1);
   // There is a moment between the run and its first agent.
   if (!shown) return <Starting look={look} name={run.stages[0]?.name ?? ""} work={run.work} />;
   const { stage, agent, child, active, followed } = shown;
@@ -34,12 +36,13 @@ export function Run({ look, workspaceId, run, tab, openSettings }: Props) {
     setInOutline(false);
   };
 
-  const isEarlier = stage !== active;
+  // The run goes on elsewhere.
+  const isAside = stage !== active || agent.replaced;
   // The active stage's own line leads to `followed` already.
   const others = active.agents.filter(
     (other) =>
       needsHuman(other) &&
-      other !== (isEarlier ? followed : inChat) &&
+      other !== (isAside ? followed : inChat) &&
       // Without questions of its own, it waits for the prompt that the child agent shows here.
       !(other === agent && other.state === "waiting" && !other.round && child?.state === "waiting"),
   );
@@ -48,7 +51,7 @@ export function Run({ look, workspaceId, run, tab, openSettings }: Props) {
     .flatMap((one) => one.children)
     .filter((other) => other.state === "waiting" && other !== inChat);
   const elsewhere: Elsewhere[] = [
-    ...(isEarlier ? [{ ...active, words: describe(active.state, active.agents), onOpen: shown.follow }] : []),
+    ...(isAside ? [{ ...active, words: describe(active.state, active.agents), onOpen: shown.follow }] : []),
     ...others.map((other) => ({ ...other, words: describe(other.state, [other]), onOpen: () => open(other) })),
     ...children.map((other) => ({ ...other, words: describe(other.state, []), onOpen: () => open(other) })),
   ];

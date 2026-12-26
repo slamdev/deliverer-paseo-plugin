@@ -1,9 +1,18 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { RoundView } from "../shared/questions";
-import { type ChildView, type Leftovers, type RunView, runSubscription, type Summary } from "../shared/run";
+import {
+  type AgentView,
+  type ChildView,
+  type Leftovers,
+  type RunView,
+  runSubscription,
+  type Summary,
+} from "../shared/run";
 import { ROUTES, type StageId, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
+import { canBeReplaced } from "./retry-run";
 import {
+  asOf,
   findHandedOn,
   handedOn,
   isLeftOut,
@@ -17,6 +26,7 @@ import {
 } from "./run-store";
 import { toSettable } from "./set-result";
 import { findStage } from "./stages";
+import { answersKnownTo } from "./stages/retry";
 import { endsRun, readChildState, readState, seenWithChildren, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
 
@@ -80,6 +90,14 @@ const namesOfNotStopped = ({ agents }: StoredRun) =>
     ...agent.children.filter(({ notStopped }) => notStopped).map(nameOfChild),
   ]);
 
+const toRetry = (run: StoredRun, agent: StoredAgent): AgentView["retry"] => ({
+  questions: openRound(agent)?.questions.length ?? 0,
+  answers: answersKnownTo(run, agent).length,
+  references: findStage(agent)
+    .inputs(run, agent)
+    .map(({ id, label, value }) => ({ id, label, value })),
+});
+
 // The others that were stopped when the whole map was set haven't finished their tickets.
 const isSetByHand = ({ dismissed, report }: StoredAgent) => dismissed === "set by hand" && report !== undefined;
 
@@ -101,8 +119,9 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
           name: nameOf(agent),
           ...(agent.ticket && { ticketType: agent.ticket.type }),
           ...(agent.dismissed === "replaced" && { replaced: true }),
+          ...(canBeReplaced(agent) && { retry: toRetry(run, agent) }),
           ...readState(run, agent, seen),
-          startedWith: findStage(agent).startedWith(run, agent),
+          startedWith: findStage(agent).startedWith(asOf(run, agent), agent),
           skills: agent.skills,
           created: agent.created,
           ...(isSetByHand(agent) && { setByHand: true }),

@@ -41,7 +41,7 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
       <View role="list" aria-label="Run outline" style={{ gap: 2 }}>
         {run.stages.map((stage) => {
           const { name, state, agents, waitingTickets = [] } = stage;
-          const [only, ...others] = agents;
+          const [only, ...others] = agents.filter(({ replaced }) => !replaced);
           const several = others.length > 0 || waitingTickets.length > 0;
           return (
             <Fragment key={name}>
@@ -54,8 +54,9 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
                 {...(only && !several && chatOf(only))}
               />
               {only && !several && childLines(only, 0)}
-              {several &&
-                agents.map((agent) => (
+              {agents
+                .filter((agent) => several || agent !== only)
+                .map((agent) => (
                   <Fragment key={agent.id}>
                     <Line
                       look={look}

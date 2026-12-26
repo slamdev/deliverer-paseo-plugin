@@ -52,6 +52,17 @@ const agentSchema = z.object({
   ticketType: ticketTypeSchema.optional(),
   // Whether a fresh agent took its place through Retry. The run no longer waits for it, and its chat stays.
   replaced: z.boolean().optional(),
+  // Only while a fresh agent can take its place: what the human decides about that.
+  retry: z
+    .object({
+      // How many open questions this closes, also while the run is stopped and so hides them.
+      questions: z.number(),
+      // How many answers of the human can be handed over.
+      answers: z.number(),
+      // What it starts from and can be corrected. The typed work can't, so it is not among them.
+      references: z.array(z.object({ id: z.string(), label: z.string(), value: z.string() })),
+    })
+    .optional(),
   state: z.enum(agentStates),
   // What the stage began with: the typed work, or what the stage before it reported.
   startedWith: z.string(),
@@ -165,8 +176,14 @@ export const continueRunRpc = defineRpc({
 // stopped is continued with it. Returns before the old agent has stopped.
 export const retryRpc = defineRpc({
   name: "run.retry",
-  input: z.object({ agentId: z.string() }),
-  // Why nothing was done.
+  input: z.object({
+    agentId: z.string(),
+    // Whether the fresh agent gets the answers that the human has given.
+    withAnswers: z.boolean(),
+    // The references that the human has changed. They hold for all later stages too.
+    corrections: z.array(z.object({ id: z.string(), value: z.string() })),
+  }),
+  // Why nothing was done, for example what is wrong with a correction.
   output: z.object({ refused: z.string().nullable() }),
 });
 

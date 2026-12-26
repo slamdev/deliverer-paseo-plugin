@@ -2,9 +2,10 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { Icon, useToast } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { continueRunRpc, type RunView, stopRunRpc } from "../shared/run";
+import { type AgentView, continueRunRpc, type RunView, stopRunRpc } from "../shared/run";
 import type { StageId } from "../shared/stages";
 import { Header, type Look, useStyles } from "./look";
+import { RetryDialog } from "./retry-dialog";
 import { SetResult } from "./set-result";
 import { STATES } from "./state-words";
 
@@ -15,6 +16,7 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
   const stopRun = useRpc(stopRunRpc);
   const continueRun = useRpc(continueRunRpc);
   const [isOpen, setIsOpen] = useState(false);
+  const [toRetry, setToRetry] = useState<AgentView | null>(null);
   const [stageToSet, setStageToSet] = useState<StageId | null>(null);
 
   const controls: { label: string; icon: string; act: () => void | Promise<unknown> }[] = [];
@@ -23,6 +25,9 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
   }
   if (!run.stopped && !run.summary) {
     controls.push({ label: "Stop run", icon: STATES.stopped.icon, act: () => stopRun({ workspaceId }) });
+  }
+  for (const agent of run.stages.flatMap(({ agents }) => agents)) {
+    if (agent.retry) controls.push({ label: `Retry ${agent.name}`, icon: "RotateCcw", act: () => setToRetry(agent) });
   }
 
   const { settable } = run;
@@ -69,10 +74,20 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
               style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: touch, paddingHorizontal: 8 }}
             >
               <Icon name={icon} size={16} color={colors.foreground} />
-              <Text style={text}>{label}</Text>
+              <Text style={{ ...text, flex: 1 }} numberOfLines={1}>
+                {label}
+              </Text>
             </Pressable>
           ))}
         </View>
+      )}
+      {toRetry && (
+        <RetryDialog
+          look={look}
+          agent={toRetry}
+          isStopped={run.stopped !== undefined}
+          onClose={() => setToRetry(null)}
+        />
       )}
       <SetResult
         look={look}

@@ -1,5 +1,6 @@
 import { RUN } from "../../shared/first-prompt";
 import { handedOn, type StoredRun } from "../run-store";
+import { specInput, ticketInputs } from "./inputs";
 import { prOrBranch } from "./pr-or-branch";
 import { REPORT, SKILLS, subagents, TRACKER_LATER, USER } from "./texts";
 import type { Stage } from "./index";
@@ -17,6 +18,7 @@ export const implement: Stage = {
   childRow: "implementer",
   skill: "implement-spec",
   startedWith: (run) => [specOf(run), ...ticketsOf(run)].join("\n"),
+  inputs: (run) => [specInput(run), ...ticketInputs(run)],
   suffix: (run, childRow) => `${RUN}
 
 ## Your input

@@ -60,7 +60,9 @@ beforeEach(() => {
   change = async () => ({ refused: null });
 });
 
-function tell(...sentRounds: RoundView[]): void {
+const tell = (...sentRounds: RoundView[]) => tellOf({}, ...sentRounds);
+
+function tellOf(more: Partial<AgentView>, ...sentRounds: RoundView[]): void {
   const state = "running";
   const agent: AgentView = {
     id: "agent-1",
@@ -73,6 +75,7 @@ function tell(...sentRounds: RoundView[]): void {
     round: null,
     sentRounds,
     children: [],
+    ...more,
   };
   server.send(runSubscription, {
     run: { work: "", stages: [{ name: "Refine", state, agents: [agent] }], summary: null },
@@ -175,6 +178,19 @@ test("a change is sent once, and stays with the reason when it does not reach th
 });
 
 // The chat outlives the run's file, for example when a newer version of the plugin has written it.
+test.for<{ how: string; view: Partial<AgentView> }>([
+  { how: "was replaced", view: { replaced: true } },
+  { how: "has its result set by hand", view: { setByHand: true } },
+])("answers can't be changed any more once their agent $how", async ({ view }) => {
+  tellOf(view, first, second);
+  showMessage();
+  expect(await summary()).toEqual([
+    "1. How late a table can be cancelledThe day before",
+    "2. Who gets a reminderGuests - But not the waiters",
+    "3. The largest partynot answered",
+  ]);
+});
+
 test("the message is shown as it is when the run doesn't have the round", async () => {
   tell(first);
   showMessage();

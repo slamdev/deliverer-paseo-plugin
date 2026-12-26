@@ -191,9 +191,12 @@ export function continueRuns(
           agent.lastTurn ??= { kind: "canceled" };
         }
       }
-      for (const agent of run.agents.flatMap(withChildren)) {
-        delete agent.stoppedAtWork;
-        delete agent.notStopped;
+      for (const stageAgent of run.agents) {
+        for (const agent of withChildren(stageAgent)) {
+          // Of one that the run no longer waits for, nothing goes on.
+          if (!stageAgent.dismissed) delete agent.stoppedAtWork;
+          delete agent.notStopped;
+        }
       }
     });
 

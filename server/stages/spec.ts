@@ -2,6 +2,7 @@ import { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
 import { ISSUE, issue } from "../references";
 import { findHandedOn, handedOn, type StoredRun } from "../run-store";
+import { briefingInput, mapInput } from "./inputs";
 import { COMMIT, PLAN, REPORT, TRACKER_LATER, USER } from "./texts";
 import type { Stage } from "./index";
 
@@ -11,6 +12,7 @@ export const spec: Stage = {
   row: "spec",
   skill: "to-spec",
   startedWith: input,
+  inputs: (run) => [findHandedOn(run, "map") === undefined ? briefingInput(run) : mapInput(run)],
   suffix: (run) => `${RUN}
 
 ${PLAN}

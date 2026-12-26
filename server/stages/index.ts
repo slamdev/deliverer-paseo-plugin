@@ -16,6 +16,15 @@ import { spec } from "./spec";
 import { ticketAgent } from "./ticket-agent";
 import { tickets } from "./tickets";
 
+// A reference that a stage starts from. The human can correct it when they retry.
+export interface Input extends Reference {
+  // Tells it from the others.
+  id: string;
+  label: string;
+  // Corrects it for this agent, which is in the run already, and for all that follow.
+  correct(run: StoredRun, agent: StoredAgent, value: string): void;
+}
+
 export interface Stage {
   // The settings row of its agent.
   row: RowName;
@@ -27,6 +36,8 @@ export interface Stage {
   startedWith(run: StoredRun, agent: StoredAgent): string;
   // The handoff suffix. `childRow` is what its child agents have to be created with.
   suffix(run: StoredRun, childRow: SettingsRow, agent: StoredAgent): string;
+  // The references that it starts from. None where that is the typed work.
+  inputs(run: StoredRun, agent: StoredAgent): Input[];
   report: {
     // Its fields, as the agent sees them.
     fields: z.ZodType<Report>;
