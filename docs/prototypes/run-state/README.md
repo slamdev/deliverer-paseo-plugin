@@ -3,7 +3,7 @@
 Throwaway, never merged. For [Running, waiting or failed](https://github.com/slamdev/deliverer-paseo-plugin/issues/61).
 Paseo `0.22.5-nightly.20261225.1` and the fake agent, in throwaway Paseos. No real Claude, no app opened.
 
-`bash dev/probe.sh <instance> <live|graceful|crash> <resumeOnStartup true|false>` runs one case. The logs are beside
+`bash dev/probe.sh <instance> <live|graceful|crash> <resumeOnStartup true|false> [hidden]` runs one case. The logs are beside
 this file; `ms` counts from the start of the plugin's server part.
 
 ## Restart
@@ -35,3 +35,12 @@ this file; `ms` counts from the start of the plugin's server part.
 | a person stops an agent                           | outcome `canceled`, reason `Interrupted`; status `idle`, no attention                                                                    |
 | an agent is archived in the middle of a turn      | `agent.turn.after` with `canceled` first, then `agent.archive.after`                                                                     |
 | its workspace is archived in the middle of a turn | `agent.archive.after` and `workspace.archive.after`, no `agent.turn.after`                                                               |
+
+## Hidden agents
+
+`hiddenlive.jsonl`, `hiddenoff.jsonl`, `hiddencrash.jsonl` and `hiddenon.jsonl` repeat the cases with parents that the
+plugin created with `background: true`, as stage agents are. Their children are hidden too.
+
+- Restart, continuing, `waitingOn`, failed turns and the waking of a parent were the same.
+- **Attention stays empty in every case**, also after a failure and at a permission prompt. Paseo tells nobody.
+- `agents.list()` leaves them out unless it is given `filter: { includeBackground: true }`.

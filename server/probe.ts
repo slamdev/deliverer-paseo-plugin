@@ -1,5 +1,5 @@
 // Throwaway probe for "Running, waiting or failed". Never merged.
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
@@ -16,7 +16,7 @@ export function probe(server: PluginServerContext): void {
 
   const seen = new Map<string, string>();
   const poll = async (first = false) => {
-    const { entries } = await server.paseo.agents.list();
+    const { entries } = await server.paseo.agents.list({ filter: { includeBackground: true } });
     for (const { agent } of entries) {
       const state = JSON.stringify({
         status: agent.status,
@@ -28,6 +28,21 @@ export function probe(server: PluginServerContext): void {
       });
       if (seen.get(agent.id) !== state) log(`${first ? "FIRST LIST" : "state"} ${agent.title}`, JSON.parse(state));
       seen.set(agent.id, state);
+    }
+  };
+  // A hidden agent, as stage agents are: the CLI has no option for one.
+  const spawn = async () => {
+    if (!existsSync(at("spawn.json"))) return;
+    const wanted = JSON.parse(readFileSync(at("spawn.json"), "utf8")) as {
+      workspace: string;
+      agents: { title: string; prompt: string }[];
+    };
+    rmSync(at("spawn.json"));
+    for (const { title, prompt } of wanted.agents) {
+      const agent = await server.paseo.workspaces
+        .ref(wanted.workspace)
+        .agents.create({ config: { provider: "fake/default" }, title, prompt, background: true });
+      log(`created hidden ${title}`, { id: agent.id });
     }
   };
   const begin = async () => {
@@ -45,6 +60,8 @@ export function probe(server: PluginServerContext): void {
           );
   };
   void begin().catch((error) => log("begin failed", String(error)));
+  const spawner = setInterval(() => void spawn().catch((error) => log("spawn failed", String(error))), 300);
+  spawner.unref();
   const timer = setInterval(() => void poll().catch((error) => log("poll failed", String(error))), 300);
   timer.unref();
 

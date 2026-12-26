@@ -1,0 +1,44 @@
+{"ms":1,"event":"START","data":{"openTurns":[]}}
+{"ms":4,"event":"config","data":{"resumeOnStartup":false}}
+{"ms":617,"event":"hook agent.message.before parent-ok","data":{"source":"user","text":"create_agent {\"provider\":\"fake/default\",\"title\":\"child-ok\",\""}}
+{"ms":902,"event":"hook agent.turn.before parent-ok","data":{}}
+{"ms":903,"event":"created hidden parent-ok","data":{"id":"54c08dd0-2c88-43c6-937a-052f0dc5d8c0"}}
+{"ms":905,"event":"hook agent.message.before parent-fail","data":{"source":"user","text":"create_agent {\"provider\":\"fake/default\",\"title\":\"child-fail\""}}
+{"ms":906,"event":"state parent-ok","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":1196,"event":"hook agent.turn.before parent-fail","data":{}}
+{"ms":1197,"event":"created hidden parent-fail","data":{"id":"c3038c4e-4ccb-494f-a547-21e5d8dafb19"}}
+{"ms":1199,"event":"hook agent.message.before parent-ask","data":{"source":"user","text":"create_agent {\"provider\":\"fake/default\",\"title\":\"child-ask\","}}
+{"ms":1206,"event":"state parent-fail","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":1226,"event":"hook agent.turn.before child-ok","data":{}}
+{"ms":1235,"event":"hook agent.turn.after parent-ok","data":{"outcome":{"kind":"completed"}}}
+{"ms":1467,"event":"hook agent.turn.before parent-ask","data":{}}
+{"ms":1467,"event":"created hidden parent-ask","data":{"id":"4e5731ae-5fe3-469a-868c-fc27f601de9a"}}
+{"ms":1469,"event":"hook agent.message.before fails","data":{"source":"user","text":"fail You have hit your limit"}}
+{"ms":1506,"event":"state parent-ask","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":1506,"event":"state child-ok","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":1506,"event":"state parent-ok","data":{"status":"idle","waitingOn":1,"attention":null,"permissions":0}}
+{"ms":1515,"event":"hook agent.turn.before child-fail","data":{}}
+{"ms":1518,"event":"hook agent.turn.after parent-fail","data":{"outcome":{"kind":"completed"}}}
+{"ms":1539,"event":"hook agent.turn.after child-fail","data":{"outcome":{"kind":"failed","error":{"message":"usage limit reached","code":"-32000"}}}}
+{"ms":1723,"event":"hook agent.turn.before fails","data":{}}
+{"ms":1723,"event":"created hidden fails","data":{"id":"b7754b8b-6087-4c6e-895a-802c6cee4ba1"}}
+{"ms":1746,"event":"hook agent.turn.after fails","data":{"outcome":{"kind":"failed","error":{"message":"You have hit your limit","code":"-32000"}}}}
+{"ms":1764,"event":"hook agent.turn.before child-ask","data":{}}
+{"ms":1767,"event":"hook agent.turn.after parent-ask","data":{"outcome":{"kind":"completed"}}}
+{"ms":1808,"event":"state child-ask","data":{"status":"running","waitingOn":0,"attention":null,"permissions":1}}
+{"ms":1808,"event":"state parent-ask","data":{"status":"idle","waitingOn":1,"attention":null,"permissions":0}}
+{"ms":1808,"event":"state fails","data":{"status":"error","waitingOn":0,"attention":null,"permissions":0,"lastError":"You have hit your limit"}}
+{"ms":1808,"event":"state child-fail","data":{"status":"error","waitingOn":0,"attention":null,"permissions":0,"lastError":"usage limit reached"}}
+{"ms":1808,"event":"state parent-fail","data":{"status":"idle","waitingOn":1,"attention":null,"permissions":0}}
+{"ms":3543,"event":"hook agent.turn.before parent-fail","data":{}}
+{"ms":3607,"event":"state parent-fail","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":3790,"event":"hook agent.turn.before parent-ask","data":{}}
+{"ms":3908,"event":"state parent-ask","data":{"status":"running","waitingOn":1,"attention":null,"permissions":0}}
+{"ms":6007,"event":"hook agent.turn.after child-ok","data":{"outcome":{"kind":"completed"}}}
+{"ms":6010,"event":"state child-ok","data":{"status":"idle","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":6354,"event":"hook agent.turn.after parent-fail","data":{"outcome":{"kind":"completed"}}}
+{"ms":6611,"event":"state parent-fail","data":{"status":"idle","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":8008,"event":"hook agent.turn.before parent-ok","data":{}}
+{"ms":8112,"event":"state parent-ok","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":14330,"event":"hook agent.turn.after parent-ok","data":{"outcome":{"kind":"completed"}}}
+{"ms":14420,"event":"state parent-ok","data":{"status":"idle","waitingOn":0,"attention":null,"permissions":0}}

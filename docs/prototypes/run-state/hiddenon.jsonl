@@ -1,0 +1,44 @@
+{"ms":0,"event":"START","data":{"openTurns":[]}}
+{"ms":4,"event":"config","data":{"resumeOnStartup":false}}
+{"ms":616,"event":"hook agent.message.before done","data":{"source":"user","text":"sleep 10"}}
+{"ms":901,"event":"hook agent.turn.before done","data":{}}
+{"ms":902,"event":"created hidden done","data":{"id":"9e46d16d-7c8c-4827-ae3b-5289118d1b3e"}}
+{"ms":904,"event":"hook agent.message.before mid-turn","data":{"source":"user","text":"sleep 600000"}}
+{"ms":905,"event":"state done","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":972,"event":"hook agent.turn.after done","data":{"outcome":{"kind":"completed"}}}
+{"ms":1187,"event":"hook agent.turn.before mid-turn","data":{}}
+{"ms":1189,"event":"created hidden mid-turn","data":{"id":"9c9dd33b-11a6-4694-8728-6e062e18c53c"}}
+{"ms":1191,"event":"hook agent.message.before parent","data":{"source":"user","text":"create_agent {\"provider\":\"fake/default\",\"title\":\"child\",\"ini"}}
+{"ms":1205,"event":"state mid-turn","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":1205,"event":"state done","data":{"status":"idle","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":1460,"event":"hook agent.turn.before parent","data":{}}
+{"ms":1460,"event":"created hidden parent","data":{"id":"40fa574e-1275-4dd9-8879-cbe51c1ee815"}}
+{"ms":1505,"event":"state parent","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":1785,"event":"hook agent.turn.before child","data":{}}
+{"ms":1789,"event":"hook agent.turn.after parent","data":{"outcome":{"kind":"completed"}}}
+{"ms":1807,"event":"state parent","data":{"status":"idle","waitingOn":1,"attention":null,"permissions":0}}
+{"ms":1807,"event":"state child","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"event":"=== RESTART"}
+{"ms":6675,"event":"hook agent.close.after done","data":{}}
+{"ms":6676,"event":"hook agent.close.after parent","data":{}}
+{"ms":6677,"event":"hook agent.close.after mid-turn","data":{}}
+{"ms":6678,"event":"hook agent.close.after child","data":{}}
+{"ms":0,"event":"START","data":{"openTurns":["mid-turn","child"]}}
+{"ms":8,"event":"config","data":{"resumeOnStartup":true}}
+{"ms":26,"event":"FIRST LIST child","data":{"status":"closed","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":26,"event":"FIRST LIST parent","data":{"status":"closed","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":26,"event":"FIRST LIST mid-turn","data":{"status":"closed","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":26,"event":"FIRST LIST done","data":{"status":"closed","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":167,"event":"hook agent.turn.before null","data":{}}
+{"ms":172,"event":"hook agent.turn.before null","data":{}}
+{"ms":304,"event":"state child","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":304,"event":"state mid-turn","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":304,"event":"state parent","data":{"status":"closed","waitingOn":1,"attention":null,"permissions":0}}
+{"ms":923,"event":"hook agent.turn.after null","data":{"outcome":{"kind":"completed"}}}
+{"ms":924,"event":"hook agent.turn.after null","data":{"outcome":{"kind":"completed"}}}
+{"ms":1205,"event":"state child","data":{"status":"idle","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":1205,"event":"state mid-turn","data":{"status":"idle","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":3053,"event":"hook agent.turn.before null","data":{}}
+{"ms":3307,"event":"state parent","data":{"status":"running","waitingOn":0,"attention":null,"permissions":0}}
+{"ms":7991,"event":"hook agent.turn.after null","data":{"outcome":{"kind":"completed"}}}
+{"ms":8114,"event":"state parent","data":{"status":"idle","waitingOn":0,"attention":null,"permissions":0}}
