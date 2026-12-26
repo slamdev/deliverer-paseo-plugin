@@ -1,5 +1,5 @@
 import { countQuestions } from "../shared/questions";
-import type { AgentView, StageState } from "../shared/run";
+import type { AgentView, StageState, StageView } from "../shared/run";
 
 interface Shown {
   words: string;
@@ -17,13 +17,20 @@ export const STATES: Record<StageState, Shown> = {
   "not started": { words: "not started", icon: "Circle", color: "foregroundMuted", needsHuman: false },
 };
 
-// The state of one agent, where that can have been replaced.
+// What the outline says of an agent.
 export function describeAgent(agent: AgentView): string {
+  if (agent.setByHand) return SET_BY_HAND;
   const words = describe(agent.state, [agent]);
   if (!agent.replaced) return words;
   // It answers the human all the same.
   return agent.state === "running" ? `replaced · ${words}` : "replaced";
 }
+
+// What it says of a stage.
+export const describeStage = ({ state, agents, setByHand }: StageView) =>
+  setByHand ? SET_BY_HAND : describe(state, agents);
+
+const SET_BY_HAND = "set by hand";
 
 // The state of a stage with all its agents, or of one agent, with the number of open questions.
 export function describe(state: StageState, agents: AgentView[]): string {

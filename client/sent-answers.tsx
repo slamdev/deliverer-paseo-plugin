@@ -60,7 +60,7 @@ function SentAnswers({ item, agentId, workspaceId, ...look }: PluginTimelineItem
                     target={{ agentId, roundId: round.id, question: index }}
                     question={question}
                     answer={answer}
-                    canChange={!agent?.replaced}
+                    canChange={!agent?.replaced && !agent?.setByHand}
                   />
                 ) : (
                   <Text style={styles.muted}>not answered</Text>

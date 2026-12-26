@@ -124,8 +124,16 @@ interface AgentPaneProps {
 }
 
 function AgentPane({ look, workspaceId, agent, openSettings }: AgentPaneProps) {
-  const { colors, padding } = useStyles(look);
-  const { name, startedWith, created, failure } = agent;
+  const { colors, padding, muted } = useStyles(look);
+  const { name, startedWith, created, failure, setByHand } = agent;
+  if (!created && setByHand) {
+    return (
+      <Page look={look} title={`${name} was set by hand`}>
+        <Work look={look} work={startedWith} />
+        <Text style={muted}>No agent has worked on it, so there is no chat.</Text>
+      </Page>
+    );
+  }
   if (!created && failure.length === 0) return <Starting look={look} name={name} work={startedWith} />;
   const reasons = failure.length > 0 && <Reasons look={look} reasons={failure} openSettings={openSettings} />;
   if (!created) {

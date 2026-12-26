@@ -193,8 +193,8 @@ export function continueRuns(
       }
       for (const stageAgent of run.agents) {
         for (const agent of withChildren(stageAgent)) {
-          // One that the run goes on without is still where it was stopped.
-          if (!isLeftOut(stageAgent)) delete agent.stoppedAtWork;
+          // Of one that the run no longer waits for, nothing goes on.
+          if (!stageAgent.dismissed) delete agent.stoppedAtWork;
           delete agent.notStopped;
         }
       }

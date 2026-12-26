@@ -8,13 +8,14 @@ import {
   runSubscription,
   type Summary,
 } from "../shared/run";
-import { ROUTES, STAGE_NAMES } from "../shared/stages";
+import { ROUTES, type StageId, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import { canBeReplaced } from "./retry-run";
 import {
   asOf,
   findHandedOn,
   handedOn,
+  isLeftOut,
   nameOf,
   nameOfChild,
   openRound,
@@ -23,6 +24,7 @@ import {
   type StoredAgent,
   type StoredRun,
 } from "./run-store";
+import { toSettable } from "./set-result";
 import { findStage } from "./stages";
 import { answersKnownTo } from "./stages/retry";
 import { endsRun, readChildState, readState, seenWithChildren, stageState } from "./states";
@@ -96,15 +98,22 @@ const toRetry = (run: StoredRun, agent: StoredAgent): AgentView["retry"] => ({
     .map(({ id, label, value }) => ({ id, label, value })),
 });
 
+// The others that were stopped when the whole map was set haven't finished their tickets.
+const isSetByHand = ({ dismissed, report }: StoredAgent) => dismissed === "set by hand" && report !== undefined;
+
+const endsStage = (agent: StoredAgent, stage: StageId) =>
+  agent.stage === stage && isSetByHand(agent) && (stage !== "workTheMap" || agent.report?.complete === true);
+
 function toView(run: StoredRun, seen: PaseoAgents): RunView {
   const leftovers = toLeftovers(run);
+  const settable = toSettable(run, seen);
   return {
     work: run.work,
     stages: ROUTES[run.route].map((stage) => {
       const agents = run.agents
         .filter((agent) => agent.stage === stage)
         // One that never started has left no chat.
-        .filter(({ dismissed, created }) => !dismissed || created)
+        .filter((agent) => !isLeftOut(agent) || agent.created)
         .map((agent) => ({
           id: agent.id,
           name: nameOf(agent),
@@ -115,6 +124,7 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
           startedWith: findStage(agent).startedWith(asOf(run, agent), agent),
           skills: agent.skills,
           created: agent.created,
+          ...(isSetByHand(agent) && { setByHand: true }),
           ...toRounds(run, agent),
           children: toChildren(run, agent, seen),
         }));
@@ -122,11 +132,13 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
         name: STAGE_NAMES[stage],
         state: stageState(run, stage, seen),
         agents,
+        ...(run.agents.some((agent) => endsStage(agent, stage)) && { setByHand: true }),
         ...(stage === "workTheMap" && { waitingTickets: run.waitingTickets ?? [] }),
       };
     }),
     ...(leftovers && { leftovers }),
     ...(run.stopped && { stopped: { notStopped: namesOfNotStopped(run) } }),
+    ...(settable && { settable }),
     summary: toSummary(run),
   };
 }

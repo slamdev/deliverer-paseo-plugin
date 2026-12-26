@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
-import { type Reason, reasonSchema, routeSchema, skillsSchema, ticketTypeSchema } from "../shared/run";
+import { type Reason, reasonSchema, routeSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 
 // Loose, so that a field which only a newer version of the plugin knows survives when this one writes the run.
@@ -168,7 +168,7 @@ const storedRunSchema = z.looseObject({
   agents: z.array(
     z.looseObject({
       ...anyAgentShape,
-      stage: z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]),
+      stage: stageIdSchema,
       // What a ticket agent works on.
       ticket: storedTicketSchema.optional(),
       // The id of the agent whose place it took through Retry.

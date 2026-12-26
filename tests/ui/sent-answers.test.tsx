@@ -178,8 +178,11 @@ test("a change is sent once, and stays with the reason when it does not reach th
 });
 
 // The chat outlives the run's file, for example when a newer version of the plugin has written it.
-test("the answers of a replaced agent can't be changed any more", async () => {
-  tellOf({ replaced: true }, first, second);
+test.for<{ how: string; view: Partial<AgentView> }>([
+  { how: "was replaced", view: { replaced: true } },
+  { how: "has its result set by hand", view: { setByHand: true } },
+])("answers can't be changed any more once their agent $how", async ({ view }) => {
+  tellOf(view, first, second);
   showMessage();
   expect(await summary()).toEqual([
     "1. How late a table can be cancelledThe day before",

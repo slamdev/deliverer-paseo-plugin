@@ -142,6 +142,33 @@ test("each failed turn calls the human with the reason", async ({ paseo, refine 
   await expect.poll(() => paseo.notifications).toMatchObject([failed, failed]);
 });
 
+// Paseo archives the agents first, and has more to do before it says that the workspace is archived.
+test("archiving the workspace of a run calls nobody, however long it takes", async ({
+  paseo,
+  workspaceId,
+  refine,
+  titles,
+}) => {
+  await refine.createChild({ title: "Explore", provider: "fake/large" });
+  refine.waitFor({ childAgents: 1 });
+  refine.endTurn();
+  let goOn = () => {};
+  paseo.archiveTakes = new Promise((resolve) => (goOn = resolve));
+  const archived = paseo.archiveWorkspace(workspaceId, { force: true });
+  await expect.poll(() => refine.snapshot.archivedAt).not.toBeNull();
+  await aWhile();
+  goOn();
+  await archived;
+  await aWhile();
+  expect(titles()).toEqual([]);
+});
+
+test("an agent that is archived alone calls the human", async ({ refine, titles }) => {
+  refine.endTurn();
+  refine.archive();
+  await expect.poll(titles).toEqual(["Refine failed"]);
+});
+
 test("a stage that could not be started calls the human", async ({ paseo, refine }) => {
   paseo.settings = settings({ default: fake, spec: { ...fake, model: "fable" } });
   await refine.callTool("deliverer_report", { briefing: "https://github.com/slamdev/newsletter/issues/7" });

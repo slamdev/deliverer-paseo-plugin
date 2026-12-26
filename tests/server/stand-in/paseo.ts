@@ -27,6 +27,8 @@ export interface Workspace {
   // Whether Paseo created its folder, and so deletes it when the workspace is archived.
   isWorktree?: boolean;
   createdAt?: string;
+  // Since when Paseo is archiving it.
+  archivingAt?: string;
 }
 
 const git = (folder: string, ...args: string[]) =>
@@ -112,6 +114,8 @@ export class Paseo {
   afterCancel: ((agent: Agent) => void) | undefined;
   // What happens to a workspace that is being archived: before Paseo looks at it, or before it deletes its folder.
   duringArchive: ((workspace: Workspace, moment: "before checks" | "before deletion") => void) | undefined;
+  // What Paseo waits for between archiving the agents of a workspace and the workspace itself, such as its terminals.
+  archiveTakes: Promise<void> | undefined;
   // Whether the plugin has sent so many notifications that Paseo drops the next ones.
   tooManyNotifications = false;
   // What reached the human, in order.
@@ -220,10 +224,13 @@ export class Paseo {
     if (warnings.length > 0) {
       return { archivedAt: null, error: warnings.map(({ message }) => message).join(" "), warnings };
     }
+    workspace.archivingAt = new Date().toISOString();
     // Their child agents in other workspaces stay as they are.
     for (const agent of this.agents) if (agent.workspaceId === id) agent.archive({ withWorkspace: true });
     // Paseo tells of the agents a moment earlier.
     await new Promise(setImmediate);
+    await this.archiveTakes;
+    delete workspace.archivingAt;
     this.workspaces.splice(this.workspaces.indexOf(workspace), 1);
     const archivedAt = new Date().toISOString();
     this.emit("workspace.archive.after", { workspace: { ...forHooks, archivedAt } });
@@ -300,6 +307,7 @@ export class Paseo {
               workspaceDirectory: known.directory,
               parentWorkspaceId: known.parentWorkspaceId,
               createdAt: known.createdAt,
+              archivingAt: known.archivingAt ?? null,
               worktreeSlug: known.isWorktree ? path.basename(known.directory) : undefined,
             });
           },

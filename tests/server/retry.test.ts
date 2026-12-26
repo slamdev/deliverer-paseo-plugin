@@ -10,6 +10,7 @@ import {
   startRunRpc,
   stopRunRpc,
 } from "../../shared/run";
+import { setResultRpc } from "../../shared/set-result";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
 import { commit, expect, fake, git, settings, test as base, write } from "./test";
@@ -330,6 +331,24 @@ test("the child agents of a replaced agent stay stopped when the run goes on", a
   expect(shown("Implement")?.agents[0]?.children.map(({ state }) => state)).toEqual(["stopped"]);
 });
 
+test("the result of a fresh agent can be set by hand", async ({
+  paseo,
+  workspaceId,
+  refine,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  await retry(refine);
+  await freshAfter(refine);
+  const byHand = { workspaceId, stage: "refine", field: "briefing", value: `${forge}/1` } as const;
+  expect(await paseo.plugin.call(setResultRpc, byHand)).toEqual({ refused: null });
+  await paseo.waitForAgent("Spec");
+  await expect.poll(() => states(shown("Refine"))).toEqual(["replaced, stopped", "finished"]);
+  expect(shown("Refine")?.agents.map(({ setByHand = false }) => setByHand)).toEqual([false, true]);
+  expect(shown("Refine")?.agents.some(({ retry: offered }) => offered)).toBe(false);
+});
+
 test("Stop run during Retry holds the fresh agent back until Continue", async ({
   paseo,
   workspaceId,
@@ -632,6 +651,30 @@ mapTest(
     await freshAfter(lawyer);
     await expect.poll(() => second.messages.map(({ text }) => text)).toEqual([STOPPED]);
     expect([lawyer, writer].map(({ messages }) => messages)).toEqual([[], []]);
+  },
+);
+
+mapTest(
+  "a ticket that was set by hand before an agent worked on it is neither offered for Retry nor started by it",
+  async ({ paseo, workspaceId, chart, finish, stop, retry, freshAfter, shown }) => {
+    paseo.settings = { rows: { default: fake }, parallelConversations: 1 };
+    await finish(chart, { map, workable: [law, wording, rhythm] });
+    const lawyer = await paseo.waitForAgent(law.title);
+    await paseo.waitForAgent(wording.title);
+    const byHand = { workspaceId, stage: "workTheMap", field: "ticket", value: rhythm.reference } as const;
+    expect(await paseo.plugin.call(setResultRpc, byHand)).toEqual({ refused: null });
+    const isRhythm = ({ name }: { name: string }) => name === rhythm.title;
+    const set = shown("Work the map")?.agents.find(isRhythm);
+    expect(set).toMatchObject({ created: false, setByHand: true });
+    expect(set).not.toHaveProperty("retry");
+    const gone = { refused: "The run no longer waits for this agent, so it can't be replaced." };
+    expect(await paseo.plugin.call(retryRpc, { agentId: set?.id ?? "", ...AS_IT_IS })).toEqual(gone);
+    await stop();
+    await retry(lawyer);
+    await freshAfter(lawyer);
+    await aWhile();
+    expect(titlesOf(paseo)).toEqual(["Chart", law.title, wording.title, law.title]);
+    expect(shown("Work the map")?.agents.filter(isRhythm)).toEqual([set]);
   },
 );
 

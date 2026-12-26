@@ -15,6 +15,7 @@ import { remindAgents } from "./server/reminder";
 import { retryAgents } from "./server/retry-run";
 import { openRunStore } from "./server/run-store";
 import { handleStartRun, moveRunsOn, noteCreatedAgents } from "./server/runs";
+import { handleSetResult } from "./server/set-result";
 import { openSkillCopies } from "./server/skills";
 import { stopRuns } from "./server/stop-run";
 import { handleWatchAllRuns } from "./server/watch-all-runs";
@@ -40,6 +41,7 @@ export default async function contribute(server: PluginServerContext) {
   const continueRun = continueRuns(server, runs, settings, agents, others);
   const dismiss = openDismissing(runs, stopping, clear, continueRun);
   retryAgents(server, runs, copies, moving, dismiss);
+  handleSetResult(server, runs, { copies, dismiss, moveOn: moving.moveOn });
   const clearArchived = followArchives(server, runs, agents, clear);
   noteChosenSettings(server);
   declineOtherQuestionTools(server, runs);
