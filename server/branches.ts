@@ -24,11 +24,15 @@ const BEGINS = /^branch: Created from |^commit \(initial\)|: storing head$/;
 const MAKES_NOTHING =
   /^$|^(checkout|reset|Branch): |: Fast-forward$|^(pull|rebase).*(\((start|finish|abort)\)|finished: )/;
 
-// Oldest first.
-async function readLog(directory: string, revision: "HEAD" | "--branches"): Promise<Entry[]> {
+// What a rebase makes of commits that were there before.
+const REBASES = /^rebase|^pull.*\([a-z]+\): /;
+
+// Oldest first. `null` where Git cannot read it, as for HEAD on a branch without a commit.
+async function readLog(directory: string, revision: "HEAD" | "--branches"): Promise<Entry[] | null> {
   const format = "--format=%gD%x00%H%x00%gs";
   const log = await git(directory, "log", "--walk-reflogs", "--no-show-signature", "--date=unix", format, revision);
-  const entries = (log ?? "").split("\n").flatMap((line): Entry[] => {
+  if (log === null) return null;
+  const entries = log.split("\n").flatMap((line): Entry[] => {
     const [selector = "", commit = "", subject = ""] = line.split("\0");
     const [, ref, time] = /^(.*)@\{(\d+)\}$/.exec(selector) ?? [];
     return ref ? [{ ref, time: Number(time), commit, subject }] : [];
@@ -49,7 +53,7 @@ export async function readBranches(directory: string): Promise<Branches> {
     branches.set(name.slice("refs/heads/".length), { created: null, bornAt: 0, renamedFrom: new Set() });
   }
   const begun = new Set<string>();
-  for (const { ref, time, commit, subject } of log) {
+  for (const { ref, time, commit, subject } of log ?? []) {
     const branch = branches.get(ref);
     if (!branch) continue;
     // Git drops old entries, and then the oldest one says nothing about the start.
@@ -73,7 +77,7 @@ export function currentNameOf(branches: Branches, { name, created }: Pick<KnownB
 }
 
 // When a worktree was created, in seconds.
-export const worktreeBegan = async (root: string) => (await readLog(root, "HEAD"))[0]?.time;
+export const worktreeBegan = async (root: string) => (await readLog(root, "HEAD"))?.[0]?.time;
 
 // The branches that work done in a worktree can be on: the one that is checked out, those created for it or in it, and
 // each one that holds a commit made in it and not in `into`. A branch that was only looked at doesn't count.
@@ -82,7 +86,7 @@ export async function branchesSeenIn(
   branches: Branches,
   { isMade, since, into }: { isMade: boolean; since: number; into: string | null },
 ): Promise<KnownBranch[]> {
-  const [whole, current] = await Promise.all([readLog(root, "HEAD"), currentBranch(root)]);
+  const [whole, current] = await Promise.all([readLog(root, "HEAD").then((all) => all ?? []), currentBranch(root)]);
   // In a folder that was there before, the rest is not the child agent's.
   const log = isMade ? whole : whole.filter(({ time }) => time >= since);
 
@@ -111,6 +115,34 @@ export async function branchesSeenIn(
   const made = [...new Set(log.filter(({ subject }) => !MAKES_NOTHING.test(subject)).map(({ commit }) => commit))];
   for (const name of await holdersOf(root, made, into)) if (branches.has(name)) found.add(name);
   return [...found].map((name) => ({ name, created: branches.get(name)?.created ?? null, isOwn: own.has(name) }));
+}
+
+// The last ones of the commits made in a worktree that would be lost with its reflog, because no branch, tag or remote
+// has them. What was on a branch once and was replaced there, for example by an amend or a rebase, was meant to go.
+export async function findLostCommits(root: string): Promise<string[]> {
+  const [log, branchLog] = await Promise.all([readLog(root, "HEAD"), readLog(root, "--branches")]);
+  if (!log || !branchLog) throw new Error("Git cannot tell which commits were made in it.");
+  const made = new Set<string>();
+  const lost = new Set<string>();
+  log.forEach(({ commit, subject }, index) => {
+    if (!MAKES_NOTHING.test(subject)) {
+      made.add(commit);
+      if (!REBASES.test(subject)) lost.add(commit);
+      if (subject.startsWith("commit (amend)")) lost.delete(log[index - 1]?.commit ?? "");
+    }
+    // Where the agent was without a branch when it went on elsewhere, however it got there.
+    const [, left = ""] = /^checkout: moving from ([0-9a-f]{40,}) to /.exec(subject) ?? [];
+    if (made.has(left)) lost.add(left);
+  });
+  if (lost.size === 0) return [];
+  const since = (log[0]?.time ?? 0) - SAME_MOMENT;
+  const replaced = new Set(branchLog.filter(({ time }) => time >= since).map(({ commit }) => commit));
+  const list = await git(root, "rev-list", ...lost, "--not", "--branches", "--remotes", "--tags", ...replaced);
+  if (list === null) throw new Error("Git cannot tell which commits of it are on no branch.");
+  const missing = list.split("\n").filter((commit) => lost.has(commit));
+  if (missing.length < 2) return missing;
+  const last = await git(root, "merge-base", "--independent", ...missing);
+  return last === null ? missing : last.split("\n");
 }
 
 // The branches that hold one of these commits, without the commits that are in `into`.

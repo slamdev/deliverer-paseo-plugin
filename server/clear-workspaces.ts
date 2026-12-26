@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { currentNameOf, mergeBranches, readBranches } from "./branches";
-import { lookAtBranches, type Seen } from "./child-workspaces";
+import { lookAtBranches, saveCommits, type Seen } from "./child-workspaces";
 import { commitAll, currentBranch, git, hasInnerWork, isMerged, isOnBranches, worktreesInside } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
 import type { KnownBranch, RunStore, StoredChildWorkspace, StoredRun } from "./run-store";
@@ -34,6 +34,8 @@ async function whyItMustStay(root: string | null): Promise<string | null> {
   return null;
 }
 
+const NOTHING_TO_SAVE = { saved: [], failure: null };
+
 interface Archived {
   // Why the workspace is still there, or `null` once it is gone.
   kept: string | null;
@@ -57,8 +59,12 @@ async function archive(paseo: Paseo, run: StoredRun, child: StoredChildWorkspace
     const exists = existsSync(directory);
     const root = exists ? await git(directory, "rev-parse", "--show-toplevel") : null;
     const branch = root && (await currentBranch(root));
+    const inner = isWorktree && root ? await worktreesInside(root) : [];
+    // First, because one of these commits can be the one that is checked out.
+    const { saved, failure: unsaved } = root ? await saveCommits(paseo, child, root, inner) : NOTHING_TO_SAVE;
     const stays = isWorktree && exists ? await whyItMustStay(root) : null;
-    const look = await lookAtBranches(child, run, isWorktree && root ? await worktreesInside(root) : []);
+    const look = await lookAtBranches(child, run, { inner, saved });
+    if (unsaved !== null) return { kept: `A commit that is on no branch could not get one. ${unsaved}`, look };
     if (stays) return { kept: stays, look };
     // Never with `force`, so that Paseo looks for uncommitted files once more, right before it deletes the folder.
     const { archivedAt, error, warnings = [] } = await workspace.archive();
