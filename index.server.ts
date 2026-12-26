@@ -1,6 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { createPings, createPingTool } from "./server/ping";
 import { listPingsRpc } from "./shared/ping";
+import { settingsDocument } from "./shared/settings";
 
 export default function contribute(server: PluginServerContext) {
   const pings = createPings();
@@ -10,5 +11,6 @@ export default function contribute(server: PluginServerContext) {
     if (request.labels["deliverer/ping"] !== "true") return;
     return { ...request, tools: [...request.tools, pingTool] };
   });
+  server.registerSettings(settingsDocument);
   return () => {};
 }

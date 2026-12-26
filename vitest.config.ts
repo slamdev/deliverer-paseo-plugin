@@ -11,6 +11,10 @@ export default defineConfig({
             // Paseo's own app tests swap React Native the same way.
             { find: /^react-native$/, replacement: "react-native-web" },
             {
+              find: /^@getpaseo\/plugin\/client$/,
+              replacement: path.join(import.meta.dirname, "tests/ui/paseo-client.ts"),
+            },
+            {
               find: "@getpaseo/plugin/client/ui",
               replacement: path.join(import.meta.dirname, "tests/ui/paseo-ui.tsx"),
             },

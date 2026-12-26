@@ -1,11 +1,20 @@
-import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { PluginRpcProvider } from "@getpaseo/plugin/client/host";
+import type { PluginPaseoApi, PluginSurfaceProps, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import { PaseoApiProvider, PluginRpcProvider } from "@getpaseo/plugin/client/host";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import { Profiler, type ReactElement } from "react";
 import { afterEach } from "vitest";
 
 type Answer = (method: string, input: unknown) => Promise<unknown>;
+
+// The parts of Paseo's own client that the plugin's screens use. A call to any other fails the test.
+interface Paseo {
+  providers: Pick<PluginPaseoApi["providers"], "waitForReady">;
+}
+
+const noPaseo: Paseo = {
+  providers: { waitForReady: () => Promise.reject(new Error("This test gives no answer for Paseo's providers")) },
+};
 
 afterEach(cleanup);
 
@@ -20,7 +29,7 @@ function rejectLooseText() {
   }
 }
 
-export function renderInPaseo(ui: ReactElement, answer: Answer) {
+export function renderInPaseo(ui: ReactElement, answer: Answer, paseo = noPaseo) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <PluginRpcProvider
@@ -29,21 +38,18 @@ export function renderInPaseo(ui: ReactElement, answer: Answer) {
           throw new Error("This helper has no answer for subscriptions");
         }}
       >
-        {/* Runs the check after every change of the page, not only the first. */}
-        <Profiler id="loose-text" onRender={rejectLooseText}>
-          {ui}
-        </Profiler>
+        <PaseoApiProvider paseo={paseo as PluginPaseoApi}>
+          {/* Runs the check after every change of the page, not only the first. */}
+          <Profiler id="loose-text" onRender={rejectLooseText}>
+            {ui}
+          </Profiler>
+        </PaseoApiProvider>
       </PluginRpcProvider>
     </QueryClientProvider>,
   );
 }
 
-export const panelProps: PluginWorkspacePanelProps = {
-  context: "workspace",
-  workspaceId: "workspace-1",
-  params: {},
-  revision: 0,
-  tab: { id: "tab-1", state: undefined, setModified() {}, setTitle() {}, setState() {} },
+export const surfaceProps: PluginSurfaceProps = {
   theme: {
     colors: {
       surface0: "#101010",
@@ -62,5 +68,14 @@ export const panelProps: PluginWorkspacePanelProps = {
   host: { id: "host-1", label: "Test host" },
   layout: { compact: false, platform: "web" },
   navigation: { openAgent() {}, openWorkspace() {} },
+};
+
+export const panelProps: PluginWorkspacePanelProps = {
+  ...surfaceProps,
+  context: "workspace",
+  workspaceId: "workspace-1",
+  params: {},
+  revision: 0,
+  tab: { id: "tab-1", state: undefined, setModified() {}, setTitle() {}, setState() {} },
   openScreen() {},
 };

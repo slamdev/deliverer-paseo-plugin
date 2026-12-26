@@ -33,12 +33,13 @@ request.
 ## UI tests
 
 They render a panel in jsdom, with `react-native-web` in place of React Native and a hand-written answer in place of the
-server. They prove what the panel shows for each answer and what a press does.
+server. They prove what the panel shows for each answer and what a press does. "Panel" here includes a settings screen.
 
 ### Writing one
 
 Render with `renderInPaseo` from `tests/ui/render.tsx`, never with Testing Library's own `render`: the helper is what
-makes these tests worth more than a look at the page. `panelProps` beside it holds the props Paseo gives a panel.
+makes these tests worth more than a look at the page. `panelProps` and `surfaceProps` beside it hold the props Paseo gives
+a panel and a settings screen.
 
 - **The answer** is a function of the call's name and input. Paseo's real `useRpc` sits in front of it and checks the
   reply against the contract, so a reply that breaks it reaches the panel as an error, as in Paseo. The input is not
@@ -48,7 +49,13 @@ makes these tests worth more than a look at the page. `panelProps` beside it hol
   it was waiting for, and the reason is further down in the output, under "Unhandled Errors".
 - **Paseo's own components** are published as types without code. Each one the plugin uses needs a stand-in in
   `tests/ui/paseo-ui.tsx`. "Element type is invalid" means that one is missing.
-- **Hooks other than `useRpc`** need more of Paseo around the panel, which the helper does not set up yet.
+- **`usePaseo`** gives what the test passes as the third argument, which holds only the parts of Paseo's client that the
+  plugin uses. A new part is added to the type there.
+- **`useSettings`** is one of the hooks that the published package declares without code. Its stand-in in
+  `tests/ui/paseo-client.ts` makes the calls that Paseo's own makes, `settings.<id>.read` and `settings.<id>.write`, so the
+  answer plays the store too. "is not a function" means that another such hook is missing there.
+- **Other hooks**, such as `useWorkspace` and `useSubscription`, need more of Paseo around the panel, which the helper
+  does not set up yet.
 
 The helper imports `@getpaseo/plugin/client/host`, which Paseo calls private and may change in any release. Keep that
 import in this one file.
@@ -79,7 +86,8 @@ fresh workspace of its own, in an empty Git repository:
 - **`workspace`** holds the workspace's id, title and folder, for a test that also needs them outside the browser.
 
 All tests of a run share the Paseo and the plugin's server part, and can run at the same time. So a test looks only at
-its own workspace, and one that restarts Paseo or reloads the plugin starts its own.
+its own workspace, and one that restarts Paseo or reloads the plugin starts its own. The plugin's settings are shared too:
+a test must not count on finding them unset.
 
 `runFakeAgent` starts the fake agent in a workspace, waits for the end of its turn and returns what it said. It throws
 when the turn failed. `startFakeAgent` returns the agent's id instead, and with `--no-wait` it doesn't wait. An agent
