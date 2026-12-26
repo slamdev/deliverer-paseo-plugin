@@ -11,6 +11,8 @@ export const reasonSchema = z.object({
   detail: z.string(),
   // Whether it is repaired in the plugin's settings.
   inSettings: z.boolean(),
+  // The workspace of the run that it is about, unless that is the one the human is in.
+  run: z.string().optional(),
 });
 
 export type Reason = z.infer<typeof reasonSchema>;
@@ -83,16 +85,27 @@ const summarySchema = z.object({
   tickets: z.array(z.object({ reference: z.string(), title: z.string() })),
 });
 
+// What clearing the child workspaces has left, because deleting it could lose work.
+const leftoversSchema = z.object({
+  // The folder of each workspace that stays, and why.
+  workspaces: z.array(z.object({ directory: z.string(), why: z.string() })),
+  // The branches that are not fully merged into the run's branch.
+  branches: z.array(z.string()),
+});
+
 // A run as the client part shows it, worked out by the server part.
 const runSchema = z.object({
   work: z.string(),
   // All stages of the route, in order.
   stages: z.array(stageSchema),
+  // Only if there are any.
+  leftovers: leftoversSchema.optional(),
   // Only once the run is finished.
   summary: summarySchema.nullable(),
 });
 
 export type RunView = z.infer<typeof runSchema>;
+export type Leftovers = z.infer<typeof leftoversSchema>;
 export type Summary = z.infer<typeof summarySchema>;
 export type AgentView = z.infer<typeof agentSchema>;
 export type ChildView = z.infer<typeof childSchema>;
@@ -124,6 +137,8 @@ const standingSchema = z.object({
   state: z.enum(agentStates),
   // How many questions are open, of all its agents together.
   questions: z.number(),
+  // The ids of its child workspaces, if it has any.
+  childWorkspaces: z.array(z.string()).optional(),
 });
 
 export type Standing = z.infer<typeof standingSchema>;

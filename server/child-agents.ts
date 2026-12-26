@@ -1,6 +1,7 @@
 import type { PluginServerContext, PluginSessionOpenRequest, PluginSettings } from "@getpaseo/plugin/server";
 import type { settingsDocument, SettingsRow } from "../shared/settings";
 import { agentSettings, providerAndModel } from "./agent-config";
+import { addChildWorkspace, readChildWorkspace } from "./child-workspaces";
 import { currentBranch } from "./git";
 import { findStageAgent, type RunStore } from "./run-store";
 import { rowsFor } from "./runs";
@@ -30,13 +31,15 @@ function follows(chosen: Partial<SettingsRow>, row: SettingsRow): boolean {
 // Adds a new agent to the run of the agent that started it, if that has one. Throws to refuse it, before anything of it
 // is there.
 export async function admitChild(
+  paseo: PluginServerContext["paseo"],
   { agentId, workspaceId, cwd, title, labels, metadata }: PluginSessionOpenRequest,
   runs: RunStore,
   settings: Settings,
 ): Promise<void> {
   const parentId = labels[PARENT] ?? "";
-  const stageAgent = findStageAgent(runs.findByAgent(parentId), parentId);
-  if (!stageAgent) return;
+  const run = runs.findByAgent(parentId);
+  const stageAgent = findStageAgent(run, parentId);
+  if (!run || !stageAgent) return;
   const row = rowsFor(await settings.read(), stageAgent.stage)?.children;
   if (!row) throw new Error("This agent was not created. The settings of its run cannot be read. Tell the user.");
   if (!follows((metadata[CHOSEN] ?? {}) as Partial<SettingsRow>, row)) {
@@ -44,8 +47,9 @@ export async function admitChild(
       `This agent was not created. Agents here use provider \`${providerAndModel(row)}\` with settings \`${JSON.stringify(agentSettings(row))}\`. Create it again with exactly these.`,
     );
   }
-  const branch = await currentBranch(cwd);
-  runs.changeAgent(stageAgent.id, ({ children }) => {
+  const [branch, childWorkspace] = await Promise.all([currentBranch(cwd), readChildWorkspace(paseo, run, workspaceId)]);
+  runs.changeAgent(stageAgent.id, ({ children }, current) => {
+    if (childWorkspace) addChildWorkspace(current, childWorkspace);
     children.push({ id: agentId, parentId, title, workspaceId, branch, created: false, inTurn: false });
   });
 }

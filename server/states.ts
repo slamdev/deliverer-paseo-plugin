@@ -58,10 +58,15 @@ export function readState(
   return { state: waits ? "waiting" : "running", failure };
 }
 
+// Whether archiving the workspace of a child agent would stop it in the middle of something.
+export const isWorking = (child: StoredChild, seen: Seen) =>
+  !seen.isGone && (isInTurn(child, seen) || seen.waitsForAgents || seen.waitsForCommands);
+
 // The same for a child agent. It never reports: it is finished when its last message has gone to its parent. Its stage
 // takes nothing from this, because the parent hears how a child ended and deals with it.
 export function readChildState(child: StoredChild, seen: Seen): AgentState {
   if (seen.prompts.length > 0) return "waiting";
+  if (child.cleared && !isInTurn(child, seen)) return "finished";
   if (isInTurn(child, seen) || seen.waitsForAgents || seen.waitsForCommands || !child.lastTurn) return "running";
   if (child.lastTurn.kind === "failed") return "failed";
   // The human stopped it in its chat. Clearing it away ends its turn the same way.

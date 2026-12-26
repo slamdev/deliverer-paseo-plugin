@@ -66,6 +66,26 @@ const storedChildSchema = z.looseObject({
   // Where it was started. Paseo can still rename the branch of a new workspace.
   workspaceId: z.string().nullable(),
   branch: z.string().nullable(),
+  // Whether it was stopped because its workspace was cleared.
+  cleared: z.boolean().optional(),
+});
+
+// Loose for the same reason.
+const storedChildWorkspaceSchema = z.looseObject({
+  id: z.string(),
+  directory: z.string(),
+  // Whether Paseo created that folder, and so deletes it with the workspace.
+  isWorktree: z.boolean(),
+  // The folder that all worktrees of its repository share, which outlives this one. `null` without Git.
+  repository: z.string().nullable(),
+  // Every branch that was seen checked out in it. Each can have another name by now.
+  branches: z.array(z.string()),
+  // Whether it is to be cleared, until that is done.
+  clearing: z.boolean().optional(),
+  // Why it could not be cleared.
+  kept: z.string().optional(),
+  // Its branches that were not fully in the run's branch at the last look.
+  unmerged: z.array(z.string()).optional(),
 });
 
 // A ticket of the run's map. Loose for the same reason.
@@ -91,6 +111,7 @@ const storedRunSchema = z.looseObject({
   root: z.string().optional(),
   // Workable tickets of the map that wait for their start, in the order they were reported.
   waitingTickets: z.array(storedTicketSchema).optional(),
+  childWorkspaces: z.array(storedChildWorkspaceSchema).optional(),
   // Stage agents, in the order they were started. A stage without one has not started.
   agents: z.array(
     z.looseObject({
@@ -125,6 +146,7 @@ const storedRunSchema = z.looseObject({
 export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
 export type StoredChild = StoredAgent["children"][number];
+export type StoredChildWorkspace = z.infer<typeof storedChildWorkspaceSchema>;
 export type StoredTicket = z.infer<typeof storedTicketSchema>;
 export type StoredSkills = z.infer<typeof storedSkillsSchema>;
 export type Report = z.infer<typeof reportSchema>;

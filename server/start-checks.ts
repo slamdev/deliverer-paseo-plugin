@@ -3,7 +3,7 @@ import { type Field, type Provider, readRow } from "../shared/choices";
 import type { Reason } from "../shared/run";
 import { ROW_LABELS, type RowName, rowNameInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
 import { type Route, ROUTES, type StageId } from "../shared/stages";
-import { currentBranch, git } from "./git";
+import { currentBranch, defaultBranches, git } from "./git";
 
 type Paseo = PluginServerContext["paseo"];
 type StoredSettings = Awaited<ReturnType<PluginSettings<typeof settingsDocument.schema>["read"]>>;
@@ -127,20 +127,6 @@ function toolReasons({ tools, providers: configs }: PaseoConfig, used: string[],
     }
   }
   return reasons;
-}
-
-async function defaultBranches(directory: string): Promise<string[]> {
-  const remotes = (await git(directory, "remote"))?.split("\n") ?? [];
-  const remote = remotes.includes("origin") ? "origin" : remotes[0];
-  if (remote) {
-    const head = `refs/remotes/${remote}/`;
-    const noted = await git(directory, "symbolic-ref", "--quiet", `${head}HEAD`);
-    if (noted) return [noted.slice(head.length)];
-    const asked = await git(directory, "ls-remote", "--symref", remote, "HEAD");
-    const [, branch] = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked ?? "") ?? [];
-    if (branch) return [branch];
-  }
-  return ["main", "master"];
 }
 
 async function branchReasons(paseo: Paseo, workspaceId: string): Promise<Reason[]> {

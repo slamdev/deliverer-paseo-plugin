@@ -23,6 +23,7 @@ function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
       // There is a moment between the end of a stage and the beginning of the next.
       state: isFinished ? "finished" : state === "failed" || state === "waiting" ? state : "running",
       questions: run.agents.reduce((sum, agent) => sum + (openRound(agent)?.questions.length ?? 0), 0),
+      ...(run.childWorkspaces && { childWorkspaces: run.childWorkspaces.map(({ id }) => id) }),
     },
   ];
 }

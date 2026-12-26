@@ -2,10 +2,12 @@ import type { PluginRpcContract, PluginSubscriptionContract } from "@getpaseo/pl
 import type {
   PluginAccount,
   PluginAgentPermissionDecision,
+  PluginArchiveWarning,
   PluginHandlerContext,
   PluginHookAgent,
   PluginHookPayload,
   PluginHookRequests,
+  PluginHookWorkspace,
   PluginHooks,
   PluginServerContext,
   PluginServerContribution,
@@ -131,6 +133,16 @@ export class Plugin {
       const decision = await hook(wire({ request }), this.#hookContext());
       if (decision) throw new Error("The stand-in for Paseo lets every message through");
     }
+  }
+
+  // Paseo asks before it archives a workspace, and when it only wants to show what that would do.
+  async archiveWarnings(workspace: PluginHookWorkspace): Promise<PluginArchiveWarning[]> {
+    const warnings: PluginArchiveWarning[] = [];
+    for (const hook of this.#hooks.get("workspace.archive.before") ?? []) {
+      const result = (await hook(wire({ workspace }), this.#hookContext())) as { warnings: PluginArchiveWarning[] };
+      warnings.push(...result.warnings);
+    }
+    return warnings;
   }
 
   // An event that Paseo doesn't wait for: the next one can come before the plugin is done with this one.

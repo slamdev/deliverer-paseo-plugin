@@ -4,6 +4,7 @@ import { type Reason, startRunRpc } from "../shared/run";
 import { rowInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
 import { ROUTES, type StageId } from "../shared/stages";
 import { agentSettings, providerAndModel } from "./agent-config";
+import { childWorkspaceReasons, markForClearing } from "./child-workspaces";
 import { queueTickets, startableTickets } from "./map-tickets";
 import type { PaseoAgents } from "./paseo-agents";
 import {
@@ -112,6 +113,7 @@ export function moveRunsOn(
   copies: SkillCopies,
   settings: Settings,
   agents: PaseoAgents,
+  clear: (workspaceId: string) => Promise<void>,
 ): (agentId: string) => void {
   const isOver = ({ report, inTurn, finished }: StoredAgent) => report !== undefined && !inTurn && !finished;
 
@@ -130,10 +132,12 @@ export function moveRunsOn(
       const ended = findAgent(current, agentId);
       if (!ended || !isOver(ended)) return;
       ended.finished = true;
+      markForClearing(current, agentId);
       queueTickets(current, ended);
       if (next) current.agents.push(next);
       started = true;
     });
+    if (started) void clear(run.workspaceId);
     if (started && next && rows && faults.length === 0) createAgent(server.paseo, runs, copies, changed, next, rows);
   }
 
@@ -214,7 +218,10 @@ export function handleStartRun(
     const directory = stored.status === "ready" ? stored.values.skillsDirectory : null;
     // Read once, so that what was checked is what the run gets.
     const own = directory === null ? null : { directory, ...readOwnSkills(directory) };
-    const reasons = await findReasons(paseo, workspaceId, route, stored, own?.reasons ?? []);
+    const reasons = [
+      ...(await childWorkspaceReasons(paseo, runs, workspaceId)),
+      ...(await findReasons(paseo, workspaceId, route, stored, own?.reasons ?? [])),
+    ];
     // After everything that takes time, because another start can come in meanwhile.
     if (runs.get(workspaceId)) return { reasons: [HAS_A_RUN] };
     const stage = ROUTES[route][0];

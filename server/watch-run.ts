@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { RoundView } from "../shared/questions";
-import { type ChildView, type RunView, runSubscription, type Summary } from "../shared/run";
+import { type ChildView, type Leftovers, type RunView, runSubscription, type Summary } from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import { handedOn, nameOf, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
@@ -52,7 +52,16 @@ function toChildren(agent: StoredAgent, seen: PaseoAgents): ChildView[] {
   return startedBy(agent.id, 1);
 }
 
+function toLeftovers({ childWorkspaces = [] }: StoredRun): Leftovers | null {
+  const workspaces = childWorkspaces.flatMap(({ directory, kept }) =>
+    kept === undefined ? [] : [{ directory, why: kept }],
+  );
+  const branches = [...new Set(childWorkspaces.flatMap(({ unmerged = [] }) => unmerged))];
+  return workspaces.length + branches.length > 0 ? { workspaces, branches } : null;
+}
+
 function toView(run: StoredRun, seen: PaseoAgents): RunView {
+  const leftovers = toLeftovers(run);
   return {
     work: run.work,
     stages: ROUTES[run.route].map((stage) => {
@@ -76,6 +85,7 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
         ...(stage === "workTheMap" && { waitingTickets: run.waitingTickets ?? [] }),
       };
     }),
+    ...(leftovers && { leftovers }),
     summary: toSummary(run),
   };
 }

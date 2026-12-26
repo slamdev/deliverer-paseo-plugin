@@ -9,7 +9,7 @@ import type {
 } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import { only } from "../../only";
-import type { Paseo } from "./paseo";
+import type { Paseo, Workspace } from "./paseo";
 
 type Handle = ReturnType<PluginServerContext["paseo"]["workspaces"]["ref"]>;
 type CreateOptions = Parameters<Handle["agents"]["create"]>[0];
@@ -35,7 +35,7 @@ type Prompt = Pick<PluginHookPayload<"agent.permission.before">["request"], "kin
 export class Agent {
   readonly #paseo: Paseo;
   readonly id: string;
-  readonly workspaceId: string;
+  readonly #workspace: Workspace;
   readonly created: CreateOptions;
   model: string | undefined;
   // What it was sent after its first prompt, in order.
@@ -50,8 +50,12 @@ export class Agent {
   constructor(paseo: Paseo, workspaceId: string, created: CreateOptions) {
     this.#paseo = paseo;
     this.id = created.agentId ?? crypto.randomUUID();
-    this.workspaceId = workspaceId;
+    this.#workspace = paseo.workspace(workspaceId);
     this.created = created;
+  }
+
+  get workspaceId(): string {
+    return this.#workspace.id;
   }
 
   get tools(): string[] {
@@ -89,7 +93,7 @@ export class Agent {
       workspaceId: this.workspaceId,
       parentAgentId: this.created.labels?.[PARENT] ?? null,
       provider: this.created.config.provider.split("/")[0] ?? "",
-      cwd: this.#paseo.workspace(this.workspaceId).directory,
+      cwd: this.#workspace.directory,
       title: this.created.title ?? null,
       background: this.created.background ?? false,
       metadata: this.created.metadata ?? {},
@@ -147,6 +151,11 @@ export class Agent {
     return child;
   }
 
+  // Calls Paseo's tool `create_workspace` for a worktree with a new branch that starts at the agent's own.
+  createWorkspace(branch: string): Workspace {
+    return this.#paseo.addWorktree(this.workspaceId, branch);
+  }
+
   // Paseo starts one for each message, and also for news of a child agent.
   startTurn(): void {
     this.#paseo.plugin.emit("agent.turn.before", { agent: this.forHooks, turnId: crypto.randomUUID() });
@@ -182,6 +191,7 @@ export class Agent {
 
   // In the middle of a turn, Paseo cancels that first.
   archive(): void {
+    if (this.#archived) return;
     if (this.#status === "running") this.endTurn({ kind: "canceled", reason: "Interrupted" });
     this.#archived = true;
     this.#become("closed");
@@ -227,6 +237,12 @@ export function agentHandle(paseo: Paseo, id: string): AgentHandle {
     refresh: async () => {
       const agent = paseo.agents.find((known) => known.id === id);
       return agent ? { agent: agent.snapshot, project: null } : null;
+    },
+    cancel: async () => {
+      const agent = paseo.agents.find((known) => known.id === id);
+      if (agent?.snapshot.status !== "running") return;
+      agent.endTurn({ kind: "canceled", reason: "Interrupted" });
+      paseo.afterCancel?.(agent);
     },
   });
 }
