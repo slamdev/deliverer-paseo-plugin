@@ -61,3 +61,24 @@ export const saveAnswersRpc = defineRpc({
 
 // Sends the answers that are saved.
 export const sendAnswersRpc = defineRpc({ name: "answers.send", input: z.object(target), output });
+
+// Sends the agent a new answer to a question of a round that was sent, which had one already.
+export const changeAnswerRpc = defineRpc({
+  name: "answers.change",
+  // `question` counts from 0.
+  input: z.object({ ...target, question: z.number(), answer: answerSchema.refine(isAnswered) }),
+  output,
+});
+
+const answersTo = (number: number, what: string) => `Answers to round ${number} (${what})`;
+
+// How the messages with answers begin.
+export const sentHeading = (number: number, given: number, all: number) => answersTo(number, `${given} of ${all}`);
+export const changedHeading = (number: number) => answersTo(number, "changed");
+
+// The number of the round whose answers a message in a chat brought its agent, or `null` for any other message, such as
+// a change. A chat keeps the messages of older versions.
+export function readSentHeading(message: string): number | null {
+  const number = /^Answers to round (\d+) \(\d+ of \d+\)\n\n/.exec(message)?.[1];
+  return number === undefined ? null : Number(number);
+}

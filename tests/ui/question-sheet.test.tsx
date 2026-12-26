@@ -45,7 +45,14 @@ class Server {
 
   show(round: RoundView | null): void {
     this.round = round;
-    const refine = { id: "agent-1", startedWith: "Visitors book a table", created: true, error: null, round };
+    const refine = {
+      id: "agent-1",
+      startedWith: "Visitors book a table",
+      created: true,
+      error: null,
+      round,
+      sentRounds: [],
+    };
     const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, agents: [] }));
     const stages = [{ name: "Refine", agents: [refine] }, ...later];
     this.subscriptions.send(runSubscription, { run: { work: "Visitors book a table", stages } });

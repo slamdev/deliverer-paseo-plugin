@@ -11,12 +11,13 @@ const questions = [
   { title: "The largest party", body: "The biggest table has ten seats.", recommended: "Ten" },
 ];
 
-// The human first asks back in the chat, and then answers in the sheet.
+// The human first asks back in the chat, then answers in the sheet, and later changes an answer.
 test("a question round is answered in the Run tab, and the agent goes on with the answers", async ({
   page,
   workspace,
 }) => {
   writeScript(workspace, [
+    { prompt: "Answers to round 1 (changed)", steps: [{ say: "Then the kitchen buys less" }] },
     { prompt: "Answers to round 1 (2 of 2)", steps: [{ say: "Then the kitchen is safe" }] },
     { prompt: "Is there a second table?", steps: [{ say: "Yes, in the garden" }] },
     {
@@ -50,8 +51,20 @@ test("a question round is answered in the Run tab, and the agent goes on with th
   await page.getByRole("button", { name: "Send answers" }).click();
 
   await expect(page.getByText("Then the kitchen is safe")).toBeVisible();
-  await expect(page.getByText("Answers to round 1 (2 of 2)")).toBeVisible();
-  await expect(page.getByText("Twenty, with the garden")).toBeVisible();
   await expect(messageBox).toBeVisible();
   await expect(refine).not.toContainText("question");
+  const summary = page.getByRole("list", { name: "Answers to round 1" }).getByRole("listitem");
+  await expect(summary).toContainText(["Two hours before", "Twenty, with the garden"]);
+  await expect(page.getByText("Answers to round 1 (2 of 2)")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Change: How late a table can be cancelled" }).click();
+  await page.getByRole("radio", { name: "The day before" }).click();
+  await page.getByRole("button", { name: "Send change" }).click();
+  await expect(page.getByRole("button", { name: "Send change" })).toHaveCount(0);
+  await expect(page.getByText("Then the kitchen buys less")).toBeVisible();
+  const changed = ["The day before", "Twenty, with the garden"];
+  await expect(summary).toContainText(changed);
+
+  await page.reload();
+  await expect(summary).toContainText(changed);
 });

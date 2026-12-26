@@ -11,7 +11,10 @@ test("the Run tab gets the whole run at first and after every change", async ({ 
 
   await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
   const { id } = await paseo.waitForAgent("Refine");
-  const refine = { name: "Refine", agents: [{ id, startedWith: work, created: true, error: null, round: null }] };
+  const refine = {
+    name: "Refine",
+    agents: [{ id, startedWith: work, created: true, error: null, round: null, sentRounds: [] }],
+  };
   await expect.poll(() => early.events.at(-1)).toEqual({ run: { work, stages: [refine, ...notStarted] } });
 
   const late = paseo.plugin.watch(runSubscription, { workspaceId });

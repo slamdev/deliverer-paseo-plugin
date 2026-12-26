@@ -5,11 +5,17 @@ import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import { openRound, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
 
-function toRound(agent: StoredAgent): RoundView | null {
-  const round = openRound(agent);
-  if (!round) return null;
-  const { id, questions, answers } = round;
-  return { id, number: agent.rounds.length, questions, answers };
+function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
+  const rounds = agent.rounds.map(({ id, questions, answers }, index) => ({
+    id,
+    number: index + 1,
+    questions,
+    answers,
+  }));
+  return {
+    round: (openRound(agent) && rounds.at(-1)) ?? null,
+    sentRounds: rounds.filter((_, index) => agent.rounds[index]?.sent),
+  };
 }
 
 function toView(run: StoredRun): RunView {
@@ -24,7 +30,7 @@ function toView(run: StoredRun): RunView {
           startedWith: findStage(stage).startedWith(run),
           created: agent.created,
           error: agent.error ?? null,
-          round: toRound(agent),
+          ...toRounds(agent),
         })),
     })),
   };

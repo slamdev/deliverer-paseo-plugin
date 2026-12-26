@@ -36,17 +36,20 @@ export function useStyles({ theme, layout }: Look) {
 interface ButtonProps {
   look: Look;
   label: string;
+  // What a screen reader says instead, where several have the same label.
+  name?: string;
   // The one that the page is there for.
   main?: boolean;
   disabled?: boolean;
   onPress: () => void;
 }
 
-export function Button({ look, label, main = false, disabled = false, onPress }: ButtonProps) {
+export function Button({ look, label, name, main = false, disabled = false, onPress }: ButtonProps) {
   const { colors, touch, text } = useStyles(look);
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={name}
       disabled={disabled}
       onPress={onPress}
       style={{

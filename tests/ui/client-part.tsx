@@ -7,6 +7,7 @@ import type {
 import { vi } from "vitest";
 import contribute from "../../index.client";
 import { only } from "../only";
+import { surfaceProps } from "./render";
 
 type Command = Parameters<PluginClientContext["addSlashCommand"]>[0] & { context: "workspace" };
 type CommandContext = Parameters<Command["onSubmit"]>[0];
@@ -44,6 +45,20 @@ export function loadClientPart() {
     }),
   );
   return { panels, commands, transformers, renderers, openSettings };
+}
+
+// Draws a message to `agent-1` as Paseo does in a chat: `null` when the plugin leaves it to Paseo.
+export function drawMessage({ transformers, renderers }: ReturnType<typeof loadClientPart>, text: string) {
+  const [item] = transformers
+    .map(({ transform }) => transform({ item: { type: "user_message", text }, phase: "complete" })?.items ?? [])
+    .flat();
+  if (!item) return null;
+  if (item.type !== "plugin") throw new Error("The plugin put something in the chat that Paseo draws itself");
+  const renderer = renderers.find(({ kind, version }) => kind === item.kind && version === item.version);
+  if (!renderer) throw new Error(`Nothing draws "${item.kind}"`);
+  const data = renderer.schema.parse(JSON.parse(JSON.stringify(item.data)));
+  const props = { ...surfaceProps, agentId: "agent-1", workspaceId: "workspace-1", timestamp: new Date(0) };
+  return <renderer.Component {...props} item={{ ...item, data }} />;
 }
 
 // Types a command in the workspace's message box. Returns what the command opened.

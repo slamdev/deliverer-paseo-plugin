@@ -3,8 +3,8 @@ import path from "node:path";
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 import { runSubscription } from "../../shared/run";
-import { loadClientPart } from "./client-part";
-import { noPaseo, renderInPaseo, surfaceProps } from "./render";
+import { drawMessage, loadClientPart } from "./client-part";
+import { noPaseo, renderInPaseo } from "./render";
 import { Subscriptions } from "./subscriptions";
 
 // The first prompt that the server tests expect of the server part.
@@ -19,26 +19,15 @@ beforeEach(() => {
   server = new Subscriptions();
 });
 
-// Draws a message as Paseo does in a chat: `false` when the plugin leaves it to Paseo.
-function showMessage(text: string, agentId = "agent-1"): boolean {
-  const [item] =
-    client.transformers[0]?.transform({ item: { type: "user_message", text }, phase: "complete" })?.items ?? [];
-  if (!item) return false;
-  const renderer = client.renderers.find(({ kind, version }) => kind === item.kind && version === item.version);
-  if (!renderer) throw new Error(`Nothing draws "${item.kind}"`);
-  const data = renderer.schema.parse(JSON.parse(JSON.stringify(item.data)));
-  const props = { ...surfaceProps, agentId, workspaceId: "workspace-1", timestamp: new Date(0) };
-  renderInPaseo(
-    <renderer.Component {...props} item={{ ...item, data }} />,
-    () => Promise.reject(new Error("The card makes no calls")),
-    noPaseo,
-    server,
-  );
-  return true;
+// Returns `false` when the plugin leaves the message to Paseo.
+function showMessage(text: string): boolean {
+  const drawn = drawMessage(client, text);
+  if (drawn) renderInPaseo(drawn, () => Promise.reject(new Error("The card makes no calls")), noPaseo, server);
+  return drawn !== null;
 }
 
 test("folds the first prompt into a card with the stage and the typed work", async () => {
-  const agents = [{ id: "agent-1", startedWith: work, created: true, error: null, round: null }];
+  const agents = [{ id: "agent-1", startedWith: work, created: true, error: null, round: null, sentRounds: [] }];
   server.send(runSubscription, { run: { work, stages: [{ name: "Refine", agents }] } });
   expect(showMessage(prompt)).toBe(true);
   expect(await screen.findByText("Refine started with")).toBeTruthy();

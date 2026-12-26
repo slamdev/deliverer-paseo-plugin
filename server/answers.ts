@@ -1,16 +1,32 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { answerText, isAnswered, saveAnswersRpc, sendAnswersRpc } from "../shared/questions";
+import {
+  type Answer,
+  answerText,
+  changeAnswerRpc,
+  changedHeading,
+  isAnswered,
+  type Question,
+  saveAnswersRpc,
+  sendAnswersRpc,
+  sentHeading,
+} from "../shared/questions";
 import { openRound, type RunStore, type StoredRound } from "./run-store";
 
 const GONE = { refused: "These questions are no longer open." };
 
+const NOT_SENT = { refused: "This answer can no longer be changed." };
+
+const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const answered = ({ title }: Question, answer: Answer) => `**${title}**\n${answerText(answer)}`;
+
 function answersMessage(number: number, { questions, answers }: StoredRound): string {
-  const parts = [`Answers to round ${number} (${answers.filter(isAnswered).length} of ${questions.length})`];
+  const parts = [sentHeading(number, answers.filter(isAnswered).length, questions.length)];
   const missing: string[] = [];
-  for (const [index, { title }] of questions.entries()) {
+  for (const [index, question] of questions.entries()) {
     const answer = answers[index];
-    if (answer && isAnswered(answer)) parts.push(`**${title}**\n${answerText(answer)}`);
-    else missing.push(`"${title}"`);
+    if (answer && isAnswered(answer)) parts.push(answered(question, answer));
+    else missing.push(`"${question.title}"`);
   }
   if (missing.length > 0) {
     parts.push(`Not answered yet: ${missing.join(", ")}. Do not assume an answer. Ask again in your next round.`);
@@ -55,8 +71,31 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore): void
         const round = rounds.find(({ id }) => id === roundId);
         if (round) round.sent = false;
       });
-      const reason = error instanceof Error ? error.message : String(error);
-      return { refused: `The answers did not reach the agent: ${reason}` };
+      return { refused: `The answers did not reach the agent: ${reasonOf(error)}` };
     }
+  });
+
+  server.handle(changeAnswerRpc, async ({ agentId, roundId, question: at, answer }, { paseo }) => {
+    const { rounds = [] } = runs.findByAgent(agentId)?.agents.find(({ id }) => id === agentId) ?? {};
+    const index = rounds.findIndex(({ id, sent }) => id === roundId && sent);
+    const question = rounds[index]?.questions[at];
+    const earlier = rounds[index]?.answers[at];
+    if (!question || !earlier || !isAnswered(earlier)) return NOT_SENT;
+    const message = [
+      changedHeading(index + 1),
+      answered(question, answer),
+      "This replaces the earlier answer. Rework what followed from it, and ask again where that opens a decision.",
+    ].join("\n\n");
+    try {
+      await paseo.agents.ref(agentId).send(message, { activeTurnBehavior: "queue" });
+    } catch (error) {
+      return { refused: `The change did not reach the agent: ${reasonOf(error)}` };
+    }
+    // Only now, so that the run never holds an answer that the agent was not told.
+    runs.changeAgent(agentId, (agent) => {
+      const round = agent.rounds.find(({ id }) => id === roundId);
+      if (round) round.answers[at] = answer;
+    });
+    return { refused: null };
   });
 }
