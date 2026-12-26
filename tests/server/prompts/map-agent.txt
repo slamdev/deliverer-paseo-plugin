@@ -184,7 +184,7 @@ Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agen
 2. **Bring the map up to date** with the answers. Create new tickets unclaimed, with their blocking edges.
 3. **Look at the map once more.** It is complete when no ticket under it is open and "Not yet specified" is empty.
 
-If nothing under 1 applies, skip the question.
+If nothing under 1 applies, ask nothing, not even whether the map is complete: step 3 decides that. Details that the map leaves open are settled in the spec.
 
 ## Before you report
 
