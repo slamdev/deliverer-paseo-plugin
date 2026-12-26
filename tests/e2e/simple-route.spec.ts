@@ -78,7 +78,8 @@ test("a Simple run goes from /deliver to its summary", async ({ page, runTab, wo
   await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 20_000 });
   await expect(runTab.getByText("PR started with")).toBeVisible();
   await expect(runTab.getByText("The PR has its body")).toBeVisible();
-  await expect(outline).toHaveText(["Refine", "Spec", "Tickets", "Implement", "PR"]);
+  await expect(outline).toContainText(["Refine", "Spec", "Tickets", "Implement", "PR"]);
+  await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
 
   await runTab.getByRole("textbox", { name: "Message agent..." }).fill("Why is there a deposit?");
   await page.keyboard.press("Enter");

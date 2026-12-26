@@ -6,9 +6,10 @@ import {
   SettingsSection,
   SettingsSelect,
   SettingsSwitch,
+  TextInput,
 } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   choose,
@@ -27,6 +28,8 @@ import {
   settingsDocument,
   type SettingsRow,
 } from "../shared/settings";
+import shipped from "../shared/tried-commit.generated.json";
+import { useStyles } from "./look";
 
 const FIELDS: [Field, string][] = [
   ["provider", "Provider"],
@@ -104,16 +107,16 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   }
 
   const { values, revision, saving, saveError, save, reload } = settings;
-  const { rows, parallelConversations } = values;
+  const { rows, parallelConversations, skillsDirectory } = values;
   // Every save carries the whole document, so a second one must not start from what the first replaces.
-  const change = (part: Partial<Settings>) => void save({ ...values, ...part }, revision);
+  const change = (part: Partial<Settings>) => save({ ...values, ...part }, revision);
   const fieldsOf = (name: RowName) =>
     rowFields({
       row: rows[name],
       providers: providers.data.entries,
       disabled: saving,
       theme,
-      onChange: (row) => change({ rows: { ...rows, [name]: row } }),
+      onChange: (row) => void change({ rows: { ...rows, [name]: row } }),
     });
   return (
     <>
@@ -131,7 +134,9 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
               hint={rows[name] ? on : off}
               value={rows[name] !== null}
               disabled={saving || rows.default === null}
-              onValueChange={(isOn) => change({ rows: { ...rows, [name]: isOn ? rowInEffect(rows, name) : null } })}
+              onValueChange={(isOn) =>
+                void change({ rows: { ...rows, [name]: isOn ? rowInEffect(rows, name) : null } })
+              }
             />
             {rows[name] && fieldsOf(name)}
           </SettingsCard>
@@ -148,12 +153,66 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
               disabled={saving}
               theme={theme}
               layout={layout}
-              onChange={(cap) => change({ parallelConversations: cap })}
+              onChange={(cap) => void change({ parallelConversations: cap })}
             />
           </SettingsLine>
         </SettingsCard>
       </SettingsSection>
+      <SettingsSection title="Skills">
+        <SettingsCard testID="settings-row-skills">
+          <SettingsLine
+            label="Shipped with the plugin"
+            hint={`mattpocock/skills at ${shipped.commit.slice(0, 7)}, ${shipped.date}`}
+          />
+          <SkillsDirectory
+            directory={skillsDirectory}
+            disabled={saving}
+            theme={theme}
+            layout={layout}
+            onChange={(directory) => change({ skillsDirectory: directory })}
+          />
+        </SettingsCard>
+      </SettingsSection>
     </>
+  );
+}
+
+interface SkillsDirectoryProps extends Pick<PluginSurfaceProps, "theme" | "layout"> {
+  directory: string | null;
+  disabled: boolean;
+  onChange(directory: string | null): Promise<unknown>;
+}
+
+// Paseo's own SettingsInput doesn't tell when the human is done, and half a path must not be saved.
+function SkillsDirectory({ directory, disabled, theme, layout, onChange }: SkillsDirectoryProps) {
+  const { colors, text, field } = useStyles({ theme, layout });
+  // What is typed and not saved yet.
+  const [typed, setTyped] = useState<string | null>(null);
+  const label = "Directory of your own";
+  async function save() {
+    const next = typed?.trim() || null;
+    if (typed !== null && next !== directory) await onChange(next);
+    setTyped(null);
+  }
+  return (
+    <View>
+      <SettingsLine
+        label={label}
+        hint="The full path of a checkout of mattpocock/skills, on the machine that runs Paseo. Its skills are used from the next run on. Leave it empty to use the shipped ones."
+      />
+      <TextInput
+        accessibilityLabel={label}
+        placeholder="/path/to/skills"
+        placeholderTextColor={colors.foregroundMuted}
+        value={typed ?? directory ?? ""}
+        editable={!disabled}
+        autoCapitalize="none"
+        autoCorrect={false}
+        onChangeText={setTyped}
+        onBlur={() => void save()}
+        style={{ ...text, ...field, backgroundColor: colors.surface0, margin: 16, marginTop: 0 }}
+      />
+    </View>
   );
 }
 

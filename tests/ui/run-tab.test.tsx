@@ -2,13 +2,21 @@ import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { act, fireEvent, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { type RunView, runSubscription, type Summary } from "../../shared/run";
+import { type RunView, runSubscription, type SkillsView, type Summary } from "../../shared/run";
 import { loadClientPart, submit } from "./client-part";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
-import { Subscriptions } from "./subscriptions";
+import { Subscriptions, triedSkills } from "./subscriptions";
 
 const work = "Visitors leave their address to get the newsletter";
-const refine = { id: "agent-1", startedWith: work, created: true, error: null, round: null, sentRounds: [] };
+const refine = {
+  id: "agent-1",
+  startedWith: work,
+  skills: triedSkills,
+  created: true,
+  error: null,
+  round: null,
+  sentRounds: [],
+};
 
 function run(...agents: RunView["stages"][number]["agents"]): RunView {
   const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, agents: [] }));
@@ -68,10 +76,33 @@ test("lists every stage beside the chat of Refine's agent", async () => {
   expect(await screen.findByLabelText("Chat of agent-1")).toBeTruthy();
   const outline = screen.getByRole("list", { name: "Run outline" });
   const stages = [...outline.querySelectorAll('[role="listitem"]')].map(({ textContent }) => textContent);
-  expect(stages).toEqual(["Refine", "Specnot started", "Ticketsnot started", "Implementnot started", "PRnot started"]);
+  expect(stages).toEqual([
+    expect.stringMatching(/^Refine/),
+    "Specnot started",
+    "Ticketsnot started",
+    "Implementnot started",
+    "PRnot started",
+  ]);
   // Paseo's whole message box would offer to change the agent's model.
   expect(screen.getByPlaceholderText("Message Refine")).toBeTruthy();
   expect(server.inputs(runSubscription)).toEqual([{ workspaceId }]);
+});
+
+// An update between two stages, or an agent that started before one, makes them differ.
+test("names for each stage the skills it used", async () => {
+  const sendSpecWith = (skills: SkillsView) => {
+    const spec = { name: "Spec", agents: [{ ...refine, id: "agent-2", skills }] };
+    server.send(runSubscription, { run: { work, stages: run(refine).stages.with(1, spec), summary: null } });
+  };
+  sendSpecWith({ from: "tried", commit: "f".repeat(40), date: "2027-01-02" });
+  openRunTab();
+  const outline = await screen.findByRole("list", { name: "Run outline" });
+  const stage = (index: number) => outline.children[index]?.textContent;
+  expect(stage(0)).toBe("Refine0123456 · 2026-12-24");
+  expect(stage(1)).toBe("Specfffffff · 2027-01-02");
+
+  sendSpecWith({ from: "directory", directory: "/home/ada/skills" });
+  expect(stage(1)).toBe("Spec/home/ada/skills · not tried");
 });
 
 // The report ends Refine's part, and nothing has to be pressed.

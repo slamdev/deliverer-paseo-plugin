@@ -3,33 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { SKILLS } from "../shared/skills.ts";
-
-function linkedFiles(markdown: string): string[] {
-  const prose = markdown.replaceAll(/^[ \t]*(`{3,}|~{3,})[^]*?^[ \t]*\1[ \t]*$/gm, "").replaceAll(/`[^`\n]*`/g, "");
-  return Array.from(prose.matchAll(/\]\(([^)\s#]+)/g), ([, link = ""]) => link).filter(
-    (link) => !/^[a-z]+:/i.test(link),
-  );
-}
-
-export function readSkills(folder: string): Record<string, Record<string, string>> {
-  const skills: Record<string, Record<string, string>> = {};
-  for (const [name, group] of Object.entries(SKILLS)) {
-    const skill = path.join(group, name);
-    const files: Record<string, string> = {};
-    const add = (file: string, from: string) => {
-      if (file in files) return;
-      const source = path.join(folder, skill, file);
-      if (!existsSync(source)) throw new Error(`The skill ${name} has no ${path.join(skill, file)}${from}`);
-      const text = readFileSync(source, "utf8");
-      files[file] = text;
-      for (const link of linkedFiles(text)) add(path.join(path.dirname(file), link), `, linked from ${file}`);
-    };
-    add("SKILL.md", "");
-    skills[name] = files;
-  }
-  return skills;
-}
+import { readSkills } from "../shared/skills.ts";
 
 export function bundleSkills(): void {
   const root = path.resolve(import.meta.dirname, "..");
@@ -38,13 +12,22 @@ export function bundleSkills(): void {
   // Also when it is there already, because a pull or a switch of branches leaves the old commit checked out.
   git("submodule", "--quiet", "update", "--init", "--", "vendor/skills");
   const [commit, date] = git("-C", submodule, "log", "-1", "--format=%H %cs").trim().split(" ");
-  const bundle = { commit, date, skills: readSkills(path.join(submodule, "skills")) };
+  const { skills, missing } = readSkills((file) => {
+    const source = path.join(submodule, "skills", file);
+    return existsSync(source) ? readFileSync(source, "utf8") : null;
+  });
+  if (missing.length > 0) throw new Error(`The skills lack ${missing.join(", ")}`);
 
-  // Renamed into place, because another throwaway Paseo of this worktree may be reading it.
-  const target = path.join(root, "server/skills.generated.json");
-  const unfinished = `${target}.${process.pid}`;
-  writeFileSync(unfinished, JSON.stringify(bundle));
-  renameSync(unfinished, target);
+  const write = (file: string, content: unknown) => {
+    // Renamed into place, because another throwaway Paseo of this worktree may be reading it.
+    const target = path.join(root, file);
+    const unfinished = `${target}.${process.pid}`;
+    writeFileSync(unfinished, JSON.stringify(content));
+    renameSync(unfinished, target);
+  };
+  write("server/skills.generated.json", { commit, date, skills });
+  // The client part shows the commit, and has no use for the texts.
+  write("shared/tried-commit.generated.json", { commit, date });
 }
 
 if (import.meta.main) bundleSkills();

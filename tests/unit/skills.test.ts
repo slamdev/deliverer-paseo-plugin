@@ -1,11 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { readSkills } from "../../dev/bundle-skills";
 import type { StoredRun } from "../../server/run-store";
 import { triedSkills } from "../../server/skills";
 import { type Stage, STAGES } from "../../server/stages";
+import { readSkills } from "../../shared/skills";
 
 const SKILLS = {
   "grill-with-docs": "engineering",
@@ -30,6 +30,12 @@ function write(file: string, text: string) {
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, text);
 }
+
+const readMadeUp = () =>
+  readSkills((file) => {
+    const source = path.join(madeUp, file);
+    return existsSync(source) ? readFileSync(source, "utf8") : null;
+  });
 
 beforeEach(() => {
   madeUp = mkdtempSync(path.join(tmpdir(), "made-up-skills-"));
@@ -64,6 +70,7 @@ const run: StoredRun = {
     {
       id: "agent-1",
       stage: "implement",
+      skills: { from: "tried", commit: "", date: "", copy: "" },
       created: true,
       rounds: [],
       inTurn: false,
@@ -114,21 +121,24 @@ test("a skill brings every file it links to, and no other", () => {
     "See [tests](./tests.md#good) and [the web](https://example.com/a.md) [here](#here).",
   );
   write("engineering/tdd/tests.md", "Then [mocking](more/mocking.md), or back to [the skill](SKILL.md).");
-  write("engineering/tdd/more/mocking.md", "Mock little");
+  write("engineering/tdd/more/mocking.md", "Mock little, as [the tests](../tests.md) do");
   write("engineering/tdd/CREDITS.md", "Nobody links here");
-  expect(Object.keys(readSkills(madeUp).tdd ?? {})).toEqual(["SKILL.md", "tests.md", "more/mocking.md"]);
+  const { skills, missing } = readMadeUp();
+  expect(Object.keys(skills.tdd ?? {})).toEqual(["SKILL.md", "tests.md", "more/mocking.md"]);
+  expect(missing).toEqual([]);
 });
 
 // Upstream renames, moves or deletes a skill.
-test("rejects skills that lack one of the 13", () => {
+test("names a skill of the 13 that is missing", () => {
   rmSync(path.join(madeUp, "engineering/to-spec"), { recursive: true });
-  expect(() => readSkills(madeUp)).toThrow("The skill to-spec has no engineering/to-spec/SKILL.md");
+  expect(readMadeUp().missing).toEqual(["engineering/to-spec/SKILL.md"]);
 });
 
 // Upstream deletes a file and forgets the link to it.
-test("rejects a skill that links to a missing file", () => {
-  write("engineering/tdd/SKILL.md", "See [mocking](mocking.md).");
-  expect(() => readSkills(madeUp)).toThrow("The skill tdd has no engineering/tdd/mocking.md, linked from SKILL.md");
+test("names a file that a skill links to and that is missing", () => {
+  write("engineering/tdd/SKILL.md", "See [mocking](mocking.md) and [tests](tests.md).");
+  write("engineering/tdd/tests.md", "Don't overdo [mocking](mocking.md)");
+  expect(readMadeUp().missing).toEqual(["engineering/tdd/mocking.md (linked from SKILL.md)"]);
 });
 
 // Links in code show how to write a link, and lead nowhere.
@@ -138,5 +148,5 @@ test("skips links inside code", () => {
     "Write `[x](inline.md)`.\n\n````markdown\n[a](a.md)\n```sh\n```\n[b](b.md)\n````\n\n  ```\n  [c](c.md)\n  ```\n\n[Tests](tests.md)",
   );
   write("engineering/tdd/tests.md", "Good tests");
-  expect(Object.keys(readSkills(madeUp).tdd ?? {})).toEqual(["SKILL.md", "tests.md"]);
+  expect(Object.keys(readMadeUp().skills.tdd ?? {})).toEqual(["SKILL.md", "tests.md"]);
 });

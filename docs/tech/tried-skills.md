@@ -2,7 +2,8 @@
 
 The plugin ships one commit of `mattpocock/skills`, as the Git submodule `vendor/skills`. The server part cannot read
 files beside its code, so `dev/bundle-skills.ts` turns the 13 skills a run uses, and every file they link to, into
-`server/skills.generated.json`. That file is bundled with the code, and Git ignores it.
+`server/skills.generated.json`. That file is bundled with the code, and Git ignores it. The commit alone also goes to
+`shared/tried-commit.generated.json`, for the settings screen.
 
 ## After a clone
 
@@ -20,6 +21,17 @@ What surprises:
   or the script goes back to the recorded one.
 - **`git worktree remove` refuses a worktree that has the submodule**, even a clean one, unless it gets `--force`. Look
   for uncommitted work first.
+
+## What a run works with
+
+- **Each agent keeps the skills it started with**, also when the plugin is updated under it. What it needs is copied to
+  `skills` in the plugin's data folder, because Paseo deletes the old version's folder. The next stage gets those of the
+  installed version. A copy is named after its content, so runs with the same skills share one. Nothing deletes a copy.
+- **A directory of the human's own** takes the place of the tried skills when the settings name one. It is laid out like
+  `mattpocock/skills`: `skills/engineering/tdd/SKILL.md`. It is copied once, when the run starts, and serves every stage.
+  To try a change to a skill, edit it there and start a new run.
+- **Such a directory is not tried**: nothing checks its text against the handoff suffixes, and the Run tab says so. Only
+  a missing skill or linked file refuses the start.
 
 ## When the script stops
 

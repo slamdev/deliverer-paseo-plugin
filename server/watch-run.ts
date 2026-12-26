@@ -41,6 +41,7 @@ function toView(run: StoredRun): RunView {
         .map((agent) => ({
           id: agent.id,
           startedWith: findStage(stage).startedWith(run),
+          skills: agent.skills,
           created: agent.created,
           error: agent.error ?? null,
           ...toRounds(agent),

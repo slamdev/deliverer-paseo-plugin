@@ -5,10 +5,20 @@ import { type Route, ROUTES } from "./stages";
 
 export const routeSchema = z.enum(Object.keys(ROUTES) as [Route, ...Route[]]);
 
+// Where an agent's skills came from.
+export const skillsSchema = z.discriminatedUnion("from", [
+  // The full hash and the date of the commit.
+  z.object({ from: z.literal("tried"), commit: z.string(), date: z.string() }),
+  z.object({ from: z.literal("directory"), directory: z.string() }),
+]);
+
+export type SkillsView = z.infer<typeof skillsSchema>;
+
 const agentSchema = z.object({
   id: z.string(),
   // What the stage began with: the typed work, or what the stage before it reported.
   startedWith: z.string(),
+  skills: skillsSchema,
   // Whether Paseo has it, so that there is a chat to show.
   created: z.boolean(),
   // Why the agent could not be started.

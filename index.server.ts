@@ -4,16 +4,18 @@ import { handleAnswers } from "./server/answers";
 import { declineOtherQuestionTools } from "./server/ask-tool";
 import { openRunStore } from "./server/run-store";
 import { handleStartRun, moveRunsOn, noteCreatedAgents } from "./server/runs";
+import { openSkillCopies } from "./server/skills";
 import { handleWatchRun } from "./server/watch-run";
 import { settingsDocument } from "./shared/settings";
 
 export default function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(settingsDocument);
   const runs = openRunStore(server.dataDir);
-  offerAgentTools(server, runs, moveRunsOn(server, runs, settings));
+  const copies = openSkillCopies(server.dataDir);
+  offerAgentTools(server, runs, copies, moveRunsOn(server, runs, copies, settings));
   declineOtherQuestionTools(server, runs);
   noteCreatedAgents(server, runs);
-  handleStartRun(server, runs, settings);
+  handleStartRun(server, runs, copies, settings);
   handleAnswers(server, runs);
   handleWatchRun(server, runs);
   return () => {};

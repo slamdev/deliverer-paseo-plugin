@@ -6,7 +6,7 @@ import { type Reason, type RunView, runSubscription } from "../../shared/run";
 import { loadClientPart, submit } from "./client-part";
 import { copyText, toast } from "./paseo-ui";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
-import { Subscriptions } from "./subscriptions";
+import { Subscriptions, triedSkills } from "./subscriptions";
 
 const work = "Visitors leave their address to get the newsletter";
 const run: RunView = {
@@ -19,6 +19,7 @@ const run: RunView = {
         {
           id: "agent-1",
           startedWith: "Visitors book a table",
+          skills: triedSkills,
           created: true,
           error: null,
           round: null,
