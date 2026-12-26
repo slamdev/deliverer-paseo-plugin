@@ -73,7 +73,7 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   workspace back with its agents.
 - **What the outside does** is a field to set before the call: `settings`, `providers`, `providersLate`, `config`,
   `cannotStart`, `createTakes`, `promptTakes`, `answerLost`, `cannotList`, `cannotSend`, `sendTakes`,
-  `sendAnswerTakes`, `cannotStop`, `tooManyNotifications`. `afterCancel` and `duringArchive` are functions that Paseo
+  `sendAnswerTakes`, `cannotStop`, `archiveTakes`, `tooManyNotifications`. `afterCancel` and `duringArchive` are functions that Paseo
   calls at that moment, for what comes in between or breaks off there.
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
   none has to wait longer than that.

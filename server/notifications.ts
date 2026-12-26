@@ -74,6 +74,14 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
 
   async function tell(agentId: string): Promise<void> {
     if (find(agentId)?.agent.created) await agents.look(agentId);
+    const workspaceId = find(agentId)?.run.workspaceId;
+    if (workspaceId === undefined) return;
+    // Paseo archives a workspace's agents first and may need seconds for the rest, such as its terminals. The run is
+    // stopped only after that.
+    const workspace = await server.paseo.workspaces.ref(workspaceId).refresh();
+    // The human can still undo it.
+    if (workspace?.archivingAt) hold(agentId, HOLD_MS);
+    if (!workspace || workspace.archivingAt) return;
     const found = find(agentId);
     if (!found || found.untold.length === 0) return;
     // Before sending, so that a reload in between doesn't send it again.
