@@ -49,6 +49,11 @@ function answer(
       `this stage already reported ${first.join(", ")} and the run has moved on. Tell the user what changed. They can pass it on to the next stage or retry that stage.`,
     );
   }
+  if (run.stopped) {
+    return refuse(
+      "the user stopped this run. Leave everything as it is, tell the user that you are ready to report, and end your turn. Report again when the run is continued.",
+    );
+  }
   const { root, branch, isRunBranch, fault, uncommitted } = worktree;
   if (branch === null || !isRunBranch) {
     const other = run.branch ? `, but the run's branch is ${run.branch}` : "";

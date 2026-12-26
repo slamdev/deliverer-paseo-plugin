@@ -12,7 +12,9 @@ export function createAskTool(runs: RunStore): AgentToolDefinition {
       "Ask the user. This is the only way your questions reach them. Pass a whole round at once. The call returns immediately. Then end your turn: the answers arrive as your next message, perhaps hours later. A new call replaces the questions still open, and an empty list closes them.",
     input: z.object({ questions: z.array(questionSchema) }),
     execute({ questions }, { agent }) {
-      runs.changeAgent(agent.id, (asking) => {
+      let isStopped = false;
+      runs.changeAgent(agent.id, (asking, { stopped = false }) => {
+        isStopped = stopped;
         const open = openRound(asking);
         // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
         if (open && isDeepStrictEqual(open.questions, questions)) return;
@@ -23,6 +25,11 @@ export function createAskTool(runs: RunStore): AgentToolDefinition {
         asking.rounds.push({ id: randomUUID(), questions, answers, sent: false });
       });
       if (questions.length === 0) return { text: "No questions are open now." };
+      if (isStopped) {
+        return {
+          text: "The user stopped this run and sees the questions once they continue it. End your turn. If you need an answer now, ask in your last message.",
+        };
+      }
       return {
         text: "The user sees the questions now. End your turn with one short sentence, without repeating them. If they write a message instead of answering, reply to it: the questions stay open. If that message settles some of them, call this tool again with only those still open, or with an empty list.",
       };

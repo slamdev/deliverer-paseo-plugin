@@ -4,7 +4,7 @@ import { allRunsSubscription, type Standing } from "../shared/run";
 import { STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import { openRound, type RunStore, type StoredRun } from "./run-store";
-import { endsRun, readState, stageState } from "./states";
+import { isFinished, readState, stageState } from "./states";
 
 function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
   // The stage that began last.
@@ -14,16 +14,24 @@ function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
   const state = stageState(
     run,
     stage,
-    agents.map((agent) => readState(agent, seen)),
+    agents.map((agent) => readState(run, agent, seen)),
   );
-  const isFinished = run.agents.some((agent) => endsRun(run, agent));
   return [
     {
       workspaceId: run.workspaceId,
       stage: STAGE_NAMES[stage],
       // There is a moment between the end of a stage and the beginning of the next.
-      state: isFinished ? "finished" : state === "failed" || state === "waiting" ? state : "running",
-      questions: run.agents.reduce((sum, agent) => sum + (openRound(agent)?.questions.length ?? 0), 0),
+      state: isFinished(run)
+        ? "finished"
+        : run.stopped
+          ? "stopped"
+          : state === "failed" || state === "waiting"
+            ? state
+            : "running",
+      // None is asked while the run is stopped.
+      questions: run.stopped
+        ? 0
+        : run.agents.reduce((sum, agent) => sum + (openRound(agent)?.questions.length ?? 0), 0),
     },
   ];
 }

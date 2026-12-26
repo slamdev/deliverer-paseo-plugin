@@ -12,8 +12,8 @@ export function remindAgents(server: PluginServerContext, runs: RunStore, agents
     // What Paseo last told can be older than the end of the turn.
     const seen = await agents.look(agentId);
     let reminds = false;
-    runs.changeAgent(agentId, (agent) => {
-      if (!needsReminder(agent, seen)) return;
+    runs.changeAgent(agentId, (agent, run) => {
+      if (run.stopped || !needsReminder(agent, seen)) return;
       agent.reminded = true;
       reminds = true;
     });
@@ -21,8 +21,9 @@ export function remindAgents(server: PluginServerContext, runs: RunStore, agents
   }
 
   const check = (agentId: string) => {
-    const agent = findAgent(runs.findByAgent(agentId), agentId);
-    if (!agent || !needsReminder(agent, agents.get(agentId))) return;
+    const run = runs.findByAgent(agentId);
+    const agent = findAgent(run, agentId);
+    if (!agent || run?.stopped || !needsReminder(agent, agents.get(agentId))) return;
     // If it doesn't arrive, the agent waits for the human as after any other reminder.
     remind(agentId).catch((error: unknown) => console.error(`Could not remind agent ${agentId}:`, error));
   };

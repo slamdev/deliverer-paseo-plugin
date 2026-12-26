@@ -68,7 +68,7 @@ export function needsMapAgent({ waitingTickets = [], agents }: StoredRun): boole
 export function startableTickets(run: StoredRun, cap: number, agents: PaseoAgents): StoredTicket[] {
   const { waitingTickets = [] } = run;
   const working = run.agents.filter(isWorking);
-  if (working.some((agent) => readState(agent, agents).state === "failed")) return [];
+  if (working.some((agent) => readState(run, agent, agents).state === "failed")) return [];
   let room = cap - working.filter(({ ticket }) => ticket?.needsHuman).length;
   return waitingTickets.filter(({ needsHuman }) => !needsHuman || room-- > 0);
 }

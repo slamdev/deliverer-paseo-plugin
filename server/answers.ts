@@ -11,11 +11,13 @@ import {
   sentHeading,
 } from "../shared/questions";
 import { sendMessage } from "./messages";
-import { openRound, type RunStore, type StoredAgent, type StoredRound } from "./run-store";
+import { findAgent, openRound, type RunStore, type StoredAgent, type StoredRound } from "./run-store";
 
 const GONE = { refused: "These questions are no longer open." };
 
 const NOT_SENT = { refused: "This answer can no longer be changed." };
+
+const whileStopped = (what: string) => ({ refused: `This run is stopped. ${what} once it is continued.` });
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -61,6 +63,7 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore): void
   });
 
   server.handle(sendAnswersRpc, async ({ agentId, roundId }, { paseo }) => {
+    if (runs.findByAgent(agentId)?.stopped) return whileStopped("The answers can be sent");
     let message = "";
     const sent = changeOpenRound(agentId, roundId, (round, number, agent) => {
       round.sent = true;
@@ -81,7 +84,9 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore): void
   });
 
   server.handle(changeAnswerRpc, async ({ agentId, roundId, question: at, answer }, { paseo }) => {
-    const { rounds = [] } = runs.findByAgent(agentId)?.agents.find(({ id }) => id === agentId) ?? {};
+    const run = runs.findByAgent(agentId);
+    if (run?.stopped) return whileStopped("The answer can be changed");
+    const { rounds = [] } = findAgent(run, agentId) ?? {};
     const index = rounds.findIndex(({ id, sent }) => id === roundId && sent);
     const question = rounds[index]?.questions[at];
     const earlier = rounds[index]?.answers[at];

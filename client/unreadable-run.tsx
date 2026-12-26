@@ -2,8 +2,8 @@ import { AgentChat } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { UnreadableRun as Unreadable } from "../shared/run";
-import { type Look, Page, Reasons, useStyles } from "./look";
-import { BackToRun, Header } from "./run";
+import { Header, type Look, Page, Reasons, useStyles } from "./look";
+import { BackToRun } from "./run";
 
 type Agent = Unreadable["agents"][number];
 
@@ -52,9 +52,12 @@ export function UnreadableRun({ look, run: { reasons, agents }, openSettings }: 
   if (compact) {
     return (
       <View style={{ flex: 1 }}>
-        <Header look={look} title={shown.name} detail="This run cannot be read">
-          <BackToRun look={look} onPress={() => setOpenedId(undefined)} />
-        </Header>
+        <Header
+          look={look}
+          title={shown.name}
+          detail="This run cannot be read"
+          back={<BackToRun look={look} onPress={() => setOpenedId(undefined)} />}
+        />
         {chat}
       </View>
     );

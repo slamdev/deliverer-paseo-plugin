@@ -16,7 +16,7 @@ export const reasonSchema = z.object({
 export type Reason = z.infer<typeof reasonSchema>;
 
 // "waiting" is waiting for the human.
-const agentStates = ["failed", "waiting", "running", "finished"] as const;
+const agentStates = ["failed", "waiting", "running", "stopped", "finished"] as const;
 
 // Where an agent's skills came from.
 export const skillsSchema = z.discriminatedUnion("from", [
@@ -52,9 +52,9 @@ const agentSchema = z.object({
   skills: skillsSchema,
   // Whether Paseo has it, so that there is a chat to show.
   created: z.boolean(),
-  // Why it has failed, if it has.
+  // Why it has failed, if it has, also before the run was stopped.
   failure: z.array(reasonSchema),
-  // Its open question round.
+  // Its open question round. None while the run is stopped, although the round and its answers are kept.
   round: roundSchema.nullable(),
   // Those whose answers it was sent, in order.
   sentRounds: z.array(roundSchema),
@@ -90,6 +90,8 @@ const runSchema = z.object({
   work: z.string(),
   // All stages of the route, in order.
   stages: z.array(stageSchema),
+  // Only while the run is stopped: the names of the agents that go on although they were to stop.
+  stopped: z.object({ notStopped: z.array(z.string()) }).optional(),
   // Only once the run is finished.
   summary: summarySchema.nullable(),
 });
@@ -108,6 +110,14 @@ export const startRunRpc = defineRpc({
   // Every reason why nothing was started, or none after a start. Not an error, because Paseo wraps the message of one in
   // details of the call.
   output: z.object({ reasons: z.array(reasonSchema) }),
+});
+
+// Does nothing in a run that is stopped or finished already. Returns before the agents have stopped, because one that
+// doesn't obey takes longer than a call may.
+export const stopRunRpc = defineRpc({
+  name: "run.stop",
+  input: z.object({ workspaceId: z.string() }),
+  output: z.object({}),
 });
 
 // What is known of a run whose file this version of the plugin cannot read.

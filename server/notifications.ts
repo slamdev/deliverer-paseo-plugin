@@ -33,7 +33,7 @@ function callsOf(run: StoredRun, agent: StoredAgent, agents: PaseoAgents): Call[
   const round = openRound(agent);
   if (round) calls.push({ key: round.id, title: `${name} · ${countQuestions(round.questions.length)}` });
   for (const key of promptsOf(agent, agents)) calls.push({ key, title: `${name} needs a permission` });
-  const { state, failure } = readState(agent, agents);
+  const { state, failure } = readState(run, agent, agents);
   if (state === "failed") {
     const why = failure.map(({ title, detail }) => (detail ? `${title}: ${detail}` : title)).join("\n");
     calls.push({ key: "failed", title: `${name} failed`, why });
@@ -51,7 +51,8 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
   function find(agentId: string) {
     const run = runs.findByAgent(agentId);
     const agent = findAgent(run, agentId);
-    if (!run || !agent) return undefined;
+    // What they were told before a stop still applies after it, and calls them once.
+    if (!run || run.stopped || !agent) return undefined;
     const calls = callsOf(run, agent, agents);
     const { told = [] } = agent;
     return { run, agent, calls, told, untold: calls.filter(({ key }) => !told.includes(key)) };
