@@ -28,7 +28,7 @@ for (const name of names) {
   }
 }
 for (const [file, text] of Object.entries(files)) {
-  for (const [, link] of text.replaceAll(/^```[^]*?^```/gm, "").matchAll(/\]\((\.[^)#]+\.md)/g)) {
+  for (const [, link] of text.replaceAll(/^```[^]*?^```/gm, "").matchAll(/\]\(([^)#:]+\.md)/g)) {
     const target = normalize(join(dirname(file), link ?? ""));
     if (!existsSync(join(root, "skills", target))) throw new Error(`${file} links to ${target}, which is missing`);
   }
