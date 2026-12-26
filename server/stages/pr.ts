@@ -2,7 +2,7 @@ import { RUN } from "../../shared/first-prompt";
 import { handedOn, reportOf, type StoredRun } from "../run-store";
 import { specInput } from "./inputs";
 import { prOrBranch } from "./pr-or-branch";
-import { REPORT, TRACKER_LATER, USER } from "./texts";
+import { LAST_STAGE_REPORT, TRACKER_LATER, USER } from "./texts";
 import type { Input, Stage } from "./index";
 
 const specOf = (run: StoredRun) => handedOn(run, "spec");
@@ -63,7 +63,7 @@ Without a forge there is no PR: write the body as a message in this chat.
 
 When the PR is ready for review, report it as \`pr\`. Without a forge, report the \`branch\`. This ends the run, so do not watch checks or reviews afterwards.
 
-${REPORT}`;
+${LAST_STAGE_REPORT}`;
   },
   report: prOrBranch("The PR"),
 };
