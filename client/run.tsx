@@ -39,13 +39,17 @@ export function Run({ look, workspaceId, run, tab, openSettings }: Props) {
   // The run goes on elsewhere.
   const isAside = stage !== active || agent.replaced;
   // The active stage's own line leads to `followed` already.
-  const others = active.agents.filter(
-    (other) =>
-      needsHuman(other) &&
-      other !== (isAside ? followed : inChat) &&
-      // Without questions of its own, it waits for the prompt that the child agent shows here.
-      !(other === agent && other.state === "waiting" && !other.round && child?.state === "waiting"),
-  );
+  const others = run.stages
+    .flatMap(({ agents }) => agents)
+    .filter(
+      (other) =>
+        // One that has finished can still ask again, for example after a changed answer.
+        (needsHuman(other) || (other.round && !other.replaced)) &&
+        other !== inChat &&
+        !(isAside && other === followed) &&
+        // Without questions of its own, it waits for the prompt that the child agent shows here.
+        !(other === agent && other.state === "waiting" && !other.round && child?.state === "waiting"),
+    );
   // One that failed is for the agent that started it.
   const children = active.agents
     .flatMap((one) => one.children)

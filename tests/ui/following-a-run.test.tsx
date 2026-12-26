@@ -196,6 +196,29 @@ test("names on an earlier stage the active one and every other agent that needs 
   expect(shownChat()).toBe(`Chat of ${worth}`);
 });
 
+// The human changed an answer there, which opened a decision. Its stage stays finished.
+test("names an agent of an earlier stage that asks again, wherever the human is", async () => {
+  const asksAgain = stage("Refine", "finished", { round: round(1) });
+  tell(asksAgain, stage("Spec", "finished"), stage("Tickets", "running"));
+  await openRunTab();
+  expect(shownChat()).toBe("Chat of Tickets");
+  expect(stripLines()).toEqual(["Refine: finished · 1 questionOpen"]);
+
+  pressLine("Spec");
+  expect(stripLines()).toEqual(["Tickets: runningOpen", "Refine: finished · 1 questionOpen"]);
+
+  press(strip().getByRole("button", { name: "Open Refine" }));
+  expect(shownChat()).toBe("Chat of Refine");
+  expect(stripLines()).toEqual(["Tickets: runningOpen"]);
+});
+
+test("names a ticket agent that asks again after it has finished its ticket", async () => {
+  tell(map("running", agent(provider, "running"), agent(worth, "finished", { round: round(2) })));
+  await openRunTab();
+  expect(shownChat()).toBe(`Chat of ${provider}`);
+  expect(stripLines()).toEqual([`${worth}: finished · 2 questionsOpen`]);
+});
+
 // Only an earlier stage holds the tab: the human who opened one of several agents was following the run.
 test("moves on with the run from an agent that was opened in the active stage", async () => {
   tell(map("running", agent(provider, "running"), agent(worth, "running")), later("Spec"));
