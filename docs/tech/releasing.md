@@ -66,6 +66,11 @@ Going back swaps the code only. Data that the newer version stored stays as it l
 
 The plugin stores nothing on disk yet. The first code that does follows this rule, so that going back stays possible:
 
-- **Every file carries a format number.**
-- **A version that changes the format** keeps a copy of the old file first.
-- **A version that meets a newer format** refuses with a clear message, and leaves the file alone.
+- **Every file carries a format number**, and each run has a file of its own.
+- **A field that older versions can ignore** is no new format. They keep it when they write the file.
+- **A change to a run's stages** is a new format. Its conversion says where every unfinished run lands.
+- **A version that changes the format** converts every older one, in steps that are never deleted, each with a test on a
+  stored example. It writes the new format only when the run next changes, and keeps a copy of the old file first.
+- **A version that meets a newer format** refuses with a clear message, and leaves the file alone. Only that run stops:
+  the plugin still starts.
+- **The names of the plugin's tools never change**, because agents that already work were told the old ones.
