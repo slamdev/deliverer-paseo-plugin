@@ -1,9 +1,10 @@
-import type { PluginServerContext, PluginSessionOpenRequest, PluginSettings } from "@getpaseo/plugin/server";
-import type { settingsDocument, SettingsRow } from "../shared/settings";
+import type { PluginServerContext, PluginSessionOpenRequest } from "@getpaseo/plugin/server";
+import type { SettingsRow } from "../shared/settings";
 import { agentSettings, providerAndModel } from "./agent-config";
 import { addChildWorkspace, readChildWorkspace } from "./child-workspaces";
 import { noLongerWaits } from "./dismiss";
 import { currentBranch } from "./git";
+import type { Settings } from "./parts";
 import { listByLabels, type PaseoAgents } from "./paseo-agents";
 import {
   findAnyAgent,
@@ -13,10 +14,9 @@ import {
   type StoredChild,
   type StoredRun,
 } from "./run-store";
-import { rowsFor } from "./runs";
+import { rowsFor } from "./settings-rows";
 
 type Paseo = PluginServerContext["paseo"];
-type Settings = PluginSettings<typeof settingsDocument.schema>;
 
 // Paseo's label for the agent that started this one. It removes the label when that agent is archived.
 export const PARENT = "paseo.parent-agent-id";

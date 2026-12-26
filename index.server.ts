@@ -9,17 +9,21 @@ import { openClearing } from "./server/clear-workspaces";
 import { continueRuns } from "./server/continue-run";
 import { openDismissing } from "./server/dismiss";
 import { noteMessages, openMessages } from "./server/messages";
+import { moveRunsOn } from "./server/move-on";
 import { notifyHuman } from "./server/notifications";
 import { watchPaseoAgents } from "./server/paseo-agents";
 import { remindAgents } from "./server/reminder";
 import { retryAgents } from "./server/retry-run";
 import { openRunStore } from "./server/run-store";
-import { handleStartRun, moveRunsOn, noteCreatedAgents } from "./server/runs";
 import { handleSetResult } from "./server/set-result";
 import { openSkillCopies } from "./server/skills";
+import { noteCreatedAgents, startAgentsAgain } from "./server/start-agents";
+import { handleStartRun } from "./server/start-run";
 import { stopRuns } from "./server/stop-run";
+import { noteTurns } from "./server/turns";
 import { handleWatchAllRuns } from "./server/watch-all-runs";
 import { handleWatchRun } from "./server/watch-run";
+import { workMaps } from "./server/work-maps";
 import { settingsDocument } from "./shared/settings";
 
 export default async function contribute(server: PluginServerContext) {
@@ -31,7 +35,10 @@ export default async function contribute(server: PluginServerContext) {
   const copies = openSkillCopies(server.dataDir);
   const messages = openMessages(server.paseo, runs);
   const clear = openClearing(server.paseo, runs, agents);
-  const moving = moveRunsOn(server, runs, copies, settings, agents, clear, start);
+  const parts = { server, runs, copies, settings, agents, clear, start };
+  workMaps(parts);
+  const moving = { moveOn: moveRunsOn(parts), startAgain: startAgentsAgain(parts) };
+  noteTurns(server, runs, moving.moveOn);
   offerAgentTools(server, runs, copies, settings, moving.moveOn);
   // Before the hooks that look at and clear child workspaces: Paseo calls the hooks for an event one after another, and
   // those take their time.
@@ -48,7 +55,7 @@ export default async function contribute(server: PluginServerContext) {
   noteCreatedAgents(server, runs);
   noteMessages(server, runs, whenNotBeingStopped);
   remindAgents(runs, agents, messages, start);
-  handleStartRun(server, runs, copies, settings);
+  handleStartRun(parts);
   handleAnswers(server, runs, messages);
   handleWatchRun(server, runs, agents);
   handleWatchAllRuns(server, runs, agents);

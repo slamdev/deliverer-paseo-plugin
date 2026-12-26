@@ -15,7 +15,7 @@ import {
   type StoredRun,
   type StoredTicket,
 } from "./run-store";
-import { newAgent } from "./runs";
+import { newAgent } from "./start-agents";
 import { keepTriedSkills, type SkillCopies } from "./skills";
 import { findStage } from "./stages";
 import { isFinished, readChildState, readState, seenWithChildren } from "./states";

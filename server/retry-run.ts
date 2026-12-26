@@ -1,9 +1,10 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { retryRpc } from "../shared/run";
 import type { Dismiss } from "./dismiss";
+import type { Moving } from "./move-on";
 import { findFault } from "./references";
 import { findAgent, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
-import { type Moving, newAgent } from "./runs";
+import { newAgent } from "./start-agents";
 import { keepTriedSkills, type SkillCopies } from "./skills";
 import { findStage, type Input } from "./stages";
 

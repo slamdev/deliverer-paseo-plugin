@@ -1,14 +1,14 @@
-import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { type Field, type Provider, readRow } from "../shared/choices";
 import { reasonOf } from "../shared/reason-of";
 import type { Reason } from "../shared/run";
-import { ROW_LABELS, type RowName, rowNameInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
+import { ROW_LABELS, type RowName, rowNameInEffect, type SettingsRow } from "../shared/settings";
 import { type Route, ROUTES, type StageId } from "../shared/stages";
 import { currentBranch, defaultBranches, git } from "./git";
+import type { StoredSettings } from "./parts";
 import { rowNamesOf } from "./stages";
 
 type Paseo = PluginServerContext["paseo"];
-type StoredSettings = Awaited<ReturnType<PluginSettings<typeof settingsDocument.schema>["read"]>>;
 type PaseoConfig = Awaited<ReturnType<Paseo["config"]["get"]>>["config"];
 
 const FIELD_NAMES: Record<Field, string> = {

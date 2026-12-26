@@ -1,11 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { reasonOf } from "../shared/reason-of";
 import { continueRunRpc } from "../shared/run";
-import type { settingsDocument } from "../shared/settings";
 import type { StageId } from "../shared/stages";
 import type { Start } from "./catch-up";
 import type { Messages } from "./messages";
+import type { Moving } from "./move-on";
+import type { Settings } from "./parts";
 import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
@@ -17,7 +18,6 @@ import {
   type StoredRun,
   withChildren,
 } from "./run-store";
-import type { Moving } from "./runs";
 import { findRowFaults } from "./start-checks";
 import { readOwnState, readState } from "./states";
 import type { Stopping } from "./stop-run";
@@ -57,7 +57,7 @@ interface Others extends Pick<Stopping, "countStops" | "whenNotBeingStopped"> {
 export function continueRuns(
   server: PluginServerContext,
   runs: RunStore,
-  settings: PluginSettings<typeof settingsDocument.schema>,
+  settings: Settings,
   agents: PaseoAgents,
   { clear, messages, moving, start, countStops, whenNotBeingStopped }: Others,
 ): (workspaceId: string) => Promise<void> {

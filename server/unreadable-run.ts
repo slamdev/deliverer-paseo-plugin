@@ -4,7 +4,7 @@ import { reasonOf } from "../shared/reason-of";
 import type { Reason, UnreadableRun } from "../shared/run";
 import { PARENT } from "./child-agents";
 import { listByLabels, type PaseoAgents } from "./paseo-agents";
-import { RUN_LABEL } from "./runs";
+import { RUN_LABEL } from "./start-agents";
 
 type Paseo = PluginServerContext["paseo"];
 type ListedAgent = UnreadableRun["agents"][number];
