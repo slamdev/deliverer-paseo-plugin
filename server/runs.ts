@@ -27,8 +27,23 @@ const newAgent = (stage: StageId): StoredAgent => ({
   finished: false,
 });
 
+interface Rows {
+  agent: SettingsRow;
+  children: SettingsRow;
+}
+
+// The settings of a stage's agent and of its child agents. None while the Default row is not set.
+function rowsFor(settings: Awaited<ReturnType<Settings["read"]>>, id: StageId): Rows | null {
+  if (settings.status !== "ready") return null;
+  const { rows } = settings.values;
+  const { row, childRow = row } = findStage(id);
+  const agent = rowInEffect(rows, row);
+  const children = rowInEffect(rows, childRow);
+  return agent && children && { agent, children };
+}
+
 // Returns before the agent runs: Paseo can take longer for that than the client part may wait for its call.
-function createAgent(paseo: Paseo, runs: RunStore, run: StoredRun, { id, stage }: StoredAgent, row: SettingsRow): void {
+function createAgent(paseo: Paseo, runs: RunStore, run: StoredRun, { id, stage }: StoredAgent, rows: Rows): void {
   paseo.workspaces
     .ref(run.workspaceId)
     .agents.create({
@@ -37,8 +52,8 @@ function createAgent(paseo: Paseo, runs: RunStore, run: StoredRun, { id, stage }
       // Paseo would open a tab for it on every device.
       background: true,
       labels: { "deliverer/run": run.workspaceId, "deliverer/stage": stage },
-      config: { provider: providerAndModel(row), ...agentSettings(row) },
-      prompt: firstPrompt(findStage(stage), run, row),
+      config: { provider: providerAndModel(rows.agent), ...agentSettings(rows.agent) },
+      prompt: firstPrompt(findStage(stage), run, rows.children),
     })
     .catch((error: unknown) => {
       runs.changeAgent(id, (agent) => {
@@ -68,10 +83,9 @@ export function moveRunsOn(server: PluginServerContext, runs: RunStore, settings
     const agent = findAgent(run, agentId);
     if (!run || !agent || !isOver(agent)) return;
     const stage = stageAfter(run.route, agent.stage);
-    const stored = await settings.read();
-    const row = stage && stored.status === "ready" ? rowInEffect(stored.values.rows, findStage(stage).row) : null;
+    const rows = stage && rowsFor(await settings.read(), stage);
     const next = stage && newAgent(stage);
-    if (next && !row) next.error = "The settings name no provider for this stage, or cannot be read.";
+    if (next && !rows) next.error = "The settings name no provider for this stage, or cannot be read.";
     let started = false;
     const changed = runs.change(run.workspaceId, (current) => {
       const ended = findAgent(current, agentId);
@@ -80,7 +94,7 @@ export function moveRunsOn(server: PluginServerContext, runs: RunStore, settings
       if (next) current.agents.push(next);
       started = true;
     });
-    if (started && next && row) createAgent(server.paseo, runs, changed, next, row);
+    if (started && next && rows) createAgent(server.paseo, runs, changed, next, rows);
   }
 
   const check = (agentId: string) => {
@@ -109,12 +123,12 @@ export function handleStartRun(server: PluginServerContext, runs: RunStore, sett
     // After everything that takes time, because another start can come in meanwhile.
     if (runs.get(workspaceId)) return { reasons: [HAS_A_RUN] };
     const stage = ROUTES[route][0];
-    const row = stored.status === "ready" ? rowInEffect(stored.values.rows, findStage(stage).row) : null;
-    if (!row || reasons.length > 0) return { reasons };
+    const rows = rowsFor(stored, stage);
+    if (!rows || reasons.length > 0) return { reasons };
     const agent = newAgent(stage);
     const run: StoredRun = { format: 1, workspaceId, route, work, agents: [agent] };
     runs.add(run);
-    createAgent(paseo, runs, run, agent, row);
+    createAgent(paseo, runs, run, agent, rows);
     return { reasons: [] };
   });
 }

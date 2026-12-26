@@ -32,6 +32,11 @@ const KINDS = {
     hasForm: (value) => isAddress(value) || isPath(value),
     exists: async (value, root) => isAddress(value) || isFile(path.join(root, value)),
   },
+  pr: {
+    form: "the full web address of a PR",
+    hasForm: isAddress,
+    exists: async () => true,
+  },
   branch: {
     form: "the name of a branch",
     hasForm: (value) => /^[^\s:]+$/.test(value),
@@ -47,9 +52,17 @@ export interface Reference {
 
 // How the description of a report's field ends.
 export const ISSUE = "the full web address of its issue, or the path of its file from the repository root.";
+export const PR = "its full web address.";
 
-export const issue = (value: string | undefined): Reference[] =>
-  value === undefined ? [] : [{ kind: "issue", value }];
+// None for a field that a report leaves out.
+const reference =
+  (kind: Reference["kind"]) =>
+  (value: string | undefined): Reference[] =>
+    value === undefined ? [] : [{ kind, value }];
+
+export const issue = reference("issue");
+export const pr = reference("pr");
+export const branch = reference("branch");
 
 // The first thing that is wrong with one of them, in words that an agent can act on.
 export async function findFault(references: Reference[], root: string): Promise<string | null> {

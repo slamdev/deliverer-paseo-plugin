@@ -1,0 +1,117 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { startRunRpc } from "../../shared/run";
+import type { Agent } from "./stand-in/agents";
+import { commit, expect, fake, settings, test as base } from "./test";
+
+const ACCEPTED = { text: "Accepted. The run moves on without you. End your turn." };
+const work = "Visitors leave their address to get the newsletter";
+const folder = ".scratch/newsletter";
+const briefing = `${folder}/briefing.md`;
+const spec = `${folder}/spec.md`;
+const tickets = [
+  { reference: `${folder}/issues/01-sign-up.md`, title: "Visitors sign up" },
+  { reference: `${folder}/issues/02-leave.md`, title: "Visitors leave again" },
+];
+
+// The files were made from the texts in the spec and the tried skills, not from the plugin's code.
+const promptOf = (stage: string) => readFileSync(path.join(import.meta.dirname, `prompts/${stage}.txt`), "utf8");
+
+const report = (agent: Agent, value: object) => agent.callTool("deliverer_report", value);
+
+// `play` reports for a stage's agent, ends its turn and gives the agent of the stage after it.
+const test = base.extend<{ play: (agent: Agent, value: object, next: string) => Promise<Agent>; ticketsAgent: Agent }>({
+  play: async ({ paseo }, use) =>
+    use(async (agent, value, next) => {
+      expect(await report(agent, value)).toEqual(ACCEPTED);
+      agent.endTurn();
+      return paseo.waitForAgent(next);
+    }),
+  // The agent of the third stage, with all files that a run publishes before it reports.
+  ticketsAgent: async ({ paseo, workspaceId, play }, use) => {
+    paseo.settings = settings({
+      default: fake,
+      implementer: { ...fake, model: "small", thinking: "high", mode: "default" },
+    });
+    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    const refine = await paseo.waitForAgent("Refine");
+    commit(paseo.workspace(workspaceId).directory, briefing, spec, ...tickets.map(({ reference }) => reference));
+    await use(await play(await play(refine, { briefing }, "Spec"), { spec }, "Tickets"));
+  },
+});
+
+test("Tickets starts with the spec", async ({ ticketsAgent }) => {
+  expect(ticketsAgent.created.prompt).toBe(promptOf("tickets"));
+});
+
+test("Tickets reports at least one ticket, each with a reference that exists and a title", async ({ ticketsAgent }) => {
+  const [first, second] = tickets;
+  expect(ticketsAgent.describeInput("deliverer_report")).toEqual(["tickets"]);
+  for (const value of [[], [{ reference: first?.reference }], [{ ...first, title: "" }], [briefing]]) {
+    expect(await report(ticketsAgent, { tickets: value })).toMatchObject({ isError: true });
+  }
+  expect(await report(ticketsAgent, { tickets: [first, { ...second, reference: "02" }] })).toEqual({
+    isError: true,
+    text: 'Not accepted: "02" is not the full web address of an issue or the path of a file from the repository root. Correct it and report again.',
+  });
+  expect(await report(ticketsAgent, { tickets: [first, { ...second, reference: `${folder}/02.md` }] })).toEqual({
+    isError: true,
+    text: `Not accepted: ${folder}/02.md does not exist in this worktree. Correct it and report again.`,
+  });
+  expect(await report(ticketsAgent, { tickets })).toEqual(ACCEPTED);
+  expect(await report(ticketsAgent, { tickets: [first] })).toMatchObject({
+    text: expect.stringContaining(
+      `this stage already reported ${first?.reference}, ${second?.reference} and the run has moved on.`,
+    ),
+  });
+});
+
+// Its child agents get the settings of a row of their own.
+test("Implement starts with the spec, the tickets and the run's branch", async ({ play, ticketsAgent }) => {
+  const implement = await play(ticketsAgent, { tickets }, "Implement");
+  expect(implement.created.prompt).toBe(promptOf("implement"));
+  expect(implement.created.config).toEqual({ provider: "fake/large", modeId: "auto" });
+});
+
+const pr = "https://github.com/slamdev/newsletter/pull/9";
+
+test("PR starts with the draft PR and the spec", async ({ play, ticketsAgent }) => {
+  const implement = await play(ticketsAgent, { tickets }, "Implement");
+  expect((await play(implement, { pr }, "PR")).created.prompt).toBe(promptOf("pr"));
+});
+
+// A repository without a forge.
+test("PR starts with the branch where there is no PR", async ({ play, ticketsAgent }) => {
+  const implement = await play(ticketsAgent, { tickets }, "Implement");
+  expect((await play(implement, { branch: "newsletter" }, "PR")).created.prompt).toContain(
+    `Implement handed on the branch \`newsletter\`. The spec is ${spec}.`,
+  );
+});
+
+// The two last stages hand on the same.
+for (const stage of ["Implement", "PR"]) {
+  test(`${stage} reports a PR, or a branch that exists`, async ({ play, ticketsAgent }) => {
+    const implement = await play(ticketsAgent, { tickets }, "Implement");
+    const agent = stage === "PR" ? await play(implement, { pr }, "PR") : implement;
+    expect(agent.describeInput("deliverer_report")).toEqual(["pr", "branch"]);
+    for (const value of [{}, { pr, branch: "newsletter" }]) {
+      expect(await report(agent, value)).toEqual({
+        isError: true,
+        text: expect.stringContaining("Give `pr`, or `branch` where there is no forge, and not both."),
+      });
+    }
+    const refusals = [
+      [{ pr: "#9" }, '"#9" is not the full web address of a PR.'],
+      [{ pr: spec }, `"${spec}" is not the full web address of a PR.`],
+      [{ branch: `${pr}/files` }, `"${pr}/files" is not the name of a branch.`],
+      [{ branch: "newsleter" }, "newsleter does not exist in this worktree."],
+    ] as const;
+    for (const [value, why] of refusals) {
+      expect(await report(agent, value)).toEqual({
+        isError: true,
+        text: `Not accepted: ${why} Correct it and report again.`,
+      });
+    }
+    expect(await report(agent, { branch: "newsletter" })).toEqual(ACCEPTED);
+  });
+}

@@ -4,18 +4,23 @@ import { type Route, ROUTES, type StageId } from "../../shared/stages";
 import type { Reference } from "../references";
 import type { Report, StoredRun } from "../run-store";
 import { triedSkills, withoutFrontmatter } from "../skills";
+import { implement } from "./implement";
+import { pr } from "./pr";
 import { refine } from "./refine";
 import { spec } from "./spec";
+import { tickets } from "./tickets";
 
 export interface Stage {
   // The settings row of its agent.
   row: RowName;
+  // The settings row of its child agents, where that is not the stage's own.
+  childRow?: RowName;
   // The skill whose text begins its agent's first prompt.
   skill: string;
   // What the human sees as its input.
   startedWith(run: StoredRun): string;
-  // The handoff suffix.
-  suffix(run: StoredRun, row: SettingsRow): string;
+  // The handoff suffix. `childRow` is what its child agents have to be created with.
+  suffix(run: StoredRun, childRow: SettingsRow): string;
   report: {
     // Its fields, as the agent sees them.
     fields: z.ZodType<Report>;
@@ -24,7 +29,7 @@ export interface Stage {
   };
 }
 
-export const STAGES: Partial<Record<StageId, Stage>> = { refine, spec };
+export const STAGES: Partial<Record<StageId, Stage>> = { refine, spec, tickets, implement, pr };
 
 export function findStage(id: StageId): Stage {
   const stage = STAGES[id];
@@ -39,8 +44,8 @@ export function stageAfter(route: Route, id: StageId): StageId | undefined {
   return next && STAGES[next] && next;
 }
 
-export function firstPrompt({ skill, suffix }: Stage, run: StoredRun, row: SettingsRow): string {
+export function firstPrompt({ skill, suffix }: Stage, run: StoredRun, childRow: SettingsRow): string {
   const text = triedSkills.skills[skill]?.["SKILL.md"];
   if (text === undefined) throw new Error(`The skill ${skill} is missing`);
-  return `${withoutFrontmatter(text)}\n\n---\n\n${suffix(run, row)}`;
+  return `${withoutFrontmatter(text)}\n\n---\n\n${suffix(run, childRow)}`;
 }
