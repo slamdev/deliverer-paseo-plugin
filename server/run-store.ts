@@ -38,6 +38,8 @@ const storedRunSchema = z.looseObject({
   skills: ownSkillsSchema.optional(),
   // The branch that holds the run's work, from the first report on. Before that, Paseo can still rename it.
   branch: z.string().optional(),
+  // The repository's folder on this machine, where reported paths start. From the first report on too.
+  root: z.string().optional(),
   // Stage agents, in the order they were started. A stage without one has not started.
   agents: z.array(
     z.looseObject({

@@ -6,14 +6,18 @@ import { type Look, useStyles } from "./look";
 // Titles and references come from agents, and may hold what means something in Markdown.
 const plain = (text: string) => text.replace(/[!-/:-@[-`{-~]/g, "\\$&");
 const link = (target: string, text = target) => `[${plain(text)}](<${target}>)`;
+const isAddress = (reference: string) => /^https?:/.test(reference);
 
-function toMarkdown({ pr, branch, briefing, spec, tickets }: Summary): string {
+function toMarkdown({ root, pr, branch, briefing, spec, tickets }: Summary): string {
+  // Whole paths, because Paseo looks for a relative one below the workspace's folder and opens none above it.
+  const linkIssue = (reference: string, text = reference) =>
+    link(isAddress(reference) ? reference : `${root}/${reference}`, text);
   return [
     pr === null ? `- **Branch:** \`${branch}\`` : `- **PR:** ${link(pr)}`,
-    `- **Briefing:** ${link(briefing)}`,
-    `- **Spec:** ${link(spec)}`,
+    `- **Briefing:** ${linkIssue(briefing)}`,
+    `- **Spec:** ${linkIssue(spec)}`,
     "- **Tickets:**",
-    ...tickets.map(({ reference, title }) => `  - ${link(reference, title)}`),
+    ...tickets.map(({ reference, title }) => `  - ${linkIssue(reference, title)}`),
   ].join("\n");
 }
 

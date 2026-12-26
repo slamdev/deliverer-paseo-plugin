@@ -1,0 +1,25 @@
+import type { AgentView, StageState } from "../shared/run";
+
+interface Shown {
+  words: string;
+  icon: string;
+  color: "statusDanger" | "statusWarning" | "statusSuccess" | "foregroundMuted";
+  needsHuman: boolean;
+}
+
+export const STATES: Record<StageState, Shown> = {
+  failed: { words: "failed", icon: "CircleAlert", color: "statusDanger", needsHuman: true },
+  waiting: { words: "waits for you", icon: "MessageCircleQuestion", color: "statusWarning", needsHuman: true },
+  running: { words: "running", icon: "LoaderCircle", color: "statusSuccess", needsHuman: false },
+  finished: { words: "finished", icon: "CircleCheck", color: "statusSuccess", needsHuman: false },
+  "not started": { words: "not started", icon: "Circle", color: "foregroundMuted", needsHuman: false },
+};
+
+// The state of a stage with all its agents, or of one agent, with the number of open questions.
+export function describe(state: StageState, agents: AgentView[]): string {
+  const { words } = STATES[state];
+  const open = agents.reduce((sum, { round }) => sum + (round?.questions.length ?? 0), 0);
+  if (open === 0) return words;
+  const questions = open === 1 ? "1 question" : `${open} questions`;
+  return state === "waiting" ? questions : `${words} · ${questions}`;
+}

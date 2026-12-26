@@ -47,6 +47,7 @@ class Server {
     this.round = round;
     const refine: AgentView = {
       id: "agent-1",
+      name: "Refine",
       startedWith: "Visitors book a table",
       skills: triedSkills,
       created: true,

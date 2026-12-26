@@ -1,64 +1,128 @@
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
-import { Text, View } from "react-native";
-import type { RunView, SkillsView, StageState } from "../shared/run";
+import { Fragment } from "react";
+import { Pressable, Text, View } from "react-native";
+import type { AgentView, RunView, SkillsView, StageState, StageView } from "../shared/run";
 import { type Look, useStyles } from "./look";
-
-const STATES: Record<
-  StageState,
-  { words: string; icon: string; color: "statusDanger" | "statusWarning" | "statusSuccess" | "foregroundMuted" }
-> = {
-  failed: { words: "failed", icon: "CircleAlert", color: "statusDanger" },
-  waiting: { words: "waits for you", icon: "MessageCircleQuestion", color: "statusWarning" },
-  running: { words: "running", icon: "LoaderCircle", color: "statusSuccess" },
-  finished: { words: "finished", icon: "CircleCheck", color: "statusSuccess" },
-  "not started": { words: "not started", icon: "Circle", color: "foregroundMuted" },
-};
-
-function describe({ state, agents }: RunView["stages"][number]): string {
-  const { words } = STATES[state];
-  const open = agents.reduce((sum, { round }) => sum + (round?.questions.length ?? 0), 0);
-  if (open === 0) return words;
-  const questions = open === 1 ? "1 question" : `${open} questions`;
-  return state === "waiting" ? questions : `${words} · ${questions}`;
-}
+import { describe, STATES } from "./state-words";
 
 const nameSkills = (skills: SkillsView) =>
   skills.from === "tried" ? `${skills.commit.slice(0, 7)} · ${skills.date}` : `${skills.directory} · not tried`;
 
-export function RunOutline({ look, run }: { look: Look; run: RunView }) {
-  const styles = useStyles(look);
+// Several after an update of the plugin between two of its agents.
+const nameAllSkills = ({ agents }: StageView) =>
+  [...new Set(agents.map(({ skills }) => nameSkills(skills)))].join(", ");
+
+interface Props {
+  look: Look;
+  run: RunView;
+  // Whose chat is shown.
+  shown: AgentView;
+  onOpen: (agent: AgentView) => void;
+}
+
+export function RunOutline({ look, run, shown, onOpen }: Props) {
+  const chatOf = (agent: AgentView) => ({ selected: agent === shown, onPress: () => onOpen(agent) });
   return (
-    <ScrollView contentContainerStyle={{ padding: 12, gap: 12 }}>
-      <Text style={styles.detail} numberOfLines={3}>
-        {run.work}
-      </Text>
-      <View role="list" aria-label="Run outline" style={{ gap: 6 }}>
+    <ScrollView contentContainerStyle={{ padding: 8 }}>
+      <View role="list" aria-label="Run outline" style={{ gap: 2 }}>
         {run.stages.map((stage) => {
-          const { icon, color } = STATES[stage.state];
-          const needsHuman = stage.state === "failed" || stage.state === "waiting";
-          const skills = stage.agents.at(-1)?.skills;
+          const { name, state, agents } = stage;
+          const [only, ...more] = agents;
           return (
-            <View
-              key={stage.name}
-              role="listitem"
-              style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28 }}
-            >
-              <Icon name={icon} size={16} color={styles.colors[color]} />
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Text style={{ ...(stage.state === "not started" ? styles.muted : styles.title), flex: 1 }}>
-                    {stage.name}
-                  </Text>
-                  <Text style={needsHuman ? { ...styles.detail, color: styles.colors[color] } : styles.detail}>
-                    {describe(stage)}
-                  </Text>
-                </View>
-                {skills && <Text style={styles.detail}>{nameSkills(skills)}</Text>}
-              </View>
-            </View>
+            <Fragment key={name}>
+              <Line
+                look={look}
+                name={name}
+                state={state}
+                words={describe(state, agents)}
+                detail={nameAllSkills(stage)}
+                {...(only && more.length === 0 && chatOf(only))}
+              />
+              {more.length > 0 &&
+                agents.map((agent) => (
+                  <Line
+                    key={agent.id}
+                    look={look}
+                    under
+                    name={agent.name}
+                    state={agent.state}
+                    words={describe(agent.state, [agent])}
+                    {...chatOf(agent)}
+                  />
+                ))}
+            </Fragment>
           );
         })}
       </View>
     </ScrollView>
+  );
+}
+
+interface LineProps {
+  look: Look;
+  // Belongs to the stage above.
+  under?: boolean;
+  name: string;
+  state: StageState;
+  words: string;
+  detail?: string;
+  selected?: boolean;
+  // Without it there is no chat to open.
+  onPress?: () => void;
+}
+
+function Line({ look, under = false, name, state, words, detail, selected = false, onPress }: LineProps) {
+  const styles = useStyles(look);
+  const { icon, color, needsHuman } = STATES[state];
+  const stateText = (
+    <Text style={needsHuman ? { ...styles.detail, color: styles.colors[color] } : styles.detail}>{words}</Text>
+  );
+  const content = (
+    <>
+      <Icon name={icon} size={16} color={styles.colors[color]} />
+      <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text
+            style={{ ...(state === "not started" ? styles.muted : under ? styles.text : styles.title), flex: 1 }}
+            numberOfLines={1}
+          >
+            {name}
+          </Text>
+          {!under && stateText}
+        </View>
+        {/* Below, because the title of a ticket takes the whole line. */}
+        {under && stateText}
+        {detail && <Text style={styles.detail}>{detail}</Text>}
+      </View>
+    </>
+  );
+  const style = {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: styles.touch,
+    paddingVertical: 4,
+    paddingRight: 8,
+    paddingLeft: under ? 24 : 8,
+    borderRadius: 8,
+    backgroundColor: selected ? styles.colors.surface2 : "transparent",
+  } as const;
+  return (
+    <View role="listitem">
+      {onPress ? (
+        <Pressable
+          role="button"
+          aria-label={`${name}, ${words}`}
+          // React Native's types lack it.
+          {...{ "aria-current": selected }}
+          onPress={onPress}
+          style={style}
+        >
+          {content}
+        </Pressable>
+      ) : (
+        <View style={style}>{content}</View>
+      )}
+    </View>
   );
 }
