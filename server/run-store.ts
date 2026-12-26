@@ -179,6 +179,8 @@ const storedRunSchema = z.looseObject({
       corrected: reportSchema.optional(),
       // Why the run no longer waits for it. Its chat stays, and what it reports or asks from then on doesn't count.
       dismissed: z.enum(["replaced", "set by hand"]).optional(),
+      // Whether the human set its report. One that was stopped after its own report has that one.
+      setByHand: z.boolean().optional(),
       // What it started with, and works with until its end.
       skills: storedSkillsSchema,
       // Why it could not be started.
@@ -253,6 +255,9 @@ export const asOf = (run: StoredRun, { id }: StoredAgent): StoredRun => ({
   ...run,
   agents: run.agents.slice(0, run.agents.findIndex((agent) => agent.id === id) + 1),
 });
+
+// However it became so. Nothing on Work the map starts from then on.
+export const isMapComplete = ({ agents }: StoredRun) => agents.some(({ report }) => report?.complete);
 
 // What a stage before has reported in this field, if any has, with the human's corrections.
 export const findHandedOn = <Field extends keyof Report>({ agents }: StoredRun, field: Field): Report[Field] =>

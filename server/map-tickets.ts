@@ -1,5 +1,12 @@
 import type { PaseoAgents } from "./paseo-agents";
-import { isLeftOut, type Report, type StoredAgent, type StoredRun, type StoredTicket } from "./run-store";
+import {
+  isLeftOut,
+  isMapComplete,
+  type Report,
+  type StoredAgent,
+  type StoredRun,
+  type StoredTicket,
+} from "./run-store";
 import { readState } from "./states";
 
 type Workable = NonNullable<Report["workable"]>[number];
@@ -18,6 +25,7 @@ const isWorking = ({ ticket, report, dismissed }: StoredAgent) =>
 // Lets the tickets that a finished agent has reported wait for their start, except those that already wait or are being
 // worked. One that was closed or handed back before waits again.
 export function queueTickets(run: StoredRun, { ticket: own, report }: StoredAgent): void {
+  if (isMapComplete(run)) return;
   const waiting = (run.waitingTickets ??= []);
   const known = [...waiting, ...run.agents.filter(isWorking).map(({ ticket }) => ticket)];
   // Its own ticket would go round in circles if the agent that hands it back could start it again.

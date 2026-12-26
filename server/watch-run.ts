@@ -98,11 +98,8 @@ const toRetry = (run: StoredRun, agent: StoredAgent): AgentView["retry"] => ({
     .map(({ id, label, value }) => ({ id, label, value })),
 });
 
-// The others that were stopped when the whole map was set haven't finished their tickets.
-const isSetByHand = ({ dismissed, report }: StoredAgent) => dismissed === "set by hand" && report !== undefined;
-
 const endsStage = (agent: StoredAgent, stage: StageId) =>
-  agent.stage === stage && isSetByHand(agent) && (stage !== "workTheMap" || agent.report?.complete === true);
+  agent.stage === stage && agent.setByHand && (stage !== "workTheMap" || agent.report?.complete === true);
 
 function toView(run: StoredRun, seen: PaseoAgents): RunView {
   const leftovers = toLeftovers(run);
@@ -124,7 +121,7 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
           startedWith: findStage(agent).startedWith(asOf(run, agent), agent),
           skills: agent.skills,
           created: agent.created,
-          ...(isSetByHand(agent) && { setByHand: true }),
+          ...(agent.setByHand && { setByHand: true }),
           ...toRounds(run, agent),
           children: toChildren(run, agent, seen),
         }));
