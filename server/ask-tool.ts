@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { type AgentToolDefinition, defineAgentTool, type PluginServerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import { questionSchema } from "../shared/questions";
-import { openRound, type RunStore } from "./run-store";
+import { findAgent, openRound, type RunStore } from "./run-store";
 
 export function createAskTool(runs: RunStore): AgentToolDefinition {
   return defineAgentTool({
@@ -33,7 +33,11 @@ export function createAskTool(runs: RunStore): AgentToolDefinition {
 // A provider's own question tool would show its questions outside the question sheet.
 export function declineOtherQuestionTools(server: PluginServerContext, runs: RunStore): void {
   server.addHook("agent.permission.before", async ({ agent, request }) => {
-    if (request.kind !== "question" || !runs.findByAgent(agent.id)) return;
-    return { type: "deny", message: "Not shown to the user. Ask with `deliverer_ask` instead." };
+    const run = runs.findByAgent(agent.id);
+    if (request.kind !== "question" || !run) return;
+    const instead = findAgent(run, agent.id)
+      ? "Ask with `deliverer_ask` instead."
+      : "End your turn with the question as your last message.";
+    return { type: "deny", message: `Not shown to the user. ${instead}` };
   });
 }

@@ -21,11 +21,13 @@ export function startPaseo(instance: string): void {
   // An interrupted run can have left its Paseo behind.
   run(instance, "down");
   run(instance, "up", "--with", "fake");
-  // Where Paseo keeps what the settings screen saves. Every run needs the Default row.
+  // Where Paseo keeps what the settings screen saves. Every run needs the Default row. The Implementer
+  // row is one that the settings test leaves alone, because a child agent has to match it.
   const settings = path.join(stateOf(instance), "paseo/plugin-settings/deliverer/settings.json");
   mkdirSync(path.dirname(settings), { recursive: true });
   const fake = { provider: "fake", model: "large", thinking: null, mode: "default" };
-  writeFileSync(settings, JSON.stringify({ version: 1, values: { rows: { default: fake } } }));
+  const implementer = { ...fake, model: "small", mode: "auto" };
+  writeFileSync(settings, JSON.stringify({ version: 1, values: { rows: { default: fake, implementer } } }));
 }
 
 // Keeps its logs beside the results of the tests.

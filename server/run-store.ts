@@ -44,6 +44,30 @@ const [tried, ownDirectory] = skillsSchema.options;
 const ownSkillsSchema = ownDirectory.loose().extend({ copy: z.string() });
 const storedSkillsSchema = z.discriminatedUnion("from", [tried.loose().extend({ copy: z.string() }), ownSkillsSchema]);
 
+// What is noted about every agent of a run.
+const anyAgentShape = {
+  id: z.string(),
+  // Whether Paseo has it. The run knows its agent first.
+  created: z.boolean(),
+  // Whether one of its turns has begun and not ended.
+  inTurn: z.boolean(),
+  // How the last one ended, with the provider's message if it failed.
+  lastTurn: z
+    .looseObject({ kind: z.enum(["completed", "failed", "canceled"]), message: z.string().optional() })
+    .optional(),
+};
+
+// Loose for the same reason.
+const storedChildSchema = z.looseObject({
+  ...anyAgentShape,
+  // The stage agent, or another of its child agents. Paseo forgets it when that one is archived.
+  parentId: z.string(),
+  title: z.string().nullable(),
+  // Where it was started. Paseo can still rename the branch of a new workspace.
+  workspaceId: z.string().nullable(),
+  branch: z.string().nullable(),
+});
+
 // A ticket of the run's map. Loose for the same reason.
 const storedTicketSchema = z.looseObject({
   reference: z.string(),
@@ -70,25 +94,17 @@ const storedRunSchema = z.looseObject({
   // Stage agents, in the order they were started. A stage without one has not started.
   agents: z.array(
     z.looseObject({
-      id: z.string(),
+      ...anyAgentShape,
       stage: z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]),
       // What a ticket agent works on.
       ticket: storedTicketSchema.optional(),
       // What it started with, and works with until its end.
       skills: storedSkillsSchema,
-      // Whether Paseo has it. The run knows its agent first.
-      created: z.boolean(),
       // Why it could not be started.
       startFaults: z.array(reasonSchema.loose()).optional(),
       // Its question rounds, in order. The last one is open if it isn't sent. An earlier one that isn't sent never
       // reached the agent, which had asked again before the sending failed.
       rounds: z.array(storedRoundSchema),
-      // Whether one of its turns has begun and not ended.
-      inTurn: z.boolean(),
-      // How the last one ended, with the provider's message if it failed.
-      lastTurn: z
-        .looseObject({ kind: z.enum(["completed", "failed", "canceled"]), message: z.string().optional() })
-        .optional(),
       // Which turn begins, or began, with a message that the human wrote in the chat.
       byHuman: z.enum(["next turn", "last turn"]).optional(),
       // Whether it was reminded since the human last wrote or answered.
@@ -100,12 +116,15 @@ const storedRunSchema = z.looseObject({
       heardOfFiles: z.boolean().optional(),
       // Whether it has reported and that turn has ended, which starts the next stage. Later turns don't change it.
       finished: z.boolean(),
+      // Every child agent that it or one of these started, in the order they were started.
+      children: z.array(storedChildSchema),
     }),
   ),
 });
 
 export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
+export type StoredChild = StoredAgent["children"][number];
 export type StoredTicket = z.infer<typeof storedTicketSchema>;
 export type StoredSkills = z.infer<typeof storedSkillsSchema>;
 export type Report = z.infer<typeof reportSchema>;
@@ -119,7 +138,12 @@ export function openRound({ rounds }: StoredAgent): StoredRound | undefined {
   return last?.sent ? undefined : last;
 }
 
+// A stage agent by its own id.
 export const findAgent = (run: StoredRun | undefined, agentId: string) => run?.agents.find(({ id }) => id === agentId);
+
+// The stage agent that has this id, or this child agent.
+export const findStageAgent = (run: StoredRun | undefined, agentId: string) =>
+  run?.agents.find(({ id, children }) => id === agentId || children.some((child) => child.id === agentId));
 
 // What a stage before has reported in this field.
 export function handedOn<Field extends keyof Report>({ agents }: StoredRun, field: Field): NonNullable<Report[Field]> {
@@ -139,13 +163,16 @@ export interface RunStore {
   all(): StoredRun[];
   // By its workspace, because a workspace has one run at most.
   get(workspaceId: string): StoredRun | undefined;
+  // Also by a child agent.
   findByAgent(agentId: string): StoredRun | undefined;
   add(run: StoredRun): void;
   // Stores what `edit` does to the run, and returns the run after it. `edit` cannot wait, so no other change comes in
   // between.
   change(workspaceId: string, edit: (run: StoredRun) => void): StoredRun;
-  // The same for one agent. Does nothing for an agent of no run, because Paseo's events tell of every agent.
+  // The same for one stage agent. Does nothing for any other, because Paseo's events tell of every agent.
   changeAgent(agentId: string, edit: (agent: StoredAgent, run: StoredRun) => void): void;
+  // The same for a stage agent or a child agent.
+  changeAnyAgent(agentId: string, edit: (agent: StoredAgent | StoredChild) => void): void;
   // Calls back after every change that is stored.
   subscribe(listener: (workspaceId: string) => void): () => void;
 }
@@ -172,8 +199,7 @@ export function openRunStore(dataDir: string): RunStore {
     for (const listener of listeners) listener(run.workspaceId);
   }
 
-  const findByAgent = (agentId: string) =>
-    [...runs.values()].find(({ agents }) => agents.some(({ id }) => id === agentId));
+  const findByAgent = (agentId: string) => [...runs.values()].find((run) => findStageAgent(run, agentId));
 
   function change(workspaceId: string, edit: (run: StoredRun) => void): StoredRun {
     const run = structuredClone(runs.get(workspaceId));
@@ -194,10 +220,19 @@ export function openRunStore(dataDir: string): RunStore {
     change,
     changeAgent(agentId, edit) {
       const run = findByAgent(agentId);
-      if (!run) return;
+      if (!run || !findAgent(run, agentId)) return;
       change(run.workspaceId, (current) => {
         const agent = findAgent(current, agentId);
         if (agent) edit(agent, current);
+      });
+    },
+    changeAnyAgent(agentId, edit) {
+      const run = findByAgent(agentId);
+      if (!run) return;
+      change(run.workspaceId, (current) => {
+        const stageAgent = findStageAgent(current, agentId);
+        const child = stageAgent?.children.find(({ id }) => id === agentId);
+        if (stageAgent) edit(child ?? stageAgent);
       });
     },
     subscribe(listener) {

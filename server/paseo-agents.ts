@@ -78,9 +78,9 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   // A finished one only while it may still show the human something.
   const known = runs
     .all()
-    .flatMap((run) =>
-      run.agents.filter(({ created, finished, told = [] }) => created && (!finished || told.length > 0)),
-    );
+    .flatMap((run) => run.agents.filter(({ finished, told = [] }) => !finished || told.length > 0))
+    .flatMap((agent) => [agent, ...agent.children])
+    .filter(({ created }) => created);
   await Promise.all(known.map(({ id }) => look(id)));
 
   return {

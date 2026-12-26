@@ -271,6 +271,28 @@ test("several ticket agents call the human, each by its ticket", async ({ paseo,
 });
 
 // They share the worktree, so the files can be another agent's.
+test("child agents of a ticket agent take the Map ticket row, and belong to its ticket", async ({
+  paseo,
+  working,
+  shown,
+}) => {
+  const [first, second] = await working(law, measure);
+  if (!first || !second) throw new Error("Not every ticket has an agent");
+  paseo.settings = settings({ default: fake, mapTicket: { ...fake, model: "small" } });
+  await expect(first.createChild({ title: "Read the law", provider: "fake/large" })).rejects.toThrow("`fake/small`");
+  const child = await first.createChild({ title: "Read the law", provider: "fake/small" });
+  await second.createChild({ title: "Read the logs", provider: "fake/small" });
+  await child.askPermission({ kind: "tool", name: "WebFetch" });
+  await expect.poll(shown).toMatchObject({
+    state: "waiting",
+    agents: [
+      { name: law.title, state: "waiting", children: [{ name: "Read the law", state: "waiting" }] },
+      { name: measure.title, state: "running", children: [{ name: "Read the logs", state: "running" }] },
+    ],
+  });
+  await expect.poll(() => paseo.notifications).toMatchObject([{ title: `${law.title} needs a permission` }]);
+});
+
 test("uncommitted files refuse no report on Work the map", async ({ paseo, workspaceId, chart, finish }) => {
   const { directory } = paseo.workspace(workspaceId);
   write(directory, "CONTEXT.md");

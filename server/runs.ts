@@ -38,6 +38,7 @@ const newAgent = (stage: StageId, skills: StoredSkills, ticket?: StoredTicket): 
   rounds: [],
   inTurn: false,
   finished: false,
+  children: [],
 });
 
 interface Rows {
@@ -46,7 +47,7 @@ interface Rows {
 }
 
 // The settings of a stage's agent and of its child agents. None while the Default row is not set.
-function rowsFor(settings: Awaited<ReturnType<Settings["read"]>>, id: StageId): Rows | null {
+export function rowsFor(settings: Awaited<ReturnType<Settings["read"]>>, id: StageId): Rows | null {
   if (settings.status !== "ready") return null;
   const { rows } = settings.values;
   const { row, childRow = row } = findStage(id);
@@ -95,7 +96,7 @@ function createAgent(
 // Paseo's call returns only once the agent's first turn has begun, which can take much longer.
 export function noteCreatedAgents(server: PluginServerContext, runs: RunStore): void {
   server.addHook("agent.create.after", async ({ agent }) => {
-    runs.changeAgent(agent.id, (created) => {
+    runs.changeAnyAgent(agent.id, (created) => {
       created.created = true;
       delete created.startFaults;
     });
@@ -181,14 +182,14 @@ export function moveRunsOn(
     moveOn(agentId).catch((error: unknown) => console.error(`Could not move on after agent ${agentId}:`, error));
   };
   server.addHook("agent.turn.before", async ({ agent }) => {
-    runs.changeAgent(agent.id, (current) => {
+    runs.changeAnyAgent(agent.id, (current) => {
       current.inTurn = true;
       if (current.byHuman === "next turn") current.byHuman = "last turn";
       else delete current.byHuman;
     });
   });
   server.addHook("agent.turn.after", async ({ agent, outcome }) => {
-    runs.changeAgent(agent.id, (current) => {
+    runs.changeAnyAgent(agent.id, (current) => {
       current.inTurn = false;
       current.lastTurn = {
         kind: outcome.kind,

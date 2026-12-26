@@ -1,8 +1,8 @@
 import type { PluginTab } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import { AgentChat, Icon } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { AgentView, RunView } from "../shared/run";
+import type { AgentView, ChildView, RunView } from "../shared/run";
 import { type Look, Page, Reasons, useStyles, Work } from "./look";
 import { RunOutline } from "./run-outline";
 import { needsHuman, useShownAgent } from "./shown-agent";
@@ -26,38 +26,57 @@ export function Run({ look, workspaceId, run, tab, openSettings }: Props) {
   const [inOutline, setInOutline] = useState(shown !== null && !shown.opened && shown.active.agents.length > 1);
   // There is a moment between the run and its first agent.
   if (!shown) return <Starting look={look} name={run.stages[0]?.name ?? ""} work={run.work} />;
-  const { stage, agent, active, followed } = shown;
-  const open = (opened: AgentView) => {
+  const { stage, agent, child, active, followed } = shown;
+  const inChat = child ?? agent;
+  const open = (opened: AgentView | ChildView) => {
     shown.open(opened);
     setInOutline(false);
   };
 
   const isEarlier = stage !== active;
   // The active stage's own line leads to `followed` already.
-  const others = active.agents.filter((other) => needsHuman(other) && other !== (isEarlier ? followed : agent));
+  const others = active.agents.filter(
+    (other) =>
+      needsHuman(other) &&
+      other !== (isEarlier ? followed : inChat) &&
+      // Without questions of its own, it waits for the prompt that the child agent shows here.
+      !(other === agent && other.state === "waiting" && !other.round && child?.state === "waiting"),
+  );
+  // One that failed is for the agent that started it.
+  const children = active.agents
+    .flatMap((one) => one.children)
+    .filter((other) => other.state === "waiting" && other !== inChat);
   const elsewhere: Elsewhere[] = [
     ...(isEarlier ? [{ ...active, words: describe(active.state, active.agents), onOpen: shown.follow }] : []),
     ...others.map((other) => ({ ...other, words: describe(other.state, [other]), onOpen: () => open(other) })),
+    ...children.map((other) => ({ ...other, words: describe(other.state, []), onOpen: () => open(other) })),
   ];
 
   const outline = (
     <>
       <Header look={look} title="Run" detail={run.work} />
-      <RunOutline look={look} run={run} shown={agent} onOpen={open} />
+      <RunOutline look={look} run={run} shown={inChat} onOpen={open} />
     </>
   );
   const chat = (
     <>
       <Strip look={look} places={elsewhere} />
-      <AgentPane key={agent.id} look={look} workspaceId={workspaceId} agent={agent} openSettings={openSettings} />
+      {child ? (
+        <View key={child.id} style={{ flex: 1 }}>
+          <AgentChat agentId={child.id} composer={{ controls: "none", placeholder: `Message ${child.name}` }} />
+        </View>
+      ) : (
+        <AgentPane key={agent.id} look={look} workspaceId={workspaceId} agent={agent} openSettings={openSettings} />
+      )}
     </>
   );
   if (look.layout.compact) {
     if (inOutline) return <View style={{ flex: 1 }}>{outline}</View>;
-    const words = describe(agent.state, [agent]);
+    const { name } = inChat;
+    const words = describe(inChat.state, child ? [] : [agent]);
     return (
       <View style={{ flex: 1 }}>
-        <Header look={look} title={agent.name} detail={agent.name === stage.name ? words : `${stage.name} · ${words}`}>
+        <Header look={look} title={name} detail={name === stage.name ? words : `${stage.name} · ${words}`}>
           <BackToRun look={look} onPress={() => setInOutline(true)} />
         </Header>
         {chat}

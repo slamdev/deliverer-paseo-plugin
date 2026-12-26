@@ -103,6 +103,35 @@ test("a prompt that the plugin answers itself calls nobody", async ({ refine, ti
   expect(titles()).toEqual([]);
 });
 
+// It asks in its own chat, and the human follows the run by its stages.
+test("a permission prompt of a child agent calls the human as its stage's", async ({ paseo, refine, titles }) => {
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
+  const grandchild = await child.createChild({ title: "Look", provider: "fake/large" });
+  refine.waitFor({ childAgents: 1 });
+  refine.endTurn();
+  await child.askPermission({ kind: "tool", name: "Bash" });
+  await expect.poll(titles).toEqual(["Refine needs a permission"]);
+  await grandchild.askPermission({ kind: "tool", name: "Bash" });
+  await expect.poll(titles).toEqual(["Refine needs a permission", "Refine needs a permission"]);
+  await paseo.reloadPlugin();
+  await aWhile();
+  expect(titles()).toHaveLength(2);
+});
+
+// The agent that started it hears of it and deals with it.
+test("the end of a child agent's turn calls nobody", async ({ refine, titles }) => {
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
+  refine.waitFor({ childAgents: 1 });
+  refine.endTurn();
+  child.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+  await child.hear("Go on");
+  child.endTurn({ kind: "canceled", reason: "Stopped" });
+  await child.hear("Go on");
+  child.endTurn();
+  await aWhile();
+  expect(titles()).toEqual([]);
+});
+
 test("each failed turn calls the human with the reason", async ({ paseo, refine }) => {
   const limit = "You've hit your limit · resets 3pm";
   const failed = { title: "Refine failed", body: `${firstLine}\nIts last turn failed: ${limit}` };

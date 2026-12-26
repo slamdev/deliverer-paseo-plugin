@@ -76,6 +76,7 @@ const run: StoredRun = {
       rounds: [],
       inTurn: false,
       finished: true,
+      children: [],
       report: {
         briefing: "briefing.md",
         map: "map.md",

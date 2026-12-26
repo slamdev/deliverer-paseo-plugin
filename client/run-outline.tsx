@@ -1,7 +1,7 @@
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { Fragment } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { AgentView, RunView, SkillsView, StageState, StageView } from "../shared/run";
+import type { AgentView, ChildView, RunView, SkillsView, StageState, StageView } from "../shared/run";
 import { type Look, useStyles } from "./look";
 import { describe, STATES } from "./state-words";
 
@@ -18,12 +18,24 @@ interface Props {
   look: Look;
   run: RunView;
   // Whose chat is shown.
-  shown: AgentView;
-  onOpen: (agent: AgentView) => void;
+  shown: AgentView | ChildView;
+  onOpen: (agent: AgentView | ChildView) => void;
 }
 
 export function RunOutline({ look, run, shown, onOpen }: Props) {
-  const chatOf = (agent: AgentView) => ({ selected: agent === shown, onPress: () => onOpen(agent) });
+  const chatOf = (agent: AgentView | ChildView) => ({ selected: agent === shown, onPress: () => onOpen(agent) });
+  const childLines = ({ children }: AgentView, under: number) =>
+    children.map((child) => (
+      <Line
+        key={child.id}
+        look={look}
+        under={under + child.depth}
+        name={child.name}
+        state={child.state}
+        words={describe(child.state, [])}
+        {...chatOf(child)}
+      />
+    ));
   return (
     <ScrollView contentContainerStyle={{ padding: 8 }}>
       <View role="list" aria-label="Run outline" style={{ gap: 2 }}>
@@ -41,23 +53,26 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
                 detail={nameAllSkills(stage)}
                 {...(only && !several && chatOf(only))}
               />
+              {only && !several && childLines(only, 0)}
               {several &&
                 agents.map((agent) => (
-                  <Line
-                    key={agent.id}
-                    look={look}
-                    under
-                    name={agent.name}
-                    state={agent.state}
-                    words={withType(describe(agent.state, [agent]), agent.ticketType)}
-                    {...chatOf(agent)}
-                  />
+                  <Fragment key={agent.id}>
+                    <Line
+                      look={look}
+                      under={1}
+                      name={agent.name}
+                      state={agent.state}
+                      words={withType(describe(agent.state, [agent]), agent.ticketType)}
+                      {...chatOf(agent)}
+                    />
+                    {childLines(agent, 1)}
+                  </Fragment>
                 ))}
               {waitingTickets.map(({ reference, title, type }) => (
                 <Line
                   key={reference}
                   look={look}
-                  under
+                  under={1}
                   name={title}
                   state="not started"
                   words={withType("waits to start", type)}
@@ -73,8 +88,8 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
 
 interface LineProps {
   look: Look;
-  // Belongs to the stage above.
-  under?: boolean;
+  // How far below its stage it belongs. A stage's own line has 0.
+  under?: number;
   name: string;
   state: StageState;
   words: string;
@@ -84,7 +99,7 @@ interface LineProps {
   onPress?: () => void;
 }
 
-function Line({ look, under = false, name, state, words, detail, selected = false, onPress }: LineProps) {
+function Line({ look, under = 0, name, state, words, detail, selected = false, onPress }: LineProps) {
   const styles = useStyles(look);
   const { icon, color, needsHuman } = STATES[state];
   const stateText = (
@@ -101,10 +116,10 @@ function Line({ look, under = false, name, state, words, detail, selected = fals
           >
             {name}
           </Text>
-          {!under && stateText}
+          {under === 0 && stateText}
         </View>
         {/* Below, because the title of a ticket takes the whole line. */}
-        {under && stateText}
+        {under > 0 && stateText}
         {detail && <Text style={styles.detail}>{detail}</Text>}
       </View>
     </>
@@ -116,7 +131,7 @@ function Line({ look, under = false, name, state, words, detail, selected = fals
     minHeight: styles.touch,
     paddingVertical: 4,
     paddingRight: 8,
-    paddingLeft: under ? 24 : 8,
+    paddingLeft: 8 + 16 * under,
     borderRadius: 8,
     backgroundColor: selected ? styles.colors.surface2 : "transparent",
   } as const;

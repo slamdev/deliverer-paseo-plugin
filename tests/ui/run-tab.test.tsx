@@ -18,6 +18,7 @@ const refine: AgentView = {
   created: true,
   round: null,
   sentRounds: [],
+  children: [],
 };
 
 function run(...agents: RunView["stages"][number]["agents"]): RunView {

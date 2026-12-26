@@ -27,6 +27,7 @@ const run: RunView = {
           failure: [],
           round: null,
           sentRounds: [],
+          children: [],
         },
       ],
     },

@@ -189,7 +189,7 @@ function updateSkills(): void {
   Object.assign(bundled, { commit: "f".repeat(40), date: "2027-01-02", skills });
 }
 
-test("an agent keeps its skills over an update of the plugin, and the next stage gets the new ones", async ({
+test("an agent keeps its skills over an update of the plugin, also for child agents, and the next stage gets the new ones", async ({
   paseo,
   workspaceId,
 }) => {
@@ -202,6 +202,8 @@ test("an agent keeps its skills over an update of the plugin, and the next stage
   await paseo.startPlugin();
   await refine.open("refresh");
   expect(await skill(refine, "grilling")).toBe(before);
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
+  expect(await skill(child, "grilling")).toBe(before);
 
   const spec = await startSpec(paseo);
   expect(spec.created.prompt).toMatch(/^Newer\. /);

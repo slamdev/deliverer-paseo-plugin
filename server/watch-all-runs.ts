@@ -13,7 +13,7 @@ function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
   const agents = run.agents.filter((agent) => agent.stage === stage);
   const state = stageState(
     stage,
-    agents.map((agent) => readState(agent, seen.get(agent.id))),
+    agents.map((agent) => readState(agent, seen)),
   );
   const isFinished = run.agents.some((agent) => endsRun(run, agent));
   return [

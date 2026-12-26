@@ -20,6 +20,7 @@ const agent = (name: string, state: AgentView["state"], more: Partial<AgentView>
   created: true,
   round: null,
   sentRounds: [],
+  children: [],
   ...more,
 });
 
@@ -204,6 +205,61 @@ test("moves on with the run from an agent that was opened in the active stage", 
   expect(shownChat()).toBe("Chat of Spec");
 });
 
+const children: AgentView["children"] = [
+  { id: "Sign up", name: "Sign up", state: "running", depth: 1 },
+  { id: "Explore", name: "Explore", state: "finished", depth: 2 },
+  { id: "Leave", name: "Leave", state: "failed", depth: 1 },
+];
+
+// The stage is what its own agent is: a child agent's failure is for the agent that started it.
+test("lists the child agents under the agent that they belong to", async () => {
+  tell(stage("Implement", "running", { children }));
+  await openRunTab();
+  const childLines = ["Sign uprunning", "Explorefinished", "Leavefailed"];
+  expect(lines().slice(1)).toEqual(childLines);
+  expect(lines()[0]).toMatch(/^Implementrunning/);
+  expect(stripLines()).toEqual([]);
+
+  tell(map("running", agent(provider, "running", { children }), agent(worth, "running")));
+  expect(lines().slice(1)).toEqual([`${provider}running`, ...childLines, `${worth}running`]);
+});
+
+test("opens a child agent's chat, and keeps it until the run moves on", async () => {
+  tell(stage("Implement", "running", { children }), later("PR"));
+  await openRunTab();
+  pressLine("Explore");
+  expect(shownChat()).toBe("Chat of Explore");
+  expect(screen.getByPlaceholderText("Message Explore")).toBeTruthy();
+  expect(outline().getByRole("button", { current: true }).textContent).toBe("Explorefinished");
+
+  // Its stage agent has questions meanwhile.
+  tell(stage("Implement", "waiting", { children, round: round(1) }), later("PR"));
+  expect(shownChat()).toBe("Chat of Explore");
+  expect(stripLines()).toEqual(["Implement: 1 questionOpen"]);
+  press(strip().getByRole("button", { name: "Open Implement" }));
+  expect(shownChat()).toBe("Chat of Implement");
+
+  pressLine("Leave");
+  tell(stage("Implement", "finished", { children }), stage("PR", "running"));
+  expect(shownChat()).toBe("Chat of PR");
+});
+
+// Its permission prompt is in its own chat, while the tab shows the stage agent's.
+test("names a child agent that waits for the human, and leads to it", async () => {
+  const asks = children.map((child) => (child.id === "Explore" ? { ...child, state: "waiting" as const } : child));
+  tell(stage("Tickets", "finished"), stage("Implement", "waiting", { children: asks }));
+  await openRunTab();
+  expect(shownChat()).toBe("Chat of Implement");
+  expect(stripLines()).toEqual(["Explore: waits for youOpen"]);
+  press(strip().getByRole("button", { name: "Open Explore" }));
+  expect(shownChat()).toBe("Chat of Explore");
+  // Implement waits for the same prompt.
+  expect(stripLines()).toEqual([]);
+
+  pressLine("Tickets");
+  expect(stripLines()).toEqual(["Implement: waits for youOpen", "Explore: waits for youOpen"]);
+});
+
 const phone = { layout: { compact: true, platform: "ios" as const } };
 const outlineIsShown = () => screen.queryByRole("list", { name: "Run outline" }) !== null;
 const backToRun = () => press(screen.getByRole("button", { name: "Back to the run" }));
@@ -236,6 +292,15 @@ test("a phone opens on the outline when the active stage has several agents", as
   // The outline is out of sight, and a ticket's title doesn't say which stage it belongs to.
   expect(screen.getByText(worth)).toBeTruthy();
   expect(screen.getByText("Work the map · waits for you")).toBeTruthy();
+});
+
+test("a phone names the stage of the child agent that it shows", async () => {
+  tell(stage("Implement", "running", { children }));
+  await openRunTab(phone);
+  backToRun();
+  pressLine("Explore");
+  expect(shownChat()).toBe("Chat of Explore");
+  expect(screen.getByText("Implement · finished")).toBeTruthy();
 });
 
 // A phone closes the app in the background, and Paseo closes a tab that is out of sight.

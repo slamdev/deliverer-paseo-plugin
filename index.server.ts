@@ -2,6 +2,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { offerAgentTools } from "./server/agent-tools";
 import { handleAnswers } from "./server/answers";
 import { declineOtherQuestionTools } from "./server/ask-tool";
+import { noteChosenSettings } from "./server/child-agents";
 import { noteMessages } from "./server/messages";
 import { notifyHuman } from "./server/notifications";
 import { watchPaseoAgents } from "./server/paseo-agents";
@@ -18,7 +19,8 @@ export default async function contribute(server: PluginServerContext) {
   const runs = openRunStore(server.dataDir);
   const agents = await watchPaseoAgents(server.paseo, runs);
   const copies = openSkillCopies(server.dataDir);
-  offerAgentTools(server, runs, copies, moveRunsOn(server, runs, copies, settings, agents));
+  offerAgentTools(server, runs, copies, settings, moveRunsOn(server, runs, copies, settings, agents));
+  noteChosenSettings(server);
   declineOtherQuestionTools(server, runs);
   noteCreatedAgents(server, runs);
   noteMessages(server, runs);
