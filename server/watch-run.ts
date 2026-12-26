@@ -3,7 +3,7 @@ import type { RoundView } from "../shared/questions";
 import { type RunView, runSubscription, type Summary } from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
-import { handedOn, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
+import { handedOn, nameOf, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
 import { endsRun, readState, stageState } from "./states";
 
@@ -43,14 +43,20 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
         .filter((agent) => agent.stage === stage)
         .map((agent) => ({
           id: agent.id,
-          name: STAGE_NAMES[stage],
+          name: nameOf(agent),
+          ...(agent.ticket && { ticketType: agent.ticket.type }),
           ...readState(agent, seen.get(agent.id)),
-          startedWith: findStage(stage).startedWith(run),
+          startedWith: findStage(stage).startedWith(run, agent),
           skills: agent.skills,
           created: agent.created,
           ...toRounds(agent),
         }));
-      return { name: STAGE_NAMES[stage], state: stageState(agents), agents };
+      return {
+        name: STAGE_NAMES[stage],
+        state: stageState(stage, agents),
+        agents,
+        ...(stage === "workTheMap" && { waitingTickets: run.waitingTickets ?? [] }),
+      };
     }),
     summary: toSummary(run),
   };

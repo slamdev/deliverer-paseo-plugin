@@ -1,9 +1,8 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { countQuestions } from "../shared/questions";
 import type { NotificationData } from "../shared/run";
-import { STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents, Seen } from "./paseo-agents";
-import { findAgent, openRound, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
+import { findAgent, nameOf, openRound, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { endsRun, readState } from "./states";
 
 // When a background command ends, Paseo says that the agent waits for nothing, and begins its next turn within the same
@@ -21,7 +20,7 @@ interface Call {
 }
 
 function callsOf(run: StoredRun, agent: StoredAgent, seen: Seen): Call[] {
-  const name = STAGE_NAMES[agent.stage];
+  const name = nameOf(agent);
   const calls: Call[] = [];
   const round = openRound(agent);
   if (round) calls.push({ key: round.id, title: `${name} · ${countQuestions(round.questions.length)}` });

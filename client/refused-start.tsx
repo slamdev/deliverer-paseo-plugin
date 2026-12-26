@@ -2,11 +2,11 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
 import { startRunRpc } from "../shared/run";
-import { ROUTE_NAMES } from "../shared/stages";
-import { begin, forgetStart, isRoute, type Start, USAGE } from "./deliver";
+import { type Route, ROUTE_NAMES } from "../shared/stages";
+import { begin, forgetStart, type Start, USAGE } from "./deliver";
 import { Button, type Look, Page, Reasons, useStyles, Work } from "./look";
 
-const ROUTE_DETAILS: Record<keyof typeof ROUTE_NAMES, string> = {
+const ROUTE_DETAILS: Record<Route, string> = {
   simple: "One conversation settles it, then spec, tickets and implementation.",
   complex: "Many unknowns: it is charted as a map first, and worked ticket by ticket.",
 };
@@ -27,19 +27,14 @@ export function RefusedStart({ look, workspaceId, start, openSettings }: Props) 
       <Page look={look} title="Which way should this go?">
         <Work look={look} work={work} />
         <Text style={styles.muted}>Next time, name it: {USAGE}</Text>
-        {(Object.keys(ROUTE_NAMES) as (keyof typeof ROUTE_NAMES)[]).map((name) => (
+        {(Object.keys(ROUTE_NAMES) as Route[]).map((name) => (
           <View key={name} style={{ gap: 4 }}>
             <Button
               look={look}
               label={`Start as ${ROUTE_NAMES[name]}`}
-              disabled={!isRoute(name)}
-              onPress={() => isRoute(name) && begin(startRun, workspaceId, name, work)}
+              onPress={() => begin(startRun, workspaceId, name, work)}
             />
-            <Text style={styles.detail}>
-              {isRoute(name)
-                ? ROUTE_DETAILS[name]
-                : `This version of the plugin has no ${ROUTE_NAMES[name]} route yet.`}
-            </Text>
+            <Text style={styles.detail}>{ROUTE_DETAILS[name]}</Text>
           </View>
         ))}
       </Page>

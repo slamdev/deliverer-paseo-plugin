@@ -2,9 +2,19 @@ import { randomUUID } from "node:crypto";
 import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
 import { type Reason, startRunRpc } from "../shared/run";
 import { rowInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
-import { ROUTES, STAGE_NAMES, type StageId } from "../shared/stages";
+import { ROUTES, type StageId } from "../shared/stages";
 import { agentSettings, providerAndModel } from "./agent-config";
-import { findAgent, type RunStore, type StoredAgent, type StoredRun, type StoredSkills } from "./run-store";
+import { queueTickets, startableTickets } from "./map-tickets";
+import type { PaseoAgents } from "./paseo-agents";
+import {
+  findAgent,
+  nameOf,
+  type RunStore,
+  type StoredAgent,
+  type StoredRun,
+  type StoredSkills,
+  type StoredTicket,
+} from "./run-store";
 import { keepTriedSkills, readOwnSkills, type SkillCopies } from "./skills";
 import { findStage, firstPrompt, stageAfter } from "./stages";
 import { findReasons, findRowFaults } from "./start-checks";
@@ -19,9 +29,10 @@ const HAS_A_RUN: Reason = {
 };
 
 // It is stored before Paseo knows it, because Paseo asks for its tools while it creates it.
-const newAgent = (stage: StageId, skills: StoredSkills): StoredAgent => ({
+const newAgent = (stage: StageId, skills: StoredSkills, ticket?: StoredTicket): StoredAgent => ({
   id: randomUUID(),
   stage,
+  ...(ticket && { ticket }),
   skills,
   created: false,
   rounds: [],
@@ -44,31 +55,39 @@ function rowsFor(settings: Awaited<ReturnType<Settings["read"]>>, id: StageId): 
   return agent && children && { agent, children };
 }
 
+// The longest title that Paseo takes.
+const TITLE_LENGTH = 200;
+
 // Returns before the agent runs: Paseo can take longer for that than the client part may wait for its call.
 function createAgent(
   paseo: Paseo,
   runs: RunStore,
   copies: SkillCopies,
   run: StoredRun,
-  { id, stage, skills }: StoredAgent,
+  agent: StoredAgent,
   rows: Rows,
 ): void {
+  const { id, stage, ticket, skills } = agent;
   const create = async () =>
     paseo.workspaces.ref(run.workspaceId).agents.create({
       agentId: id,
-      title: STAGE_NAMES[stage],
+      title: nameOf(agent).slice(0, TITLE_LENGTH),
       // Paseo would open a tab for it on every device.
       background: true,
-      labels: { "deliverer/run": run.workspaceId, "deliverer/stage": stage },
+      labels: {
+        "deliverer/run": run.workspaceId,
+        "deliverer/stage": stage,
+        ...(ticket && { "deliverer/ticket": ticket.reference }),
+      },
       config: { provider: providerAndModel(rows.agent), ...agentSettings(rows.agent) },
-      prompt: firstPrompt(findStage(stage), copies.read(skills.copy), run, rows.children),
+      prompt: firstPrompt(findStage(stage), copies.read(skills.copy), run, rows.children, agent),
     });
   create().catch((error: unknown) => {
-    runs.changeAgent(id, (agent) => {
+    runs.changeAgent(id, (failed) => {
       // The call can also fail, for example time out, after the agent has started.
-      if (agent.created) return;
+      if (failed.created) return;
       const detail = error instanceof Error ? error.message : String(error);
-      agent.startFaults = [{ title: "Its start failed", detail, inSettings: false }];
+      failed.startFaults = [{ title: "Its start failed", detail, inSettings: false }];
     });
   });
 }
@@ -83,13 +102,15 @@ export function noteCreatedAgents(server: PluginServerContext, runs: RunStore): 
   });
 }
 
-// Starts the next stage once an agent has reported and that turn has ended. Returns what to call after a report, because
-// the end of a turn that was cancelled during the call comes before the report.
+// Starts the next stage once an agent has reported and that turn has ended, and on Work the map an agent for each ticket
+// as soon as it can start. Returns what to call after a report, because the end of a turn that was cancelled during the
+// call comes before the report.
 export function moveRunsOn(
   server: PluginServerContext,
   runs: RunStore,
   copies: SkillCopies,
   settings: Settings,
+  agents: PaseoAgents,
 ): (agentId: string) => void {
   const isOver = ({ report, inTurn, finished }: StoredAgent) => report !== undefined && !inTurn && !finished;
 
@@ -97,7 +118,7 @@ export function moveRunsOn(
     const run = runs.findByAgent(agentId);
     const agent = findAgent(run, agentId);
     if (!run || !agent || !isOver(agent)) return;
-    const stage = stageAfter(run.route, agent.stage);
+    const stage = stageAfter(run.route, agent);
     const stored = await settings.read();
     const rows = stage ? rowsFor(stored, stage) : null;
     const faults = stage ? await findRowFaults(server.paseo, stored, stage) : [];
@@ -108,11 +129,53 @@ export function moveRunsOn(
       const ended = findAgent(current, agentId);
       if (!ended || !isOver(ended)) return;
       ended.finished = true;
+      queueTickets(current, ended);
       if (next) current.agents.push(next);
       started = true;
     });
     if (started && next && rows && faults.length === 0) createAgent(server.paseo, runs, copies, changed, next, rows);
   }
+
+  async function startTickets(workspaceId: string): Promise<void> {
+    const run = runs.get(workspaceId);
+    if (!run?.waitingTickets?.length) return;
+    const stored = await settings.read();
+    const cap = stored.status === "ready" ? stored.values.parallelConversations : 1;
+    if (startableTickets(run, cap, agents).length === 0) return;
+    const rows = rowsFor(stored, "workTheMap");
+    const faults = await findRowFaults(server.paseo, stored, "workTheMap");
+    const started: StoredAgent[] = [];
+    const changed = runs.change(workspaceId, (current) => {
+      // Anew, because another agent may have reported or failed meanwhile.
+      const startable = startableTickets(current, cap, agents);
+      // One is enough to show why none can start.
+      for (const ticket of faults.length > 0 ? startable.slice(0, 1) : startable) {
+        const agent = newAgent("workTheMap", current.skills ?? keepTriedSkills(copies), ticket);
+        if (faults.length > 0) agent.startFaults = faults;
+        current.waitingTickets = current.waitingTickets?.filter((waiting) => waiting !== ticket);
+        current.agents.push(agent);
+        started.push(agent);
+      }
+    });
+    if (!rows || faults.length > 0) return;
+    for (const agent of started) createAgent(server.paseo, runs, copies, changed, agent, rows);
+  }
+
+  // A ticket can start when another one was reported, when a failed agent goes on, or when the human raises the cap.
+  const checkTickets = (workspaceId: string) => {
+    startTickets(workspaceId).catch((error: unknown) =>
+      console.error(`Could not start the tickets of ${workspaceId}:`, error),
+    );
+  };
+  runs.subscribe(checkTickets);
+  const checkAllTickets = () => runs.all().forEach(({ workspaceId }) => checkTickets(workspaceId));
+  settings.subscribe(checkAllTickets);
+  agents.subscribe((agentId) => {
+    const run = runs.findByAgent(agentId);
+    if (run) checkTickets(run.workspaceId);
+  });
+  // Also what happened while the plugin was not running.
+  checkAllTickets();
 
   const check = (agentId: string) => {
     moveOn(agentId).catch((error: unknown) => console.error(`Could not move on after agent ${agentId}:`, error));

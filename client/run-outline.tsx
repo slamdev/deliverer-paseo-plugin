@@ -12,6 +12,8 @@ const nameSkills = (skills: SkillsView) =>
 const nameAllSkills = ({ agents }: StageView) =>
   [...new Set(agents.map(({ skills }) => nameSkills(skills)))].join(", ");
 
+const withType = (words: string, type?: string) => (type ? `${type} · ${words}` : words);
+
 interface Props {
   look: Look;
   run: RunView;
@@ -26,8 +28,9 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
     <ScrollView contentContainerStyle={{ padding: 8 }}>
       <View role="list" aria-label="Run outline" style={{ gap: 2 }}>
         {run.stages.map((stage) => {
-          const { name, state, agents } = stage;
-          const [only, ...more] = agents;
+          const { name, state, agents, waitingTickets = [] } = stage;
+          const [only, ...others] = agents;
+          const several = others.length > 0 || waitingTickets.length > 0;
           return (
             <Fragment key={name}>
               <Line
@@ -36,9 +39,9 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
                 state={state}
                 words={describe(state, agents)}
                 detail={nameAllSkills(stage)}
-                {...(only && more.length === 0 && chatOf(only))}
+                {...(only && !several && chatOf(only))}
               />
-              {more.length > 0 &&
+              {several &&
                 agents.map((agent) => (
                   <Line
                     key={agent.id}
@@ -46,10 +49,20 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
                     under
                     name={agent.name}
                     state={agent.state}
-                    words={describe(agent.state, [agent])}
+                    words={withType(describe(agent.state, [agent]), agent.ticketType)}
                     {...chatOf(agent)}
                   />
                 ))}
+              {waitingTickets.map(({ reference, title, type }) => (
+                <Line
+                  key={reference}
+                  look={look}
+                  under
+                  name={title}
+                  state="not started"
+                  words={withType("waits to start", type)}
+                />
+              ))}
             </Fragment>
           );
         })}

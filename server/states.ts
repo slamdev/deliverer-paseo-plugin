@@ -1,5 +1,5 @@
 import type { AgentState, Reason, StageState } from "../shared/run";
-import { ROUTES } from "../shared/stages";
+import { ROUTES, type StageId } from "../shared/stages";
 import type { Seen } from "./paseo-agents";
 import { openRound, type StoredAgent, type StoredRun } from "./run-store";
 
@@ -56,6 +56,8 @@ export const endsRun = ({ route }: StoredRun, { stage, finished }: StoredAgent) 
 // What needs the human most counts for the whole stage.
 const URGENCY: AgentState[] = ["failed", "waiting", "running", "finished"];
 
-export function stageState(agents: { state: AgentState }[]): StageState {
-  return URGENCY.find((urgent) => agents.some(({ state }) => state === urgent)) ?? "not started";
+export function stageState(stage: StageId, agents: { state: AgentState }[]): StageState {
+  const state = URGENCY.find((urgent) => agents.some((agent) => agent.state === urgent)) ?? "not started";
+  // The end of its ticket agents is not the end of the map.
+  return stage === "workTheMap" && state === "finished" ? "running" : state;
 }

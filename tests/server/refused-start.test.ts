@@ -2,17 +2,18 @@ import { rmSync } from "node:fs";
 import path from "node:path";
 import { type Reason, runSubscription, startRunRpc } from "../../shared/run";
 import type { Settings } from "../../shared/settings";
+import type { Route } from "../../shared/stages";
 import type { Paseo } from "./stand-in/paseo";
 import { expect, fake, git, settings, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 
-async function start(paseo: Paseo): Promise<Reason[]> {
-  const { reasons } = await paseo.plugin.call(startRunRpc, { workspaceId: "wks_1", route: "simple", work });
+async function start(paseo: Paseo, route: Route = "simple"): Promise<Reason[]> {
+  const { reasons } = await paseo.plugin.call(startRunRpc, { workspaceId: "wks_1", route, work });
   return reasons;
 }
 
-const titles = async (paseo: Paseo) => (await start(paseo)).map(({ title }) => title);
+const titles = async (paseo: Paseo, route?: Route) => (await start(paseo, route)).map(({ title }) => title);
 const folderOf = (paseo: Paseo) => paseo.workspace("wks_1").directory;
 const allRowsBut = (...left: (keyof Settings["rows"])[]) =>
   Object.fromEntries(
@@ -97,6 +98,14 @@ test("every row that the Simple route uses is checked", async ({ paseo }) => {
     ["Refine", "Spec", "Tickets", "Implement", "Implementer", "PR"].map(
       (row) => `${row}: this model is no longer offered`,
     ),
+  );
+});
+
+test("every row that the Complex route uses is checked", async ({ paseo }) => {
+  const broken = { ...fake, model: "medium" };
+  paseo.settings = settings({ default: fake, refine: broken, chart: broken, mapTicket: broken, implementer: broken });
+  expect(await titles(paseo, "complex")).toEqual(
+    ["Chart", "Map ticket", "Implementer"].map((row) => `${row}: this model is no longer offered`),
   );
 });
 
