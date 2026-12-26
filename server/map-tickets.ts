@@ -29,6 +29,41 @@ export function queueTickets(run: StoredRun, { ticket: own, report }: StoredAgen
   }
 }
 
+interface HandedBack {
+  reference: string;
+  title: string;
+  reason: string;
+}
+
+// The tickets that were handed back to this map agent, except those that another agent has closed since. Those before the
+// last report of a map agent are left out, because that one has settled them with the human.
+export function listHandedBack({ agents }: StoredRun, { id }: StoredAgent): HandedBack[] {
+  const earlier = agents.slice(
+    0,
+    agents.findIndex((agent) => agent.id === id),
+  );
+  const last = new Map<string, HandedBack | null>();
+  for (const { ticket, report } of earlier) {
+    if (!report) continue;
+    if (!ticket) {
+      last.clear();
+      continue;
+    }
+    const { reference, title } = ticket;
+    const { outcome, reason = "" } = report;
+    last.set(reference, outcome === "handed back" ? { reference, title, reason } : null);
+  }
+  return [...last.values()].filter((entry) => entry !== null);
+}
+
+// Whether none of the map's tickets is waiting, being worked or failed, so that somebody has to read the whole map. An
+// agent that has failed has not finished.
+export function needsMapAgent({ waitingTickets = [], agents }: StoredRun): boolean {
+  const last = agents.at(-1);
+  const isOnMap = last?.stage === "workTheMap" || last?.report?.map !== undefined;
+  return isOnMap && waitingTickets.length === 0 && agents.every(({ finished }) => finished);
+}
+
 // The waiting tickets that can start now. `cap` is how many that need the human may be worked at the same time.
 export function startableTickets(run: StoredRun, cap: number, agents: PaseoAgents): StoredTicket[] {
   const { waitingTickets = [] } = run;

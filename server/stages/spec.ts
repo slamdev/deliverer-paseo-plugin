@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
 import { ISSUE, issue } from "../references";
-import { handedOn, type StoredRun } from "../run-store";
+import { findHandedOn, handedOn, type StoredRun } from "../run-store";
 import { COMMIT, PLAN, REPORT, TRACKER_LATER, USER } from "./texts";
 import type { Stage } from "./index";
 
-const input = (run: StoredRun) => handedOn(run, "briefing");
+const input = (run: StoredRun) => findHandedOn(run, "map") ?? handedOn(run, "briefing");
 
 export const spec: Stage = {
   row: "spec",

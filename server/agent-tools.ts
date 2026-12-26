@@ -28,7 +28,7 @@ export function offerAgentTools(
     if (!agent) return;
     // Paseo asks again after a reload or a restart, and reopens the agent when the answer differs.
     const tools = [createSkillTool(copies, agent.skills.copy)];
-    if (agent.id === agentId) tools.push(askTool, createReportTool(runs, agent.stage, afterReport));
+    if (agent.id === agentId) tools.push(askTool, createReportTool(runs, agent, afterReport));
     return { ...request, tools: [...request.tools, ...tools] };
   });
 }
