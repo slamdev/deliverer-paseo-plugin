@@ -1,5 +1,5 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { type AgentView, type RunView, runSubscription } from "../../shared/run";
@@ -43,6 +43,7 @@ async function openRunTab(props: Partial<PluginWorkspacePanelProps> = {}, answer
 }
 
 const controls = () => screen.queryByRole("button", { name: "Run controls" });
+const strip = () => within(screen.getByRole("status"));
 const press = (element: HTMLElement) => act(async () => fireEvent.click(element));
 
 test.each(["running", "waiting", "failed"] as const)(
@@ -75,10 +76,63 @@ test("a stopped run says so above the chat, where the human can write, and offer
   await openRunTab();
   expect(screen.queryByRole("status")).toBeNull();
   tell("stopped", { stopped: { notStopped: [] } });
-  expect(screen.getByRole("status").textContent).toBe("This run is stopped. Its agents still answer what you write.");
+  expect(strip().getByText("This run is stopped. Its agents still answer what you write.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Refine, stopped" })).toBeTruthy();
   expect(screen.getByPlaceholderText("Message Refine")).toBeTruthy();
-  expect(controls()).toBeNull();
+  await press(controls()!);
+  expect(screen.queryByRole("menuitem", { name: "Stop run" })).toBeNull();
+});
+
+const canContinue: [AgentView["state"], Partial<RunView>][] = [
+  ["stopped", { stopped: { notStopped: [] } }],
+  ["failed", {}],
+];
+
+test.each(canContinue)(
+  "a run that is %s can be continued from its controls, and nothing is asked first",
+  async (state, more) => {
+    tell(state, more);
+    const answer = await openRunTab();
+    await press(controls()!);
+    await press(screen.getByRole("menuitem", { name: "Continue" }));
+    expect(answer).toHaveBeenCalledExactlyOnceWith("run.continue", { workspaceId: "workspace-1" });
+  },
+);
+
+test.each(["running", "waiting"] as const)("a run that is %s has nothing to continue", async (state) => {
+  tell(state);
+  await openRunTab();
+  await press(controls()!);
+  expect(screen.queryByRole("menuitem", { name: "Continue" })).toBeNull();
+});
+
+test.each(["wide", "phone"])("one press above a stopped agent's chat continues the run (%s)", async (view) => {
+  tell("stopped", { stopped: { notStopped: [] } });
+  let done = () => {};
+  const layout = { ...surfaceProps.layout, ...(view === "phone" && phone) };
+  const answer = await openRunTab(
+    { layout },
+    vi.fn(() => new Promise<object>((resolve) => (done = () => resolve({})))),
+  );
+  await press(strip().getByRole("button", { name: "Continue" }));
+  // The server waits for an agent that is still being stopped.
+  await press(strip().getByRole("button", { name: "Continue" }));
+  expect(answer).toHaveBeenCalledExactlyOnceWith("run.continue", { workspaceId: "workspace-1" });
+  await act(async () => done());
+  tell("running");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("a Continue that the server doesn't take is said, and can be tried again", async () => {
+  tell("stopped", { stopped: { notStopped: [] } });
+  const answer = await openRunTab(
+    {},
+    vi.fn(() => Promise.reject(new Error("Paseo is not reachable"))),
+  );
+  await press(strip().getByRole("button", { name: "Continue" }));
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Paseo is not reachable"));
+  await press(strip().getByRole("button", { name: "Continue" }));
+  expect(answer).toHaveBeenCalledTimes(2);
 });
 
 test("a stopped run names the agents that could not be stopped", async () => {

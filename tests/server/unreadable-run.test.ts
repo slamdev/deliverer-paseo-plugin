@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { allRunsSubscription, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
+import { allRunsSubscription, continueRunRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Paseo } from "./stand-in/paseo";
 import { expect, git, test, write } from "./test";
 
@@ -120,6 +120,7 @@ test("neither its agents, the human nor Paseo can change an unreadable run", asy
   await refine.createChild({ title: "Explore", provider: "fake/small" });
   refine.endTurn();
   await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await paseo.reloadPlugin();
   // Longer than the plugin holds a notification back.

@@ -10,6 +10,16 @@ const report = (input: object) => ({ tool: "deliverer_report", input: { ...input
 const leave = (file: string) => ({ shell: `touch "$(git rev-parse --git-common-dir)/${file}"` });
 
 const script: Script = [
+  {
+    prompt: "Your agents were stopped with you and are continuing too.",
+    steps: [{ say: "I wait for the form again" }],
+  },
+  {
+    prompt: "The user stopped this run and has now continued it.",
+    steps: [leave("continued"), { wait: "finish" }, { say: "The form is built" }],
+  },
+  { prompt: 'source-agent-title="Booking form" event="finished"', steps: [report({ branch: "work" })] },
+  { prompt: "Implement handed on ", steps: [{ wait: "never" }] },
   // Paseo wakes Implement with this once its child agent was stopped.
   { prompt: 'source-agent-title="Booking form"', steps: [{ wait: "go on" }, leave("woken")] },
   { prompt: "How far is the form?", steps: [{ say: "Half of it is there" }] },
@@ -47,7 +57,7 @@ const script: Script = [
   },
 ];
 
-test("Stop run stops a stage and its child agent, which then only answer the human", async ({
+test("Stop run stops a stage and its child agent, which then only answer the human until Continue", async ({
   page,
   runTab,
   workspace,
@@ -92,5 +102,23 @@ test("Stop run stops a stage and its child agent, which then only answer the hum
   await expect(implement).toHaveAccessibleName("Implement, stopped");
   await expect(child).toHaveAccessibleName("Booking form, stopped");
   await expect(runTab.getByRole("status")).toContainText("This run is stopped.");
-  for (const file of ["woken", "built"]) expect(existsSync(path.join(workspace.path, ".git", file))).toBe(false);
+  const has = (file: string) => existsSync(path.join(workspace.path, ".git", file));
+  expect(["woken", "built", "continued"].filter(has)).toEqual([]);
+
+  // The child agent's answer to the human wakes Implement too, which would take it for the end of the work.
+  await expect.poll(wokenBy, { timeout: 15_000 }).toContain("agent_finished");
+
+  await runTab.getByRole("status").getByRole("button", { name: "Continue" }).click();
+  await expect(runTab.getByRole("status")).toBeHidden();
+  await expect(child).toHaveAccessibleName("Booking form, running");
+  await expect(implement).toHaveAccessibleName("Implement, running");
+  await expect.poll(() => has("continued")).toBe(true);
+  await implement.click();
+  await expect(runTab.getByText("I wait for the form again")).toBeVisible();
+  // Implement hears of the end of the same child agent, and only then reports.
+  await expect(implement).toHaveAccessibleName("Implement, running");
+  goOn(workspace, "finish");
+  await expect(child).toHaveAccessibleName("Booking form, finished");
+  await expect(outline.getByRole("button", { name: /^PR, running/ })).toBeVisible();
+  await expect(outline.getByRole("button", { name: /^Booking form,/ })).toHaveCount(1);
 });

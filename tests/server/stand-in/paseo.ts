@@ -220,13 +220,8 @@ export class Paseo {
     if (warnings.length > 0) {
       return { archivedAt: null, error: warnings.map(({ message }) => message).join(" "), warnings };
     }
-    // Their child agents go with them, in whatever workspace these work.
-    let gone = this.agents.filter(({ workspaceId }) => workspaceId === id);
-    while (gone.length > 0) {
-      const ids = gone.map((agent) => agent.id);
-      gone.forEach((agent) => agent.archive({ withWorkspace: true }));
-      gone = this.agents.filter(({ forHooks: { parentAgentId } }) => ids.includes(parentAgentId ?? ""));
-    }
+    // Their child agents in other workspaces stay as they are.
+    for (const agent of this.agents) if (agent.workspaceId === id) agent.archive({ withWorkspace: true });
     // Paseo tells of the agents a moment earlier.
     await new Promise(setImmediate);
     this.workspaces.splice(this.workspaces.indexOf(workspace), 1);
@@ -241,6 +236,12 @@ export class Paseo {
       }
     }
     return { archivedAt, error: null };
+  }
+
+  // Its agents come back with it, those in other workspaces don't.
+  restoreWorkspace(workspace: Workspace): void {
+    this.workspaces.push(workspace);
+    for (const agent of this.agents) if (agent.workspaceId === workspace.id) agent.unarchive();
   }
 
   readonly api: Api = only<Api>("paseo", {
@@ -385,6 +386,8 @@ export class Paseo {
   }
 
   async stopPlugin(): Promise<void> {
+    // The plugin is done with what it was told before.
+    await new Promise(setImmediate);
     await this.#plugin?.stop();
     this.#pluginStops.reject(new Error("Daemon client is disposed"));
     // The plugin can still react to that before its process ends.

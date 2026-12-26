@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { allRunsSubscription, type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
+import {
+  allRunsSubscription,
+  continueRunRpc,
+  type RunView,
+  runSubscription,
+  startRunRpc,
+  stopRunRpc,
+} from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
 import { commit, expect, fake, settings, test as base, write } from "./test";
@@ -507,6 +514,9 @@ test("a stopped run starts none of the tickets that wait, and Work the map shows
   paseo.settings = settings({ default: fake });
   await aWhile();
   expect(paseo.agents).toHaveLength(3);
+
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await paseo.waitForAgent(measure.title);
 });
 
 test("a stopped run starts no map agent", async ({ paseo, workspaceId, working }) => {
@@ -518,6 +528,27 @@ test("a stopped run starts no map agent", async ({ paseo, workspaceId, working }
   await paseo.reloadPlugin();
   await aWhile();
   expect(paseo.agents).toHaveLength(2);
+
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await paseo.waitForAgent("Map agent");
+  expect(paseo.agents).toHaveLength(3);
+});
+
+test("Continue lets a failed ticket agent go on, and then the tickets start that waited for it", async ({
+  paseo,
+  workspaceId,
+  working,
+  finish,
+  shown,
+}) => {
+  const [first, second] = await working(law, wording);
+  first!.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
+  await finish(second!, closed(measure));
+  expect(await started(paseo)).toEqual(titles(law, wording));
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await paseo.waitForAgent(measure.title);
+  expect(first!.messages).toHaveLength(1);
+  expect(shown()).toMatchObject({ state: "running" });
 });
 
 test("a map agent reports that the map is complete, or at least one workable ticket", async ({

@@ -53,7 +53,7 @@ export function Run({ look, workspaceId, run, tab, openSettings }: Props) {
     ...children.map((other) => ({ ...other, words: describe(other.state, []), onOpen: () => open(other) })),
   ];
 
-  const stopped = run.stopped && <StoppedStrip look={look} {...run.stopped} />;
+  const stopped = run.stopped && <StoppedStrip look={look} workspaceId={workspaceId} {...run.stopped} />;
   const outline = (
     <>
       <RunHeader look={look} workspaceId={workspaceId} run={run} />

@@ -129,6 +129,8 @@ export class Plugin {
   async admitMessage(
     request: Omit<PluginHookPayload<"agent.message.before">["request"], "agent"> & { agent: PluginHookAgent },
   ): Promise<void> {
+    // It reaches the plugin's process on its own, after what came before.
+    await new Promise(setImmediate);
     for (const hook of this.#hooks.get("agent.message.before") ?? []) {
       const decision = await hook(wire({ request }), this.#hookContext());
       if (decision) throw new Error("The stand-in for Paseo lets every message through");
@@ -145,9 +147,13 @@ export class Plugin {
     return warnings;
   }
 
-  // An event that Paseo doesn't wait for: the next one can come before the plugin is done with this one.
+  // An event that Paseo doesn't wait for: the next one can come before the plugin is done with this one. But each hook
+  // for it waits for the one before.
   emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>): void {
-    for (const hook of this.#hooks.get(name) ?? []) void hook(wire(payload), this.#hookContext());
+    const call = async () => {
+      for (const hook of this.#hooks.get(name) ?? []) await hook(wire(payload), this.#hookContext());
+    };
+    void call();
   }
 
   // After every change of the plugin's settings.
@@ -162,6 +168,8 @@ export class Plugin {
   ): Promise<ZodOutput<Output>> {
     const answered = new AbortController();
     const context: PluginHandlerContext = { paseo: this.#revocable(answered.signal), account, origin: {} };
+    // It reaches the plugin's process on its own, after what came before.
+    await new Promise(setImmediate);
     try {
       const output = await this.#handler(contract.name)(
         contract.input.parse(wire(input)),

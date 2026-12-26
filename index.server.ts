@@ -6,6 +6,7 @@ import { catchUp, followStart, noteArchives } from "./server/catch-up";
 import { adoptChildren, noteChosenSettings } from "./server/child-agents";
 import { followArchives } from "./server/child-workspaces";
 import { openClearing } from "./server/clear-workspaces";
+import { continueRuns } from "./server/continue-run";
 import { noteMessages, openMessages } from "./server/messages";
 import { notifyHuman } from "./server/notifications";
 import { watchPaseoAgents } from "./server/paseo-agents";
@@ -27,9 +28,13 @@ export default async function contribute(server: PluginServerContext) {
   const copies = openSkillCopies(server.dataDir);
   const messages = openMessages(server.paseo, runs);
   const clear = openClearing(server.paseo, runs, agents);
-  offerAgentTools(server, runs, copies, settings, moveRunsOn(server, runs, copies, settings, agents, clear, start));
-  const clearArchived = followArchives(server, runs, agents, clear);
+  const moving = moveRunsOn(server, runs, copies, settings, agents, clear, start);
+  offerAgentTools(server, runs, copies, settings, moving.moveOn);
+  // Before the hooks that look at and clear child workspaces: Paseo calls the hooks for an event one after another, and
+  // those take their time.
   const { whenNotBeingStopped, stopArchived } = stopRuns(server, runs, agents);
+  continueRuns(server, runs, settings, agents, { clear, messages, moving, start, whenNotBeingStopped });
+  const clearArchived = followArchives(server, runs, agents, clear);
   noteChosenSettings(server);
   declineOtherQuestionTools(server, runs);
   noteCreatedAgents(server, runs);
