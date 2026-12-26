@@ -65,7 +65,7 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **`createChild`** on an agent plays Paseo's tool `create_agent`: it returns the child agent, or rejects with the text
   that the tool answers when the plugin refuses it.
 - **What the outside does** is a field to set before the call: `settings`, `providers`, `providersLate`, `config`,
-  `cannotStart`, `answerLost`, `cannotSend`, `sendTakes`, `tooManyNotifications`.
+  `cannotStart`, `answerLost`, `cannotList`, `cannotSend`, `sendTakes`, `tooManyNotifications`.
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
   none has to wait longer than that.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
@@ -78,7 +78,8 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   plugin's output: a copy of the output would agree with any mistake in it.
 
 What a run remembers shows in what it does after `reloadPlugin()`, so a test doesn't read its file. The exceptions are
-the test of the file's format, and those that give a stage several agents by writing them into it.
+the tests of the file's format and of files that cannot be read, and those that give a stage several agents by writing
+them into it.
 
 ### What they do not prove
 
@@ -161,7 +162,8 @@ has the model `small` and the mode `auto`, and no test changes it, because a chi
 with exactly that.
 
 **`testWithOwnPaseo`** gives the tests of one file a Paseo of their own, which costs about five seconds. Notifications
-need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many.
+need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many. So does
+a test that calls `reloadPlugin`.
 
 `runFakeAgent` starts the fake agent in a workspace, waits for the end of its turn and returns what it said. It throws
 when the turn failed. `startFakeAgent` returns the agent's id instead, and with `--no-wait` it doesn't wait. An agent

@@ -6,6 +6,7 @@ import type { PaseoAgents } from "./paseo-agents";
 import { handedOn, nameOf, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
 import { endsRun, readChildState, readState, stageState } from "./states";
+import { watchUnreadableRun } from "./unreadable-run";
 
 function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
   const rounds = agent.rounds.map(({ id, questions, answers }, index) => ({
@@ -82,6 +83,14 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
 
 export function handleWatchRun(server: PluginServerContext, runs: RunStore, agents: PaseoAgents): void {
   server.handle(runSubscription, ({ workspaceId }, { push }) => {
+    const why = runs.unreadable.get(workspaceId);
+    if (why) {
+      return watchUnreadableRun(server.paseo, agents, workspaceId, why, (unreadable) => {
+        push({ run: null, unreadable }).catch((error: unknown) => {
+          console.error(`Could not send the run of ${workspaceId}:`, error);
+        });
+      });
+    }
     const send = () => {
       const run = runs.get(workspaceId);
       push({ run: run ? toView(run, agents) : null }).catch((error: unknown) => {

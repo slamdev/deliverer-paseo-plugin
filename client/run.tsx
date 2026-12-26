@@ -91,7 +91,7 @@ export function Run({ look, workspaceId, run, tab, openSettings }: Props) {
   );
 }
 
-function Header({
+export function Header({
   look,
   title,
   detail,
@@ -129,7 +129,7 @@ function Header({
   );
 }
 
-function BackToRun({ look, onPress }: { look: Look; onPress: () => void }) {
+export function BackToRun({ look, onPress }: { look: Look; onPress: () => void }) {
   const { colors, touch, text } = useStyles(look);
   return (
     <Pressable
