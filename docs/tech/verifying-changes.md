@@ -29,8 +29,8 @@ What surprises:
   off, except those switched on with `up --with`, which stay on until `down`. Two logins can be lent to it, each only
   through its switch: Claude's, as "The first-stage check" describes, and GitHub's, as "A whole run with a real Claude"
   does.
-- **"Cannot read the run in …" when the plugin loads**: a throwaway still holds a run from before a change of the stored
-  form. `down` and `up` start without it.
+- **"The file of this run is damaged" in the Run tab**: a throwaway can still hold a run from before a change of the
+  stored form. `down` and `up` start without it.
 - **`browser` runs in the screenshot folder** that `up` prints. The file names it prints, and relative ones you pass,
   are relative to that folder.
 - **It stops by itself** after an hour without a command, when the worktree is deleted, and when its Paseo workspace is

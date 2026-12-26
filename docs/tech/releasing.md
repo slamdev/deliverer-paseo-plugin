@@ -60,17 +60,25 @@ paseo plugin update deliverer --ref <older tag>
 This applies without asking. It needs the network, because Paseo keeps no copy of older versions. Paseo goes on offering
 the bad version until the revert is merged, and "Update all" installs it again.
 
-Going back swaps the code only. Data that the newer version stored stays as it left it.
+Going back swaps the code only. Data that the newer version stored stays as it left it. A run in a format that the older
+version doesn't know can't be read until the plugin is updated again.
 
 ## Stored data
 
-The plugin stores nothing on disk yet. The first code that does follows this rule, so that going back stays possible:
+Each run is a file of its own in the plugin's data folder, `runs/<workspace id>.json`, and carries a format number. There
+is only format 1 so far. These rules keep going back possible:
 
-- **Every file carries a format number**, and each run has a file of its own.
-- **A field that older versions can ignore** is no new format. They keep it when they write the file.
+- **A field that older versions can ignore** is no new format. They keep it when they write the file. It has to be
+  optional, because their files lack it.
+- **A new value in a field they know** is a new format, for example another way for a turn to end. Without a new number,
+  they would take the file for a damaged one.
 - **A change to a run's stages** is a new format. Its conversion says where every unfinished run lands.
 - **A version that changes the format** converts every older one, in steps that are never deleted, each with a test on a
   stored example. It writes the new format only when the run next changes, and keeps a copy of the old file first.
-- **A version that meets a newer format** refuses with a clear message, and leaves the file alone. Only that run stops:
-  the plugin still starts.
+- **A run that a version cannot read**, because its format is newer or its file is damaged, keeps its file as it is. The
+  Run tab says why and still shows the chats of its agents, and no report, question round or `/deliver` is taken there.
+  The other runs go on. The plugin reads the files when it starts, so a repaired one needs `paseo plugin reload deliverer`.
+- **Until the first installation** the stored form still changes without a new number.
+- **The copies of skills**, `skills/<hash>.json`, have no format number. A copy is named after its content and never
+  changed, and a run names the copies that its agents use.
 - **The names of the plugin's tools never change**, because agents that already work were told the old ones.

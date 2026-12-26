@@ -28,10 +28,16 @@ function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
 }
 
 export function handleWatchAllRuns(server: PluginServerContext, runs: RunStore, agents: PaseoAgents): void {
+  const unreadable = [...runs.unreadable.keys()].map((workspaceId): Standing => ({
+    workspaceId,
+    stage: "Run",
+    state: "failed",
+    questions: 0,
+  }));
   server.handle(allRunsSubscription, (_, { push }) => {
     let last: Standing[] | undefined;
     const send = () => {
-      const standings = runs.all().flatMap((run) => toStanding(run, agents));
+      const standings = [...runs.all().flatMap((run) => toStanding(run, agents)), ...unreadable];
       if (isDeepStrictEqual(standings, last)) return;
       last = standings;
       push({ runs: standings }).catch((error: unknown) => console.error("Could not send where the runs stand:", error));

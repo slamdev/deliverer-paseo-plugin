@@ -39,3 +39,5 @@ export function stopPaseo(instance: string): void {
   }
   run(instance, "down");
 }
+
+export const reloadPlugin = (instance: string) => run(instance, "reload");
