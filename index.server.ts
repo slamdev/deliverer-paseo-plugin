@@ -36,8 +36,8 @@ export default async function contribute(server: PluginServerContext) {
   // Before the hooks that look at and clear child workspaces: Paseo calls the hooks for an event one after another, and
   // those take their time.
   const stopping = stopRuns(server, runs, agents);
-  const { whenNotBeingStopped, stopArchived } = stopping;
-  const others = { clear, messages, moving, start, whenNotBeingStopped };
+  const { countStops, whenNotBeingStopped, stopArchived } = stopping;
+  const others = { clear, messages, moving, start, countStops, whenNotBeingStopped };
   const continueRun = continueRuns(server, runs, settings, agents, others);
   const dismiss = openDismissing(runs, stopping, clear, continueRun);
   retryAgents(server, runs, copies, moving, dismiss);

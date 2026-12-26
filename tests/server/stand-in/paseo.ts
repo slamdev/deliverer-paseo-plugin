@@ -84,6 +84,8 @@ export class Paseo {
     },
     { provider: "plain", label: "Plain", status: "ready", enabled: true },
   ];
+  // What the plugin waits for when it reads its settings.
+  settingsTake: Promise<void> | undefined;
   // Why it does not say so, for example because one of them did not answer in time.
   providersLate: string | undefined;
   // The parts of Paseo's own configuration that the plugin reads.

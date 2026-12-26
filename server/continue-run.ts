@@ -19,6 +19,7 @@ import {
 import type { Moving } from "./runs";
 import { findRowFaults } from "./start-checks";
 import { readOwnState, readState } from "./states";
+import type { Stopping } from "./stop-run";
 
 // Paseo tells an agent two seconds later that a turn of its child agent has ended, also when that was stopped.
 const NEWS_TAKES_MS = 2_500;
@@ -44,12 +45,11 @@ const startAnew = (branches: string[]) =>
     ? `The workspaces of your agents are gone. Their work is on these branches: ${branches.join(", ")}. Start new agents from them.`
     : "The workspaces of your agents are gone, and no work of theirs is left outside this branch. Start new agents.";
 
-interface Others {
+interface Others extends Pick<Stopping, "countStops" | "whenNotBeingStopped"> {
   clear: (workspaceId: string) => Promise<void>;
   messages: Messages;
   moving: Moving;
   start: Start;
-  whenNotBeingStopped: (agentId: string) => Promise<void>;
 }
 
 // Returns what continues a run, for the controls that do so too.
@@ -58,7 +58,7 @@ export function continueRuns(
   runs: RunStore,
   settings: PluginSettings<typeof settingsDocument.schema>,
   agents: PaseoAgents,
-  { clear, messages, moving, start, whenNotBeingStopped }: Others,
+  { clear, messages, moving, start, countStops, whenNotBeingStopped }: Others,
 ): (workspaceId: string) => Promise<void> {
   const { paseo } = server;
 
@@ -93,6 +93,7 @@ export function continueRuns(
   }
 
   async function continueRun(workspaceId: string): Promise<void> {
+    const stopsBefore = countStops(workspaceId);
     // An agent that is started sooner lacks the plugin's tools.
     await start.caughtUp;
     const before = runs.get(workspaceId);
@@ -106,6 +107,9 @@ export function continueRuns(
     for (const { stage, startFaults } of before.agents) {
       if (startFaults && !faults.has(stage)) faults.set(stage, await findRowFaults(paseo, stored, stage));
     }
+
+    // The human's last word counts. Nothing waits from here on.
+    if (countStops(workspaceId) !== stopsBefore) return;
 
     const texts = new Map<string, string>();
     const toSendAgain: string[] = [];

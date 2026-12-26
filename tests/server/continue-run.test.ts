@@ -293,6 +293,37 @@ test("an agent that Continue doesn't reach has failed, and Continue can be press
   await expect.poll(() => textsOf(refine)).toEqual([failedWith("The provider is not reachable")]);
 });
 
+// Continue takes time before it lets anyone go on, and the human stops the run again meanwhile, for example on another
+// device. There, a run that was stopped before still shows no Stop, but its workspace can be archived.
+test.for<{ before: string; how: string }>([
+  { before: "failed", how: "is stopped" },
+  { before: "stopped", how: "is stopped" },
+  { before: "stopped", how: "has its workspace archived" },
+])(
+  "a $before run that $how while Continue is under way stays stopped, and nobody goes on",
+  async ({ before, how }, { paseo, workspaceId, refine, stop, goOn, run }) => {
+    const child = await refine.createChild(explore);
+    if (before === "stopped") await stop();
+    else refine.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
+    await expect.poll(() => run()?.stages[0]?.agents[0]?.state).toBe(before);
+
+    let release = () => {};
+    paseo.settingsTake = new Promise((resolve) => (release = resolve));
+    const continued = goOn();
+    if (how === "is stopped") await stop();
+    else await paseo.archiveWorkspace(workspaceId, { force: true });
+    release();
+    await continued;
+    await aWhile();
+    expect(run()?.stopped).toEqual({ notStopped: [] });
+    expect([refine, child].map(textsOf)).toEqual([[], []]);
+
+    paseo.settingsTake = undefined;
+    await goOn();
+    await expect.poll(() => textsOf(refine)).toHaveLength(1);
+  },
+);
+
 test("Continue pressed on two devices sends one message", async ({ refine, stop, goOn }) => {
   await stop();
   await Promise.all([goOn(), goOn()]);
