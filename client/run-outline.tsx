@@ -45,12 +45,16 @@ export function RunOutline({ look, run }: { look: Look; run: RunView }) {
             >
               <Icon name={icon} size={16} color={styles.colors[color]} />
               <View style={{ flex: 1 }}>
-                <Text style={stage.state === "not started" ? styles.muted : styles.title}>{stage.name}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={{ ...(stage.state === "not started" ? styles.muted : styles.title), flex: 1 }}>
+                    {stage.name}
+                  </Text>
+                  <Text style={needsHuman ? { ...styles.detail, color: styles.colors[color] } : styles.detail}>
+                    {describe(stage)}
+                  </Text>
+                </View>
                 {skills && <Text style={styles.detail}>{nameSkills(skills)}</Text>}
               </View>
-              <Text style={needsHuman ? { ...styles.detail, color: styles.colors[color] } : styles.detail}>
-                {describe(stage)}
-              </Text>
             </View>
           );
         })}

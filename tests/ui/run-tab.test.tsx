@@ -84,7 +84,7 @@ test("lists every stage beside the chat of Refine's agent", async () => {
   openRunTab();
   expect(await screen.findByLabelText("Chat of agent-1")).toBeTruthy();
   expect(outline()).toEqual([
-    expect.stringMatching(/^Refine.*running$/),
+    expect.stringMatching(/^Refinerunning/),
     "Specnot started",
     "Ticketsnot started",
     "Implementnot started",
@@ -108,10 +108,10 @@ test("names for each stage the skills it used", async () => {
   sendSpecWith({ from: "tried", commit: "f".repeat(40), date: "2027-01-02" });
   openRunTab();
   await screen.findByRole("list", { name: "Run outline" });
-  expect(outline().slice(0, 2)).toEqual(["Refine0123456 · 2026-12-24running", "Specfffffff · 2027-01-02running"]);
+  expect(outline().slice(0, 2)).toEqual(["Refinerunning0123456 · 2026-12-24", "Specrunningfffffff · 2027-01-02"]);
 
   sendSpecWith({ from: "directory", directory: "/home/ada/skills" });
-  expect(outline()[1]).toBe("Spec/home/ada/skills · not triedrunning");
+  expect(outline()[1]).toBe("Specrunning/home/ada/skills · not tried");
 });
 
 // The report ends Refine's part, and nothing has to be pressed.
@@ -231,7 +231,7 @@ for (const [words, agent] of [
     server.send(runSubscription, { run: run({ ...refine, ...agent }) });
     openRunTab();
     await screen.findByLabelText("Chat of agent-1");
-    expect(outline()[0]).toBe(`Refine0123456 · 2026-12-24${words}`);
+    expect(outline()[0]).toBe(`Refine${words}0123456 · 2026-12-24`);
   });
 }
 

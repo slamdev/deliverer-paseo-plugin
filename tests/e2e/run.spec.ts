@@ -25,7 +25,7 @@ test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, run
   await expect(runTab.getByText("You are one stage of an automatic run.")).toBeVisible();
 
   await expect(runTab.getByText("I need your opening hours")).toBeVisible();
-  await expect(outline.getByRole("listitem").first()).toHaveText(/^Refine.*waits for you$/);
+  await expect(outline.getByRole("listitem").first()).toHaveText(/^Refinewaits for you/);
   await runTab.getByRole("textbox", { name: "Message agent..." }).fill("Until when can they cancel?");
   await page.keyboard.press("Enter");
   await expect(runTab.getByText("Until the day before")).toBeVisible();
@@ -54,15 +54,15 @@ test("the Run tab shows a permission prompt and a failed turn, and the human get
   await page.keyboard.press("Enter");
 
   const refine = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem").first();
-  await expect(refine).toHaveText(/^Refine.*waits for you$/);
+  await expect(refine).toHaveText(/^Refinewaits for you/);
   await runTab.getByRole("button", { name: "Allow" }).click();
-  await expect(refine).toHaveText(/^Refine.*failed$/);
+  await expect(refine).toHaveText(/^Refinefailed/);
   await expect(runTab.getByRole("alert").getByText(limit)).toBeVisible();
 
   await runTab.getByRole("textbox", { name: "Message agent..." }).fill("The limit is gone");
   await page.keyboard.press("Enter");
   await expect(runTab.getByText("Going on")).toBeVisible();
-  await expect(refine).toHaveText(/^Refine.*running$/);
+  await expect(refine).toHaveText(/^Refinerunning/);
   await expect(runTab.getByRole("alert")).toHaveCount(0);
 });
 

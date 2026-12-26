@@ -289,9 +289,9 @@ test("a round that did not reach the agent comes back with the reason", async ()
 test("the run outline shows how many questions are open", async () => {
   server.ask("round-1");
   await openRunTab();
-  expect(items("Run outline")[0]).toMatch(/^Refine.*3 questions$/);
+  expect(items("Run outline")[0]).toMatch(/^Refine3 questions/);
   server.ask("round-2", questions.slice(2));
-  expect(items("Run outline")[0]).toMatch(/^Refine.*1 question$/);
+  expect(items("Run outline")[0]).toMatch(/^Refine1 question(?!s)/);
   server.show(null);
-  expect(items("Run outline")[0]).toMatch(/^Refine.*running$/);
+  expect(items("Run outline")[0]).toMatch(/^Refinerunning/);
 });
