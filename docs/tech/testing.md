@@ -57,7 +57,7 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   wait. `created` on the agent holds what the plugin passed to Paseo, and `messages` what it sent afterwards. `callTool`
   calls a tool that the agent was offered, and `askPermission` returns what the plugin answers to a permission prompt.
 - **What the outside does** is a field to set before the call: `settings`, `providers`, `config`, `cannotStart`,
-  `answerLost`, `cannotSend`.
+  `answerLost`, `cannotSend`, `sendTakes`.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
   test watches anew.

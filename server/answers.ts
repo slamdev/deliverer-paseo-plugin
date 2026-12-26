@@ -52,8 +52,8 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore): void
       return { refused: null };
     } catch (error) {
       runs.changeAgent(agentId, ({ rounds }) => {
-        const last = rounds.at(-1);
-        if (last?.id === roundId) last.sent = false;
+        const round = rounds.find(({ id }) => id === roundId);
+        if (round) round.sent = false;
       });
       const reason = error instanceof Error ? error.message : String(error);
       return { refused: `The answers did not reach the agent: ${reason}` };

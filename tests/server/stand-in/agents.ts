@@ -108,6 +108,7 @@ export function agentHandle(paseo: Paseo, id: string): AgentHandle {
     send: async (text, options) => {
       const agent = paseo.agents.find((known) => known.id === id);
       if (!agent) throw new Error(`Agent not found: ${id}`);
+      await paseo.sendTakes;
       if (paseo.cannotSend) throw new Error(paseo.cannotSend);
       agent.messages.push({ text, options: structuredClone(options) });
     },

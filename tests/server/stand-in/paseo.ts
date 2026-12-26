@@ -68,6 +68,8 @@ export class Paseo {
   answerLost: string | undefined;
   // Why no message reaches an agent.
   cannotSend: string | undefined;
+  // What a message waits for before it reaches its agent or fails.
+  sendTakes: Promise<void> | undefined;
   #plugin: Plugin | undefined;
 
   constructor(dataDir: string) {

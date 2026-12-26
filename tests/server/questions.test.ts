@@ -178,6 +178,30 @@ test("answers that did not reach the agent can be sent again", async ({ paseo, r
   expect(refine.messages).toHaveLength(1);
 });
 
+// Its turn still runs while Paseo takes the message, so it can ask again before the failure is known.
+test("answers that never arrived don't count as sent when the agent has asked again", async ({
+  paseo,
+  refine,
+  openRound,
+}) => {
+  await ask(refine, cancel);
+  let fail = () => {};
+  paseo.sendTakes = new Promise((resolve) => (fail = resolve));
+  paseo.cannotSend = "The provider is switched off";
+  const sending = answer(paseo, refine, openRound(), [{ picks: ["The day before"], text: "" }]);
+  await expect.poll(openRound).toBeNull();
+  await ask(refine, size);
+  fail();
+  expect((await sending).refused).toContain("The provider is switched off");
+
+  // What the agent asked last is open, and closing it leaves nothing open.
+  expect(openRound()).toMatchObject({ questions: [size], answers: [nothing] });
+  await ask(refine);
+  expect(openRound()).toBeNull();
+  await ask(refine, reminders);
+  expect(openRound()).toMatchObject({ number: 1, questions: [reminders] });
+});
+
 // Paseo would show it in the chat, where the human answers some questions in one way and some in another.
 test("the provider's own question tool is declined for a stage agent", async ({ paseo, workspaceId, refine }) => {
   expect(await refine.askPermission({ kind: "question", name: "AskUserQuestion" })).toEqual({

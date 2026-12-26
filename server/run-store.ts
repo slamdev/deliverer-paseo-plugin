@@ -29,7 +29,8 @@ const storedRunSchema = z.looseObject({
       created: z.boolean(),
       // Why it could not be started.
       error: z.string().optional(),
-      // Its question rounds, in order. Only the last one can be open, which is one that isn't sent.
+      // Its question rounds, in order. The last one is open if it isn't sent. An earlier one that isn't sent never
+      // reached the agent, which had asked again before the sending failed.
       rounds: z.array(storedRoundSchema),
     }),
   ),
@@ -39,7 +40,10 @@ export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
 export type StoredRound = StoredAgent["rounds"][number];
 
-export const openRound = ({ rounds }: StoredAgent) => rounds.find(({ sent }) => !sent);
+export function openRound({ rounds }: StoredAgent): StoredRound | undefined {
+  const last = rounds.at(-1);
+  return last?.sent ? undefined : last;
+}
 
 export interface RunStore {
   // By its workspace, because a workspace has one run at most.

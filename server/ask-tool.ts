@@ -16,7 +16,8 @@ export function createAskTool(runs: RunStore): AgentToolDefinition {
         const open = openRound(asking);
         // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
         if (open && isDeepStrictEqual(open.questions, questions)) return;
-        if (open) asking.rounds.pop();
+        // Also an earlier one that never reached the agent, which would be open again otherwise.
+        while (openRound(asking)) asking.rounds.pop();
         if (questions.length === 0) return;
         const answers = questions.map(() => ({ picks: [], text: "" }));
         asking.rounds.push({ id: randomUUID(), questions, answers, sent: false });
