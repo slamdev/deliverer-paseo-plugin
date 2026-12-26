@@ -50,6 +50,13 @@ function defaultRowReasons(settings: StoredSettings): Reason[] {
   ];
 }
 
+// The rows whose values the agents of these stages get. `null` while the Default row is not set.
+function usedRows(settings: StoredSettings, stages: readonly StageId[]): Map<RowName, SettingsRow | null> {
+  const rows = settings.status === "ready" ? settings.values.rows : null;
+  const names = stages.flatMap((stage) => ROWS[stage]).map((name) => (rows ? rowNameInEffect(rows, name) : name));
+  return new Map(names.map((name) => [name, rows?.[name] ?? null]));
+}
+
 function rowReasons(name: RowName, row: SettingsRow, providers: Provider[]): Reason[] {
   const states = readRow(row, providers);
   const fields = Object.keys(FIELD_NAMES) as Field[];
@@ -62,24 +69,16 @@ function rowReasons(name: RowName, row: SettingsRow, providers: Provider[]): Rea
     }));
 }
 
-// For one agent, just before it starts: the row whose values it gets, and why it cannot start with them.
-export async function checkRow(
-  paseo: Paseo,
-  settings: StoredSettings,
-  name: RowName,
-): Promise<{ row: SettingsRow | null; faults: Reason[] }> {
-  const inEffect = settings.status === "ready" ? rowNameInEffect(settings.values.rows, name) : name;
-  const row = settings.status === "ready" ? settings.values.rows[inEffect] : null;
-  if (!row) return { row, faults: defaultRowReasons(settings) };
+// For one stage, just before it starts: why its agent or its child agents cannot get the settings of their rows.
+export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stage: StageId): Promise<Reason[]> {
+  const used = usedRows(settings, [stage]);
+  if ([...used.values()].includes(null)) return defaultRowReasons(settings);
   try {
     const { entries } = await paseo.providers.waitForReady();
-    return { row, faults: rowReasons(inEffect, row, entries) };
+    return [...used].flatMap(([name, row]) => (row ? rowReasons(name, row, entries) : []));
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    return {
-      row,
-      faults: [{ title: `The ${ROW_LABELS[inEffect]} row could not be checked`, detail, inSettings: false }],
-    };
+    return [{ title: "The settings could not be checked", detail, inSettings: false }];
   }
 }
 
@@ -182,9 +181,7 @@ export async function findReasons(
     paseo.config.get(),
     branchReasons(paseo, workspaceId),
   ]);
-  const rows = settings.status === "ready" ? settings.values.rows : null;
-  const names = rows ? ROUTES[route].flatMap((stage) => ROWS[stage]).map((name) => rowNameInEffect(rows, name)) : [];
-  const used = new Map(names.map((name) => [name, rows?.[name]] as const));
+  const used = usedRows(settings, ROUTES[route]);
   const usedProviders = new Set([...used.values()].flatMap((row) => row?.provider ?? []));
   return [
     ...defaultRowReasons(settings),

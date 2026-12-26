@@ -61,7 +61,7 @@ class Server {
       agents: [],
     }));
     const stages = [{ name: "Refine", state: refine.state, agents: [refine] }, ...later];
-    this.subscriptions.send(runSubscription, { run: { work: "Visitors book a table", stages } });
+    this.subscriptions.send(runSubscription, { run: { work: "Visitors book a table", stages, summary: null } });
   }
 
   readonly answer = async (method: string, input: unknown): Promise<unknown> => {

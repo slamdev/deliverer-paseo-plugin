@@ -18,6 +18,9 @@ const storedRoundSchema = z.looseObject({
 const reportSchema = z.looseObject({
   briefing: z.string().optional(),
   spec: z.string().optional(),
+  tickets: z.array(z.looseObject({ reference: z.string(), title: z.string() })).optional(),
+  pr: z.string().optional(),
+  branch: z.string().optional(),
 });
 
 // Loose for the same reason. `copy` names their copy in the plugin's data folder.
@@ -86,6 +89,13 @@ export function handedOn<Field extends keyof Report>({ agents }: StoredRun, fiel
   const value = agents.findLast(({ report }) => report?.[field] !== undefined)?.report?.[field];
   if (value === undefined || value === null) throw new Error(`No agent of this run has reported "${String(field)}"`);
   return value;
+}
+
+// What the last agent of a stage has reported.
+export function reportOf({ agents }: StoredRun, stage: StageId): Report {
+  const report = agents.findLast((agent) => agent.stage === stage && agent.report)?.report;
+  if (!report) throw new Error(`The stage "${stage}" of this run has not reported`);
+  return report;
 }
 
 export interface RunStore {

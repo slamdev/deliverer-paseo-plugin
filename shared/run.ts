@@ -50,14 +50,27 @@ const stageSchema = z.object({
   agents: z.array(agentSchema),
 });
 
+// What a run has produced. A reference is the web address of an issue or the path of a file.
+const summarySchema = z.object({
+  // Its web address. `null` without a forge, where the run ends with a branch.
+  pr: z.string().nullable(),
+  branch: z.string().nullable(),
+  briefing: z.string(),
+  spec: z.string(),
+  tickets: z.array(z.object({ reference: z.string(), title: z.string() })),
+});
+
 // A run as the client part shows it, worked out by the server part.
 const runSchema = z.object({
   work: z.string(),
   // All stages of the route, in order.
   stages: z.array(stageSchema),
+  // Only once the run is finished.
+  summary: summarySchema.nullable(),
 });
 
 export type RunView = z.infer<typeof runSchema>;
+export type Summary = z.infer<typeof summarySchema>;
 export type AgentView = z.infer<typeof agentSchema>;
 export type AgentState = AgentView["state"];
 export type StageState = RunView["stages"][number]["state"];

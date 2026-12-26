@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test as base } from "vitest";
@@ -14,6 +14,17 @@ export function settings(rows: Partial<Settings["rows"]>): unknown {
 
 export function git(folder: string, ...args: string[]): string {
   return execFileSync("git", ["-C", folder, ...args], { encoding: "utf8" });
+}
+
+export function write(folder: string, file: string): void {
+  mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
+  writeFileSync(path.join(folder, file), "Written by an agent\n");
+}
+
+export function commit(folder: string, ...files: string[]): void {
+  for (const file of files) write(folder, file);
+  git(folder, "add", ".");
+  git(folder, "commit", "--quiet", "--message", `Add ${files.join(", ")}`);
 }
 
 function makeRepository(folder: string): void {

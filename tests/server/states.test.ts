@@ -339,7 +339,7 @@ test("a stage whose settings row cannot be checked fails with the reason", async
   refine.endTurn();
   const failure = [
     {
-      title: "The Default row could not be checked",
+      title: "The settings could not be checked",
       detail: "Timed out waiting for providers: codex",
       inSettings: false,
     },

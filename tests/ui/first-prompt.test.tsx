@@ -38,7 +38,7 @@ test("folds the first prompt into a card with the stage and the typed work", asy
     round: null,
     sentRounds: [],
   };
-  server.send(runSubscription, { run: { work, stages: [{ name: "Refine", state, agents: [agent] }] } });
+  server.send(runSubscription, { run: { work, stages: [{ name: "Refine", state, agents: [agent] }], summary: null } });
   expect(showMessage(prompt)).toBe(true);
   expect(await screen.findByText("Refine started with")).toBeTruthy();
   expect(screen.getByText(work)).toBeTruthy();

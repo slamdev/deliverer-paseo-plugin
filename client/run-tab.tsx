@@ -8,6 +8,7 @@ import { USAGE, useStart } from "./deliver";
 import { Button, type Look, Page, Reasons, useStyles, Work } from "./look";
 import { HasRunNotice, RefusedStart } from "./refused-start";
 import { RunOutline } from "./run-outline";
+import { RunSummary } from "./run-summary";
 import { StageChat } from "./stage-chat";
 import { useRun } from "./use-run";
 
@@ -46,6 +47,7 @@ function Tab({ theme, layout, workspaceId, openSettings, tryAgain }: Props & { t
       return (
         <>
           {refused && <HasRunNotice look={look} workspaceId={workspaceId} work={refused.work} />}
+          {run.summary && <RunSummary look={look} workspaceId={workspaceId} summary={run.summary} />}
           <Run look={look} workspaceId={workspaceId} run={run} openSettings={openSettings} />
         </>
       );
