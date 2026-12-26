@@ -4,9 +4,10 @@ import type { PaseoAgents, Seen } from "./paseo-agents";
 import { isHalted, isLeftOut, openRound, type StoredAgent, type StoredChild, type StoredRun } from "./run-store";
 
 // Whether it has reported and that turn has ended, before the run has moved on. Without a last turn it is about to begin
-// one, for example because a restart cut that turn off.
-export const isOver = ({ report, inTurn, lastTurn, finished }: StoredAgent) =>
-  report !== undefined && !inTurn && lastTurn !== undefined && !finished;
+// one, for example because a restart cut that turn off. A result that the human set waits for no turn: its agent may
+// never have started, or not let itself be stopped.
+export const isOver = ({ report, inTurn, lastTurn, finished, dismissed }: StoredAgent) =>
+  report !== undefined && !finished && (dismissed !== undefined || (!inTurn && lastTurn !== undefined));
 
 const hasFinished = (agent: StoredAgent) => agent.finished || isOver(agent);
 

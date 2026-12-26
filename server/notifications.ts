@@ -53,7 +53,8 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
     const run = runs.findByAgent(agentId);
     const agent = findAgent(run, agentId);
     // What they were told before a stop still applies after it, and calls them once.
-    if (!run || !agent || isHalted(run, agent)) return undefined;
+    // The end of the run is news on their other devices also when they set its last result by hand.
+    if (!run || !agent || (isHalted(run, agent) && !endsRun(run, agent))) return undefined;
     const calls = callsOf(run, agent, agents);
     const { told = [] } = agent;
     return { run, agent, calls, told, untold: calls.filter(({ key }) => !told.includes(key)) };
