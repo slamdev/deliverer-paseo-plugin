@@ -2,21 +2,27 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { offerAgentTools } from "./server/agent-tools";
 import { handleAnswers } from "./server/answers";
 import { declineOtherQuestionTools } from "./server/ask-tool";
+import { noteMessages } from "./server/messages";
+import { watchPaseoAgents } from "./server/paseo-agents";
+import { remindAgents } from "./server/reminder";
 import { openRunStore } from "./server/run-store";
 import { handleStartRun, moveRunsOn, noteCreatedAgents } from "./server/runs";
 import { openSkillCopies } from "./server/skills";
 import { handleWatchRun } from "./server/watch-run";
 import { settingsDocument } from "./shared/settings";
 
-export default function contribute(server: PluginServerContext) {
+export default async function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(settingsDocument);
   const runs = openRunStore(server.dataDir);
+  const agents = await watchPaseoAgents(server.paseo, runs);
   const copies = openSkillCopies(server.dataDir);
   offerAgentTools(server, runs, copies, moveRunsOn(server, runs, copies, settings));
   declineOtherQuestionTools(server, runs);
   noteCreatedAgents(server, runs);
+  noteMessages(server, runs);
+  remindAgents(server, runs, agents);
   handleStartRun(server, runs, copies, settings);
   handleAnswers(server, runs);
-  handleWatchRun(server, runs);
+  handleWatchRun(server, runs, agents);
   return () => {};
 }

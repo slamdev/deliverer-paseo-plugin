@@ -1,10 +1,10 @@
 import { useRpc } from "@getpaseo/plugin/client";
-import { copyText, Icon, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
 import { startRunRpc } from "../shared/run";
 import { ROUTE_NAMES } from "../shared/stages";
 import { begin, forgetStart, isRoute, type Start, USAGE } from "./deliver";
-import { Button, type Look, Page, useStyles, Work } from "./look";
+import { Button, type Look, Page, Reasons, useStyles, Work } from "./look";
 
 const ROUTE_DETAILS: Record<keyof typeof ROUTE_NAMES, string> = {
   simple: "One conversation settles it, then spec, tickets and implementation.",
@@ -48,20 +48,7 @@ export function RefusedStart({ look, workspaceId, start, openSettings }: Props) 
   return (
     <Page look={look} title="The run did not start">
       <Work look={look} work={work} />
-      {reasons?.map(({ title, detail, inSettings }) => (
-        <View key={detail} style={{ flexDirection: "row", gap: 8 }}>
-          <View style={{ paddingTop: 2 }}>
-            <Icon name="CircleAlert" size={16} color={styles.colors.statusDanger} />
-          </View>
-          <View style={{ flex: 1, gap: 8 }}>
-            <Text style={styles.text}>{title}</Text>
-            <Text style={styles.muted} selectable>
-              {detail}
-            </Text>
-            {inSettings && <Button look={look} label="Open the settings" onPress={openSettings} />}
-          </View>
-        </View>
-      ))}
+      <Reasons look={look} reasons={reasons ?? []} openSettings={openSettings} />
       <Button look={look} label="Start again" main onPress={() => begin(startRun, workspaceId, route, work)} />
     </Page>
   );

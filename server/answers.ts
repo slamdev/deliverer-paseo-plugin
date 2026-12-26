@@ -10,7 +10,8 @@ import {
   sendAnswersRpc,
   sentHeading,
 } from "../shared/questions";
-import { openRound, type RunStore, type StoredRound } from "./run-store";
+import { sendMessage } from "./messages";
+import { openRound, type RunStore, type StoredAgent, type StoredRound } from "./run-store";
 
 const GONE = { refused: "These questions are no longer open." };
 
@@ -37,13 +38,17 @@ function answersMessage(number: number, { questions, answers }: StoredRound): st
 export function handleAnswers(server: PluginServerContext, runs: RunStore): void {
   // Checked and changed in one step, so that of two devices that send at once only one does. Returns whether the round
   // was open.
-  function changeOpenRound(agentId: string, roundId: string, edit: (round: StoredRound, number: number) => void) {
+  function changeOpenRound(
+    agentId: string,
+    roundId: string,
+    edit: (round: StoredRound, number: number, agent: StoredAgent) => void,
+  ) {
     let found = false;
     runs.changeAgent(agentId, (agent) => {
       const round = openRound(agent);
       if (round?.id !== roundId) return;
       found = true;
-      edit(round, agent.rounds.length);
+      edit(round, agent.rounds.length, agent);
     });
     return found;
   }
@@ -57,14 +62,14 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore): void
 
   server.handle(sendAnswersRpc, async ({ agentId, roundId }, { paseo }) => {
     let message = "";
-    const sent = changeOpenRound(agentId, roundId, (round, number) => {
+    const sent = changeOpenRound(agentId, roundId, (round, number, agent) => {
       round.sent = true;
+      agent.reminded = false;
       message = answersMessage(number, round);
     });
     if (!sent) return GONE;
     try {
-      // Paseo stops a turn that still runs otherwise.
-      await paseo.agents.ref(agentId).send(message, { activeTurnBehavior: "queue" });
+      await sendMessage(paseo, runs, agentId, message);
       return { refused: null };
     } catch (error) {
       runs.changeAgent(agentId, ({ rounds }) => {
@@ -87,7 +92,7 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore): void
       "This replaces the earlier answer. Rework what followed from it, and ask again where that opens a decision.",
     ].join("\n\n");
     try {
-      await paseo.agents.ref(agentId).send(message, { activeTurnBehavior: "queue" });
+      await sendMessage(paseo, runs, agentId, message);
     } catch (error) {
       return { refused: `The change did not reach the agent: ${reasonOf(error)}` };
     }
@@ -95,6 +100,7 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore): void
     runs.changeAgent(agentId, (agent) => {
       const round = agent.rounds.find(({ id }) => id === roundId);
       if (round) round.answers[at] = answer;
+      agent.reminded = false;
     });
     return { refused: null };
   });

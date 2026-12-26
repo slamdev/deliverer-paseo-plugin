@@ -15,6 +15,8 @@ type Handle = ReturnType<PluginServerContext["paseo"]["workspaces"]["ref"]>;
 type CreateOptions = Parameters<Handle["agents"]["create"]>[0];
 type AgentHandle = Awaited<ReturnType<Handle["agents"]["create"]>>;
 type SendOptions = Parameters<AgentHandle["send"]>[1];
+type Snapshot = NonNullable<Awaited<ReturnType<AgentHandle["refresh"]>>>["agent"];
+type Prompt = Pick<PluginHookPayload<"agent.permission.before">["request"], "kind" | "name">;
 
 // An agent as Paseo runs it. A test plays its part: it calls the tools it was offered.
 export class Agent {
@@ -26,6 +28,11 @@ export class Agent {
   // What it was sent after its first prompt, in order.
   readonly messages: { text: string; options: SendOptions }[] = [];
   #tools: AgentToolDefinition[] = [];
+  #status: Snapshot["status"] = "initializing";
+  #permissions: Snapshot["pendingPermissions"] = [];
+  #archived = false;
+  // What it waits for after its turn.
+  #waitsFor = { childAgents: 0, commands: 0 };
 
   constructor(paseo: Paseo, workspaceId: string, created: CreateOptions) {
     this.#paseo = paseo;
@@ -46,6 +53,20 @@ export class Agent {
   describeInput(tool: string): string[] {
     const input = this.#tools.find(({ name }) => name === tool)?.input;
     return input ? Object.keys(z.toJSONSchema(input).properties ?? {}) : [];
+  }
+
+  // What Paseo's client says about it, as far as the plugin reads it.
+  get snapshot(): Snapshot {
+    const { childAgents, commands } = this.#waitsFor;
+    return only<Snapshot>("agent snapshot", {
+      id: this.id,
+      status: this.#status,
+      nextTurnPending: undefined,
+      waitingOn: childAgents + commands,
+      backgroundWork: { count: commands },
+      pendingPermissions: structuredClone(this.#permissions),
+      archivedAt: this.#archived ? new Date(0).toISOString() : null,
+    });
   }
 
   // What Paseo's hooks say about an agent, which lacks its labels, model and mode.
@@ -99,20 +120,64 @@ export class Agent {
   // Paseo starts one for each message, and also for news of a child agent.
   startTurn(): void {
     this.#paseo.plugin.emit("agent.turn.before", { agent: this.forHooks, turnId: crypto.randomUUID() });
+    this.#become("running");
   }
 
   endTurn(outcome: PluginHookPayload<"agent.turn.after">["outcome"] = { kind: "completed" }): void {
+    this.#permissions = [];
     this.#paseo.plugin.emit("agent.turn.after", { agent: this.forHooks, turnId: crypto.randomUUID(), outcome });
+    this.#become(outcome.kind === "failed" ? "error" : "idle");
   }
 
-  // Asks the human for something in the provider's own way. Resolves to what the plugin answers in their place.
-  async askPermission(
-    request: Pick<PluginHookPayload<"agent.permission.before">["request"], "kind" | "name">,
-  ): Promise<PluginAgentPermissionDecision> {
-    return this.#paseo.plugin.decidePermission({
-      agent: this.forHooks,
-      request: { id: crypto.randomUUID(), provider: this.forHooks.provider, ...request },
-    });
+  #become(status: Snapshot["status"]): void {
+    this.#status = status;
+    this.#paseo.tellOfAgent(this);
+  }
+
+  waitFor(what: { childAgents?: number; commands?: number }): void {
+    this.#waitsFor = { childAgents: 0, commands: 0, ...what };
+    this.#paseo.tellOfAgent(this);
+  }
+
+  // The human types it in the agent's chat. It starts a turn, and stops one that still runs unless it goes into that.
+  async hear(text: string, { into }: { into?: "running turn" } = {}): Promise<void> {
+    const activeTurnBehavior = into ? "steer" : "interrupt";
+    const message = { text, source: "user" as const, activeTurnBehavior, messageId: crypto.randomUUID() };
+    await this.#paseo.plugin.admitMessage({ agent: this.forHooks, ...message });
+    if (into) return;
+    this.#archived = false;
+    if (this.#status === "running") this.endTurn({ kind: "canceled", reason: "Interrupted" });
+    this.startTurn();
+  }
+
+  // In the middle of a turn, Paseo cancels that first.
+  archive(): void {
+    if (this.#status === "running") this.endTurn({ kind: "canceled", reason: "Interrupted" });
+    this.#archived = true;
+    this.#become("closed");
+  }
+
+  unarchive(): void {
+    this.#archived = false;
+    this.#paseo.tellOfAgent(this);
+  }
+
+  // Asks the human for something in the provider's own way. Resolves to what the plugin answers in their place, and
+  // without that the prompt shows.
+  async askPermission(prompt: Prompt): Promise<PluginAgentPermissionDecision> {
+    const request = { id: crypto.randomUUID(), provider: this.forHooks.provider, ...prompt };
+    const decision = await this.#paseo.plugin.decidePermission({ agent: this.forHooks, request });
+    if (!decision || decision.type === "passthrough") {
+      this.#permissions.push(request);
+      this.#paseo.tellOfAgent(this);
+    }
+    return decision;
+  }
+
+  // The human answers its permission prompt.
+  allow(): void {
+    this.#permissions = [];
+    this.#paseo.tellOfAgent(this);
   }
 }
 
@@ -124,9 +189,14 @@ export function agentHandle(paseo: Paseo, id: string): AgentHandle {
     send: async (text, options) => {
       const agent = paseo.agents.find((known) => known.id === id);
       if (!agent) throw new Error(`Agent not found: ${id}`);
+      await paseo.plugin.admitMessage({ agent: agent.forHooks, text, source: "user", messageId: options?.messageId });
       await paseo.sendTakes;
       if (paseo.cannotSend) throw new Error(paseo.cannotSend);
       agent.messages.push({ text, options: structuredClone(options) });
+    },
+    refresh: async () => {
+      const agent = paseo.agents.find((known) => known.id === id);
+      return agent ? { agent: agent.snapshot, project: null } : null;
     },
   });
 }
@@ -138,6 +208,9 @@ export async function createAgent(paseo: Paseo, workspaceId: string, options: Cr
   if (!provider || !model) throw new Error('Expected config.provider in "provider/model" format');
   const agent = new Agent(paseo, workspaceId, created);
   if (paseo.agents.some(({ id }) => id === agent.id)) throw new Error(`Agent ${agent.id} exists already`);
+  if (created.prompt) {
+    await paseo.plugin.admitMessage({ agent: agent.forHooks, text: created.prompt, source: "user" });
+  }
   await agent.open("create");
   if (paseo.cannotStart) throw new Error(paseo.cannotStart);
   // Paseo reads this name as "none", and takes the provider's own choice.

@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
-import { routeSchema, skillsSchema } from "../shared/run";
+import { reasonSchema, routeSchema, skillsSchema } from "../shared/run";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 
 // Loose, so that a field which only a newer version of the plugin knows survives when this one writes the run.
@@ -48,12 +48,20 @@ const storedRunSchema = z.looseObject({
       // Whether Paseo has it. The run knows its agent first.
       created: z.boolean(),
       // Why it could not be started.
-      error: z.string().optional(),
+      startFaults: z.array(reasonSchema.loose()).optional(),
       // Its question rounds, in order. The last one is open if it isn't sent. An earlier one that isn't sent never
       // reached the agent, which had asked again before the sending failed.
       rounds: z.array(storedRoundSchema),
       // Whether one of its turns has begun and not ended.
       inTurn: z.boolean(),
+      // How the last one ended, with the provider's message if it failed.
+      lastTurn: z
+        .looseObject({ kind: z.enum(["completed", "failed", "canceled"]), message: z.string().optional() })
+        .optional(),
+      // Which turn begins, or began, with a message that the human wrote in the chat.
+      byHuman: z.enum(["next turn", "last turn"]).optional(),
+      // Whether it was reminded since the human last wrote or answered.
+      reminded: z.boolean().optional(),
       report: reportSchema.optional(),
       // Whether a report was refused because of uncommitted files, which happens once.
       heardOfFiles: z.boolean().optional(),
@@ -91,6 +99,7 @@ export function reportOf({ agents }: StoredRun, stage: StageId): Report {
 }
 
 export interface RunStore {
+  all(): StoredRun[];
   // By its workspace, because a workspace has one run at most.
   get(workspaceId: string): StoredRun | undefined;
   findByAgent(agentId: string): StoredRun | undefined;
@@ -138,6 +147,7 @@ export function openRunStore(dataDir: string): RunStore {
   }
 
   return {
+    all: () => [...runs.values()],
     get: (workspaceId) => runs.get(workspaceId),
     findByAgent,
     add(run) {

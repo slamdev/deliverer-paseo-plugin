@@ -4,7 +4,7 @@ import { expect, test } from "./test";
 
 const { commit, date } = triedSkills;
 const work = "Visitors leave their address to get the newsletter";
-const notStarted = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, agents: [] }));
+const notStarted = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, state: "not started", agents: [] }));
 
 // The Run tab is open before the run starts, and a phone opens it later: both show the same.
 test("the Run tab gets the whole run at first and after every change", async ({ paseo, workspaceId }) => {
@@ -15,13 +15,15 @@ test("the Run tab gets the whole run at first and after every change", async ({ 
   const { id } = await paseo.waitForAgent("Refine");
   const refine = {
     name: "Refine",
+    state: "running",
     agents: [
       {
         id,
+        state: "running",
+        failure: [],
         startedWith: work,
         skills: { from: "tried", commit, date },
         created: true,
-        error: null,
         round: null,
         sentRounds: [],
       },
@@ -51,16 +53,6 @@ test("a workspace hears nothing of another one's run", async ({ paseo, workspace
   expect(other.events).toEqual([{ run: null }]);
 });
 
-// Paseo asks for an agent's tools while it creates it, and can fail at any point of that.
-test("the Run tab says why Refine could not be started", async ({ paseo, workspaceId }) => {
-  paseo.cannotStart = "spawn fake-agent ENOENT";
-  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
-  await expect
-    .poll(() => events.at(-1)?.run?.stages[0]?.agents)
-    .toMatchObject([{ startedWith: work, created: false, error: "spawn fake-agent ENOENT" }]);
-});
-
 // Paseo's call ends after two minutes, whatever became of the agent.
 test("an agent that started counts as started, also when the call for it failed", async ({ paseo, workspaceId }) => {
   paseo.answerLost = "Timed out";
@@ -69,7 +61,7 @@ test("an agent that started counts as started, also when the call for it failed"
   await paseo.waitForAgent("Refine");
   // Time for an error that must not come.
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(events.at(-1)?.run?.stages[0]?.agents[0]).toMatchObject({ created: true, error: null });
+  expect(events.at(-1)?.run?.stages[0]?.agents[0]).toMatchObject({ created: true, failure: [] });
 });
 
 // Two devices can send the command at the same moment. Whichever is checked first wins.

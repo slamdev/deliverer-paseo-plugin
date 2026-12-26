@@ -57,10 +57,13 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   hold everything it was sent. Both check input and output against the contract, as Paseo does.
 - **`paseo.waitForAgent`** waits for the newest agent with that title: the plugin starts agents without letting its caller
   wait. `created` on the agent holds what the plugin passed to Paseo, and `messages` what it sent afterwards. `callTool`
-  calls a tool that the agent was offered, `startTurn` and `endTurn` tell the plugin of its turns, and `askPermission`
-  returns what the plugin answers to a permission prompt.
-- **What the outside does** is a field to set before the call: `settings`, `providers`, `config`, `cannotStart`,
-  `answerLost`, `cannotSend`, `sendTakes`.
+  calls a tool that the agent was offered, and `startTurn` and `endTurn` tell the plugin of its turns. `askPermission`
+  returns what the plugin answers to a permission prompt, which stays open until `allow` if the plugin leaves it to the
+  human.
+- **What an agent's state depends on**: `waitFor` says how many child agents and background commands it waits for after
+  its turn. `hear` is a message that the human types in its chat, `archive` and `unarchive` what they do to it there.
+- **What the outside does** is a field to set before the call: `settings`, `providers`, `providersLate`, `config`,
+  `cannotStart`, `answerLost`, `cannotSend`, `sendTakes`.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
   test watches anew.
@@ -70,8 +73,8 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **A first prompt** is compared with a file in `tests/server/prompts`. Its text comes from the spec, never from the
   plugin's output: a copy of the output would agree with any mistake in it.
 
-What a run remembers shows in what it does after `reloadPlugin()`, so a test doesn't read its file. The one exception is
-the test of the file's format.
+What a run remembers shows in what it does after `reloadPlugin()`, so a test doesn't read its file. The exceptions are
+the test of the file's format, and those that give a stage several agents by writing them into it.
 
 ### What they do not prove
 
@@ -216,6 +219,8 @@ writeScript(workspace, [
   every worktree of the project follows it, and tests that run at the same time don't see each other's. By hand, write it
   there yourself, and only in a made-up project: this repository's `.git` is shared by all its worktrees.
 - **It is read anew for each prompt**, so a test can replace it in the middle.
+- **A stage agent that ends its turn in prose** gets the plugin's reminder as its next prompt. The script then needs an
+  entry for `REMINDER` from `tests/e2e/test.ts`.
 
 The steps:
 

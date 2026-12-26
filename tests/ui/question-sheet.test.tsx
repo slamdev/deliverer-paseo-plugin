@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test } from "vitest";
 import type { Answer, Question, RoundView } from "../../shared/questions";
-import { runSubscription } from "../../shared/run";
+import { type AgentView, runSubscription } from "../../shared/run";
 import { loadClientPart } from "./client-part";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
@@ -45,17 +45,22 @@ class Server {
 
   show(round: RoundView | null): void {
     this.round = round;
-    const refine = {
+    const refine: AgentView = {
       id: "agent-1",
       startedWith: "Visitors book a table",
       skills: triedSkills,
       created: true,
-      error: null,
+      state: round ? "waiting" : "running",
+      failure: [],
       round,
       sentRounds: [],
     };
-    const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, agents: [] }));
-    const stages = [{ name: "Refine", agents: [refine] }, ...later];
+    const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({
+      name,
+      state: "not started" as const,
+      agents: [],
+    }));
+    const stages = [{ name: "Refine", state: refine.state, agents: [refine] }, ...later];
     this.subscriptions.send(runSubscription, { run: { work: "Visitors book a table", stages, summary: null } });
   }
 
@@ -284,9 +289,9 @@ test("a round that did not reach the agent comes back with the reason", async ()
 test("the run outline shows how many questions are open", async () => {
   server.ask("round-1");
   await openRunTab();
-  expect(items("Run outline")[0]).toMatch(/^Refine.*3 questions$/);
+  expect(items("Run outline")[0]).toMatch(/^Refine3 questions/);
   server.ask("round-2", questions.slice(2));
-  expect(items("Run outline")[0]).toMatch(/^Refine.*1 question$/);
+  expect(items("Run outline")[0]).toMatch(/^Refine1 question(?!s)/);
   server.show(null);
-  expect(items("Run outline")[0]).not.toContain("question");
+  expect(items("Run outline")[0]).toMatch(/^Refinerunning/);
 });

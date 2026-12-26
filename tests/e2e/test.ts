@@ -43,6 +43,9 @@ function writeForFakeAgents(workspace: Workspace, name: string, content: string)
   writeFileSync(file, content);
 }
 
+// How the message begins that the plugin sends an agent whose turn ended without a question round and without a report.
+export const REMINDER = "Your turn ended without a question and without a report.";
+
 // Every fake agent in the workspace's project follows it, from its next prompt on.
 export function writeScript(workspace: Workspace, script: Script): void {
   writeForFakeAgents(workspace, "script.json", JSON.stringify(script));

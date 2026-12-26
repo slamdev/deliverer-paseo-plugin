@@ -73,6 +73,29 @@ test("Implement starts with the spec, the tickets and the run's branch", async (
   expect(implement.created.config).toEqual({ provider: "fake/large", modeId: "auto" });
 });
 
+// Its child agents would be refused one by one otherwise.
+test("Implement fails at its start when the row of its child agents no longer works", async ({
+  paseo,
+  workspaceId,
+  ticketsAgent,
+}) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  paseo.settings = settings({ default: fake, implementer: { ...fake, model: "fable" } });
+  expect(await report(ticketsAgent, { tickets })).toEqual(ACCEPTED);
+  ticketsAgent.endTurn();
+  const failure = [
+    {
+      title: "Implementer: this model is no longer offered",
+      detail: "The Implementer row is set to “fable”. Choose another model.",
+      inSettings: true,
+    },
+  ];
+  await expect
+    .poll(() => events.at(-1)?.run?.stages[3])
+    .toMatchObject({ state: "failed", agents: [{ created: false, failure }] });
+  expect(paseo.agents.at(-1)).toBe(ticketsAgent);
+});
+
 const pr = "https://github.com/slamdev/newsletter/pull/9";
 
 test("PR starts with the draft PR and the spec", async ({ play, ticketsAgent }) => {
@@ -135,10 +158,12 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   const finished = events.at(-1);
   expect(finished?.run?.stages.map(({ agents }) => agents.length)).toEqual([1, 1, 1, 1, 1]);
 
+  expect(finished?.run?.stages.map(({ state }) => state)).toEqual(Array(5).fill("finished"));
+
   for (const agent of paseo.agents) {
-    agent.startTurn();
+    await agent.hear("Why?");
     expect(await report(agent, agent === prAgent ? { branch: "newsletter" } : { pr })).not.toEqual(ACCEPTED);
-    agent.endTurn();
+    agent.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
   }
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(paseo.agents).toHaveLength(5);

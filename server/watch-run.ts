@@ -2,8 +2,10 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { RoundView } from "../shared/questions";
 import { type RunView, runSubscription, type Summary } from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
+import type { PaseoAgents } from "./paseo-agents";
 import { handedOn, openRound, reportOf, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
+import { readState, stageState } from "./states";
 
 function toRounds(agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
   const rounds = agent.rounds.map(({ id, questions, answers }, index) => ({
@@ -31,38 +33,43 @@ function toSummary(run: StoredRun): Summary | null {
   };
 }
 
-function toView(run: StoredRun): RunView {
+function toView(run: StoredRun, seen: PaseoAgents): RunView {
   return {
     work: run.work,
-    stages: ROUTES[run.route].map((stage) => ({
-      name: STAGE_NAMES[stage],
-      agents: run.agents
+    stages: ROUTES[run.route].map((stage) => {
+      const agents = run.agents
         .filter((agent) => agent.stage === stage)
         .map((agent) => ({
           id: agent.id,
+          ...readState(agent, seen.get(agent.id)),
           startedWith: findStage(stage).startedWith(run),
           skills: agent.skills,
           created: agent.created,
-          error: agent.error ?? null,
           ...toRounds(agent),
-        })),
-    })),
+        }));
+      return { name: STAGE_NAMES[stage], state: stageState(agents), agents };
+    }),
     summary: toSummary(run),
   };
 }
 
-export function handleWatchRun(server: PluginServerContext, runs: RunStore): void {
+export function handleWatchRun(server: PluginServerContext, runs: RunStore, agents: PaseoAgents): void {
   server.handle(runSubscription, ({ workspaceId }, { push }) => {
     const send = () => {
       const run = runs.get(workspaceId);
-      push({ run: run ? toView(run) : null }).catch((error: unknown) => {
+      push({ run: run ? toView(run, agents) : null }).catch((error: unknown) => {
         console.error(`Could not send the run of ${workspaceId}:`, error);
       });
     };
-    const stop = runs.subscribe((changed) => {
-      if (changed === workspaceId) send();
-    });
+    const stops = [
+      runs.subscribe((changed) => {
+        if (changed === workspaceId) send();
+      }),
+      agents.subscribe((agentId) => {
+        if (runs.findByAgent(agentId)?.workspaceId === workspaceId) send();
+      }),
+    ];
     send();
-    return stop;
+    return () => stops.forEach((stop) => stop());
   });
 }

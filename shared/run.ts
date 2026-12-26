@@ -5,6 +5,19 @@ import { type Route, ROUTES } from "./stages";
 
 export const routeSchema = z.enum(Object.keys(ROUTES) as [Route, ...Route[]]);
 
+export const reasonSchema = z.object({
+  title: z.string(),
+  // What exactly is wrong, and how to repair it.
+  detail: z.string(),
+  // Whether it is repaired in the plugin's settings.
+  inSettings: z.boolean(),
+});
+
+export type Reason = z.infer<typeof reasonSchema>;
+
+// "waiting" is waiting for the human.
+const agentStates = ["failed", "waiting", "running", "finished"] as const;
+
 // Where an agent's skills came from.
 export const skillsSchema = z.discriminatedUnion("from", [
   // The full hash and the date of the commit.
@@ -16,13 +29,14 @@ export type SkillsView = z.infer<typeof skillsSchema>;
 
 const agentSchema = z.object({
   id: z.string(),
+  state: z.enum(agentStates),
   // What the stage began with: the typed work, or what the stage before it reported.
   startedWith: z.string(),
   skills: skillsSchema,
   // Whether Paseo has it, so that there is a chat to show.
   created: z.boolean(),
-  // Why the agent could not be started.
-  error: z.string().nullable(),
+  // Why it has failed, if it has.
+  failure: z.array(reasonSchema),
   // Its open question round.
   round: roundSchema.nullable(),
   // Those whose answers it was sent, in order.
@@ -31,6 +45,7 @@ const agentSchema = z.object({
 
 const stageSchema = z.object({
   name: z.string(),
+  state: z.enum([...agentStates, "not started"]),
   // None as long as the stage has not started.
   agents: z.array(agentSchema),
 });
@@ -57,16 +72,8 @@ const runSchema = z.object({
 export type RunView = z.infer<typeof runSchema>;
 export type Summary = z.infer<typeof summarySchema>;
 export type AgentView = z.infer<typeof agentSchema>;
-
-const reasonSchema = z.object({
-  title: z.string(),
-  // What exactly is wrong, and how to repair it.
-  detail: z.string(),
-  // Whether it is repaired in the plugin's settings.
-  inSettings: z.boolean(),
-});
-
-export type Reason = z.infer<typeof reasonSchema>;
+export type AgentState = AgentView["state"];
+export type StageState = RunView["stages"][number]["state"];
 
 export const startRunRpc = defineRpc({
   name: "run.start",

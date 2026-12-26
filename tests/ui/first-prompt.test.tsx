@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
-import { runSubscription } from "../../shared/run";
+import { type AgentView, runSubscription } from "../../shared/run";
 import { drawMessage, loadClientPart } from "./client-part";
 import { noPaseo, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
@@ -27,10 +27,18 @@ function showMessage(text: string): boolean {
 }
 
 test("folds the first prompt into a card with the stage and the typed work", async () => {
-  const agents = [
-    { id: "agent-1", startedWith: work, skills: triedSkills, created: true, error: null, round: null, sentRounds: [] },
-  ];
-  server.send(runSubscription, { run: { work, stages: [{ name: "Refine", agents }], summary: null } });
+  const state = "running";
+  const agent: AgentView = {
+    id: "agent-1",
+    state,
+    failure: [],
+    startedWith: work,
+    skills: triedSkills,
+    created: true,
+    round: null,
+    sentRounds: [],
+  };
+  server.send(runSubscription, { run: { work, stages: [{ name: "Refine", state, agents: [agent] }], summary: null } });
   expect(showMessage(prompt)).toBe(true);
   expect(await screen.findByText("Refine started with")).toBeTruthy();
   expect(screen.getByText(work)).toBeTruthy();

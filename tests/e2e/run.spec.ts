@@ -1,8 +1,9 @@
-import { cli, expect, runFakeAgent, test, writeScript } from "./test";
+import { cli, expect, REMINDER, runFakeAgent, test, writeScript } from "./test";
 
 // The human types the command in a new agent's message box and ends up in the chat of the agent that the plugin started.
 test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, runTab, workspace }) => {
   writeScript(workspace, [
+    { prompt: REMINDER, steps: [{ say: "I need your opening hours" }] },
     { prompt: "Until when can they cancel?", steps: [{ say: "Until the day before" }] },
     {
       prompt: "Visitors book a table",
@@ -23,6 +24,8 @@ test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, run
   await runTab.getByRole("button", { name: "Show the full prompt" }).click();
   await expect(runTab.getByText("You are one stage of an automatic run.")).toBeVisible();
 
+  await expect(runTab.getByText("I need your opening hours")).toBeVisible();
+  await expect(outline.getByRole("listitem").first()).toHaveText(/^Refinewaits for you/);
   await runTab.getByRole("textbox", { name: "Message agent..." }).fill("Until when can they cancel?");
   await page.keyboard.press("Enter");
   await expect(runTab.getByText("Until the day before")).toBeVisible();
@@ -33,6 +36,34 @@ test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, run
   };
   expect(await listed()).toEqual([]);
   expect(await listed("--background")).toEqual(["Refine"]);
+});
+
+// Paseo itself shows neither for the hidden agents of a run.
+test("the Run tab shows a permission prompt and a failed turn, and the human gets the agent going again", async ({
+  page,
+  runTab,
+  workspace,
+}) => {
+  const limit = "You've hit your limit · resets 3pm";
+  writeScript(workspace, [
+    { prompt: "The limit is gone", steps: [{ say: "Going on" }, { wait: "end" }] },
+    { prompt: "Visitors book a table", steps: [{ permission: "Read the menu" }, { fail: limit }] },
+  ]);
+  await page.keyboard.press("Control+Shift+A");
+  await page.getByRole("textbox").fill("/deliver simple Visitors book a table");
+  await page.keyboard.press("Enter");
+
+  const refine = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem").first();
+  await expect(refine).toHaveText(/^Refinewaits for you/);
+  await runTab.getByRole("button", { name: "Allow" }).click();
+  await expect(refine).toHaveText(/^Refinefailed/);
+  await expect(runTab.getByRole("alert").getByText(limit)).toBeVisible();
+
+  await runTab.getByRole("textbox", { name: "Message agent..." }).fill("The limit is gone");
+  await page.keyboard.press("Enter");
+  await expect(runTab.getByText("Going on")).toBeVisible();
+  await expect(refine).toHaveText(/^Refinerunning/);
+  await expect(runTab.getByRole("alert")).toHaveCount(0);
 });
 
 test("the Command Center opens the Run tab", async ({ page, runTab }) => {

@@ -119,7 +119,9 @@ test("a stage fails when the run's copy of the skills is gone", async ({ paseo, 
   refine.endTurn();
   await expect
     .poll(() => stages(paseo, workspaceId)[1]?.agents)
-    .toMatchObject([{ created: false, error: expect.stringContaining("no such file") }]);
+    .toMatchObject([
+      { created: false, failure: [{ title: "Its start failed", detail: expect.stringContaining("no such file") }] },
+    ]);
   expect(paseo.agents).toHaveLength(1);
 });
 
