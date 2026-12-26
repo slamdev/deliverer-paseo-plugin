@@ -71,7 +71,8 @@ async function clientPartRan(page: Page): Promise<{ ran: Promise<void> }> {
 }
 
 export const test = base.extend<{ workspace: Workspace }>({
-  // A workspace of the test's own, in an empty Git repository.
+  // A workspace of the test's own, in an empty Git repository on the branch `work`, because a run needs one that isn't
+  // the default branch.
   // oxlint-disable-next-line no-empty-pattern -- Playwright insists on a destructured first argument.
   workspace: async ({}, use, testInfo) => {
     // The folder of the test's results has a name that no other test of the run shares.
@@ -79,7 +80,7 @@ export const test = base.extend<{ workspace: Workspace }>({
     const folder = path.join(state, "projects", title);
     mkdirSync(folder, { recursive: true });
     // Without a repository of its own, Paseo takes the folder for a part of the worktree around it.
-    await run("git", ["init", folder]);
+    await run("git", ["init", "--initial-branch", "work", folder]);
     // The throwaway's home has no identity, and a script commits.
     await run("git", ["-C", folder, "config", "user.name", "Fake agent"]);
     await run("git", ["-C", folder, "config", "user.email", "fake-agent@example.com"]);
@@ -98,6 +99,8 @@ export const test = base.extend<{ workspace: Workspace }>({
     // A new browser profile does not follow a workspace's address, so this goes through the sidebar.
     await page.getByRole("button", { name: workspace.title, exact: true }).click();
     await page.waitForURL(`**/workspace/${workspace.id}`);
+    // A mouse that rests on the sidebar opens a card, which can cover what the test wants to press.
+    await page.mouse.move(640, 0);
     await use(page);
   },
 });

@@ -5,11 +5,19 @@ import { only } from "../../only";
 import { Plugin } from "./plugin";
 
 type Api = PluginServerContext["paseo"];
+type Providers = Awaited<ReturnType<Api["providers"]["waitForReady"]>>["entries"];
+type Refreshed = Awaited<ReturnType<ReturnType<Api["workspaces"]["ref"]>["refresh"]>>;
+type Config = Awaited<ReturnType<Api["config"]["get"]>>["config"];
 
 interface Workspace {
   id: string;
   directory: string;
 }
+
+const modes = [
+  { id: "default", label: "Always Ask" },
+  { id: "auto", label: "Auto" },
+];
 
 // Stands in for Paseo's daemon. It outlives the plugin's process, as Paseo does.
 export class Paseo {
@@ -19,6 +27,41 @@ export class Paseo {
   readonly agents: Agent[] = [];
   // What the settings screen has stored.
   settings: unknown = {};
+  // What Paseo offers to choose from.
+  providers: Providers = [
+    {
+      provider: "fake",
+      label: "Fake agent",
+      status: "ready",
+      enabled: true,
+      models: [
+        { provider: "fake", id: "large", label: "Large" },
+        { provider: "fake", id: "small", label: "Small", thinkingOptions: [{ id: "high", label: "High" }] },
+      ],
+      modes,
+    },
+    {
+      provider: "claude",
+      label: "Claude",
+      status: "ready",
+      enabled: true,
+      models: [
+        {
+          provider: "claude",
+          id: "claude-opus-5-6",
+          label: "Opus 5.6",
+          thinkingOptions: [{ id: "medium", label: "Medium" }],
+        },
+      ],
+      modes,
+    },
+    { provider: "plain", label: "Plain", status: "ready", enabled: true },
+  ];
+  // The parts of Paseo's own configuration that the plugin reads.
+  config: Partial<Config> = {
+    tools: { enabled: true, groups: { orchestration: true, schedules: true, changeRequests: true, browser: false } },
+    providers: {},
+  };
   // Why no agent can start, for example because its provider's program is missing.
   cannotStart: string | undefined;
   // What the plugin's call fails with although the agent has started, for example after its time limit.
@@ -49,11 +92,31 @@ export class Paseo {
     workspaces: only<Api["workspaces"]>("workspaces", {
       ref: (workspace) => {
         const id = typeof workspace === "string" ? workspace : workspace.id;
+        let directory: string | null = null;
         return only<ReturnType<Api["workspaces"]["ref"]>>("workspace", {
           id,
+          // Empty until the first `refresh`, as in Paseo.
+          get directory() {
+            return directory;
+          },
+          refresh: async () => {
+            const known = this.workspaces.find((workspace) => workspace.id === id);
+            directory = known?.directory ?? null;
+            return known ? only<NonNullable<Refreshed>>("workspace descriptor", { id }) : null;
+          },
           agents: { create: (options) => createAgent(this, this.workspace(id).id, options) },
         });
       },
+    }),
+    providers: only<Api["providers"]>("providers", {
+      waitForReady: async () => ({
+        entries: structuredClone(this.providers),
+        generatedAt: new Date().toISOString(),
+        requestId: "request-1",
+      }),
+    }),
+    config: only<Api["config"]>("config", {
+      get: async () => ({ requestId: "request-1", config: only<Config>("config", structuredClone(this.config)) }),
     }),
   });
 

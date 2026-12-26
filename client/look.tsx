@@ -1,5 +1,7 @@
 import type { PluginHostProps } from "@getpaseo/plugin/client";
-import { Pressable, Text } from "react-native";
+import { ScrollView } from "@getpaseo/plugin/client/ui";
+import type { ReactNode } from "react";
+import { Pressable, Text, View } from "react-native";
 
 export type Look = Pick<PluginHostProps, "theme" | "layout">;
 
@@ -34,13 +36,13 @@ export function useStyles({ theme, layout }: Look) {
 interface ButtonProps {
   look: Look;
   label: string;
-  onPress: () => void;
-  // Stands out as what comes next.
+  // The one that the page is there for.
   main?: boolean;
   disabled?: boolean;
+  onPress: () => void;
 }
 
-export function Button({ look, label, onPress, main = false, disabled = false }: ButtonProps) {
+export function Button({ look, label, main = false, disabled = false, onPress }: ButtonProps) {
   const { colors, touch, text } = useStyles(look);
   return (
     <Pressable
@@ -59,7 +61,28 @@ export function Button({ look, label, onPress, main = false, disabled = false }:
         opacity: disabled ? 0.5 : 1,
       }}
     >
-      <Text style={main ? { ...text, color: colors.accentForeground } : text}>{label}</Text>
+      <Text style={{ ...text, color: main ? colors.accentForeground : colors.foreground }}>{label}</Text>
     </Pressable>
+  );
+}
+
+export function Page({ look, title, children }: { look: Look; title: string; children: ReactNode }) {
+  const { padding, title: heading } = useStyles(look);
+  return (
+    <ScrollView contentContainerStyle={{ padding, gap: 12, maxWidth: 720 }}>
+      <Text style={heading}>{title}</Text>
+      {children}
+    </ScrollView>
+  );
+}
+
+export function Work({ look, work }: { look: Look; work: string }) {
+  const { card, text } = useStyles(look);
+  return (
+    <View style={{ ...card, padding: 12 }}>
+      <Text style={text} selectable>
+        {work}
+      </Text>
+    </View>
   );
 }

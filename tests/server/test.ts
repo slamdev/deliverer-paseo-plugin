@@ -12,13 +12,16 @@ export function settings(rows: Partial<Settings["rows"]>): unknown {
   return { rows };
 }
 
+export function git(folder: string, ...args: string[]): string {
+  return execFileSync("git", ["-C", folder, ...args], { encoding: "utf8" });
+}
+
 function makeRepository(folder: string): void {
   mkdirSync(folder, { recursive: true });
-  const git = (...args: string[]) => execFileSync("git", ["-C", folder, ...args]);
-  git("init", "--quiet", "--initial-branch", "newsletter");
-  git("config", "user.name", "Test");
-  git("config", "user.email", "test@example.com");
-  git("commit", "--quiet", "--allow-empty", "--message", "Start");
+  git(folder, "init", "--quiet", "--initial-branch", "newsletter");
+  git(folder, "config", "user.name", "Test");
+  git(folder, "config", "user.email", "test@example.com");
+  git(folder, "commit", "--quiet", "--allow-empty", "--message", "Start");
 }
 
 export const test = base.extend<{ paseo: Paseo; workspaceId: string }>({

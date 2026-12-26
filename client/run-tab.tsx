@@ -1,11 +1,12 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { Loading, ScrollView } from "@getpaseo/plugin/client/ui";
-import { type ReactNode, useState } from "react";
+import { Loading } from "@getpaseo/plugin/client/ui";
+import { useState } from "react";
 import { Text, View } from "react-native";
 import type { RunView } from "../shared/run";
 import { ROUTES, STAGE_NAMES } from "../shared/stages";
-import { forgetStart, useStart } from "./deliver";
-import { Button, type Look, useStyles } from "./look";
+import { USAGE, useStart } from "./deliver";
+import { Button, type Look, Page, useStyles, Work } from "./look";
+import { HasRunNotice, RefusedStart } from "./refused-start";
 import { RunOutline } from "./run-outline";
 import { StageChat } from "./stage-chat";
 import { useRun } from "./use-run";
@@ -24,17 +25,14 @@ function Tab({ theme, layout, workspaceId, openSettings, tryAgain }: Props & { t
   const look = { theme, layout };
   const styles = useStyles(look);
   const start = useStart(workspaceId);
+  // A start without a route waits for the human too.
+  const refused = start && (start.route === null || start.reasons !== null) ? start : null;
   const { run, error } = useRun(workspaceId);
 
   function content() {
-    if (start?.error) {
-      return (
-        <Page look={look} title="The run did not start">
-          <Text style={styles.danger}>{start.error}</Text>
-          <Work look={look} work={start.work} />
-          {run && <Button look={look} label="Show the run" onPress={() => forgetStart(workspaceId)} />}
-        </Page>
-      );
+    // Also before the first answer about the run, because this page has the typed work.
+    if (refused && !run) {
+      return <RefusedStart look={look} workspaceId={workspaceId} start={refused} openSettings={openSettings} />;
     }
     if (error !== null) {
       return (
@@ -44,12 +42,19 @@ function Tab({ theme, layout, workspaceId, openSettings, tryAgain }: Props & { t
         </Page>
       );
     }
-    if (run) return <Run look={look} workspaceId={workspaceId} run={run} />;
-    if (start) return <Starting look={look} stage={STAGE_NAMES[ROUTES.simple[0]]} work={start.work} />;
+    if (run) {
+      return (
+        <>
+          {refused && <HasRunNotice look={look} workspaceId={workspaceId} work={refused.work} />}
+          <Run look={look} workspaceId={workspaceId} run={run} />
+        </>
+      );
+    }
+    if (start?.route) return <Starting look={look} stage={STAGE_NAMES[ROUTES[start.route][0]]} work={start.work} />;
     if (run === undefined) return <Loading />;
     return (
       <Page look={look} title="No run here yet">
-        <Text style={styles.muted}>Type this in a chat of this workspace to start one: /deliver simple {"<work>"}</Text>
+        <Text style={styles.muted}>Type this in a chat of this workspace to start one: {USAGE}</Text>
         <Button look={look} label="Open the settings" onPress={openSettings} />
       </Page>
     );
@@ -97,26 +102,5 @@ function Starting({ look, stage, work }: { look: Look; stage: string; work: stri
     <Page look={look} title={`Starting ${stage}…`}>
       <Work look={look} work={work} />
     </Page>
-  );
-}
-
-function Page({ look, title, children }: { look: Look; title: string; children: ReactNode }) {
-  const { padding, title: heading } = useStyles(look);
-  return (
-    <ScrollView contentContainerStyle={{ padding, gap: 12, maxWidth: 720 }}>
-      <Text style={heading}>{title}</Text>
-      {children}
-    </ScrollView>
-  );
-}
-
-function Work({ look, work }: { look: Look; work: string }) {
-  const { card, text } = useStyles(look);
-  return (
-    <View style={{ ...card, padding: 12 }}>
-      <Text style={text} selectable>
-        {work}
-      </Text>
-    </View>
   );
 }

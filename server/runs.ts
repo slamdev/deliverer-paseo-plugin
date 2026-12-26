@@ -1,13 +1,20 @@
 import { randomUUID } from "node:crypto";
 import type { PluginServerContext, PluginSettings } from "@getpaseo/plugin/server";
-import { startRunRpc } from "../shared/run";
+import { type Reason, startRunRpc } from "../shared/run";
 import { rowInEffect, type settingsDocument, type SettingsRow } from "../shared/settings";
 import { ROUTES, STAGE_NAMES, type StageId } from "../shared/stages";
 import { agentSettings, providerAndModel } from "./agent-config";
 import type { RunStore } from "./run-store";
 import { findStage, firstPrompt } from "./stages";
+import { findReasons } from "./start-checks";
 
 type Paseo = PluginServerContext["paseo"];
+
+const HAS_A_RUN: Reason = {
+  title: "This workspace already has a run",
+  detail: "New work needs a new workspace.",
+  inSettings: false,
+};
 
 // Returns before the agent runs: Paseo can take longer for that than the client part may wait for its call.
 function startStageAgent(paseo: Paseo, runs: RunStore, workspaceId: string, stage: StageId, row: SettingsRow): void {
@@ -50,14 +57,16 @@ export function handleStartRun(
 ): void {
   server.handle(startRunRpc, async ({ workspaceId, route, work }) => {
     const stored = await settings.read();
-    if (stored.status === "invalid") return { refused: `The settings of the plugin cannot be read: ${stored.error}` };
-    const stage = ROUTES[route][0];
-    const row = rowInEffect(stored.values.rows, findStage(stage).row);
-    if (!row) return { refused: "The Default row is not set. Choose its provider in the settings of the plugin." };
-    if (runs.get(workspaceId)) return { refused: "This workspace already has a run. New work needs a new workspace." };
-    runs.add({ format: 1, workspaceId, route, work, agents: [] });
     // Not the caller's client, which ends with this call.
-    startStageAgent(server.paseo, runs, workspaceId, stage, row);
-    return { refused: null };
+    const { paseo } = server;
+    const reasons = await findReasons(paseo, workspaceId, route, stored);
+    // After everything that takes time, because another start can come in meanwhile.
+    if (runs.get(workspaceId)) return { reasons: [HAS_A_RUN] };
+    const stage = ROUTES[route][0];
+    const row = stored.status === "ready" ? rowInEffect(stored.values.rows, findStage(stage).row) : null;
+    if (!row || reasons.length > 0) return { reasons };
+    runs.add({ format: 1, workspaceId, route, work, agents: [] });
+    startStageAgent(paseo, runs, workspaceId, stage, row);
+    return { reasons: [] };
   });
 }

@@ -16,7 +16,7 @@ test("a run is there again after a reload of the plugin", async ({ paseo, worksp
   await paseo.reloadPlugin();
   expect(paseo.plugin.watch(runSubscription, { workspaceId }).events).toEqual([before]);
   const again = await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
-  expect(again.refused).toContain("already has a run");
+  expect(again.reasons).toMatchObject([{ title: "This workspace already has a run" }]);
   expect(paseo.agents).toHaveLength(1);
 });
 

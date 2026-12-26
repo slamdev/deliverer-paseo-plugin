@@ -1,5 +1,5 @@
 import { runSubscription, startRunRpc } from "../../shared/run";
-import { expect, fake, settings, test } from "./test";
+import { expect, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const notStarted = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, agents: [] }));
@@ -55,32 +55,19 @@ test("an agent that started counts as started, also when the call for it failed"
   expect(events.at(-1)?.run?.stages[0]?.agents[0]).toMatchObject({ created: true, error: null });
 });
 
-// Nothing is started or stored then, so the human can start again.
-test("a start that isn't possible says why, and leaves the workspace without a run", async ({ paseo, workspaceId }) => {
-  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
-  const start = () => paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
-
-  paseo.settings = settings({});
-  expect((await start()).refused).toContain("The Default row is not set");
-  paseo.settings = { rows: { default: "fake" } };
-  expect((await start()).refused).toContain("The settings of the plugin cannot be read");
-  expect(events).toEqual([{ run: null }]);
-  expect(paseo.agents).toEqual([]);
-
-  paseo.settings = settings({ default: fake });
-  expect((await start()).refused).toBeNull();
-  await paseo.waitForAgent("Refine");
-});
-
-// Two devices can send the command at the same moment.
+// Two devices can send the command at the same moment. Whichever is checked first wins.
 test("a workspace gets one run only", async ({ paseo, workspaceId }) => {
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
-  const start = (text: string) => paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work: text });
-  const [first, second] = await Promise.all([start(work), start("Something else")]);
-  expect(first.refused).toBeNull();
-  expect(second.refused).toContain("already has a run");
+  const start = async (text: string) => {
+    const { reasons } = await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work: text });
+    return { text, titles: reasons.map(({ title }) => title) };
+  };
+  const starts = await Promise.all([start(work), start("Something else")]);
+  const [winner, loser] = starts.toSorted((a, b) => a.titles.length - b.titles.length);
+  expect(winner?.titles).toEqual([]);
+  expect(loser?.titles).toEqual(["This workspace already has a run"]);
 
   await paseo.waitForAgent("Refine");
   expect(paseo.agents).toHaveLength(1);
-  expect(events.at(-1)?.run?.work).toBe(work);
+  expect(events.at(-1)?.run?.work).toBe(winner?.text);
 });

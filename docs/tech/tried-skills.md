@@ -25,7 +25,7 @@ What surprises:
 
 It names the skill or the linked file that is missing. An installation or update from Git then fails, and the version
 before it keeps running. Upstream renamed, moved or deleted something: find out what in its history, then change the
-list in the script and whatever relies on the old name. Links inside code are examples, and are skipped.
+list in `shared/skills.ts` and whatever relies on the old name. Links inside code are examples, and are skipped.
 
 ## The weekly pull request
 
