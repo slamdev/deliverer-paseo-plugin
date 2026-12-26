@@ -1,0 +1,10 @@
+Implement | claude/claude-sonnet-5-6 | idle | wks_bef27a4a6c31c6f4 | deliver-book-cards | 23:52:51-23:54:44
+  > Agent {"description":"Implement ticket 01 slug","subagent_type":"general-purpose","isolation":"worktree","prompt":"Implement the ticket `.scratch/book-cards/issues/01-slug.md` (spec: `.scratch/book-cards/spec.md`; also read `CONTRIBUTING.md`).\n\n- First c
+  > Agent {"description":"Implement ticket 02 reading time","subagent_type":"general-purpose","isolation":"worktree","prompt":"Implement the ticket `.scratch/book-cards/issues/02-minutes.md` (spec: `.scratch/book-cards/spec.md`; also read `CONTRIBUTING.md`).\n
+  > Agent {"description":"Merge ticket 01","subagent_type":"general-purpose","run_in_background":false,"prompt":"Merge branch `ticket/01-slug` into `deliver/book-cards`, which is checked out at /tmp/claude-0/-root--paseo-worktrees-2t0sldt3-polite-penguin/6c319
+  > Agent {"description":"Merge ticket 02","subagent_type":"general-purpose","run_in_background":false,"prompt":"Merge branch `ticket/02-minutes` into `deliver/book-cards`, checked out at /tmp/claude-0/-root--paseo-worktrees-2t0sldt3-polite-penguin/6c319f10-b3
+  > Agent {"description":"Implement ticket 03 card","subagent_type":"general-purpose","isolation":"worktree","prompt":"Implement the ticket `.scratch/book-cards/issues/03-card.md` (spec: `.scratch/book-cards/spec.md`; also read `CONTRIBUTING.md`).\n\n- First c
+  > Agent {"description":"Merge ticket 03","subagent_type":"general-purpose","run_in_background":false,"prompt":"Merge branch `ticket/03-card` into `deliver/book-cards`, checked out at /tmp/claude-0/-root--paseo-worktrees-2t0sldt3-polite-penguin/6c319f10-b362-
+  > Agent {"description":"Standards review","subagent_type":"general-purpose","run_in_background":false,"prompt":"Standards review, read-only, in SCRATCH/wt/.p
+  > Agent {"description":"Spec review","subagent_type":"general-purpose","run_in_background":false,"prompt":"Spec review, read-only, in SCRATCH/wt/.paseo-dev/d
+  tools: {"Bash":3,"Agent":8}

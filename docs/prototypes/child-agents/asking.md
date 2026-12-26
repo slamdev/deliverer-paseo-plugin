@@ -1,0 +1,1 @@
+Start two child agents with Paseo's `create_agent` tool, both in this workspace. "Colour" follows `TASKS/colour.md`, "Size" follows `TASKS/size.md`. Give each only the path of its file, and do not read the files yourself. When both tasks are complete, tell me what each child wrote.
