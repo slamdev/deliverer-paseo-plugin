@@ -31,11 +31,13 @@ Stay on the branch that is checked out here. It is the run's branch, and other a
 
 export const WORKABLE = `A ticket is **workable** when it is open, unblocked and unclaimed. Give each with its reference, its title and its type (\`research\`, \`prototype\`, \`grilling\` or \`task\`). For a \`task\`, also say whether an agent can do it without the user.`;
 
-export const REPORT = `Call the tool \`deliverer_report\` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
+export const LAST_STAGE_REPORT = `Call the tool \`deliverer_report\` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
 
 - **References**: an issue or PR is its full web address, a file is its path from the repository root, a branch is its name. Add nothing to them.
 - **A refused report** says why. Put it right and call again.
-- **After an accepted report**, you can still talk with the user and change what you published. Do not report again. Tell the user that the next stage has already started and does not know of the change.`;
+- **After an accepted report**, you can still talk with the user and change what you published. Do not report again.`;
+
+export const REPORT = `${LAST_STAGE_REPORT} Tell the user that the next stage has already started and does not know of the change.`;
 
 export const BRIEFING = `\`\`\`markdown
 **Source:** <the submitted issue, and whether this work is that issue or only mentions it. Otherwise: "submitted as text">
