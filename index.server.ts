@@ -11,6 +11,7 @@ import { openDismissing } from "./server/dismiss";
 import { noteMessages, openMessages } from "./server/messages";
 import { moveRunsOn } from "./server/move-on";
 import { notifyHuman } from "./server/notifications";
+import { closeAnswers } from "./server/open-answers";
 import { watchPaseoAgents } from "./server/paseo-agents";
 import { remindAgents } from "./server/reminder";
 import { retryAgents } from "./server/retry-run";
@@ -55,6 +56,7 @@ export default async function contribute(server: PluginServerContext) {
   noteCreatedAgents(server, runs);
   noteMessages(server, runs, whenNotBeingStopped);
   remindAgents(runs, agents, messages, start);
+  closeAnswers(runs, agents, start);
   handleStartRun(parts);
   handleAnswers(server, runs, messages);
   handleWatchRun(server, runs, agents);

@@ -13,7 +13,7 @@ import {
   type StoredRun,
   withChildren,
 } from "./run-store";
-import { isFinished } from "./states";
+import { isAtWork, isFinished } from "./states";
 
 // An agent that hangs takes Paseo long to stop, and Paseo refuses the human's message if a hook takes 30 seconds.
 const LONGEST_WAIT_MS = 25_000;
@@ -29,12 +29,6 @@ export function endTurnUnheard(agent: StoredAgent | StoredChild, { endedTurnId }
   agent.lastTurn = { kind: "canceled" };
   delete agent.notStopped;
 }
-
-// Whether its turn, or the one about to begin, answers the human.
-const isAnswering = ({ byHuman, inTurn }: StoredAgent | StoredChild) =>
-  byHuman === "next turn" || (byHuman === "last turn" && inTurn);
-
-const isFinishedStageAgent = (agent: StoredAgent | StoredChild) => isStageAgent(agent) && agent.finished;
 
 export interface Stopping {
   whenNotBeingStopped(agentId: string): Promise<void>;
@@ -55,9 +49,10 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
   const stops = new Map<string, number>();
   const countStops = (workspaceId: string) => stops.get(workspaceId) ?? 0;
 
-  function answersHuman(agentId: string): boolean {
+  // Whether its turn, or the one about to begin, answers the human.
+  function isAnswering(agentId: string): boolean {
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
-    return agent !== undefined && isAnswering(agent);
+    return agent?.byHuman === "next turn" || (agent?.byHuman === "last turn" && agent.inTurn);
   }
 
   // Leaves an agent alone that is in no turn.
@@ -88,22 +83,17 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
   async function catchUp(agentId: string): Promise<void> {
     const seen = await agents.look(agentId);
     if (seen.inTurn) {
-      if (!answersHuman(agentId)) await cancel(agentId);
+      if (!isAnswering(agentId)) await cancel(agentId);
       return;
     }
     runs.changeAnyAgent(agentId, (agent) => {
       if (!agent.inTurn) return;
+      // A restart cut off the reply, so it goes on once the run is continued.
+      const isCutOff = isStageAgent(agent) && agent.openAnswer && agent.endedTurnId === seen.endedTurnId;
+      if (isCutOff) agent.stoppedAtWork = true;
       endTurnUnheard(agent, seen);
       delete agent.byHuman;
     });
-  }
-
-  // Of an archived agent, Paseo no longer says that it waits for its child agents.
-  function isAtWork({ id, created, inTurn, lastTurn }: StoredAgent | StoredChild, children: StoredChild[]): boolean {
-    if (!created) return false;
-    const seen = agents.get(id);
-    if (inTurn || seen.inTurn || !lastTurn || seen.waitsForAgents || seen.waitsForCommands) return true;
-    return children.some((child) => child.parentId === id && isAtWork(child, children));
   }
 
   function stopAgents(
@@ -116,7 +106,7 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     const atWork = new Set(
       chosen(runs.get(workspaceId)).flatMap((agent) =>
         withChildren(agent)
-          .filter((one) => isAtWork(one, agent.children))
+          .filter((one) => isAtWork(one, agent.children, agents))
           .map(({ id }) => id),
       ),
     );
@@ -124,13 +114,10 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     const stopped = runs.change(workspaceId, (current) => {
       edit(current);
       for (const agent of chosen(current).flatMap(withChildren)) {
-        // One that has finished would work beside the active stage, in the same worktree. So only its answer to the human
-        // counts. Without a last turn, that is to an answer from a question sheet, which begins or has begun a turn.
-        const isCutOff = isFinishedStageAgent(agent) ? isAnswering(agent) || !agent.lastTurn : atWork.has(agent.id);
-        if (isCutOff) agent.stoppedAtWork = true;
         // A message from before the stop doesn't let a turn go on after it. That the last turn was a reply to the human
         // still counts once the run is continued.
         if (agent.inTurn || agent.byHuman === "next turn") delete agent.byHuman;
+        if (atWork.has(agent.id)) agent.stoppedAtWork = true;
         if (archived && agent.inTurn && isIn(agent, workspaceId)) endTurnUnheard(agent, agents.get(agent.id));
       }
     });
@@ -165,9 +152,9 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
   server.addHook("agent.turn.before", async ({ agent: { id } }) => {
     const run = runs.findByAgent(id);
     const stageAgent = findStageAgent(run, id);
-    if (!run || !stageAgent || !isHalted(run, stageAgent) || answersHuman(id)) return;
+    if (!run || !stageAgent || !isHalted(run, stageAgent) || isAnswering(id)) return;
     runs.changeAnyAgent(id, (agent) => {
-      if (!isFinishedStageAgent(agent)) agent.stoppedAtWork = true;
+      agent.stoppedAtWork = true;
     });
     cancelTurn(id);
   });

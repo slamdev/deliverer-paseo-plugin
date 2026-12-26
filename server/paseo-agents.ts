@@ -103,7 +103,7 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
     .all()
     .flatMap((run) => run.agents)
     .flatMap((agent) => {
-      const isDone = agent.finished && !agent.told?.length;
+      const isDone = agent.finished && !agent.told?.length && !agent.openAnswer;
       return [agent, ...agent.children].filter((one) => !isDone || one.inTurn || one.sending?.length);
     });
   await Promise.all(known.map(({ id }) => look(id)));

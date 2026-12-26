@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { openAnswer } from "./open-answers";
 import {
   isStageAgent,
   type Outgoing,
@@ -48,6 +49,8 @@ export function openMessages(own: Paseo, runs: RunStore): Messages {
       const { lastTurn, byHuman, round } = sent.before;
       agent.lastTurn ??= lastTurn;
       agent.byHuman ??= byHuman;
+      // No turn begins with this message.
+      if (isStageAgent(agent) && agent.openAnswer && agent.byHuman !== "next turn") agent.openAnswer = "last turn";
       if (isStageAgent(agent)) agent.rounds = agent.rounds.map((one) => (one.id === round?.id ? round : one));
     });
     if (failure) throw failure.error;
@@ -60,6 +63,7 @@ export function openMessages(own: Paseo, runs: RunStore): Messages {
         const round = isStageAgent(agent) ? agent.rounds.find(({ id }) => id === roundId) : undefined;
         message.before.round = structuredClone(round);
         note?.(agent);
+        if (isStageAgent(agent) && agent.openAnswer) agent.openAnswer = "next turn";
         message.before.lastTurn = agent.lastTurn;
         message.before.byHuman = agent.byHuman;
         // Its state follows from its next turn from now on, although that begins a moment later.
@@ -96,11 +100,11 @@ export function noteMessages(
       if (isStageAgent(current)) current.reminded = false;
       // Paseo puts such a message into the turn that runs, so no turn begins with it.
       if (current.inTurn && activeTurnBehavior === "steer") {
-        // A finished one goes on after a stop only if it was answering the human.
-        if (isStageAgent(current) && current.finished) current.byHuman = "last turn";
+        openAnswer(current, "last turn");
         return;
       }
       current.byHuman = "next turn";
+      openAnswer(current, "next turn");
     });
   });
 }

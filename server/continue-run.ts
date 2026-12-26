@@ -129,12 +129,12 @@ export function continueRuns(
 
     const isContinued = (agentId: string) => texts.has(agentId) || toSendAgain.includes(agentId);
 
-    function continueChild({ childWorkspaces = [] }: StoredRun, { finished }: StoredAgent, child: StoredChild): void {
+    function continueChild({ childWorkspaces = [] }: StoredRun, { report }: StoredAgent, child: StoredChild): void {
       const { id, created, stoppedAtWork, notStopped, workspaceId: where } = child;
       if (!created || notStopped || gone.has(where ?? "")) return;
       const seen = agents.get(id);
       // The agent that started a failed one archives it when it is done with it.
-      const hasFailed = !finished && !seen.isGone && readOwnState(child, seen) === "failed";
+      const hasFailed = !report && !seen.isGone && readOwnState(child, seen) === "failed";
       if (!stoppedAtWork && !hasFailed) return;
       write(child, carryOn(child));
       delete child.cleared;
@@ -145,13 +145,13 @@ export function continueRuns(
     }
 
     // Tells of the workspaces that are gone once.
-    function whatOfItsAgents(run: StoredRun, { id, children, finished }: StoredAgent): string[] {
+    function whatOfItsAgents(run: StoredRun, { id, children, report }: StoredAgent): string[] {
       const lost = children.filter(
         ({ cleared, stoppedAtWork, workspaceId: where }) =>
           cleared &&
           gone.has(where ?? "") &&
-          // The others of a finished one were cleared at the end of its stage, and nobody needs them again.
-          (!finished || stoppedAtWork),
+          // The others of one that has reported are cleared at the end of its stage, and nobody needs them again.
+          (!report || stoppedAtWork),
       );
       const branches = (run.childWorkspaces ?? [])
         .filter((workspace) => lost.some((child) => child.workspaceId === workspace.id))
@@ -194,11 +194,12 @@ export function continueRuns(
       // Before anything is sent, because turns in a stopped run are cancelled.
       delete run.stopped;
       for (const agent of run.agents) {
-        // A finished one goes on only with an answer to the human that the stop cut off.
-        if (isLeftOut(agent) || (agent.finished && (agent.dismissed || !agent.stoppedAtWork))) continue;
-        if (!agent.report || agent.finished) continueAgent(run, agent);
+        if (isLeftOut(agent)) continue;
+        // For anything else, one that has reported would only get in the way of the active stage.
+        const owesAnswer = agent.openAnswer && agent.stoppedAtWork && !agent.dismissed;
+        if (!agent.report || owesAnswer) continueAgent(run, agent);
         // A message to it that a restart cut off has nothing more to bring about.
-        else if (agent.sending && !agent.inTurn) {
+        else if (agent.sending && !agent.inTurn && !agent.finished) {
           delete agent.sending;
           agent.lastTurn ??= { kind: "canceled" };
         }

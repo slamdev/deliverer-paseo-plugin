@@ -12,6 +12,7 @@ import {
 } from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
 import type { Messages } from "./messages";
+import { openAnswer } from "./open-answers";
 import {
   findAgent,
   isStageAgent,
@@ -50,6 +51,7 @@ const inRound = (roundId: string, edit: (round: StoredRound) => void) => (agent:
   const round = agent.rounds.find(({ id }) => id === roundId);
   if (round) edit(round);
   agent.reminded = false;
+  openAnswer(agent, "next turn");
 };
 
 export function handleAnswers(server: PluginServerContext, runs: RunStore, messages: Messages): void {

@@ -1,11 +1,12 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import type { RunStore, StoredAgent, StoredChild } from "./run-store";
+import { isStageAgent, type RunStore, type StoredAgent, type StoredChild } from "./run-store";
 
 // Notes that a turn has begun. `forHuman` where it answers the human although the note was for an earlier turn.
 export function beginTurn(agent: StoredAgent | StoredChild, { forHuman = false } = {}): void {
   agent.inTurn = true;
   if (agent.byHuman === "next turn" || forHuman) agent.byHuman = "last turn";
   else delete agent.byHuman;
+  if (isStageAgent(agent) && agent.openAnswer) agent.openAnswer = "last turn";
 }
 
 // Notes when the turns of a run's agents begin and end. `onEnd` is called once the end is stored.
