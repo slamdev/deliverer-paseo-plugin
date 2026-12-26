@@ -1,11 +1,19 @@
+import { existsSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { Reason } from "../shared/run";
-import { currentBranch, repositoryOf } from "./git";
+import { type Branches, branchesSeenIn, currentNameOf, mergeBranches, readBranches, worktreeBegan } from "./branches";
+import { git, repositoryOf } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
-import type { RunStore, StoredChildWorkspace, StoredRun } from "./run-store";
+import type { KnownBranch, RunStore, StoredAgent, StoredChildWorkspace, StoredRun } from "./run-store";
 import { isWorking } from "./states";
 
 type Paseo = PluginServerContext["paseo"];
+
+// In seconds. Paseo gives Git two minutes to create a worktree, and creates the workspace after that.
+const LONGEST_CREATION = 180;
+
+const topOf = async (directory: string) => (await git(directory, "rev-parse", "--show-toplevel")) ?? directory;
 
 export const findByChildWorkspace = (runs: RunStore, workspaceId: string) =>
   runs.all().find(({ childWorkspaces = [] }) => childWorkspaces.some(({ id }) => id === workspaceId));
@@ -22,31 +30,77 @@ export async function readChildWorkspace(
   const family = [run.workspaceId, ...(run.childWorkspaces ?? []).map(({ id }) => id)];
   if (!found?.workspaceDirectory || !family.includes(found.parentWorkspaceId ?? "")) return null;
   const directory = found.workspaceDirectory;
-  const branch = await currentBranch(directory);
-  return {
+  const isWorktree = found.worktreeSlug !== undefined;
+  const since = Math.floor(Date.parse(found.createdAt ?? "") / 1000) || Math.floor(Date.now() / 1000);
+  const [root, runFolder] = await Promise.all([topOf(directory), paseo.workspaces.ref(run.workspaceId).refresh()]);
+  const began = isWorktree ? await worktreeBegan(root) : undefined;
+  const workspace: StoredChildWorkspace = {
     id: workspaceId,
     directory,
-    isWorktree: found.worktreeSlug !== undefined,
+    isWorktree,
+    isMade: began !== undefined && Math.abs(since - began) <= LONGEST_CREATION,
+    ...(runFolder?.workspaceDirectory && root === (await topOf(runFolder.workspaceDirectory)) && { isRunFolder: true }),
+    since,
     repository: await repositoryOf(directory),
-    branches: branch ? [branch] : [],
+    branches: [],
   };
+  if (!workspace.isRunFolder) workspace.branches = (await lookAtBranches(workspace, run))?.seen ?? [];
+  return workspace;
 }
 
 // Several child agents can work in one workspace.
 export function addChildWorkspace(run: StoredRun, added: StoredChildWorkspace): void {
   run.childWorkspaces ??= [];
-  const known = run.childWorkspaces.find(({ id }) => id === added.id);
-  if (known) known.branches = [...new Set([...known.branches, ...added.branches])];
-  else run.childWorkspaces.push(added);
+  if (!run.childWorkspaces.some(({ id }) => id === added.id)) run.childWorkspaces.push(added);
 }
 
-// Marks the workspaces that the child agents of a stage agent work in, or all of the run. They stay marked until they are
-// cleared, so that a restart in the middle doesn't leave any behind.
+export interface Seen {
+  branches: Branches;
+  seen: KnownBranch[];
+}
+
+// What can be known of the branches of a child workspace while its folder is there. `inner` are worktrees inside it.
+export async function lookAtBranches(
+  { directory, isMade, since }: StoredChildWorkspace,
+  { branch, branchCreated }: StoredRun,
+  inner: string[] = [],
+): Promise<Seen | null> {
+  if (!existsSync(directory) || (await repositoryOf(directory)) === null) return null;
+  const branches = await readBranches(directory);
+  const into = branch === undefined ? null : currentNameOf(branches, { name: branch, created: branchCreated ?? null });
+  const seen: KnownBranch[] = [];
+  for (const root of [directory, ...inner]) {
+    seen.push(...(await branchesSeenIn(root, branches, { isMade, since, into })));
+  }
+  return { branches, seen };
+}
+
+// Notes them, because an agent or the human can archive the workspace before it is cleared.
+async function noteBranches(runs: RunStore, runId: string, workspaceId: string | null): Promise<void> {
+  const run = runs.get(runId);
+  const workspace = run?.childWorkspaces?.find(({ id }) => id === workspaceId);
+  if (!run || !workspace || workspace.isRunFolder) return;
+  const look = await lookAtBranches(workspace, run);
+  if (!look) return;
+  const merge = (known: KnownBranch[]) => mergeBranches(look.branches, known, look.seen);
+  if (isDeepStrictEqual(merge(workspace.branches), workspace.branches)) return;
+  runs.change(runId, ({ childWorkspaces = [] }) => {
+    const stored = childWorkspaces.find(({ id }) => id === workspaceId);
+    if (stored) stored.branches = merge(stored.branches);
+  });
+}
+
+// Marks the workspaces that the child agents of a stage agent work in, without those that it shares with an unfinished
+// one, or all of the run. They stay marked until they are cleared, so that a restart in the middle doesn't leave any
+// behind.
 export function markForClearing(run: StoredRun, agentId?: string): void {
-  const agents = run.agents.filter(({ id }) => agentId === undefined || id === agentId);
-  const used = new Set(agents.flatMap(({ children }) => children.map(({ workspaceId }) => workspaceId)));
+  const usedBy = (agents: StoredAgent[]) =>
+    new Set(agents.flatMap(({ children }) => children.map(({ workspaceId }) => workspaceId)));
+  const used = usedBy(run.agents.filter(({ id }) => id === agentId));
+  const stillUsed = usedBy(run.agents.filter(({ id, finished }) => id !== agentId && !finished));
   for (const workspace of run.childWorkspaces ?? []) {
-    if (agentId === undefined || used.has(workspace.id)) workspace.clearing = true;
+    if (workspace.isRunFolder) continue;
+    if (agentId === undefined || (used.has(workspace.id) && !stillUsed.has(workspace.id))) workspace.clearing = true;
   }
 }
 
@@ -89,14 +143,24 @@ export function followArchives(
   agents: PaseoAgents,
   clear: (workspaceId: string) => Promise<void>,
 ): void {
-  // Also for a mere look at what archiving would do, so nothing is changed here.
+  const note = async (workspaceId: string | null) => {
+    const run = workspaceId === null ? undefined : findByChildWorkspace(runs, workspaceId);
+    if (!run) return;
+    await noteBranches(runs, run.workspaceId, workspaceId).catch((error: unknown) =>
+      console.error(`Could not look at the branches of ${workspaceId}:`, error),
+    );
+  };
+  server.addHook("agent.turn.after", ({ agent }) => note(agent.workspaceId));
+  // Also for a mere look at what archiving would do, so nothing is marked here.
   server.addHook("workspace.archive.before", async ({ workspace }) => {
+    await note(workspace.id);
     const run = runs.get(workspace.id);
     return { warnings: run ? archiveWarnings(run, agents) : [] };
   });
   server.addHook("workspace.archive.after", async ({ workspace }) => {
-    if (!runs.get(workspace.id)?.childWorkspaces) return;
-    runs.change(workspace.id, (run) => markForClearing(run));
+    const run = runs.get(workspace.id);
+    if (!run) return;
+    if (run.childWorkspaces) runs.change(workspace.id, (current) => markForClearing(current));
     await clear(workspace.id);
   });
 }

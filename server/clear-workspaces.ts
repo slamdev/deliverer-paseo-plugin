@@ -1,8 +1,10 @@
 import { existsSync } from "node:fs";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { commitAll, currentBranch, currentNameOf, deleteIfMerged, git, hasInnerWork, isOnBranches } from "./git";
+import { currentNameOf, mergeBranches, readBranches } from "./branches";
+import { lookAtBranches, type Seen } from "./child-workspaces";
+import { commitAll, currentBranch, git, hasInnerWork, isMerged, isOnBranches, worktreesInside } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
-import type { RunStore, StoredChildWorkspace } from "./run-store";
+import type { KnownBranch, RunStore, StoredChildWorkspace, StoredRun } from "./run-store";
 import { endTurnUnheard } from "./stop-run";
 
 type Paseo = PluginServerContext["paseo"];
@@ -35,34 +37,37 @@ async function whyItMustStay(root: string | null): Promise<string | null> {
 interface Archived {
   // Why the workspace is still there, or `null` once it is gone.
   kept: string | null;
-  // The branch that was checked out last.
-  branch: string | null;
+  // Its branches right before that.
+  look: Seen | null;
 }
 
-async function archive(paseo: Paseo, { id, directory, isWorktree }: StoredChildWorkspace): Promise<Archived> {
+async function archive(paseo: Paseo, run: StoredRun, child: StoredChildWorkspace): Promise<Archived> {
+  const { id, directory, isWorktree, isMade } = child;
   const workspace = paseo.workspaces.ref(id);
-  const archived = (branch: string | null): Archived => ({
-    kept: isWorktree && existsSync(directory) ? "Paseo archived it, but left its folder behind." : null,
-    branch,
+  // One that was there before stays for whoever has it.
+  const archived = (look: Seen | null): Archived => ({
+    kept: isMade && existsSync(directory) ? "Paseo archived it, but left its folder behind." : null,
+    look,
   });
-  let last: Archived = { kept: null, branch: null };
+  let last: Archived = { kept: null, look: null };
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
     // Its agents or the human can have archived it.
-    if (!(await workspace.refresh())) return archived(last.branch);
+    if (!(await workspace.refresh())) return archived(last.look);
     await stopAgents(paseo, id);
     const exists = existsSync(directory);
     const root = exists ? await git(directory, "rev-parse", "--show-toplevel") : null;
     const branch = root && (await currentBranch(root));
     const stays = isWorktree && exists ? await whyItMustStay(root) : null;
-    if (stays) return { kept: stays, branch };
+    const look = await lookAtBranches(child, run, isWorktree && root ? await worktreesInside(root) : []);
+    if (stays) return { kept: stays, look };
     // Never with `force`, so that Paseo looks for uncommitted files once more, right before it deletes the folder.
     const { archivedAt, error, warnings = [] } = await workspace.archive();
-    if (archivedAt) return archived(branch);
-    last = { kept: error ?? "Paseo did not archive it.", branch };
+    if (archivedAt) return archived(look);
+    last = { kept: error ?? "Paseo did not archive it.", look };
     const codes = warnings.map(({ code }) => code);
     if (codes.includes("worktree.uncommitted_changes")) {
       const failure = root && branch ? await commitAll(root, COMMIT_MESSAGE) : "No branch is checked out in it.";
-      if (failure) return { kept: `Its uncommitted files could not be committed. ${failure}`, branch };
+      if (failure) return { kept: `Its uncommitted files could not be committed. ${failure}`, look };
     } else if (!codes.includes("agents.running")) {
       break;
     }
@@ -70,14 +75,21 @@ async function archive(paseo: Paseo, { id, directory, isWorktree }: StoredChildW
   return last;
 }
 
-// The branches that are not fully in the run's branch, under the names they have now. Deletes the others.
-async function sortBranches({ repository, branches }: StoredChildWorkspace, runBranch?: string): Promise<string[]> {
-  if (repository === null) return [];
-  const into = runBranch && (await currentNameOf(repository, runBranch));
+// The branches that are not fully in the run's branch, under the names they have now. Deletes the others that are the
+// workspace's own.
+async function sortBranches(
+  repository: string,
+  known: KnownBranch[],
+  { branch, branchCreated }: StoredRun,
+): Promise<string[]> {
+  const branches = await readBranches(repository);
+  const into = branch === undefined ? null : currentNameOf(branches, { name: branch, created: branchCreated ?? null });
   const unmerged = new Set<string>();
-  for (const branch of branches) {
-    const name = await currentNameOf(repository, branch);
-    if (name && !(into && (await deleteIfMerged(repository, name, into)))) unmerged.add(name);
+  for (const one of known) {
+    const name = currentNameOf(branches, one);
+    if (name === null) continue;
+    const mayDelete = one.isOwn && branches.get(name)?.created === one.created;
+    if (into === null || !(await isMerged(repository, name, into, { mayDelete }))) unmerged.add(name);
   }
   return [...unmerged];
 }
@@ -90,39 +102,45 @@ export function openClearing(
   agents: PaseoAgents,
 ): (workspaceId: string) => Promise<void> {
   // Paseo tells nobody of a turn that ends because the agent is archived with a workspace.
-  async function endTurns(runId: string, workspaceId: string): Promise<void> {
+  async function endTurns(runId: string): Promise<void> {
     const children = runs.get(runId)?.agents.flatMap((agent) => agent.children) ?? [];
-    for (const { id, inTurn, workspaceId: where } of children) {
-      if (!inTurn || where !== workspaceId) continue;
-      const seen = await agents.look(id);
-      if (seen.isGone && !seen.inTurn) runs.changeAnyAgent(id, endTurnUnheard);
+    for (const { id, inTurn } of children) {
+      if (!inTurn) continue;
+      try {
+        const seen = await agents.look(id);
+        if (seen.isGone && !seen.inTurn) runs.changeAnyAgent(id, endTurnUnheard);
+      } catch (error) {
+        console.error(`Could not look at agent ${id}:`, error);
+      }
     }
   }
 
   async function clearOne(runId: string, workspace: StoredChildWorkspace): Promise<void> {
-    let result: Archived = { kept: workspace.kept ?? null, branch: null };
+    let result: Archived = { kept: workspace.kept ?? null, look: null };
     let isDone = true;
     if (workspace.clearing) {
-      runs.change(runId, (run) => {
+      const run = runs.change(runId, (run) => {
         for (const child of run.agents.flatMap(({ children }) => children)) {
           if (child.workspaceId === workspace.id) child.cleared = true;
         }
       });
-      result = await archive(paseo, workspace).catch((error: unknown) => {
+      result = await archive(paseo, run, workspace).catch((error: unknown) => {
         // Tried again the next time, for example after a reload of the plugin.
         isDone = false;
-        return { kept: error instanceof Error ? error.message : String(error), branch: null };
+        return { kept: error instanceof Error ? error.message : String(error), look: null };
       });
-      await endTurns(runId, workspace.id).catch((error: unknown) =>
-        console.error(`Could not look at the agents of ${workspace.id}:`, error),
-      );
+      await endTurns(runId);
     }
-    const branches = [...new Set([...workspace.branches, ...(result.branch ? [result.branch] : [])])];
-    const unmerged = await sortBranches({ ...workspace, branches }, runs.get(runId)?.branch);
+    const { look } = result;
+    const run = runs.change(runId, ({ childWorkspaces = [] }) => {
+      const stored = childWorkspaces.find(({ id }) => id === workspace.id);
+      if (stored && look) stored.branches = mergeBranches(look.branches, stored.branches, look.seen);
+    });
+    const known = run.childWorkspaces?.find(({ id }) => id === workspace.id)?.branches ?? [];
+    const unmerged = workspace.repository === null ? [] : await sortBranches(workspace.repository, known, run);
     runs.change(runId, ({ childWorkspaces = [] }) => {
       const stored = childWorkspaces.find(({ id }) => id === workspace.id);
       if (!stored) return;
-      stored.branches = [...new Set([...stored.branches, ...branches])];
       stored.unmerged = unmerged;
       if (result.kept === null) delete stored.kept;
       else stored.kept = result.kept;
@@ -134,6 +152,8 @@ export function openClearing(
     // One that was left earlier may have been merged since.
     const affected = runs.get(runId)?.childWorkspaces?.filter(({ clearing, unmerged }) => clearing || unmerged?.length);
     for (const workspace of affected ?? []) await clearOne(runId, workspace);
+    // Those in a workspace that stays are archived too when Paseo archives the agent that started them.
+    await endTurns(runId);
   }
 
   // One at a time for each run, because Git locks the repository.

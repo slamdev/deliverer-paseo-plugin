@@ -79,15 +79,31 @@ const storedChildSchema = z.looseObject({
 });
 
 // Loose for the same reason.
+const knownBranchSchema = z.looseObject({
+  name: z.string(),
+  // The commit it began at and when, which Git keeps when a branch is renamed. It tells a branch from another one that has
+  // or had the same name. `null` where Git no longer knows.
+  created: z.string().nullable(),
+  // Whether it was created for the child workspace or in it. Any other may be the human's and is never deleted.
+  isOwn: z.boolean(),
+});
+
+// Loose for the same reason.
 const storedChildWorkspaceSchema = z.looseObject({
   id: z.string(),
   directory: z.string(),
-  // Whether Paseo created that folder, and so deletes it with the workspace.
+  // Whether Paseo created that folder, and so deletes it with the last workspace in it.
   isWorktree: z.boolean(),
+  // Whether it did so for this workspace. If not, the folder can hold what the human did there.
+  isMade: z.boolean(),
+  // Whether that is the run's own folder, which is not cleared.
+  isRunFolder: z.boolean().optional(),
+  // When the workspace was created, in seconds.
+  since: z.number(),
   // The folder that all worktrees of its repository share, which outlives this one. `null` without Git.
   repository: z.string().nullable(),
-  // Every branch that was seen checked out in it. Each can have another name by now.
-  branches: z.array(z.string()),
+  // Every branch that work done in it can be on, with the names from the last look.
+  branches: z.array(knownBranchSchema),
   // Whether it is to be cleared, until that is done.
   clearing: z.boolean().optional(),
   // Why it could not be cleared.
@@ -117,6 +133,8 @@ const storedRunSchema = z.looseObject({
   skills: ownSkillsSchema.optional(),
   // The branch that holds the run's work, from the first report on. Before that, Paseo can still rename it.
   branch: z.string().optional(),
+  // What tells it from another branch with that name, if Git knows.
+  branchCreated: z.string().optional(),
   // The repository's folder on this machine, where reported paths start. From the first report on too.
   root: z.string().optional(),
   // Whether the human stopped it and has not continued it since.
@@ -157,6 +175,7 @@ export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
 export type StoredChild = StoredAgent["children"][number];
 export type StoredChildWorkspace = z.infer<typeof storedChildWorkspaceSchema>;
+export type KnownBranch = z.infer<typeof knownBranchSchema>;
 export type StoredTicket = z.infer<typeof storedTicketSchema>;
 export type StoredSkills = z.infer<typeof storedSkillsSchema>;
 export type Report = z.infer<typeof reportSchema>;

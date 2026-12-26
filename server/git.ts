@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { execCommand } from "@getpaseo/plugin/server";
 
@@ -13,6 +14,7 @@ async function runGit(
       // Nobody could answer a question for a login.
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env },
       timeout,
+      maxBuffer: 256 * 1024 * 1024,
     });
     // Not at the start, where a space means something to `git status`.
     return { output: stdout.trimEnd() };
@@ -70,21 +72,18 @@ export const repositoryOf = (directory: string) =>
 const commitOf = (directory: string, branch: string) =>
   git(directory, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`);
 
-// The name that a branch has now, or `null` if it is gone.
-export async function currentNameOf(directory: string, branch: string): Promise<string | null> {
-  if ((await commitOf(directory, branch)) !== null) return branch;
-  const search = `--grep-reflog=Branch: renamed refs/heads/${branch} to `;
-  const found = await git(directory, "log", "--walk-reflogs", "--branches", "--fixed-strings", search, "--format=%gD");
-  const name = found?.split("\n")[0]?.replace(/@\{[^}]*\}$/, "");
-  return name && (await commitOf(directory, name)) !== null ? name : null;
-}
-
-// Whether every commit of a branch is in the other one too. Deletes it then, unless a worktree has it checked out or it
-// is the default branch.
-export async function deleteIfMerged(directory: string, branch: string, into: string): Promise<boolean> {
+// Whether every commit of a branch is in the other one too. Deletes it then if it may, unless a worktree has it checked
+// out or it is the default branch.
+export async function isMerged(
+  directory: string,
+  branch: string,
+  into: string,
+  { mayDelete }: { mayDelete: boolean },
+): Promise<boolean> {
   const commit = await commitOf(directory, branch);
   if (commit === null) return false;
   if ((await git(directory, "merge-base", "--is-ancestor", commit, `refs/heads/${into}`)) === null) return false;
+  if (!mayDelete) return true;
   const worktrees = await git(directory, "worktree", "list", "--porcelain");
   const isInUse = worktrees?.split("\n").includes(`branch refs/heads/${branch}`) ?? true;
   if (isInUse || branch === into || (await defaultBranches(directory)).includes(branch)) return true;
@@ -113,26 +112,77 @@ export async function defaultBranches(directory: string): Promise<string[]> {
 const statusOf = (root: string) =>
   git(root, "status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none");
 
-// Whether a repository inside another one holds something that would be gone with its folder.
-async function holdsWorkOfItsOwn(root: string): Promise<boolean> {
+const gitDirOf = (root: string) => git(root, "rev-parse", "--absolute-git-dir");
+
+const isInside = (folder: string, outer: string) => folder === outer || folder.startsWith(outer + path.sep);
+
+// The repositories in the ignored folders of a worktree, where Git doesn't look. They can be deeper down there.
+async function ignoredRepositories(root: string): Promise<string[]> {
+  const ignored = await git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
+  if (ignored === null) throw new Error(`Git cannot list the ignored files of ${root}`);
+  const folders = ignored.split("\0").filter((entry) => entry.endsWith("/"));
+  const found: string[] = [];
+  const pending = folders.map((folder) => path.join(root, folder));
+  for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
+    const entries = await readdir(folder, { withFileTypes: true });
+    const names = new Set(entries.map(({ name }) => name));
+    // The second one is a bare repository.
+    if (names.has(".git") || ["HEAD", "objects", "refs"].every((name) => names.has(name))) found.push(folder);
+    else for (const entry of entries) if (entry.isDirectory()) pending.push(path.join(folder, entry.name));
+  }
+  return found;
+}
+
+// The other worktrees of the same repository that are in its ignored folders. An agent can create them for its own.
+export async function worktreesInside(root: string): Promise<string[]> {
+  const shared = await repositoryOf(root);
+  const found: string[] = [];
+  for (const folder of await ignoredRepositories(root)) if ((await repositoryOf(folder)) === shared) found.push(folder);
+  return found;
+}
+
+// Whether a repository inside a worktree holds something that would be gone with it. `outer` is what goes: the folder of
+// the worktree, and the one where Git keeps what belongs to it.
+async function holdsWorkOfItsOwn(root: string, outer: string[]): Promise<boolean> {
   if ((await statusOf(root)) !== "") return true;
-  const own = await git(root, "rev-list", "--max-count=1", "--all", "HEAD", "--not", "--remotes", "--tags");
-  return own !== "" || (await hasInnerWork(root));
+  const repository = await repositoryOf(root);
+  if (repository === null) return true;
+  if (!(await isAllSaved(root, repository, outer))) return true;
+  return hasInnerWork(root, outer);
+}
+
+async function isAllSaved(root: string, repository: string, outer: string[]): Promise<boolean> {
+  const hasNone = async (...commits: string[]) => (await git(root, "rev-list", "--max-count=1", ...commits)) === "";
+  // One that is kept elsewhere keeps its branches.
+  if (!outer.some((folder) => isInside(repository, folder))) {
+    return hasNone("HEAD", "--not", "--branches", "--remotes", "--tags");
+  }
+  // Without a remote, a tag was never fetched, but made here.
+  if ((await git(root, "remote")) === "") return hasNone("--all");
+  const branches = await hasNone("--exclude=refs/tags/*", "--glob=refs/*", "--not", "--remotes");
+  // One that was fetched for a tag has nothing but that.
+  return branches && (await hasNone("HEAD", "--not", "--remotes", "--tags"));
 }
 
 // Whether a worktree has a repository inside it whose work a commit of the worktree would not save.
-export async function hasInnerWork(root: string): Promise<boolean> {
-  const [status, tracked] = await Promise.all([statusOf(root), git(root, "ls-files", "--stage", "-z")]);
-  if (status === null || tracked === null) return true;
+export async function hasInnerWork(root: string, outer?: string[]): Promise<boolean> {
+  const [status, tracked, gitDir] = await Promise.all([
+    statusOf(root),
+    git(root, "ls-files", "--stage", "-z"),
+    gitDirOf(root),
+  ]);
+  if (status === null || tracked === null || gitDir === null) return true;
   // With all untracked files listed one by one, only a repository is listed as a folder.
   if (status.split("\0").some((line) => line.startsWith("?? ") && line.endsWith("/"))) return true;
-  const inner = tracked
+  const submodules = tracked
     .split("\0")
     .filter((line) => line.startsWith("160000 "))
     .map((line) => path.join(root, line.slice(line.indexOf("\t") + 1)))
     // Without it, the submodule was never fetched here.
     .filter((folder) => existsSync(path.join(folder, ".git")));
-  for (const folder of inner) if (await holdsWorkOfItsOwn(folder)) return true;
+  for (const folder of [...submodules, ...(await ignoredRepositories(root))]) {
+    if (await holdsWorkOfItsOwn(folder, outer ?? [root, gitDir])) return true;
+  }
   return false;
 }
 
