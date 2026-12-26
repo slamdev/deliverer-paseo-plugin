@@ -89,7 +89,8 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     runs.changeAnyAgent(agentId, (agent) => {
       if (!agent.inTurn) return;
       // A restart cut off the reply, so it goes on once the run is continued.
-      const isCutOff = isStageAgent(agent) && agent.openAnswer && agent.endedTurnId === seen.endedTurnId;
+      const isCutOff =
+        isStageAgent(agent) && agent.report && agent.openAnswer && agent.endedTurnId === seen.endedTurnId;
       if (isCutOff) agent.stoppedAtWork = true;
       endTurnUnheard(agent, seen);
       delete agent.byHuman;

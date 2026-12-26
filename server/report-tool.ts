@@ -46,6 +46,8 @@ export function accept(
   { root, branchCreated }: Worktree,
 ): void {
   agent.report = report;
+  // The report is the answer to what this turn began with.
+  if (agent.openAnswer === "last turn") delete agent.openAnswer;
   if (agent.ticket && report.outcome === "closed") closeTicket(run, agent.ticket.reference);
   run.branch = branch;
   if (branchCreated === null) delete run.branchCreated;

@@ -450,10 +450,19 @@ finished(
 );
 
 // What it does for nobody could get in the way of the active stage.
-finished.for<{ what: string; before?: (refine: Agent) => void; after?: (refine: Agent) => void }>([
+finished.for<{ what: string; before?: (refine: Agent) => void; after?: (refine: Agent) => void | Promise<void> }>([
   { what: "left a command running", before: (refine) => refine.waitFor({ commands: 1 }) },
   { what: "is in a turn that news of a child agent began", before: (refine) => refine.startTurn() },
   { what: "is woken by news of a child agent after the stop", after: (refine) => refine.startTurn() },
+  {
+    what: "left a command running and answered the human after the stop",
+    before: (refine) => refine.waitFor({ commands: 1 }),
+    async after(refine) {
+      refine.waitFor({});
+      await refine.hear("Is it still running?");
+      refine.endTurn();
+    },
+  },
 ])(
   "a finished agent that $what hears nothing, and neither do its child agents",
   async ({ before, after }, { paseo, refine, spec, stop, goOn }) => {
@@ -465,7 +474,7 @@ finished.for<{ what: string; before?: (refine: Agent) => void; after?: (refine: 
     refine.endTurn();
     before?.(refine);
     await stop();
-    after?.(refine);
+    await after?.(refine);
     await expect.poll(() => paseo.agents.some(({ isInTurn }) => isInTurn)).toBe(false);
     await goOn();
     await expect.poll(() => textsOf(spec)).toEqual([STOPPED]);
@@ -491,6 +500,49 @@ finished(
     expect(textsOf(refine)).toEqual([]);
   },
 );
+
+test.for(["changes an answer", "writes in the chat"])(
+  "a finished agent goes on with what waited for its next turn when it reported: the human %s",
+  async (what, { paseo, refine, stop, goOn, run }) => {
+    const agentId = refine.id;
+    await refine.callTool("deliverer_ask", { questions: [{ title: "By mail?", body: "Decide", recommended: "Yes" }] });
+    refine.endTurn();
+    const roundId = run()?.stages[0]?.agents[0]?.round?.id ?? "";
+    await paseo.plugin.call(saveAnswersRpc, { agentId, roundId, answers: [{ picks: [], text: "No" }] });
+    await paseo.plugin.call(sendAnswersRpc, { agentId, roundId });
+    refine.startTurn();
+    if (what === "changes an answer") {
+      const change = { agentId, roundId, question: 0, answer: { picks: [], text: "Yes" } };
+      expect(await paseo.plugin.call(changeAnswerRpc, change)).toEqual({ refused: null });
+    } else {
+      const message = { text: "Why?", source: "user" as const, activeTurnBehavior: "queue" as const };
+      await paseo.admitMessage({ agent: refine.forHooks, messageId: "message-1", ...message });
+    }
+    await refine.callTool("deliverer_report", { briefing });
+    refine.endTurn();
+    await paseo.waitForAgent("Spec");
+    refine.startTurn();
+    await aWhile();
+    await stop();
+    refine.messages.length = 0;
+    await goOn();
+    await expect.poll(() => textsOf(refine)).toEqual([STOPPED]);
+  },
+);
+
+test("a stage that has reported moves on although Continue doesn't reach its agent", async ({
+  paseo,
+  refine,
+  stop,
+  goOn,
+}) => {
+  await refine.callTool("deliverer_report", { briefing });
+  await refine.hear("Look at the footer again");
+  await stop();
+  paseo.cannotSend = "Paseo is busy";
+  await goOn();
+  await paseo.waitForAgent("Spec");
+});
 
 test("a stage that was stopped in an answer after its report answers first, and then moves on", async ({
   paseo,

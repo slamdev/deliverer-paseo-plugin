@@ -3,10 +3,12 @@ import type { PaseoAgents } from "./paseo-agents";
 import { findStageAgent, isStageAgent, type RunStore, type StoredAgent, type StoredChild } from "./run-store";
 import { isAtWork } from "./states";
 
-// Notes that something of the human goes to an agent that has reported. Until that is answered, Continue lets it go on,
-// although its stage no longer needs it.
+// Notes that something of the human goes to a stage agent. While that isn't answered, Continue lets it go on also after its
+// report, when its stage no longer needs it.
 export function openAnswer(agent: StoredAgent | StoredChild, turn: StoredAgent["openAnswer"]): void {
-  if (!isStageAgent(agent) || !agent.report) return;
+  if (!isStageAgent(agent)) return;
+  // Whatever a stop cut off before was not for the human.
+  if (agent.report && !agent.openAnswer) delete agent.stoppedAtWork;
   // One that still waits for its turn outlasts the turn that runs.
   agent.openAnswer = agent.openAnswer === "next turn" ? "next turn" : turn;
 }
