@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { allRunsSubscription, runSubscription, startRunRpc } from "../../shared/run";
+import { allRunsSubscription, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import { commit, expect, fake, settings, test as base } from "./test";
 
@@ -174,6 +174,27 @@ test("a finished run has a summary, and writing to its agents changes nothing in
 
   await paseo.reloadPlugin();
   expect(paseo.plugin.watch(runSubscription, { workspaceId }).events).toEqual([finished]);
+});
+
+// Nothing is left that could wait for the run to go on.
+test("a run whose last agent has reported finishes in spite of a stop, and can't be stopped after that", async ({
+  paseo,
+  workspaceId,
+  play,
+  ticketsAgent,
+}) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const all = paseo.plugin.watch(allRunsSubscription, {});
+  const prAgent = await play(await play(ticketsAgent, { tickets }, "Implement"), { pr }, "PR");
+  await report(prAgent, { pr });
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr });
+
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await paseo.archiveWorkspace(workspaceId, { force: true });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(events.at(-1)?.run).not.toHaveProperty("stopped");
+  expect(all.events.at(-1)).toMatchObject({ runs: [{ stage: "PR", state: "finished" }] });
 });
 
 // What a stage started with stays, whatever it reports itself.

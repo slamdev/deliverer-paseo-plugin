@@ -1,7 +1,9 @@
 import { existsSync } from "node:fs";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { commitAll, currentBranch, currentNameOf, deleteIfMerged, git, hasInnerWork, isOnBranches } from "./git";
+import type { PaseoAgents } from "./paseo-agents";
 import type { RunStore, StoredChildWorkspace } from "./run-store";
+import { endTurnUnheard } from "./stop-run";
 
 type Paseo = PluginServerContext["paseo"];
 
@@ -82,7 +84,21 @@ async function sortBranches({ repository, branches }: StoredChildWorkspace, runB
 
 // Returns what clears the marked child workspaces of a run. It resolves once each is archived or is noted as kept.
 // Nothing that is uncommitted or unmerged is ever deleted, and every step can be repeated after a restart.
-export function openClearing(paseo: Paseo, runs: RunStore): (workspaceId: string) => Promise<void> {
+export function openClearing(
+  paseo: Paseo,
+  runs: RunStore,
+  agents: PaseoAgents,
+): (workspaceId: string) => Promise<void> {
+  // Paseo tells nobody of a turn that ends because the agent is archived with a workspace.
+  async function endTurns(runId: string, workspaceId: string): Promise<void> {
+    const children = runs.get(runId)?.agents.flatMap((agent) => agent.children) ?? [];
+    for (const { id, inTurn, workspaceId: where } of children) {
+      if (!inTurn || where !== workspaceId) continue;
+      const seen = await agents.look(id);
+      if (seen.isGone && !seen.inTurn) runs.changeAnyAgent(id, endTurnUnheard);
+    }
+  }
+
   async function clearOne(runId: string, workspace: StoredChildWorkspace): Promise<void> {
     let result: Archived = { kept: workspace.kept ?? null, branch: null };
     let isDone = true;
@@ -97,6 +113,9 @@ export function openClearing(paseo: Paseo, runs: RunStore): (workspaceId: string
         isDone = false;
         return { kept: error instanceof Error ? error.message : String(error), branch: null };
       });
+      await endTurns(runId, workspace.id).catch((error: unknown) =>
+        console.error(`Could not look at the agents of ${workspace.id}:`, error),
+      );
     }
     const branches = [...new Set([...workspace.branches, ...(result.branch ? [result.branch] : [])])];
     const unmerged = await sortBranches({ ...workspace, branches }, runs.get(runId)?.branch);

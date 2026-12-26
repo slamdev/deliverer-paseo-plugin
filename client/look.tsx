@@ -80,6 +80,45 @@ export function Page({ look, title, children }: { look: Look; title: string; chi
   );
 }
 
+interface HeaderProps {
+  look: Look;
+  title: string;
+  detail: string;
+  // The way back, before the title.
+  back?: ReactNode;
+  // What can be pressed after it.
+  children?: ReactNode;
+}
+
+export function Header({ look, title, detail, back, children }: HeaderProps) {
+  const styles = useStyles(look);
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        minHeight: 52,
+        paddingHorizontal: 16,
+        paddingVertical: 4,
+        borderBottomWidth: 1,
+        borderColor: styles.colors.border,
+      }}
+    >
+      {back}
+      <View style={{ flex: 1 }}>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={styles.detail} numberOfLines={1}>
+          {detail}
+        </Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 export function Work({ look, work }: { look: Look; work: string }) {
   const { card, text } = useStyles(look);
   return (

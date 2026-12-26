@@ -41,15 +41,27 @@ export async function admitChild(
   const stageAgent = findStageAgent(run, parentId);
   if (!run || !stageAgent) return;
   const row = rowsFor(await settings.read(), stageAgent.stage)?.children;
-  if (!row) throw new Error("This agent was not created. The settings of its run cannot be read. Tell the user.");
+  if (!row) {
+    // What a child agent says last goes to the one that started it.
+    const then = parentId === stageAgent.id ? "Tell the user." : "End your turn with this as your last message.";
+    throw new Error(`This agent was not created. The settings of its run cannot be read. ${then}`);
+  }
   if (!follows((metadata[CHOSEN] ?? {}) as Partial<SettingsRow>, row)) {
     throw new Error(
       `This agent was not created. Agents here use provider \`${providerAndModel(row)}\` with settings \`${JSON.stringify(agentSettings(row))}\`. Create it again with exactly these.`,
     );
   }
   const [branch, childWorkspace] = await Promise.all([currentBranch(cwd), readChildWorkspace(paseo, run, workspaceId)]);
+  let isStopped = false;
   runs.changeAgent(stageAgent.id, ({ children }, current) => {
+    isStopped = current.stopped ?? false;
+    if (isStopped) return;
     if (childWorkspace) addChildWorkspace(current, childWorkspace);
     children.push({ id: agentId, parentId, title, workspaceId, branch, created: false, inTurn: false });
   });
+  if (isStopped) {
+    throw new Error(
+      "This agent was not created. The user stopped this run. Create it again once the run is continued.",
+    );
+  }
 }

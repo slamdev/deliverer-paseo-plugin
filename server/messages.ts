@@ -32,14 +32,20 @@ export async function sendMessage(
   }
 }
 
-// Notes what the human writes to an agent of a run.
-export function noteMessages(server: PluginServerContext, runs: RunStore): void {
+// Notes what the human writes to an agent of a run. Paseo waits for this before it hands the message on, and would lose
+// it in a turn that is being cancelled.
+export function noteMessages(
+  server: PluginServerContext,
+  runs: RunStore,
+  whenNotBeingStopped: (agentId: string) => Promise<void>,
+): void {
   server.addHook("agent.message.before", async ({ request: { agent, source, messageId, activeTurnBehavior } }) => {
     if (source === "agent" || messageId?.startsWith(OWN)) return;
-    runs.changeAgent(agent.id, (current) => {
+    await whenNotBeingStopped(agent.id);
+    runs.changeAnyAgent(agent.id, (current) => {
       // That is its first prompt, which comes from the plugin without a mark.
       if (!current.created) return;
-      current.reminded = false;
+      if ("rounds" in current) current.reminded = false;
       // Paseo puts such a message into the turn that runs, so no turn begins with it.
       if (current.inTurn && activeTurnBehavior === "steer") return;
       current.byHuman = "next turn";

@@ -47,12 +47,14 @@ export const promptsOf = (agent: StoredAgent, agents: Pick<PaseoAgents, "get">):
 
 // Worked out each time and never stored. The first one that fits applies.
 export function readState(
+  run: StoredRun,
   agent: StoredAgent,
   agents: Pick<PaseoAgents, "get">,
 ): { state: AgentState; failure: Reason[] } {
   if (hasFinished(agent)) return { state: "finished", failure: [] };
   const seen = agents.get(agent.id);
   const failure = whyFailed(agent, seen);
+  if (run.stopped) return { state: "stopped", failure };
   if (failure.length > 0) return { state: "failed", failure };
   const waits = promptsOf(agent, agents).length > 0 || waitsForHuman(agent, seen);
   return { state: waits ? "waiting" : "running", failure };
@@ -64,7 +66,13 @@ export const isWorking = (child: StoredChild, seen: Seen) =>
 
 // The same for a child agent. It never reports: it is finished when its last message has gone to its parent. Its stage
 // takes nothing from this, because the parent hears how a child ended and deals with it.
-export function readChildState(child: StoredChild, seen: Seen): AgentState {
+export function readChildState(run: StoredRun, child: StoredChild, seen: Seen): AgentState {
+  const state = readOwnState(child, seen);
+  // One that was at work can have answered the human since, which finishes nothing.
+  return run.stopped && (child.stoppedAtWork || state !== "finished") ? "stopped" : state;
+}
+
+function readOwnState(child: StoredChild, seen: Seen): AgentState {
   if (seen.prompts.length > 0) return "waiting";
   if (child.cleared && !isInTurn(child, seen)) return "finished";
   if (isInTurn(child, seen) || seen.waitsForAgents || seen.waitsForCommands || !child.lastTurn) return "running";
@@ -77,13 +85,16 @@ export function readChildState(child: StoredChild, seen: Seen): AgentState {
 export const endsRun = ({ route }: StoredRun, { stage, finished }: StoredAgent) =>
   finished && stage === ROUTES[route].at(-1);
 
+export const isFinished = (run: StoredRun) => run.agents.some((agent) => endsRun(run, agent));
+
 // What needs the human most counts for the whole stage.
-const URGENCY: AgentState[] = ["failed", "waiting", "running", "finished"];
+const URGENCY: AgentState[] = ["failed", "waiting", "running", "stopped", "finished"];
 
 // `agents` are those of the stage.
 export function stageState(run: StoredRun, stage: StageId, agents: { state: AgentState }[]): StageState {
   const state = URGENCY.find((urgent) => agents.some((agent) => agent.state === urgent)) ?? "not started";
   // The end of its agents is not the end of the map.
   const goesOn = stage === "workTheMap" && !run.agents.some(({ report }) => report?.complete);
-  return goesOn && state === "finished" ? "running" : state;
+  if (!goesOn || state !== "finished") return state;
+  return run.stopped ? "stopped" : "running";
 }

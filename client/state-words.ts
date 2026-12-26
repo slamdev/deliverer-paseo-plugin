@@ -12,6 +12,7 @@ export const STATES: Record<StageState, Shown> = {
   failed: { words: "failed", icon: "CircleAlert", color: "statusDanger", needsHuman: true },
   waiting: { words: "waits for you", icon: "MessageCircleQuestion", color: "statusWarning", needsHuman: true },
   running: { words: "running", icon: "LoaderCircle", color: "statusSuccess", needsHuman: false },
+  stopped: { words: "stopped", icon: "CircleStop", color: "foregroundMuted", needsHuman: false },
   finished: { words: "finished", icon: "CircleCheck", color: "statusSuccess", needsHuman: false },
   "not started": { words: "not started", icon: "Circle", color: "foregroundMuted", needsHuman: false },
 };

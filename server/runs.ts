@@ -19,6 +19,7 @@ import {
 import { keepTriedSkills, readOwnSkills, type SkillCopies } from "./skills";
 import { findStage, firstPrompt, stageAfter } from "./stages";
 import { findReasons, findRowFaults } from "./start-checks";
+import { endsRun } from "./states";
 
 type Paseo = PluginServerContext["paseo"];
 type Settings = PluginSettings<typeof settingsDocument.schema>;
@@ -125,6 +126,8 @@ export function moveRunsOn(
     const agent = findAgent(run, agentId);
     if (!run || !agent || !isOver(agent)) return;
     const stage = stageAfter(run.route, agent);
+    // The report counts, and what follows from it waits until the run is continued.
+    if (stage && run.stopped) return;
     const stored = await settings.read();
     const rows = stage ? rowsFor(stored, stage) : null;
     const faults = stage ? await findRowFaults(server.paseo, stored, stage) : [];
@@ -133,11 +136,13 @@ export function moveRunsOn(
     let started = false;
     const changed = runs.change(run.workspaceId, (current) => {
       const ended = findAgent(current, agentId);
-      if (!ended || !isOver(ended)) return;
+      if (!ended || !isOver(ended) || (stage && current.stopped)) return;
       ended.finished = true;
       markForClearing(current, agentId);
       queueTickets(current, ended);
       if (next) current.agents.push(next);
+      // The human's stop came too late.
+      if (endsRun(current, ended)) delete current.stopped;
       started = true;
     });
     if (started) void clear(run.workspaceId);
@@ -150,8 +155,10 @@ export function moveRunsOn(
     const stored = await settings.read();
     const cap = stored.status === "ready" ? stored.values.parallelConversations : 1;
     // What each new agent works on. The map agent has no ticket.
-    const findWork = (current: StoredRun) =>
-      needsMapAgent(current) ? [undefined] : startableTickets(current, cap, agents);
+    const findWork = (current: StoredRun) => {
+      if (current.stopped) return [];
+      return needsMapAgent(current) ? [undefined] : startableTickets(current, cap, agents);
+    };
     if (findWork(run).length === 0) return;
     const rows = rowsFor(stored, "workTheMap");
     const faults = await findRowFaults(server.paseo, stored, "workTheMap");
@@ -191,16 +198,23 @@ export function moveRunsOn(
   const check = (agentId: string) => {
     moveOn(agentId).catch((error: unknown) => console.error(`Could not move on after agent ${agentId}:`, error));
   };
+  const cancelledAt = new Map<string, number>();
   server.addHook("agent.turn.before", async ({ agent }) => {
+    // A turn that Paseo starts with its own news can come first and take the mark. The human's message then replaces it
+    // at once, while Paseo keeps its news back for two seconds after a turn was cancelled.
+    const replaces = Date.now() - (cancelledAt.get(agent.id) ?? 0) < 1000;
     runs.changeAnyAgent(agent.id, (current) => {
       current.inTurn = true;
-      if (current.byHuman === "next turn") current.byHuman = "last turn";
+      if (current.byHuman === "next turn" || (replaces && current.byHuman)) current.byHuman = "last turn";
       else delete current.byHuman;
     });
   });
   server.addHook("agent.turn.after", async ({ agent, outcome }) => {
+    if (outcome.kind === "canceled") cancelledAt.set(agent.id, Date.now());
+    else cancelledAt.delete(agent.id);
     runs.changeAnyAgent(agent.id, (current) => {
       current.inTurn = false;
+      delete current.notStopped;
       current.lastTurn = {
         kind: outcome.kind,
         ...(outcome.kind === "failed" && { message: outcome.error.message }),

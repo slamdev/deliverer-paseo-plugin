@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { vi } from "vitest";
-import { allRunsSubscription, runSubscription, startRunRpc } from "../../shared/run";
+import { allRunsSubscription, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Workspace } from "./stand-in/paseo";
 import { commit, expect, git, test as base, write } from "./test";
@@ -153,7 +153,7 @@ test("a workspace whose files cannot be committed stays, until they can", async 
   expect(readFileSync(path.join(workspace.directory, "form.txt"), "utf8")).toBe(text);
 
   rmSync(hook);
-  await paseo.archive(workspaceId, { force: true });
+  await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(play.leftovers).toEqual({ workspaces: [], branches: ["sign-up"] });
   expect(paseo.workspaces).not.toContain(workspace);
   expect(play.read("sign-up", "form.txt")).toBe(text);
@@ -208,7 +208,7 @@ test("a workspace with a repository of its own inside stays", async ({ paseo, pl
 test("a merged branch that gets another commit at the last moment is not deleted", async ({ paseo, play }) => {
   const { agent, workspace } = await play.startChild("sign-up");
   agent.endTurn();
-  await paseo.archive(workspace.id);
+  await paseo.archiveWorkspace(workspace.id);
   commit(play.root, "form.txt");
   // Stands before Git, and moves the branch once Git was asked which worktrees use it.
   const bin = path.join(paseo.dataDir, "bin");
@@ -271,7 +271,7 @@ test("a workspace that is archived already has its branch looked at all the same
   git(play.root, "merge", "--quiet", "sign-up");
   for (const { agent, workspace } of [merged, unmerged]) {
     agent.endTurn();
-    expect(await paseo.archive(workspace.id)).toMatchObject({ error: null });
+    expect(await paseo.archiveWorkspace(workspace.id)).toMatchObject({ error: null });
   }
   await play.report();
   await expect.poll(play.leftovers).toEqual({ workspaces: [], branches: ["leave"] });
@@ -359,6 +359,18 @@ test("a failed or stopped stage keeps everything", async ({ paseo, play }) => {
   expect(play.leftovers()).toBeUndefined();
 });
 
+// The human can continue it.
+test("stopping the run keeps every workspace as it is", async ({ paseo, workspaceId, play }) => {
+  const { agent, workspace } = await play.startChild("sign-up");
+  write(workspace.directory, "form.txt");
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => agent.isInTurn).toBe(false);
+  await aMoment();
+  expect(paseo.workspaces).toContain(workspace);
+  expect(git(workspace.directory, "status", "--porcelain")).toBe("?? form.txt\n");
+  expect(play.leftovers()).toBeUndefined();
+});
+
 test("a workspace of the human stays as it is, also when a child agent works in it", async ({ paseo, play }) => {
   const own = { ...paseo.addWorktree("wks_1", "own"), parentWorkspaceId: undefined };
   paseo.workspaces.splice(-1, 1, own);
@@ -383,7 +395,7 @@ test("archiving the run's workspace clears every one, also those that a child ag
   write(workspace.directory, "form.txt");
   const deeper = agent.createWorkspace("explore");
   await agent.createChild({ title: "Explore", provider: "fake/large", workspaceId: deeper.id });
-  await paseo.archive(workspaceId, { force: true });
+  await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(play.leftovers).toEqual({ workspaces: [], branches: ["sign-up"] });
   await expect.poll(() => paseo.workspaces).toEqual([]);
   await expect.poll(play.branches).toEqual(["newsletter", "sign-up"]);
@@ -395,7 +407,7 @@ test("archiving the run's workspace warns of the agents elsewhere that it will s
   play,
 }) => {
   const warnings = async () => {
-    const { archivedAt, warnings: all = [] } = await paseo.archive(workspaceId);
+    const { archivedAt, warnings: all = [] } = await paseo.archiveWorkspace(workspaceId);
     expect(archivedAt).toBeNull();
     return all.filter(({ code }) => code === "children.running").map(({ message }) => message);
   };
@@ -434,7 +446,7 @@ test("a run is refused in a child workspace, with the run it belongs to", async 
   // It stays a child workspace for as long as it is there.
   write(workspace.directory, "form.txt");
   git(workspace.directory, "switch", "--quiet", "--detach");
-  await paseo.archive(workspaceId, { force: true });
+  await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(play.leftovers).toBeDefined();
   expect((await start())[0]).toEqual({ ...refusal, title: `This workspace belongs to the run “${work}”` });
 });
@@ -469,9 +481,33 @@ test("the run's own branch is never deleted", async ({ paseo, workspaceId, play 
   await play.implement.createChild({ title: "Look", provider: "fake/large", workspaceId: "wks_2" });
   const { workspace } = await play.startChild("sign-up");
   git(play.root, "switch", "--quiet", "--detach");
-  await paseo.archive(workspaceId, { force: true });
+  await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(() => paseo.workspaces).toEqual([]);
   await expect.poll(play.branches).toEqual(["newsletter"]);
   expect(existsSync(workspace.directory)).toBe(false);
   expect(play.leftovers()).toBeUndefined();
+});
+
+// Paseo ends the turn without telling anybody. The human went on with an agent of the finished run.
+test("an agent that is archived with the run's workspace doesn't go on running in a finished run", async ({
+  paseo,
+  workspaceId,
+  play,
+}) => {
+  await play.report();
+  const prAgent = await paseo.waitForAgent("PR");
+  await prAgent.callTool("deliverer_report", { pr });
+  prAgent.endTurn();
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  await expect.poll(() => events.at(-1)?.run?.summary).toBeTruthy();
+  await prAgent.hear("Try another form");
+  const workspace = prAgent.createWorkspace("sign-up");
+  await prAgent.createChild({ title: "Try it", provider: "fake/large", workspaceId: workspace.id });
+  const children = () => events.at(-1)?.run?.stages[4]?.agents[0]?.children;
+  await expect.poll(children).toMatchObject([{ state: "running" }]);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
+  await expect.poll(children).toMatchObject([{ state: "finished" }]);
+  await paseo.reloadPlugin();
+  const again = paseo.plugin.watch(runSubscription, { workspaceId }).events[0];
+  expect(again?.run?.stages[4]?.agents[0]?.children).toMatchObject([{ state: "finished" }]);
 });

@@ -82,10 +82,14 @@ export class Paseo {
   };
   // Why no agent can start, for example because its provider's program is missing.
   cannotStart: string | undefined;
+  // What a new agent waits for before it runs.
+  createTakes: Promise<void> | undefined;
   // What the plugin's call fails with although the agent has started, for example after its time limit.
   answerLost: string | undefined;
   // Why no message reaches an agent.
   cannotSend: string | undefined;
+  // Why no agent's turn can be cancelled.
+  cannotStop: string | undefined;
   // Why Paseo gives no list of agents.
   cannotList: string | undefined;
   // What a message waits for before it reaches its agent or fails.
@@ -137,7 +141,7 @@ export class Paseo {
   }
 
   // With `force` as when the human archives it in spite of the warnings.
-  async archive(id: string, { force = false } = {}): Promise<Archived> {
+  async archiveWorkspace(id: string, { force = false } = {}): Promise<Archived> {
     const workspace = this.workspace(id);
     const { directory, isWorktree = false, name = id } = workspace;
     const forHooks = {
@@ -168,9 +172,11 @@ export class Paseo {
     let gone = this.agents.filter(({ workspaceId }) => workspaceId === id);
     while (gone.length > 0) {
       const ids = gone.map((agent) => agent.id);
-      gone.forEach((agent) => agent.archive());
+      gone.forEach((agent) => agent.archive({ withWorkspace: true }));
       gone = this.agents.filter(({ forHooks: { parentAgentId } }) => ids.includes(parentAgentId ?? ""));
     }
+    // Paseo tells of the agents a moment earlier.
+    await new Promise(setImmediate);
     this.workspaces.splice(this.workspaces.indexOf(workspace), 1);
     const archivedAt = new Date().toISOString();
     this.plugin.emit("workspace.archive.after", { workspace: { ...forHooks, archivedAt } });
@@ -239,7 +245,7 @@ export class Paseo {
           },
           archive: async (options) => {
             if (options && typeof options === "object" && options.force) throw new Error("The plugin never forces it");
-            return { requestId: "request-1", workspaceId: id, ...(await this.archive(id)) };
+            return { requestId: "request-1", workspaceId: id, ...(await this.archiveWorkspace(id)) };
           },
           agents: { create: (options) => createAgent(this, this.workspace(id).id, options) },
         });

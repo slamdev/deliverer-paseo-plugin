@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { allRunsSubscription, runSubscription, startRunRpc } from "../../shared/run";
+import { allRunsSubscription, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Paseo } from "./stand-in/paseo";
 import { expect, git, test, write } from "./test";
 
@@ -119,7 +119,8 @@ test("neither its agents, the human nor Paseo can change an unreadable run", asy
   refine.allow();
   await refine.createChild({ title: "Explore", provider: "fake/small" });
   refine.endTurn();
-  refine.archive();
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await paseo.archiveWorkspace(workspaceId, { force: true });
   await paseo.reloadPlugin();
   // Longer than the plugin holds a notification back.
   await new Promise((resolve) => setTimeout(resolve, 300));
@@ -211,7 +212,7 @@ test("archiving the workspace of an unreadable run leaves its file and every oth
   await replaceFile(paseo, workspaceId, inNewerFormat);
   const before = stored(paseo);
   expect(await paseo.plugin.archiveWarnings({ ...hookWorkspace, id: workspaceId })).toEqual([]);
-  await paseo.archive(workspaceId, { force: true });
+  await paseo.archiveWorkspace(workspaceId, { force: true });
   await new Promise((resolve) => setTimeout(resolve, 200));
   expect(stored(paseo)).toEqual(before);
   expect(paseo.workspaces).toEqual([child]);
