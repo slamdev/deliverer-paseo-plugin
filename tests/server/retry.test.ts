@@ -72,7 +72,7 @@ const test = base.extend<{
   freshAfter: async ({ paseo }, use) =>
     use(async (old) => {
       const isNext = (agent: Agent) => agent.created.title === old.created.title && agent !== old && agent.isInTurn;
-      await expect.poll(() => paseo.agents.findLast(isNext), { timeout: 5000 }).toBeDefined();
+      await expect.poll(() => paseo.agents.findLast(isNext)).toBeDefined();
       return paseo.agents.findLast(isNext)!;
     }),
   // oxlint-disable-next-line no-empty-pattern -- Vitest insists on a destructured first argument.

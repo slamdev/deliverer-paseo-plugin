@@ -5,7 +5,17 @@ export default defineConfig({
   test: {
     projects: [
       { test: { name: "unit", include: ["tests/unit/**/*.test.ts"] } },
-      { test: { name: "server", include: ["tests/server/**/*.test.ts"] } },
+      {
+        test: {
+          name: "server",
+          include: ["tests/server/**/*.test.ts"],
+          // Clearing a workspace runs dozens of Git commands, and a runner of GitHub takes up to five times as long for
+          // them as a workstation. Vitest's own limits, 1 second for a poll and 5 for a test, are too tight for that. A
+          // poll ends as soon as it succeeds, so only a test that fails takes longer because of these.
+          expect: { poll: { timeout: 15_000 } },
+          testTimeout: 60_000,
+        },
+      },
       {
         resolve: {
           alias: [

@@ -353,11 +353,15 @@ export class Paseo {
 
   // The plugin starts agents without letting its caller wait for them.
   async waitForAgent(title: string): Promise<Agent> {
-    return vi.waitFor(() => {
-      const agent = this.agents.findLast(({ created }) => created.title === title);
-      if (!agent) throw new Error(`The plugin started no agent "${title}"`);
-      return agent;
-    });
+    return vi.waitFor(
+      () => {
+        const agent = this.agents.findLast(({ created }) => created.title === title);
+        if (!agent) throw new Error(`The plugin started no agent "${title}"`);
+        return agent;
+      },
+      // As long as a poll may take. Vitest has no setting for this one.
+      { timeout: 15_000 },
+    );
   }
 
   // Between the plugin's start and its first hook, `unheard` happens.

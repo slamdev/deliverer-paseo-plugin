@@ -441,36 +441,36 @@ const AGENTS_CONTINUE =
   "Your agents were stopped with you and are continuing too. Wait for them instead of starting new ones.";
 const textsOf = (agent: Agent) => agent.messages.map(({ text: sent }) => sent);
 
-test(
-  "a restored run goes on without the agents whose workspaces are gone, and Implement hears of their branches once",
-  { timeout: 15_000 },
-  async ({ paseo, workspaceId, play }) => {
-    const own = paseo.workspace(workspaceId);
-    const merged = await play.startChild("leave");
-    merged.agent.endTurn();
-    const { agent, workspace } = await play.startChild("sign-up");
-    write(workspace.directory, "form.txt");
-    const reviewer = await play.implement.createChild({ title: "Review", provider: "fake/large" });
-    await paseo.archiveWorkspace(workspaceId, { force: true });
-    paseo.restoreWorkspace(own);
+test("a restored run goes on without the agents whose workspaces are gone, and Implement hears of their branches once", async ({
+  paseo,
+  workspaceId,
+  play,
+}) => {
+  const own = paseo.workspace(workspaceId);
+  const merged = await play.startChild("leave");
+  merged.agent.endTurn();
+  const { agent, workspace } = await play.startChild("sign-up");
+  write(workspace.directory, "form.txt");
+  const reviewer = await play.implement.createChild({ title: "Review", provider: "fake/large" });
+  await paseo.archiveWorkspace(workspaceId, { force: true });
+  paseo.restoreWorkspace(own);
 
-    // Also while the workspaces are still being cleared.
-    await paseo.plugin.call(continueRunRpc, { workspaceId });
-    const branches =
-      "The workspaces of your agents are gone. Their work is on these branches: sign-up. Start new agents from them.";
-    await expect.poll(() => textsOf(play.implement)).toEqual([`${STOPPED}\n\n${branches}`]);
-    expect([agent, merged.agent, reviewer].map(textsOf)).toEqual([[], [], [STOPPED]]);
-    expect(paseo.workspaces).toEqual([own]);
+  // Also while the workspaces are still being cleared.
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  const branches =
+    "The workspaces of your agents are gone. Their work is on these branches: sign-up. Start new agents from them.";
+  await expect.poll(() => textsOf(play.implement)).toEqual([`${STOPPED}\n\n${branches}`]);
+  expect([agent, merged.agent, reviewer].map(textsOf)).toEqual([[], [], [STOPPED]]);
+  expect(paseo.workspaces).toEqual([own]);
 
-    play.implement.startTurn();
-    const next = await play.startChild("sign-up-again");
-    await paseo.plugin.call(stopRunRpc, { workspaceId });
-    await expect.poll(() => [play.implement.isInTurn, next.agent.isInTurn]).toEqual([false, false]);
-    await paseo.plugin.call(continueRunRpc, { workspaceId });
-    await expect.poll(() => textsOf(play.implement).slice(1)).toEqual([`${STOPPED}\n\n${AGENTS_CONTINUE}`]);
-    expect(textsOf(next.agent)).toEqual([STOPPED]);
-  },
-);
+  play.implement.startTurn();
+  const next = await play.startChild("sign-up-again");
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => [play.implement.isInTurn, next.agent.isInTurn]).toEqual([false, false]);
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => textsOf(play.implement).slice(1)).toEqual([`${STOPPED}\n\n${AGENTS_CONTINUE}`]);
+  expect(textsOf(next.agent)).toEqual([STOPPED]);
+});
 
 test("an agent whose workspace is gone without any work of its own is to be replaced too", async ({
   paseo,

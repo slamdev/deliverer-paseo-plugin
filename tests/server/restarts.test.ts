@@ -10,9 +10,6 @@ const explore = { title: "Explore", provider: "fake/large" };
 // Time for what must not happen, longer than the plugin takes to catch up.
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 800));
 
-// Longer than the plugin takes to catch up.
-const SOON = { timeout: 4000 };
-
 const CARRY_ON =
   "A restart of Paseo cut off your last turn. Carry on where you left off. A command that was cut off has to be started again.";
 // From the first comment of the spec.
@@ -137,7 +134,7 @@ test("an agent that waited for a background command is reminded, also if it was 
   refine.startTurn();
   refine.endTurn();
   await paseo.restart();
-  await expect.poll(() => heard(refine), SOON).toEqual([[REMINDER, REMINDER]]);
+  await expect.poll(() => heard(refine)).toEqual([[REMINDER, REMINDER]]);
   expect(states()).toEqual(["running"]);
   expect(paseo.notifications).toEqual([]);
 
@@ -310,7 +307,7 @@ test("an agent that Paseo created without giving it its first prompt is replaced
   const unused = await paseo.waitForAgent("Spec");
   paseo.promptTakes = undefined;
   await paseo.restart();
-  await expect.poll(() => paseo.agents, SOON).toHaveLength(3);
+  await expect.poll(() => paseo.agents).toHaveLength(3);
   const spec = await paseo.waitForAgent("Spec");
   expect(spec.isInTurn).toBe(true);
   expect(unused.snapshot.archivedAt).not.toBeNull();
