@@ -1,38 +1,49 @@
-// PROTOTYPE, throwaway. Screenshots of every variant: node dev/prototype-shots.ts <url> <folder>
+// PROTOTYPE, throwaway. Screenshots of every layout and case: node dev/prototype-shots.ts <url> <folder> [case …]
 import { mkdirSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
-const [url = "", folder = "shots"] = process.argv.slice(2);
+const [url = "", folder = "shots", ...only] = process.argv.slice(2);
 mkdirSync(folder, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", chromiumSandbox: false });
-for (const [size, width, height, colorScheme] of [
-  ["wide", 1440, 900, "light"],
-  ["phone", 390, 844, "dark"],
-] as const) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme });
+const CASES = {
+  one: "Export orders as CSV",
+  tickets: "Loyalty points",
+  children: "Address book import",
+  failed: "Faster stock report",
+};
+
+async function shoot(size: "wide" | "phone", name: keyof typeof CASES) {
+  const wide = { width: 1440, height: 900 };
+  const context = await browser.newContext({ viewport: wide, colorScheme: size === "wide" ? "light" : "dark" });
   context.setDefaultTimeout(8000);
   const page = await context.newPage();
-  page.on("pageerror", (error) => console.log(size, "pageerror", error.message));
-  await page.goto(url);
-  await page.getByRole("button", { name: "Allow", exact: true }).click();
-  await page
-    .getByRole("button", { name: /^Export orders as CSV/ })
-    .first()
-    .click();
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${folder}/${size}-0-workspace.png` });
-  await page.keyboard.press("Control+k");
-  await page.keyboard.type("Questions prototype");
-  await page.waitForTimeout(500);
-  await page.keyboard.press("Enter");
-  await page.getByLabel("Variant A").waitFor();
-  await page.setViewportSize({ width, height });
-  await page.waitForTimeout(1500);
-  for (const variant of ["A", "B", "C"]) {
-    await page.getByLabel(`Variant ${variant}`).click();
-    await page.waitForTimeout(1200);
-    await page.screenshot({ path: `${folder}/${size}-${variant}.png` });
+  page.on("pageerror", (error) => console.log(size, name, "pageerror", error.message));
+  try {
+    await page.goto(url);
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await page
+      .getByRole("button", { name: new RegExp(`^${CASES[name]}`) })
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Open Deliverer" }).click();
+    await page.getByLabel("Variant A").waitFor();
+    if (size === "phone") await page.setViewportSize({ width: 390, height: 844 });
+    for (const variant of ["A", "B", "C"]) {
+      await page.getByLabel(`Variant ${variant}`).click();
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `${folder}/${size}-${name}-${variant}.png` });
+      if (variant === "C" && name !== "one") {
+        await page.getByLabel("All agents of this run").click();
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: `${folder}/${size}-${name}-C-open.png` });
+      }
+    }
+  } catch (error) {
+    console.log(size, name, String(error).slice(0, 600));
+    await page.screenshot({ path: `${folder}/${size}-${name}-error.png` });
   }
   await context.close();
 }
+const names = (Object.keys(CASES) as (keyof typeof CASES)[]).filter((name) => !only.length || only.includes(name));
+await Promise.all(names.flatMap((name) => (["wide", "phone"] as const).map((size) => shoot(size, name))));
 await browser.close();

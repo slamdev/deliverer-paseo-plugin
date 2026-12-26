@@ -41,21 +41,23 @@ agent({ name: "fake-agent" })
         sessionId,
         update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `${text}\n` } },
       });
-    const parts = prompt
-      .flatMap((block) => (block.type === "text" ? [block.text] : []))
-      .join("\n")
-      .split("\n---\n");
-    const scripted = parts.some((part) => /^(\w+ \{.*\}|say .*|tools)$/m.test(part));
-    if (scripted) later.set(sessionId, parts.slice(1));
-    const isAnswer = parts[0]!.startsWith("Answers to round");
-    const next = isAnswer ? later.get(sessionId)?.shift() : undefined;
-    const lines = (scripted ? parts[0]! : (next ?? `say You wrote: ${parts[0]!.replaceAll("\n", " ")}`)).split("\n");
+    const text = prompt.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
+    // PROTOTYPE: only lines after ">>> " are the script, so that a realistic long prompt can stand above it.
+    const script = [...text.matchAll(/^>>> (.*)$/gm)].map(([, line]) => line!).join("\n");
+    const parts = script.split("\n---\n");
+    if (script) later.set(sessionId, parts.slice(1));
+    const next = text.startsWith("Answers to round") ? later.get(sessionId)?.shift() : undefined;
+    const lines = (script ? parts[0]! : (next ?? `say You wrote: ${text.replaceAll("\n", " ")}`)).split("\n");
     const tools = await connect(sessions.get(sessionId) ?? []);
     try {
       for (const line of lines.map((text) => text.trim()).filter(Boolean)) {
         if (line === "tools") {
           const offered = await tools.listTools();
           await say(offered.tools.map(({ name }) => name).join("\n"));
+          continue;
+        }
+        if (line.startsWith("sleep ")) {
+          await new Promise((resolve) => setTimeout(resolve, Number(line.slice(6)) * 1000));
           continue;
         }
         if (line.startsWith("say ")) {
@@ -65,7 +67,7 @@ agent({ name: "fake-agent" })
         const [, name, input] = /^(\w+) (\{.*\})$/.exec(line) ?? [];
         if (!name || !input) throw new Error(`Neither "tools" nor "<tool> <JSON input>": ${line}`);
         const result = await tools.callTool({ name, arguments: JSON.parse(input) as Record<string, unknown> });
-        if (name !== "deliverer_ask") await say(JSON.stringify(result.content));
+        if (!name.startsWith("deliverer_")) await say(JSON.stringify(result.content));
       }
       return { stopReason: "end_turn" };
     } finally {

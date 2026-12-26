@@ -1,28 +1,14 @@
-// PROTOTYPE, throwaway: how an agent's questions reach the human. Three variants, switched with the bar at the bottom
-// of the "Questions prototype" panel:
-//   A  In the chat:     the whole round is a form at the end of the chat, also in the agent's own tab.
-//   B  One at a time:   a sheet under the chat, in place of the message box, that steps through the questions.
-//   C  Question list:   the questions of all agents beside the chat, one line each, with one press to agree.
+// PROTOTYPE, throwaway: the question sheet chosen in the ticket about questions. The other variants are on the branch
+// prototype/asking-questions.
 import {
   type PluginChatFooterItemProps,
   type PluginClientContext,
   type PluginTimelineItemProps,
-  type PluginWorkspacePanelProps,
-  type PluginWorkspaceRowBadgeItemProps,
   useAgent,
-  useAgents,
   useRpc,
 } from "@getpaseo/plugin/client";
-import {
-  AgentChat,
-  Icon,
-  Markdown,
-  ScrollView,
-  TextInput,
-  useToast,
-  WorkspaceRowBadge,
-} from "@getpaseo/plugin/client/ui";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Icon, Markdown, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
+import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
 import {
@@ -40,28 +26,11 @@ import {
   type Round,
 } from "../shared/prototype-ask";
 
-type Look = Pick<PluginChatFooterItemProps, "theme" | "layout">;
-type Variant = "A" | "B" | "C";
-const NAMES: Record<Variant, string> = { A: "In the chat", B: "One at a time", C: "Question list" };
+export type Look = Pick<PluginChatFooterItemProps, "theme" | "layout">;
 const NONE: Board = { open: null, past: [] };
 
-let variant: Variant = "A";
-const listeners = new Set<() => void>();
-const useVariant = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => variant,
-  );
-function setVariant(next: Variant) {
-  variant = next;
-  for (const listener of listeners) listener();
-}
-
 const toBoard = (raw: unknown): Board => boardSchema.safeParse(raw).data ?? NONE;
-const useBoard = (agentId: string) => toBoard(useAgent(agentId, (agent) => agent.metadata[ASK_KEY]));
+export const useBoard = (agentId: string) => toBoard(useAgent(agentId, (agent) => agent.metadata[ASK_KEY]));
 
 // Answers are kept with the agent as they are given, so they are there on another device too.
 function useRound(agentId: string, round: Round) {
@@ -97,7 +66,7 @@ function useRound(agentId: string, round: Round) {
   };
 }
 
-function useStyles({ theme, layout }: Look) {
+export function useStyles({ theme, layout }: Look) {
   const { colors, fontSize } = theme;
   const base = fontSize?.base ?? 14;
   const sm = fontSize?.sm ?? 12;
@@ -112,7 +81,7 @@ function useStyles({ theme, layout }: Look) {
   } as const;
 }
 
-function Button({
+export function Button({
   look,
   label,
   onPress,
@@ -242,58 +211,19 @@ function Fields({
 
 const sendLabel = (count: number, all: number) => (count === all ? "Send answers" : `Send ${count} of ${all}`);
 
-// ---------- A: in the chat
-
-function InChat({ look, agentId, round }: { look: Look; agentId: string; round: Round }) {
-  const s = useStyles(look);
-  const form = useRound(agentId, round);
-  const all = round.questions.length;
-  return (
-    <View style={{ ...s.card, padding: look.layout.compact ? 12 : 16, gap: 20 }}>
-      {round.questions.map((question, i) => (
-        <View key={question.title} style={{ gap: 6 }}>
-          <Text style={s.strong}>
-            {i + 1}. {question.title}
-          </Text>
-          <Fields look={look} question={question} answer={form.answers[i]!} onChange={(a) => form.answer(i, a)} />
-        </View>
-      ))}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
-        {form.count < all ? (
-          <Button look={look} label="Take the recommendation for the rest" onPress={form.recommendRest} />
-        ) : null}
-        <Button
-          look={look}
-          kind="main"
-          label={sendLabel(form.count, all)}
-          disabled={form.count === 0 || form.busy}
-          onPress={form.send}
-        />
-      </View>
-    </View>
-  );
-}
-
-function Footer({ agentId, theme, layout }: PluginChatFooterItemProps) {
-  const { open } = useBoard(agentId);
-  const current = useVariant();
-  const s = useStyles({ theme, layout });
-  if (!open) return null;
-  if (current !== "A") {
-    return (
-      <Text style={{ ...s.muted, marginTop: 8 }}>{open.questions.length} questions wait for you in Deliverer</Text>
-    );
-  }
-  return (
-    <View style={{ marginTop: 12 }}>
-      <InChat key={open.id} look={{ theme, layout }} agentId={agentId} round={open} />
-    </View>
-  );
-}
-
 // ---------- B: one at a time
 
-function Stepper({ look, agentId, round, onChat }: { look: Look; agentId: string; round: Round; onChat: () => void }) {
+export function Stepper({
+  look,
+  agentId,
+  round,
+  onChat,
+}: {
+  look: Look;
+  agentId: string;
+  round: Round;
+  onChat: () => void;
+}) {
   const s = useStyles(look);
   const form = useRound(agentId, round);
   const [at, setAt] = useState(0);
@@ -376,86 +306,6 @@ function Stepper({ look, agentId, round, onChat }: { look: Look; agentId: string
   );
 }
 
-// ---------- C: question list
-
-function ListRound({ look, agentId, round }: { look: Look; agentId: string; round: Round }) {
-  const s = useStyles(look);
-  const form = useRound(agentId, round);
-  const [opened, setOpened] = useState<number | null>(null);
-  const all = round.questions.length;
-  return (
-    <View style={s.card}>
-      {round.questions.map((question, i) => {
-        const answer = form.answers[i]!;
-        const answered = isAnswered(answer);
-        return (
-          <View
-            key={question.title}
-            style={{ borderBottomWidth: 1, borderColor: s.colors.border, padding: 12, gap: 8 }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setOpened(opened === i ? null : i)}
-              style={{ flexDirection: "row", gap: 8 }}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={s.strong}>
-                  {i + 1}. {question.title}
-                </Text>
-                <Text style={answered ? s.text : s.muted}>
-                  {answered ? answerText(answer) : `Recommended: ${question.recommended}`}
-                </Text>
-              </View>
-              <Icon name={opened === i ? "ChevronUp" : "ChevronDown"} size={16} color={s.colors.foregroundMuted} />
-            </Pressable>
-            {opened === i ? (
-              <Fields look={look} question={question} answer={answer} onChange={(a) => form.answer(i, a)} />
-            ) : answered ? null : (
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <Button
-                  look={look}
-                  label="Agree"
-                  onPress={() => form.answer(i, { picks: [question.recommended], text: "" })}
-                />
-                <Button look={look} label="Read and choose" onPress={() => setOpened(i)} />
-              </View>
-            )}
-          </View>
-        );
-      })}
-      <View style={{ padding: 12, alignItems: "flex-end" }}>
-        <Button
-          look={look}
-          kind="main"
-          label={sendLabel(form.count, all)}
-          disabled={form.count === 0 || form.busy}
-          onPress={form.send}
-        />
-      </View>
-    </View>
-  );
-}
-
-function AgentQuestions({ look, agentId, onOpen }: { look: Look; agentId: string; onOpen: () => void }) {
-  const s = useStyles(look);
-  const { open, past } = useBoard(agentId);
-  const title = useAgent(agentId, (agent) => agent.title);
-  const prose = useWaitsInProse(agentId);
-  if (!open && past.length === 0 && !prose) return null;
-  return (
-    <View style={{ gap: 8 }}>
-      <Pressable accessibilityRole="button" onPress={onOpen}>
-        <Text style={s.muted}>{title}</Text>
-      </Pressable>
-      {open ? <ListRound key={open.id} look={look} agentId={agentId} round={open} /> : null}
-      {prose ? <Button look={look} label="Waits for a reply in the chat" onPress={onOpen} /> : null}
-      {past.toReversed().map((round) => (
-        <Answered key={round.id} look={look} agentId={agentId} round={round} />
-      ))}
-    </View>
-  );
-}
-
 // ---------- shared: what stays after answering
 
 function Answered({ look, agentId, round }: { look: Look; agentId: string; round: Round }) {
@@ -521,190 +371,11 @@ function AnsweredRow({ agentId, item, theme, layout }: PluginTimelineItemProps<z
   return <Answered look={{ theme, layout }} agentId={agentId} round={round} />;
 }
 
-// ---------- the panel around it
-
-// Stopped without a question and without a result: it can only have asked in the chat.
-const useWaitsInProse = (agentId: string) =>
-  useAgent(agentId, (agent) => agent.status === "idle" && !toBoard(agent.metadata[ASK_KEY]).open) === true;
-
-function AgentTab({ look, id, on, onPress }: { look: Look; id: string; on: boolean; onPress: () => void }) {
-  const s = useStyles(look);
-  const title = useAgent(id, (agent) => agent.title);
-  const child = useAgent(id, (agent) => agent.parentAgentId !== null);
-  const status = useAgent(id, (agent) => agent.status);
-  const { open } = useBoard(id);
-  const prose = useWaitsInProse(id);
-  const note = open ? `${open.questions.length}` : prose ? "reply" : status === "running" ? "…" : "";
-  return (
-    <Pressable
-      accessibilityRole="tab"
-      onPress={onPress}
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        minHeight: s.touch + 4,
-        paddingHorizontal: 12,
-        borderBottomWidth: 2,
-        borderColor: on ? s.colors.accent : "transparent",
-      }}
-    >
-      {child ? <Icon name="CornerDownRight" size={14} color={s.colors.foregroundMuted} /> : null}
-      <Text style={on ? s.text : { ...s.text, color: s.colors.foregroundMuted }}>{title}</Text>
-      {note ? (
-        <View style={{ borderRadius: 8, paddingHorizontal: 6, backgroundColor: s.colors.surface2 }}>
-          <Text style={{ ...s.muted, color: s.colors.statusWarning }}>{note}</Text>
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
-
-function Panel({ theme, layout, workspaceId }: PluginWorkspacePanelProps) {
-  const look = { theme, layout };
-  const s = useStyles(look);
-  const current = useVariant();
-  const agents = useAgents({ where: (agent) => agent.workspaceId === workspaceId, orderBy: ["createdAt", "asc"] });
-  const [chosen, setChosen] = useState<string>();
-  const [inChat, setInChat] = useState<string>();
-  const [phoneChat, setPhoneChat] = useState(false);
-  const agentId = chosen ?? agents[0]?.id ?? "";
-  const { open } = useBoard(agentId);
-  const prose = useWaitsInProse(agentId);
-  if (!agentId) return <Text style={s.text}>No agents</Text>;
-
-  const stepping = current === "B" && open !== null && inChat !== open.id;
-  const chat: ReactNode = (
-    <View style={{ flex: 1 }}>
-      {prose && current !== "C" ? (
-        <Text style={{ ...s.muted, padding: 8, textAlign: "center", color: s.colors.statusWarning }}>
-          Stopped without a form. It waits for a reply in the chat.
-        </Text>
-      ) : null}
-      <View style={{ flex: 1 }}>
-        <AgentChat
-          key={agentId}
-          agentId={agentId}
-          composer={stepping ? false : { controls: "none", placeholder: open ? "Or reply in the chat" : "Message" }}
-        />
-      </View>
-      {stepping ? (
-        <Stepper key={open.id} look={look} agentId={agentId} round={open} onChat={() => setInChat(open.id)} />
-      ) : null}
-      {current === "B" && open && !stepping ? (
-        <View style={{ padding: 8 }}>
-          <Button look={look} label="Back to the questions" onPress={() => setInChat(undefined)} />
-        </View>
-      ) : null}
-    </View>
-  );
-  const list = (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 20 }}>
-      {agents.map(({ id }) => (
-        <AgentQuestions
-          key={id}
-          look={look}
-          agentId={id}
-          onOpen={() => {
-            setChosen(id);
-            setPhoneChat(true);
-          }}
-        />
-      ))}
-    </ScrollView>
-  );
-
-  return (
-    <View style={{ flex: 1, backgroundColor: s.colors.surface0 }}>
-      <View style={{ borderBottomWidth: 1, borderColor: s.colors.border }}>
-        <ScrollView horizontal style={{ flexGrow: 0 }}>
-          {agents.map(({ id }) => (
-            <AgentTab key={id} look={look} id={id} on={id === agentId} onPress={() => setChosen(id)} />
-          ))}
-        </ScrollView>
-      </View>
-      {current === "C" && layout.compact ? (
-        <>
-          <View style={{ flexDirection: "row", gap: 8, padding: 8 }}>
-            <Button
-              look={look}
-              kind={phoneChat ? "quiet" : "main"}
-              label="Questions"
-              onPress={() => setPhoneChat(false)}
-            />
-            <Button look={look} kind={phoneChat ? "main" : "quiet"} label="Chat" onPress={() => setPhoneChat(true)} />
-          </View>
-          {phoneChat ? chat : list}
-        </>
-      ) : current === "C" ? (
-        <View style={{ flex: 1, flexDirection: "row" }}>
-          {chat}
-          <View style={{ width: 420, borderLeftWidth: 1, borderColor: s.colors.border }}>{list}</View>
-        </View>
-      ) : (
-        chat
-      )}
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "center",
-          gap: 6,
-          padding: 6,
-          backgroundColor: s.colors.foreground,
-        }}
-      >
-        {(["A", "B", "C"] as const).map((key) => (
-          <Pressable
-            key={key}
-            accessibilityRole="button"
-            accessibilityLabel={`Variant ${key}`}
-            onPress={() => setVariant(key)}
-            style={{
-              paddingHorizontal: 10,
-              paddingVertical: 6,
-              borderRadius: 6,
-              backgroundColor: key === current ? s.colors.surface0 : "transparent",
-            }}
-          >
-            <Text style={{ fontSize: 12, color: key === current ? s.colors.foreground : s.colors.surface0 }}>
-              {key} {NAMES[key]}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function Badge({ workspaceId }: PluginWorkspaceRowBadgeItemProps) {
-  const groups = useAgents({
-    where: (agent) => agent.workspaceId === workspaceId,
-    groupBy: (agent) => String(toBoard(agent.metadata[ASK_KEY]).open?.questions.length ?? 0),
-  });
-  const count = groups.reduce((sum, { key, items }) => sum + Number(key) * items.length, 0);
-  if (count === 0) return null;
-  return <WorkspaceRowBadge icon="MessageCircleQuestion" label={`${count} questions`} tone="warning" />;
-}
-
 export function contributePrototypeAsk(client: PluginClientContext) {
-  client.addWorkspacePanel({ id: "questions", title: "Questions prototype", icon: "MessageCircle", Component: Panel });
-  client.addCommandCenterItem({
-    id: "questions",
-    title: "Open Questions prototype",
-    icon: "MessageCircle",
-    context: "workspace",
-    onSelect({ workspaceLayout }) {
-      workspaceLayout.open({ panelId: "questions" });
-    },
-  });
-  client.addChatFooterItem({ id: "questions", Component: Footer });
-  client.addWorkspaceRowBadgeItem({ id: "questions", title: "Questions", icon: "MessageCircle", Component: Badge });
   client.addTimelineTransformer({
     id: "answers",
     query: { itemType: "user_message" },
     transform({ item }) {
-      // The fake agent's script stands where a stage's long first prompt will be.
-      if (item.text.includes("deliverer_ask {")) return { items: [] };
       if (!item.text.startsWith(ANSWERS_START)) return undefined;
       const number = Number(/\d+/.exec(item.text)?.[0]);
       return { items: [{ type: "plugin", kind: "answers", version: 1, data: { number, text: item.text } }] };
