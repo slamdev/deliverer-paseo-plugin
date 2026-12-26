@@ -2,9 +2,17 @@ import type { PluginServerContext, PluginSessionOpenRequest, PluginSettings } fr
 import type { settingsDocument, SettingsRow } from "../shared/settings";
 import { agentSettings, providerAndModel } from "./agent-config";
 import { addChildWorkspace, readChildWorkspace } from "./child-workspaces";
+import { noLongerWaits } from "./dismiss";
 import { currentBranch } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
-import { findAnyAgent, findStageAgent, type RunStore, type StoredChild, type StoredRun } from "./run-store";
+import {
+  findAnyAgent,
+  findStageAgent,
+  type RunStore,
+  type StoredAgent,
+  type StoredChild,
+  type StoredRun,
+} from "./run-store";
 import { rowsFor } from "./runs";
 
 type Paseo = PluginServerContext["paseo"];
@@ -105,10 +113,13 @@ export async function admitChild(
   }
   const add = await readChild(paseo, run, { id: agentId, parentId, title, workspaceId, cwd });
   let isStopped = false;
-  runs.changeAgent(stageAgent.id, ({ children }, current) => {
+  let dismissed: StoredAgent["dismissed"];
+  runs.changeAgent(stageAgent.id, (parent, current) => {
     isStopped = current.stopped ?? false;
-    if (!isStopped) add(children, current);
+    ({ dismissed } = parent);
+    if (!isStopped && !dismissed) add(parent.children, current);
   });
+  if (dismissed) throw new Error(`This agent was not created: ${noLongerWaits(dismissed)}`);
   if (isStopped) {
     throw new Error(
       "This agent was not created. The user stopped this run. Create it again once the run is continued.",

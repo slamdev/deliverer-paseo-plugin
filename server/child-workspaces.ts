@@ -13,7 +13,14 @@ import {
 } from "./branches";
 import { createBranch, git, repositoryOf, worktreesInside } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
-import type { KnownBranch, RunStore, StoredAgent, StoredChildWorkspace, StoredRun } from "./run-store";
+import {
+  isLeftOut,
+  type KnownBranch,
+  type RunStore,
+  type StoredAgent,
+  type StoredChildWorkspace,
+  type StoredRun,
+} from "./run-store";
 import { isWorking } from "./states";
 
 type Paseo = PluginServerContext["paseo"];
@@ -154,7 +161,7 @@ export function markForClearing(run: StoredRun, agentId?: string): void {
   const usedBy = (agents: StoredAgent[]) =>
     new Set(agents.flatMap(({ children }) => children.map(({ workspaceId }) => workspaceId)));
   const used = usedBy(run.agents.filter(({ id }) => id === agentId));
-  const stillUsed = usedBy(run.agents.filter(({ id, finished }) => id !== agentId && !finished));
+  const stillUsed = usedBy(run.agents.filter((agent) => agent.id !== agentId && !agent.finished && !isLeftOut(agent)));
   for (const workspace of run.childWorkspaces ?? []) {
     if (workspace.isRunFolder) continue;
     if (agentId === undefined || (used.has(workspace.id) && !stillUsed.has(workspace.id))) workspace.clearing = true;

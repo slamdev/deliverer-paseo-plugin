@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { type AgentToolDefinition, type AgentToolResult, defineAgentTool } from "@getpaseo/plugin/server";
 import { readBranches } from "./branches";
+import { noLongerWaits } from "./dismiss";
 import { currentBranch, git, uncommittedFiles, wasRenamed } from "./git";
 import { findFault, type Reference } from "./references";
 import { openRound, type Report, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
@@ -39,6 +40,7 @@ function answer(
   worktree: Worktree,
   references: (report: Report) => Reference[],
 ): AgentToolResult {
+  if (agent.dismissed) return refuse(noLongerWaits(agent.dismissed));
   if (agent.report) {
     const { outcome, complete } = agent.report;
     // An update of the plugin can cut off a call that was already stored, and the agent then calls again.

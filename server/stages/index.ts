@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { RUN } from "../../shared/first-prompt";
 import type { RowName, SettingsRow } from "../../shared/settings";
 import type { Skills } from "../../shared/skills";
 import { type Route, ROUTES, type StageId } from "../../shared/stages";
@@ -10,6 +11,7 @@ import { implement } from "./implement";
 import { mapAgent } from "./map-agent";
 import { pr } from "./pr";
 import { refine } from "./refine";
+import { retryText } from "./retry";
 import { spec } from "./spec";
 import { ticketAgent } from "./ticket-agent";
 import { tickets } from "./tickets";
@@ -68,5 +70,7 @@ export function firstPrompt(
 ): string {
   const text = skills[skill]?.["SKILL.md"];
   if (text === undefined) throw new Error(`The skill ${skill} is missing`);
-  return `${withoutFrontmatter(text)}\n\n---\n\n${suffix(run, childRow, agent)}`;
+  // Every suffix begins with this text, and what a fresh agent has to know follows it.
+  const rest = suffix(run, childRow, agent).slice(RUN.length);
+  return `${withoutFrontmatter(text)}\n\n---\n\n${RUN}${retryText(run, agent)}${rest}`;
 }

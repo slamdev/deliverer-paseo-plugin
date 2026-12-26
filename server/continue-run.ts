@@ -8,6 +8,7 @@ import type { Messages } from "./messages";
 import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
+  isLeftOut,
   openRound,
   type RunStore,
   type StoredAgent,
@@ -51,13 +52,14 @@ interface Others {
   whenNotBeingStopped: (agentId: string) => Promise<void>;
 }
 
+// Returns what continues a run, for the controls that do so too.
 export function continueRuns(
   server: PluginServerContext,
   runs: RunStore,
   settings: PluginSettings<typeof settingsDocument.schema>,
   agents: PaseoAgents,
   { clear, messages, moving, start, whenNotBeingStopped }: Others,
-): void {
+): (workspaceId: string) => Promise<void> {
   const { paseo } = server;
 
   // When a turn of a child agent last ended in a stopped run, by workspace.
@@ -181,6 +183,7 @@ export function continueRuns(
       // Before anything is sent, because turns in a stopped run are cancelled.
       delete run.stopped;
       for (const agent of run.agents.filter(({ finished }) => !finished)) {
+        if (isLeftOut(agent)) continue;
         if (!agent.report) continueAgent(run, agent);
         // A message to it that a restart cut off has nothing more to bring about.
         else if (agent.sending && !agent.inTurn) {
@@ -218,4 +221,5 @@ export function continueRuns(
     await continueRun(workspaceId);
     return {};
   });
+  return continueRun;
 }
