@@ -121,17 +121,38 @@ export const startRunRpc = defineRpc({
   output: z.object({ reasons: z.array(reasonSchema) }),
 });
 
+// What is known of a run whose file this version of the plugin cannot read.
+const unreadableRunSchema = z.object({
+  // Why, and what helps.
+  reasons: z.array(reasonSchema),
+  // As Paseo knows them, each one before its child agents.
+  agents: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      // 0 for an agent of the plugin, 1 for a child agent of it, and so on.
+      depth: z.number(),
+    }),
+  ),
+});
+
+export type UnreadableRun = z.infer<typeof unreadableRunSchema>;
+
 export const runSubscription = defineSubscription({
   name: "run.watch",
   input: z.object({ workspaceId: z.string() }),
   // Always the whole run, at the start and after every change. `null` while the workspace has none.
-  event: z.object({ run: runSchema.nullable() }),
+  event: z.object({
+    run: runSchema.nullable(),
+    // Only for a workspace whose run cannot be read. `run` is `null` then.
+    unreadable: unreadableRunSchema.optional(),
+  }),
 });
 
 // Where a run stands, in as few words as a badge has room for.
 const standingSchema = z.object({
   workspaceId: z.string(),
-  // The name of the stage that it has reached.
+  // The name of the stage that it has reached, or "Run" where that cannot be read.
   stage: z.string(),
   // "finished" is said of the whole run.
   state: z.enum(agentStates),

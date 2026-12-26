@@ -77,6 +77,8 @@ export class Agent {
     const { childAgents, commands } = this.#waitsFor;
     return only<Snapshot>("agent snapshot", {
       id: this.id,
+      title: this.created.title ?? null,
+      labels: { ...this.created.labels },
       status: this.#status,
       nextTurnPending: undefined,
       waitingOn: childAgents + commands,

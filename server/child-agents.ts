@@ -9,7 +9,7 @@ import { rowsFor } from "./runs";
 type Settings = PluginSettings<typeof settingsDocument.schema>;
 
 // Paseo's label for the agent that started this one. It removes the label when that agent is archived.
-const PARENT = "paseo.parent-agent-id";
+export const PARENT = "paseo.parent-agent-id";
 
 const CHOSEN = "deliverer/chosen";
 

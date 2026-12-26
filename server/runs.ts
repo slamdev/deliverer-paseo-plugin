@@ -23,6 +23,9 @@ import { findReasons, findRowFaults } from "./start-checks";
 type Paseo = PluginServerContext["paseo"];
 type Settings = PluginSettings<typeof settingsDocument.schema>;
 
+// Holds the run's workspace, on every agent that the plugin starts.
+export const RUN_LABEL = "deliverer/run";
+
 const HAS_A_RUN: Reason = {
   title: "This workspace already has a run",
   detail: "New work needs a new workspace.",
@@ -77,7 +80,7 @@ function createAgent(
       // Paseo would open a tab for it on every device.
       background: true,
       labels: {
-        "deliverer/run": run.workspaceId,
+        [RUN_LABEL]: run.workspaceId,
         "deliverer/stage": stage,
         ...(ticket && { "deliverer/ticket": ticket.reference }),
       },
@@ -223,7 +226,7 @@ export function handleStartRun(
       ...(await findReasons(paseo, workspaceId, route, stored, own?.reasons ?? [])),
     ];
     // After everything that takes time, because another start can come in meanwhile.
-    if (runs.get(workspaceId)) return { reasons: [HAS_A_RUN] };
+    if (runs.get(workspaceId) || runs.unreadable.has(workspaceId)) return { reasons: [HAS_A_RUN] };
     const stage = ROUTES[route][0];
     const rows = rowsFor(stored, stage);
     if (!rows || reasons.length > 0) return { reasons };
