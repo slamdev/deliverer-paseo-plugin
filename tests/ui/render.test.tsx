@@ -31,7 +31,7 @@ test.each([
     ),
     text: "loose",
   },
-  { name: "a stray 0", ui: <View>{count && <Text>pings</Text>}</View>, text: "0" },
+  { name: "a stray 0", ui: <View>{count && <Text>questions</Text>}</View>, text: "0" },
 ])("fails on $name", ({ ui, text }) => {
   expect(() => renderInPaseo(ui, noAnswer)).toThrow(`Text outside <Text> crashes on a phone: "${text}"`);
 });
