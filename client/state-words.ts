@@ -26,7 +26,6 @@ export function describeAgent(agent: AgentView): string {
   return agent.state === "running" ? `replaced · ${words}` : "replaced";
 }
 
-// What it says of a stage.
 export const describeStage = ({ state, agents, setByHand }: StageView) =>
   setByHand ? SET_BY_HAND : describe(state, agents);
 

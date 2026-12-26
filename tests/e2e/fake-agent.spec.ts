@@ -3,8 +3,7 @@ import { cli, expect, goOn, runFakeAgent, startFakeAgent, test, whatAgentSaid, w
 // Paseo wakes a parent only a while after its child agent is done.
 const wakeUp = { timeout: 20_000 };
 
-// A stage with a child agent: its prompts are not the test's, its child works in another worktree of the project, and
-// what it did in its first turn is needed in the next one.
+// Like a stage agent: its child works in another worktree, and its second turn needs what the first one saved.
 test("a fake agent and its child follow their project's script", async ({ workspace }) => {
   writeScript(workspace, [
     {

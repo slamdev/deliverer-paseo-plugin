@@ -13,7 +13,6 @@ export type StageId = keyof typeof STAGE_NAMES;
 // Every route that the human can name.
 export const ROUTE_NAMES = { simple: "Simple", complex: "Complex" } as const;
 
-// The stages of each route, in order.
 export const ROUTES = {
   simple: ["refine", "spec", "tickets", "implement", "pr"],
   complex: ["chart", "workTheMap", "spec", "tickets", "implement", "pr"],

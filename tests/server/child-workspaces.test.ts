@@ -1019,8 +1019,7 @@ test("a workspace that is on such a commit is cleared too", async ({ paseo, play
   expect(git(play.root, "rev-parse", play.leftovers()?.branches[0] ?? "").trim()).toBe(made);
 });
 
-// An amend, three rebases, one of them with a stop to change a commit and one that is given up halfway, and a reset. The
-// agent also looks at a commit from elsewhere.
+// Amended, rebased in three ways, reset, and a commit from elsewhere that the agent only looked at.
 test("commits that were replaced on a branch get none", async ({ paseo, play }) => {
   const { workspace } = await play.startChild("sign-up");
   const { directory } = workspace;

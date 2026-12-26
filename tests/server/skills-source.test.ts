@@ -156,7 +156,7 @@ test("a start needs the directory of the skills source", async ({ paseo, workspa
 });
 
 // The human named a folder inside the checkout, or something else entirely.
-test("a start needs the directory to be laid out like the skills repository", async ({ paseo, workspaceId }) => {
+test("a start needs the directory to be laid out like Matt Pocock's repository", async ({ paseo, workspaceId }) => {
   const own = ownSkills(paseo);
   own.remove("skills");
   expect(await start(paseo, workspaceId)).toEqual([

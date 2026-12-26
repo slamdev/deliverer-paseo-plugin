@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
 import { ISSUE, issue } from "../references";
-import { BRIEFING, COMMIT, PLAN, REPORT, SKILLS, subagents, TRACKER_FIRST, USER } from "./texts";
+import { BRIEFING, COMMIT, PLAN, REPORT, SKILLS, childAgents, TRACKER_FIRST, USER } from "./texts";
 import type { Stage } from "./index";
 
 export const refine: Stage = {
@@ -25,7 +25,7 @@ ${TRACKER_FIRST}
 
 ${SKILLS}
 
-${subagents(childRow)}
+${childAgents(childRow)}
 
 ## What you hand on: a briefing
 

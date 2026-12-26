@@ -350,8 +350,7 @@ test("an agent that Continue doesn't reach has failed, and Continue can be press
   await expect.poll(() => textsOf(refine)).toEqual([failedWith("The provider is not reachable")]);
 });
 
-// Continue takes time before it lets anyone go on, and the human stops the run again meanwhile, for example on another
-// device. There, a run that was stopped before still shows no Stop, but its workspace can be archived.
+// The human's last word is the stop, for example on another device.
 test.for<{ before: string; how: string }>([
   { before: "failed", how: "is stopped" },
   { before: "stopped", how: "is stopped" },
@@ -404,8 +403,7 @@ test("Continue right after the stop reaches an agent once it has stopped", async
   expect(states()).toEqual(["running"]);
 });
 
-// Paseo says so two seconds later, and also when an agent has answered the human. An agent that hears it only after
-// Continue takes its child agents for ended and starts others.
+// Paseo says so two seconds later, and an agent that hears it only after Continue would start other child agents.
 test("the news that its child agents were stopped does not reach an agent that is continued soon after", async ({
   paseo,
   workspaceId,

@@ -173,7 +173,7 @@ export const continueRunRpc = defineRpc({
 });
 
 // Replaces a stage agent that has not reported with a fresh one, which carries on from what is there. A run that was
-// stopped is continued with it. Returns before the old agent has stopped.
+// stopped is continued with it. Returns before the replaced agent has stopped.
 export const retryRpc = defineRpc({
   name: "run.retry",
   input: z.object({

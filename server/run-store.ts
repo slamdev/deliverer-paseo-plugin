@@ -5,7 +5,9 @@ import { answerSchema, questionSchema } from "../shared/questions";
 import { type Reason, reasonSchema, routeSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 
-// Loose, so that a field which only a newer version of the plugin knows survives when this one writes the run.
+// Every object here is loose, so that a field which only a newer version of the plugin knows survives when this one
+// writes the run.
+
 const storedRoundSchema = z.looseObject({
   id: z.string(),
   questions: z.array(questionSchema.loose()),
@@ -14,7 +16,7 @@ const storedRoundSchema = z.looseObject({
   sent: z.boolean(),
 });
 
-// What an agent reported. Each stage has fields of its own among these. Loose for the same reason.
+// What an agent reported. Each stage has fields of its own among these.
 const reportSchema = z.looseObject({
   briefing: z.string().optional(),
   map: z.string().optional(),
@@ -41,7 +43,7 @@ const reportSchema = z.looseObject({
   branch: z.string().optional(),
 });
 
-// Loose for the same reason. `copy` names their copy in the plugin's data folder.
+// `copy` names their copy in the plugin's data folder.
 const [tried, ownDirectory] = skillsSchema.options;
 const ownSkillsSchema = ownDirectory.loose().extend({ copy: z.string() });
 const storedSkillsSchema = z.discriminatedUnion("from", [tried.loose().extend({ copy: z.string() }), ownSkillsSchema]);
@@ -54,7 +56,7 @@ const lastTurnSchema = z.looseObject({
 // Which turn begins, or began, with a message that the human wrote in the chat.
 const byHumanSchema = z.enum(["next turn", "last turn"]);
 
-// A message of the plugin. Loose for the same reason.
+// A message of the plugin.
 const outgoingSchema = z.looseObject({
   // Paseo takes a message once, however often it is sent with the same id.
   id: z.string(),
@@ -87,7 +89,6 @@ const anyAgentShape = {
   notStopped: z.boolean().optional(),
 };
 
-// Loose for the same reason.
 const storedChildSchema = z.looseObject({
   ...anyAgentShape,
   // The stage agent, or another of its child agents. Paseo forgets it when that one is archived.
@@ -100,7 +101,6 @@ const storedChildSchema = z.looseObject({
   cleared: z.boolean().optional(),
 });
 
-// Loose for the same reason.
 const knownBranchSchema = z.looseObject({
   name: z.string(),
   // The commit it began at and when, which Git keeps when a branch is renamed. It tells a branch from another one that has
@@ -110,7 +110,6 @@ const knownBranchSchema = z.looseObject({
   isOwn: z.boolean(),
 });
 
-// Loose for the same reason.
 const storedChildWorkspaceSchema = z.looseObject({
   id: z.string(),
   directory: z.string(),
@@ -134,7 +133,7 @@ const storedChildWorkspaceSchema = z.looseObject({
   unmerged: z.array(z.string()).optional(),
 });
 
-// A ticket of the run's map. Loose for the same reason.
+// A ticket of the run's map.
 const storedTicketSchema = z.looseObject({
   reference: z.string(),
   title: z.string(),
@@ -145,7 +144,6 @@ const storedTicketSchema = z.looseObject({
 
 const FORMAT = 1;
 
-// Loose for the same reason.
 const storedRunSchema = z.looseObject({
   format: z.literal(FORMAT),
   workspaceId: z.string(),
@@ -239,14 +237,12 @@ export const withChildren = (agent: StoredAgent): (StoredAgent | StoredChild)[] 
 // What the human knows a child agent by.
 export const nameOfChild = ({ title }: StoredChild) => title ?? "Child agent";
 
-// A stage agent by its own id.
 export const findAgent = (run: StoredRun | undefined, agentId: string) => run?.agents.find(({ id }) => id === agentId);
 
 // The stage agent that has this id, or this child agent.
 export const findStageAgent = (run: StoredRun | undefined, agentId: string) =>
   run?.agents.find(({ id, children }) => id === agentId || children.some((child) => child.id === agentId));
 
-// A stage agent or a child agent by its id.
 export const findAnyAgent = (run: StoredRun | undefined, agentId: string) =>
   run?.agents.flatMap(withChildren).find(({ id }) => id === agentId);
 

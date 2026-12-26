@@ -2,7 +2,7 @@ import { RUN } from "../../shared/first-prompt";
 import { handedOn, type StoredRun } from "../run-store";
 import { specInput, ticketInputs } from "./inputs";
 import { prOrBranch } from "./pr-or-branch";
-import { REPORT, SKILLS, subagents, TRACKER_LATER, USER } from "./texts";
+import { REPORT, SKILLS, childAgents, TRACKER_LATER, USER } from "./texts";
 import type { Stage } from "./index";
 
 const specOf = (run: StoredRun) => handedOn(run, "spec");
@@ -35,7 +35,7 @@ ${TRACKER_LATER}
 
 ${SKILLS}
 
-${subagents(childRow)}
+${childAgents(childRow)}
 
 ## Where this run differs from the skill
 

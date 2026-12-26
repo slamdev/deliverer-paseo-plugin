@@ -114,10 +114,10 @@ export async function admitChild(
   const add = await readChild(paseo, run, { id: agentId, parentId, title, workspaceId, cwd });
   let isStopped = false;
   let dismissed: StoredAgent["dismissed"];
-  runs.changeAgent(stageAgent.id, (parent, current) => {
-    isStopped = current.stopped ?? false;
-    ({ dismissed } = parent);
-    if (!isStopped && !dismissed) add(parent.children, current);
+  runs.changeAgent(stageAgent.id, (current, currentRun) => {
+    isStopped = currentRun.stopped ?? false;
+    ({ dismissed } = current);
+    if (!isStopped && !dismissed) add(current.children, currentRun);
   });
   if (dismissed) throw new Error(`This agent was not created: ${noLongerWaits(dismissed)}`);
   if (isStopped) {
