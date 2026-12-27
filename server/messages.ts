@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginAccount, PluginServerContext } from "@getpaseo/plugin/server";
 import { openAnswer } from "./open-answers";
 import {
   isStageAgent,
@@ -14,6 +14,10 @@ type Paseo = PluginServerContext["paseo"];
 
 // Marks the plugin's own messages, which Paseo tells of like the human's.
 const OWN = "deliverer-";
+
+// Whether another plugin sent it, by the ID that Paseo gives the account of a plugin. That the account is marked as a
+// service doesn't tell: so are those of Paseo's schedules and of Paseo itself.
+export const isOtherPlugin = ({ id }: PluginAccount) => id.startsWith("plugin:") && id !== "plugin:deliverer";
 
 interface Options {
   // Whose client sends it, which Paseo shows as its author. The plugin's own, unless given.
@@ -91,8 +95,9 @@ export function noteMessages(
   runs: RunStore,
   whenNotBeingStopped: (agentId: string) => Promise<void>,
 ): void {
-  server.addHook("agent.message.before", async ({ request: { agent, source, messageId, activeTurnBehavior } }) => {
-    if (source === "agent" || messageId?.startsWith(OWN)) return;
+  server.addHook("agent.message.before", async ({ request }, { account }) => {
+    const { agent, source, messageId, activeTurnBehavior } = request;
+    if (source === "agent" || messageId?.startsWith(OWN) || isOtherPlugin(account)) return;
     await whenNotBeingStopped(agent.id);
     runs.changeAnyAgent(agent.id, (current) => {
       // That is its first prompt, which comes from the plugin without a mark.
