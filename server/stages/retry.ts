@@ -25,26 +25,19 @@ export function answersKnownTo(run: StoredRun, agent: StoredAgent): { question: 
   return [...(before ? answersKnownTo(run, before) : []), ...own];
 }
 
-// What an agent that took the place of another one has to know. Empty for any other. Its wording is settled, like that of
-// the handoff suffixes.
-export function retryText(run: StoredRun, agent: StoredAgent): string {
+// What an agent that took the place of another one has to know, for the block with how every handoff suffix begins.
+export function retryValues(run: StoredRun, agent: StoredAgent) {
   const replaced = replacedBy(run, agent);
-  if (replaced.length === 0) return "";
-  const parts = [
-    "An earlier agent of this run was replaced on this work. What it published, committed, left uncommitted or claimed may still be there and is now yours: look for it first and carry on from it, so that nothing exists twice. A ticket that it claimed counts as unclaimed for you.",
-  ];
-  const branches = branchesLeft(run, replaced);
-  if (branches.length > 0) parts.push(`These branches of its subagents were not merged: ${branches.join(", ")}`);
   // It has no rounds of its own yet.
-  const answers = answersKnownTo(run, agent);
-  if (answers.length > 0) {
-    parts.push(
-      "The user already answered these questions. Do not ask them again:",
-      // With their bodies, because it saw none of them.
-      ...answers.map(
-        ({ question: { title, body }, answer }) => `**${title}**\n${body}\n\nAnswer: ${answerText(answer)}`,
-      ),
-    );
-  }
-  return parts.map((part) => `\n\n${part}`).join("");
+  const answers = replaced.length > 0 ? answersKnownTo(run, agent) : [];
+  return {
+    isReplacement: replaced.length > 0,
+    unmergedBranches: branchesLeft(run, replaced).join(", "),
+    hasAnswers: answers.length > 0,
+    answers: answers.map(({ question: { title, body }, answer }) => ({
+      question: title,
+      body,
+      answer: answerText(answer),
+    })),
+  };
 }

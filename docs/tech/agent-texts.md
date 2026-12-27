@@ -2,7 +2,8 @@
 
 Each agent text is one Markdown file in `agent-texts/`: the handoff suffixes in `stages/`, what several of them share in
 `shared/`, messages in `messages/`, and the descriptions of the agent tools in `tools/`. The code fills one in with
-`agentText("messages/reminder", values)`, by its path without `.md`.
+`agentText("messages/reminder", values)`, by its path without `.md`. A stage in `server/stages` names its file as `text`
+and gives its `values`. What the shared blocks need for every stage, such as the text for Retry, `handoffSuffix` adds.
 
 **The wording is all in the file.** The code passes data and flags. Where two agents need different words, a condition
 chooses between them.

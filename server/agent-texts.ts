@@ -41,6 +41,7 @@ export function fillIn(texts: Readonly<Record<string, string>>, name: string, va
   return filledIn.replace(/\n$/, "");
 }
 
+export type AgentTextName = keyof typeof agentTexts;
+
 /** Fills in a text from the folder `agent-texts`. */
-export const agentText = (name: keyof typeof agentTexts, values: Values = {}): string =>
-  fillIn(agentTexts, name, values);
+export const agentText = (name: AgentTextName, values: Values = {}): string => fillIn(agentTexts, name, values);

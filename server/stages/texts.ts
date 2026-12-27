@@ -1,10 +1,8 @@
 import type { SettingsRow } from "../../shared/settings";
 import { agentSettings, providerAndModel } from "../agent-config";
 
-// The texts that the handoff suffixes of several stages share. Their wording is settled: a suffix overrules sentences of
-// its skill word for word.
-
-export const PLAN = `This stage only plans. A later stage writes the code, also when the work looks small or the user has agreed to everything. The files you change here are the glossary, ADRs and issues kept as files, plus what a skill puts on a throwaway branch.`;
+// The texts that the handoff suffixes written in code share. Their wording is settled: a suffix overrules sentences of its
+// skill word for word. `agent-texts/shared` repeats some of them for the other stages, so a change goes into both.
 
 export const USER = `## The user
 
@@ -12,10 +10,6 @@ The user reads this chat and may answer hours later.
 
 - **Ask with the tool \`deliverer_ask\`**, one call per round, each question with your recommended answer and everything the user needs to decide it. It takes the place of any format the skill gives for questions, and of a question tool of your own. After the call, end your turn. The answers arrive as your next message.
 - **A confirmation or an approval is a question too**, so it goes through the same tool.`;
-
-export const TRACKER_FIRST = `## The tracker
-
-The repository's tracker doc says where issues live and how to work with them. \`CLAUDE.md\` or \`AGENTS.md\` points to it. If there is none, do not send the user to a setup command, even if a skill says so. Ask them, together with your first questions, where this run publishes: as issues on the repository's forge, or as Markdown files under \`.scratch/<feature-slug>/\`.`;
 
 export const TRACKER_LATER = `## The tracker
 
@@ -25,12 +19,6 @@ export const SKILLS = `## Skills
 
 Your own Skill tool does not have the skills named here, or has others of the same name. Wherever a skill says to call the Skill tool with a name, call the tool \`deliverer_skill\` with that name and follow what it returns. It also returns the files a skill links to.`;
 
-export const COMMIT = `## Before you report
-
-Stay on the branch that is checked out here. It is the run's branch, and other agents use this worktree too. Commit every file you changed for this stage, such as the glossary, ADRs and issues kept as files, and only those. Leave pushing this branch to a later stage: until then, issues name files by their path from the repository root, not by a link.`;
-
-export const WORKABLE = `A ticket is **workable** when it is open, unblocked and unclaimed. Give each with its reference, its title and its type (\`research\`, \`prototype\`, \`grilling\` or \`task\`). For a \`task\`, also say whether an agent can do it without the user.`;
-
 export const LAST_STAGE_REPORT = `Call the tool \`deliverer_report\` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
 
 - **References**: an issue or PR is its full web address, a file is its path from the repository root, a branch is its name. Add nothing to them.
@@ -38,34 +26,6 @@ export const LAST_STAGE_REPORT = `Call the tool \`deliverer_report\` once. The r
 - **After an accepted report**, you can still talk with the user and change what you published. Do not report again.`;
 
 export const REPORT = `${LAST_STAGE_REPORT} Tell the user that the next stage has already started and does not know of the change.`;
-
-export const BRIEFING = `\`\`\`markdown
-**Source:** <the submitted issue, and whether this work is that issue or only mentions it. Otherwise: "submitted as text", followed by that text word for word as a quote>
-
-## Problem
-
-<what is wrong or missing today, and for whom>
-
-## Decisions
-
-<every decision of the session, one item each: what was decided and the reason, with the rejected alternative where there was a real one>
-
-## Constraints
-
-<facts that limit the solution, each with where it was found>
-
-## Out of scope
-
-<what was ruled out, and why>
-
-## Open questions
-
-<what was left open on purpose, and why. "None" otherwise>
-
-## Pointers
-
-<ADRs, glossary terms, code and prototypes that the next agent has to read, by path or address>
-\`\`\``;
 
 // `stageRules` stand inside the block, so that whoever copies the block copies them too.
 const childRules = (row: SettingsRow, stageRules?: string) => `\`\`\`markdown
