@@ -60,7 +60,7 @@ test("each stage of a Simple run can be set by hand, and the next one starts wit
   run,
   stage,
 }) => {
-  commit(directory, "docs/spec.md");
+  commit(directory, "docs/spec.md", "docs/trimmed.md");
   const refine = await start("simple", "Refine");
   expect(run()?.settable).toEqual({ stage: "refine", working: ["Refine"], tickets: [] });
   expect(await set("refine", "briefing", ` ${issue(1)}\n`)).toBeNull();
@@ -70,13 +70,13 @@ test("each stage of a Simple run can be set by hand, and the next one starts wit
   expect(stage("Refine")).toMatchObject({ state: "finished", setByHand: true, agents: [{ setByHand: true }] });
   expect(stage("Spec")).not.toHaveProperty("setByHand");
 
-  expect(await set("spec", "spec", issue(2))).toBeNull();
+  expect(await set("spec", "spec", "docs/spec.md")).toBeNull();
   const trim = await paseo.waitForAgent("Trim");
-  expect(trim.created.prompt).toContain(`The spec to check is ${issue(2)}.`);
+  expect(trim.created.prompt).toContain("The spec to check is docs/spec.md.");
 
-  expect(await set("trim", "spec", "docs/spec.md")).toBeNull();
+  expect(await set("trim", "spec", "docs/trimmed.md")).toBeNull();
   const tickets = await paseo.waitForAgent("Tickets");
-  expect(tickets.created.prompt).toContain("The spec is docs/spec.md.");
+  expect(tickets.created.prompt).toContain("The spec is docs/trimmed.md.");
 
   // The colon as in the lists that the plugin writes itself.
   expect(await set("tickets", "tickets", `${issue(3)} The form: fields\n\n  ${issue(4)}: Unsubscribe  \n`)).toBeNull();
@@ -96,7 +96,7 @@ test("each stage of a Simple run can be set by hand, and the next one starts wit
       branch: "newsletter",
       briefing: issue(1),
       map: null,
-      spec: "docs/spec.md",
+      spec: "docs/trimmed.md",
       tickets: [
         { reference: issue(3), title: "The form: fields" },
         { reference: issue(4), title: "Unsubscribe" },

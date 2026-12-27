@@ -9,7 +9,6 @@ import { expect, test } from "./test";
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
 
-// Reports, and ends the turn.
 async function finish(agent: Agent, value: object): Promise<void> {
   expect(await agent.callTool("deliverer_report", value)).not.toHaveProperty("isError");
   agent.endTurn();
