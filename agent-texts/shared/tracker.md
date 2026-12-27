@@ -3,8 +3,11 @@ sent: To the stage agents that read or publish issues
 values:
   isFirstStage: Whether this is Refine, which starts from the typed work and not from an issue or file of the run
 usedIn:
+  - stages/implement
   - stages/map-agent
+  - stages/pr
   - stages/refine
+  - stages/settle
   - stages/spec
   - stages/ticket-agent
   - stages/tickets

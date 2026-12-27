@@ -534,8 +534,8 @@ test.each([
   ["agent-texts/messages/after-continue.md", "Your last turn failed"],
   ["agent-texts/messages/after-continue.md", "The user has now continued this run."],
   ["agent-texts/messages/after-restart.md", "A restart of Paseo cut off your last turn."],
-  ["server/stages/review.ts", "    /code-review "],
-  ["server/stages/review.ts", "    /security-review "],
+  ["agent-texts/stages/review.md", "    /code-review "],
+  ["agent-texts/stages/review.md", "    /security-review "],
 ])("%s still writes: %s", (file, words) => {
   expect(readFileSync(path.join(import.meta.dirname, "../..", file), "utf8")).toContain(words);
 });

@@ -44,15 +44,16 @@ list in `shared/skills.ts` and whatever relies on the old name. Links inside cod
 ## The weekly pull request
 
 Dependabot raises the submodule to the newest commit of upstream's `main`, in a pull request of its own. The check shows
-only that no file is missing, and that every sentence which a handoff suffix in `server/stages` quotes is still in its
-skill. Whether the new text still fits the suffixes takes a reader, because each suffix overrules what it quotes. So
+only that no file is missing, and that every sentence which a handoff suffix in `agent-texts/stages` quotes is still in
+its skill. Whether the new text still fits the suffixes takes a reader, because each suffix overrules what it quotes. So
 before the human merges, an agent compares the two:
 
 1. **Get the change**: `gh pr checkout <number>`, `npm run bundle-skills`, then
    `git diff --submodule=diff origin/main...HEAD -- vendor/skills`. Only the 13 skills and the files they link to count.
-2. **Read the changed text against every handoff suffix and the child rules**, also those of other stages: several stages
-   use the same skill. A clash is a sentence that a suffix quotes and that is gone or reworded, a new instruction that
-   a suffix contradicts or does not cover, or a renamed skill or file.
+2. **Read the changed text against every handoff suffix in `agent-texts/stages` and the child rules in
+   `agent-texts/shared/child-agents.md`**, also those of other stages: several stages use the same skill. A clash is a
+   sentence that a suffix quotes and that is gone or reworded, a new instruction that a suffix contradicts or does not
+   cover, or a renamed skill or file.
 3. **Write a comment on the pull request**: for each changed skill, what changed in meaning, and what clashes, quoting
    both sides. When nothing changed in the 13 skills, or nothing clashes, it says that.
 

@@ -1,11 +1,18 @@
 ---
 sent: To the stage agents that may start child agents, which get the child rules in it
+includes:
+  # Inside the block, so that whoever copies the block copies these rules too.
+  record-assumptions: What an assumption is, and how to record it in a commit message
 values:
   childProvider: Provider and model that the child agents have to be created with, such as `claude/opus`
   childSettings: The other settings that the child agents have to be created with, as JSON
+  recordAssumptions: Whether the child agents record their assumptions, as they do under Implement and Settle
 usedIn:
+  - stages/implement
   - stages/map-agent
   - stages/refine
+  - stages/review
+  - stages/settle
   - stages/ticket-agent
   - stages/trim
 ---
@@ -30,4 +37,8 @@ Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agen
 - **Questions**: you do not talk to the user, also where a skill says to ask them or to confirm with them. When only they can decide something, end your turn with the question as your last message. The answer arrives as your next message.
 - **Branch**: stay on the branch you start on.
 - **Result**: your last message is all that the agent who started you gets.
+{{#recordAssumptions}}
+
+{{> record-assumptions}}
+{{/recordAssumptions}}
 ```

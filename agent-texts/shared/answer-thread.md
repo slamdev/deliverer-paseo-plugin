@@ -1,0 +1,12 @@
+---
+sent: To the agents of Settle and Review, which answer and resolve threads on the PR
+values:
+  threadsAreFindings: Whether the threads are for Review's findings. Otherwise they are for assumptions
+usedIn:
+  - stages/settle
+  - stages/review
+---
+
+- **GitHub**: `gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -F n=<n> -f query='query($owner:String!,$repo:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100,after:$endCursor){nodes{id isResolved comments(first:50){nodes{databaseId body}}} pageInfo{hasNextPage endCursor}}}}}'` lists the threads. Reply to the first comment of one: `gh api --method POST 'repos/{owner}/{repo}/pulls/<n>/comments/<databaseId>/replies' -F body=@<file>`. Resolve it: `gh api graphql -f id=<thread id> -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}'`. `unresolveReviewThread` reopens it.
+- **On GitHub's PR itself** a comment has no thread. Post the {{#threadsAreFindings}}answer{{/threadsAreFindings}}{{^threadsAreFindings}}verdict{{/threadsAreFindings}} as a further comment, with the address of the first one as its second line. Then hide the first as resolved: `gh api graphql -f id=<comment id> -f query='mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:RESOLVED}){minimizedComment{isMinimized}}}'`. `gh pr view <n> --json comments` gives its id, and whether it is hidden. `unminimizeComment` shows it again.
+- **GitLab**: `glab api --method POST 'projects/:fullpath/merge_requests/<iid>/discussions/<id>/notes' -F body=@<file>`, then `glab api --method PUT 'projects/:fullpath/merge_requests/<iid>/discussions/<id>?resolved=true'`. `resolved=false` reopens it.

@@ -1,8 +1,12 @@
 ---
 sent: To every stage agent
 usedIn:
+  - stages/implement
   - stages/map-agent
+  - stages/pr
   - stages/refine
+  - stages/review
+  - stages/settle
   - stages/spec
   - stages/ticket-agent
   - stages/tickets

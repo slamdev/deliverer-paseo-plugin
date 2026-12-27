@@ -1,5 +1,4 @@
 import type { z } from "zod";
-import { RUN, RUN_WITHOUT_SKILL } from "../../shared/first-prompt";
 import type { RowName } from "../../shared/settings";
 import type { Skills } from "../../shared/skills";
 import { STAGE_IDS, type StageId } from "../../shared/stages";
@@ -29,7 +28,7 @@ export interface Input extends Reference {
   correct(run: StoredRun, agent: StoredAgent, value: string): void;
 }
 
-interface StageParts {
+export interface Stage {
   // The settings row of its agent.
   row: RowName;
   // The settings row of its child agents, where that is not the stage's own.
@@ -46,21 +45,11 @@ interface StageParts {
     // Everything in it that has to be checked before the next stage gets it.
     references(report: Report): Reference[];
   };
-}
-
-// The handoff suffix as a file in `agent-texts`, with what is filled in there beside what every stage gives.
-interface SuffixInFile {
+  // The handoff suffix: a file in `agent-texts`, and what is filled in there beside what `handoffSuffix` adds.
   text: Extract<AgentTextName, `stages/${string}`>;
   // Its child agents have to be created with `rows.children`, and the reviewers under Review with `rows.agent`.
   values(run: StoredRun, rows: Rows, agent: StoredAgent): Values;
 }
-
-// The whole handoff suffix, which begins with `RUN`, or with `RUN_WITHOUT_SKILL` where the stage has no skill.
-interface SuffixInCode {
-  suffix(run: StoredRun, rows: Rows, agent: StoredAgent): string;
-}
-
-export type Stage = StageParts & (SuffixInFile | SuffixInCode);
 
 // Work the map has two, one for each kind of its agents.
 export const STAGES = {
@@ -97,12 +86,15 @@ export function stageAfter({ stage, report }: StoredAgent, reviewIsOn: boolean):
 }
 
 export function handoffSuffix(stage: Stage, run: StoredRun, rows: Rows, agent: StoredAgent): string {
-  const hasSkill = stage.skill !== undefined;
-  const everyStage = { hasSkill, isFirstStage: stage === refine, ...retryValues(run, agent) };
-  if ("text" in stage) return agentText(stage.text, { ...everyStage, ...stage.values(run, rows, agent) });
-  // The file with the beginning also holds what an agent that Retry starts has to know, right behind it.
-  const start = hasSkill ? RUN : RUN_WITHOUT_SKILL;
-  return `${agentText("shared/run", everyStage)}${stage.suffix(run, rows, agent).slice(start.length)}`;
+  return agentText(stage.text, {
+    hasSkill: stage.skill !== undefined,
+    isFirstStage: stage === refine,
+    isLastStage: stage === pr,
+    recordAssumptions: stage === implement || stage === settle,
+    threadsAreFindings: stage === review,
+    ...retryValues(run, agent),
+    ...stage.values(run, rows, agent),
+  });
 }
 
 export function firstPrompt(stage: Stage, skills: Skills, run: StoredRun, rows: Rows, agent: StoredAgent): string {

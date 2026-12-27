@@ -1,7 +1,7 @@
 ---
 sent: First prompt of the map agent of Work the map, after the skill `wayfinder`
 includes:
-  run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill
+  run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
   plan: This stage only plans and writes no code
   user: How to ask the user, and that a confirmation is a question too
   tracker: Where issues live, and what to do where no tracker doc says it

@@ -21,9 +21,9 @@ There is no coverage percentage: it counts lines run, not behaviour proven.
 
 They run server and shared logic in Node. They prove nothing on screen, and nothing about Paseo: the real caller of a
 function may never call it, or call it differently. Some look at the tried skills that the plugin really ships. One of
-them fails when a skill no longer has a sentence that a handoff suffix quotes. It covers every stage in `server/stages`
-by itself, and takes all words in quotation marks for a quote, except those it lists. A stage without a skill may quote
-nothing. Others read made-up skills, with the reader that both the bundling script and the server part use.
+them fails when a skill no longer has a sentence that a handoff suffix in `agent-texts/stages` quotes. It covers every
+stage by itself, and takes all words in quotation marks for a quote, except those it lists. A stage without a skill may
+quote nothing. Others read made-up skills, with the reader that both the bundling script and the server part use.
 
 What an agent is told is proven by the server tests, which run on the files in `agent-texts` as they are at the start of the
 test run. A unit test of `fillIn` in `server/agent-texts.ts`, which fills in such a text, brings made-up templates, and

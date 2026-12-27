@@ -84,6 +84,8 @@ the time of the slower one.
 | How cut-off agents go on after a restart                            | `rooms` where the plugin continues them, `calendar` where Paseo does or a question round is open, both to their end |
 | A full proof                                                        | no work, so both side by side                                                                                       |
 
+- **A stage's suffix** is its file in `agent-texts/stages`, with the blocks that it includes from `agent-texts/shared`.
+  The child rules are in the block `child-agents`.
 - **When `rooms` was played, look for the finding first** that Refine ended the other way. The run proves these things
   only while it has no map.
 - **A skill's text** where a suffix relies on it counts as a change of that suffix.

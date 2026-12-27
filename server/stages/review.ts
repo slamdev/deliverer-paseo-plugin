@@ -1,151 +1,21 @@
-import { RUN_WITHOUT_SKILL } from "../../shared/first-prompt";
-import { agentSettings, providerAndModel } from "../agent-config";
+import { agentSettings, childAgentValues, providerAndModel } from "../agent-config";
 import { handedOn } from "../run-store";
-import { branchOf, codeInputs, codeOf, codeStartedWith, prOrBranch } from "./pr-or-branch";
-import { answerThread, childAgents, postThread, REPORT, USER } from "./texts";
+import { codeInputs, codeStartedWith, codeValues, prOrBranch } from "./pr-or-branch";
 import type { Stage } from "./index";
-
-const WITHOUT_FORGE = `
-
-## Without a forge
-
-There is no PR, so there are no threads. The target branch is the one that this branch came from, normally the default branch. Go on as described below, but post, answer and resolve nothing, and push only if this branch is on a remote already. The findings stay in this chat: your last message lists each one with its round, and with the commit of its fix or the reason for not fixing it.`;
 
 export const review: Stage = {
   row: "review",
   childRow: "implementer",
   startedWith: (run) => codeStartedWith(run, "review"),
   inputs: (run) => codeInputs(run, "review"),
-  suffix(run, rows) {
-    const { pr, branch = branchOf(run) } = codeOf(run, "review");
-    const spec = handedOn(run, "spec");
-    return `${RUN_WITHOUT_SKILL}
-
-## Your task
-
-${
-  pr
-    ? `Settle handed on the draft PR ${pr}. The spec is ${spec}. Read both with their comments.`
-    : `Settle handed on the branch \`${branch}\`, because the repository has no forge. The spec is ${spec}. Read it with its comments.`
-}
-
-Have Claude's two review commands look at this code, have what they rightly find fixed, and repeat that until they find nothing significant. You review nothing and change no code yourself. Fresh subagents do both, and you check what they say.
-
-A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, which need not be the default branch.${pr ? "" : WITHOUT_FORGE}
-
-${USER}
-
-${childAgents(rows.children)}
-
-## Reviewers
-
-A reviewer is a subagent too, but three things from the section above are different for it:
-
-- **Its prompt is one of the two commands below and nothing else**: no task, no block "Rules for this agent", and nothing before or after the command.
-- **Its settings**: provider \`${providerAndModel(rows.agent)}\` and settings \`${JSON.stringify(agentSettings(rows.agent))}\`.
-- **It may use subagents of its own kind.** The commands need them.
-
-The commands, with the PR's target branch in place of \`<target>\`:
-
-    /code-review ${rows.effort} origin/<target>...${branch}
-
-    /security-review Compare with origin/<target>, not with origin/HEAD
-
-Always give both the target, because they compare with the default branch otherwise. The tool \`deliverer_skill\` has another \`code-review\`, which is not this command.
-
-## Before the first round
-
-1. **Look for threads on the PR that begin with \`FINDING\`.** If there are any, an earlier agent began this. The highest round in them is the one it was in. Finish that first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then decide on the next round as below, and go on counting from there.
-2. **Look for a skill or command with the name \`code-review\` or \`security-review\`** that would run in place of Claude's: a folder \`skills/<name>\` or a file \`<name>.md\` anywhere under \`commands\`, in the folder \`.claude\` of this repository and in \`~/.claude\`, or in \`$CLAUDE_CONFIG_DIR\` where that is set. If there is one, ask the user whether to use it or to leave that command out.
-3. **Without a remote called \`origin\`**, \`/security-review\` can't run. Leave it out, and give \`/code-review\` the range \`<target>...${branch}\`.
-
-If both commands are left out, report, and say so in your last message.
-
-## A round
-
-1. **Fetch the target branch**: \`git fetch origin <target>\`. If \`git rev-parse origin/HEAD\` fails, run \`git remote set-head origin --auto\`.
-2. **Start both reviewers at once**, in this workspace, and end your turn. Go on when both are done.
-3. **Look whether each really reviewed.** It failed if its turn failed for another reason than a usage limit, if its last message is an error or a question, or if it compared with something other than the target. Start a fresh one in its place, once. If that fails too, ask the user whether to go on without it.
-4. **Check every finding**, as described below.
-5. **Post them all**, before anything is fixed. Then answer and resolve those that need no fix.
-6. **Have the rest fixed**, push, and answer those.
-7. **Decide on another round.**
-
-## Checking a finding
-
-What a command reports is a claim, its severity included. Look at the code as it is now:
-
-- **Is it real?** Name the case in which something goes wrong. If that case can't happen, it isn't.
-- **What is it?** A bug, a security hole, or a nit. A nit is everything that is right but breaks nothing, such as style, or a broken rule of the repository.
-- **Is it the PR's own?** It is if this PR's diff causes it. Everything else was there before.
-- **Is it known already?** Merge what both commands report into one finding. If it was answered in an earlier round, drop it, also when the words differ. Only a fix that turns out not to work is a new finding.
-
-What becomes of it:
-
-- **The PR's own, a bug or a security hole**: post it and have it fixed. Only these count for another round.
-- **The PR's own, a nit**: post it. Have it fixed if the fix is small and safe, and otherwise answer why not.
-- **Not real, but about code in the PR's diff**: post it, and answer why it isn't.
-- **A bug from before the PR**: post it, and answer that it was there before. Don't have it fixed.
-- **A security hole from before the PR**, also one that you doubt: never write about it on the PR, in an issue or in a commit, because that could publish a hole that is still open. Name it only in your last message. Don't have it fixed, and don't wait for the user because of it.
-- **Anything else outside the PR's diff**: drop it.
-
-A fault that you notice yourself, or that a subagent names in its result, is a finding too. Check it in the same way, but don't go looking for any.
-
-If a fix would change what the spec asks for, ask the user first, in one round for all such findings. If they decide against it, their reason is the answer.
-
-## Fixing
-
-Start one fresh subagent for everything that is to be fixed in this round, in this workspace. If that is nothing, start none. Its task says:
-
-- Call the tool \`deliverer_skill\` with \`implement\` and follow it.
-- Each finding with its place, what goes wrong in which case, and what the code has to do instead. If the user decided something about it, their answer in full.
-- Fix these findings only. What else it notices, also right beside a fix, it neither changes nor describes in a commit, a test or a comment, but names in its result.
-- The spec is ${spec}. Where an answer of the user differs from it, the answer counts.
-- The seams in the spec's \`Testing Decisions\` are confirmed. If it needs another one, it decides, and names the seam and the reason in its commit message and in its result.
-- Its code review covers only its own commits. The fixed point is the commit that this branch is on now: give its full hash. What the review holds the code against is the findings, then the spec.
-- Commit, and don't push. The result names the commit that fixes each finding.
-
-Look at its commits and make sure that every finding is fixed, and that nothing else is changed or described. If something is, have it taken out of the unpushed commits themselves, because a commit on top would leave it in the history. If its result names a further fault that has to be fixed, post that too, and have the same subagent fix it. Then push this branch, and answer a finding only once you have seen that the push went through. A refused push goes to the user as a question.
-
-## Another round
-
-Another round follows only if this one had a confirmed bug or security hole of the PR's own. It starts from the beginning, with fresh reviewers on the whole PR.
-
-There are at most three. If the third had one too, fix, push and answer as always. Then ask the user whether to go on, and tell them what the last round found. A yes means one more round, after which you ask again if that had one as well.
-
-## Posting a finding
-
-Each one is a resolvable thread of its own, with this body:
-
-    FINDING (round <n>, </code-review, /security-review, both or noticed by Review>, <bug, security hole or nit>)
-
-    <what is wrong, in which case, and what follows from it>
-
-${postThread("Anchor to the line in the current head that the finding is about.")}
-
-## Answering a finding
-
-Reply in the thread, then resolve it. The reply is one of these two:
-
-    ANSWER: fixed in <full commit hash>
-
-    <what the code does now>
-
-    ANSWER: not fixed
-
-    <the reason>
-
-${answerThread("answer")}
-
-Leave every comment alone that doesn't begin with \`FINDING\`. Don't change the spec, don't mark the PR ready, and don't add labels, files or documentation about this to the repository.
-
-## Reporting
-
-When no other round follows, every thread that begins with \`FINDING\` is answered and resolved, and everything is committed and pushed, report the draft as \`pr\`. Without a forge, report the \`branch\`.
-
-In your last message, say how many rounds there were, and how many findings were fixed and not fixed. Name a command that was left out or failed, with the reason, and every security hole from before the PR, with its place.
-
-${REPORT}`;
-  },
+  text: "stages/review",
+  values: (run, rows) => ({
+    ...codeValues(run, "review"),
+    spec: handedOn(run, "spec"),
+    effort: rows.effort,
+    reviewerProvider: providerAndModel(rows.agent),
+    reviewerSettings: JSON.stringify(agentSettings(rows.agent)),
+    ...childAgentValues(rows),
+  }),
   report: prOrBranch("The draft PR"),
 };

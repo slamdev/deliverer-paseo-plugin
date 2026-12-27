@@ -8,8 +8,12 @@ values:
   hasSkill: Whether the stage has a skill, whose text stands above the suffix
   isReplacement: Whether Retry started this agent in the place of another one
 usedIn:
+  - stages/implement
   - stages/map-agent
+  - stages/pr
   - stages/refine
+  - stages/review
+  - stages/settle
   - stages/spec
   - stages/ticket-agent
   - stages/tickets

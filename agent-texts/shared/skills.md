@@ -1,8 +1,10 @@
 ---
 sent: To the stage agents that need other skills beside their own
 usedIn:
+  - stages/implement
   - stages/map-agent
   - stages/refine
+  - stages/settle
   - stages/ticket-agent
   - stages/trim
 ---

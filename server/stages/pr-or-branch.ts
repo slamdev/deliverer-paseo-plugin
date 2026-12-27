@@ -6,7 +6,7 @@ import { specInput } from "./inputs";
 import type { Input, Stage } from "./index";
 
 // What was handed on last to this stage, with the human's corrections. What the stage reports itself doesn't count.
-export function codeOf({ agents }: StoredRun, startedStage: StageId): Pick<Report, "pr" | "branch"> {
+function codeOf({ agents }: StoredRun, startedStage: StageId): Pick<Report, "pr" | "branch"> {
   const code = agents
     .flatMap(({ stage, corrected, report }) => [corrected, stage === startedStage ? undefined : report])
     .findLast((handed) => handed?.pr ?? handed?.branch);
@@ -37,6 +37,12 @@ function codeInput(run: StoredRun, stage: StageId): Input {
 export function codeStartedWith(run: StoredRun, stage: StageId): string {
   const { pr, branch } = codeOf(run, stage);
   return `${pr ?? branch}\n${handedOn(run, "spec")}`;
+}
+
+// What the handoff suffix of a stage that starts from code says of it.
+export function codeValues(run: StoredRun, stage: StageId) {
+  const { pr = null, branch = branchOf(run) } = codeOf(run, stage);
+  return { pr, branch };
 }
 
 export const codeInputs = (run: StoredRun, stage: StageId): Input[] => [codeInput(run, stage), specInput(run)];
