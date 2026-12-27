@@ -32,15 +32,21 @@ const projectsOf = ({ folder }: Throwaway) => path.join(folder, "home/projects")
 /** The folder of the run's clone of the test repository. */
 export const cloneOf = (throwaway: Throwaway) => path.join(projectsOf(throwaway), path.basename(REPO));
 
-/** Starts the throwaway Paseo, and returns the id of a workspace on a branch of the test repository's clone. */
-export async function setUp(throwaway: Throwaway, name: string): Promise<string> {
+/**
+ * Starts the throwaway Paseo, with the switch of Review on or off, and returns the id of a workspace on a branch of the
+ * test repository's clone.
+ */
+export async function setUp(throwaway: Throwaway, name: string, review: boolean): Promise<string> {
   say("Starting the throwaway Paseo, with your Claude and GitHub logins");
   await throwaway.dev("up", "--with", "claude", "--github");
 
   // Where Paseo keeps what the plugin's settings screen saves.
   const settings = path.join(throwaway.folder, "paseo/plugin-settings/deliverer/settings.json");
   mkdirSync(path.dirname(settings), { recursive: true });
-  writeFileSync(settings, JSON.stringify({ version: 1, values: { rows: ROWS } }));
+  const values = { rows: ROWS, review: { isOn: review } };
+  writeFileSync(settings, JSON.stringify({ version: 1, values }));
+  // The run outline follows the switch from the plugin's start on, and a change of the file alone tells it nothing.
+  if (review) await throwaway.dev("reload");
 
   say(`Cloning ${REPO}`);
   const projects = projectsOf(throwaway);

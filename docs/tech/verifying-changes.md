@@ -50,11 +50,15 @@ another way than the fake agent. The **whole-run harness** plays such a run from
 its own, as the human of [the sheet](whole-run-sheet.md), and gives a verdict:
 
 ```sh
-node dev/whole-run.ts [rooms|calendar] [--until <stage>]
+node dev/whole-run.ts [rooms|calendar] [--review] [--until <stage>]
 ```
 
 `rooms` and `calendar` are the two works on the sheet. Rooms is small enough for Refine to end in a briefing, and the
 calendar needs a map.
+
+`--review` switches the stage Review on in the throwaway's settings, with the default effort and the Review row off, so
+that its agent and the reviewers have the Default row. It goes with one work or both, and with `--until`. Without it, a
+run skips Review.
 
 It is started by hand alone, never by CI or `npm run check`: it needs two logins that reach far beyond this repository,
 and costs money.
@@ -73,6 +77,8 @@ the time of the slower one.
 | Work the map                                                        | `calendar --until spec`                                                                                             |
 | Settle's suffix, or how assumptions are recorded, posted or settled | the prepared run under [Making an assumption occur](#making-an-assumption-occur), to its end                        |
 | PR                                                                  | `rooms`, to its end                                                                                                 |
+| When Review runs, or the way from Settle through Review to PR       | `rooms --review`, to its end                                                                                        |
+| A new Claude Code that changes one of Review's two commands         | `rooms --review`, to its end                                                                                        |
 | The child rules                                                     | `rooms --until settle`                                                                                              |
 | How cut-off agents go on after a restart                            | `rooms` where the plugin continues them, `calendar` where Paseo does or a question round is open, both to their end |
 | A full proof                                                        | no work, so both side by side                                                                                       |
@@ -113,7 +119,8 @@ The verdict calls each **passed**, **failed** or **not seen**, from the saved ev
    only at the end.
 3. **Code**: up to the start of Implement, the run's branch and worktree changed only Markdown.
 4. **Child agents** are all Paseo agents, with the model and mode of their settings row. No agent used another model, or
-   a subagent of Claude's own.
+   a subagent of Claude's own. A reviewer is known by its prompt, which begins with `/code-review` or `/security-review`.
+   It has the row of Review, and may use subagents of Claude's own with that row's model.
 5. **The restart**: each agent that it cut off was told once to go on, and no other. The open question round was there
    again, with its draft.
 6. **Waiting for CI**: the Run tab showed PR as running whenever the pull request's check was unfinished.
