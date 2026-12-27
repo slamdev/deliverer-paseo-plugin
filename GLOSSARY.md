@@ -93,7 +93,7 @@ The list in the Run tab of a run's stages, their agents and the tickets that wai
 _Avoid_: Sidebar, tree, agent list
 
 **Handoff suffix**:
-The plugin's own text after the skill's text in an agent's first prompt. It says what the agent works on, where the run differs from the skill, and what to hand on.
+The plugin's own text in an agent's first prompt, after the skill's text where the stage has a skill. It says what the agent works on, where the run differs from the skill, and what to hand on.
 _Avoid_: Stage prompt, wrapper, instructions
 
 **Report tool**:

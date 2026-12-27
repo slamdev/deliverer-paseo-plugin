@@ -166,7 +166,8 @@ They prove in a real Paseo, in headless Chrome, that a connection between the pl
 gets one, and its variations go into faster tests. Besides, three tests play whole runs, from `/deliver` to the finished
 run's summary, with child agents. In `briefing-run.spec.ts` Refine ends in a briefing, and in `map-run.spec.ts` in a map,
 both with question rounds and without Review. `review-run.spec.ts` hurries to Review and plays two rounds of it. A change
-of the stages goes into them. What the agents and the human do in all three is in `play-run.ts`.
+of the stages goes into them. Each has a script of its own, and what they share, the agents' steps and what the
+human does, is in `play-run.ts`.
 
 A run starts one throwaway Paseo for all its tests, the instance `e2e`, and deletes it at the end, also when a test
 fails. It leaves an agent's own throwaway in the same worktree alone. Two runs at once in one worktree stop each other.
