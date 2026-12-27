@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     globalSetup: "tests/setup.ts",
-    // By default Vitest writes a missing snapshot without a word and passes, except in CI. `-u` still writes them.
+    // By default Vitest writes a missing snapshot and passes, except in CI. `-u` still writes them.
     update: "none",
     projects: [
       { test: { name: "unit", include: ["tests/unit/**/*.test.ts"] } },

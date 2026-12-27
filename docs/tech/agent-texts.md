@@ -22,8 +22,10 @@ After a change in `stages/` or `shared/`, write the stored prompts in `tests/ser
 npx vitest run --project server -t "stored prompt" -u
 ```
 
-They are the first prompts of made-up runs, without the skill's text. Their diff shows which agents get the change. Until
-they are written, `npm run check` fails. Never edit one by hand.
+They are the first prompts of made-up runs, without the skill's text. Never edit one by hand. What none of these runs
+meets, such as the text for Retry or one side of a condition, is in none of them, so an empty diff doesn't mean that no
+agent gets the change. Some tests also hold words of these files, above all of `run.md` and `retry.md`, and are changed by
+hand.
 
 ## The frontmatter
 
