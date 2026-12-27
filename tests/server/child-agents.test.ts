@@ -6,7 +6,7 @@ const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter/issues";
 
 // `startStage` plays the run up to a stage and gives its agent.
-const test = base.extend<{ startStage: (stage: "Refine" | "Trim" | "Implement") => Promise<Agent> }>({
+const test = base.extend<{ startStage: (stage: "Refine" | "Trim" | "Implement" | "Settle") => Promise<Agent> }>({
   startStage: async ({ paseo, workspaceId }, use) =>
     use(async (stage) => {
       await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
@@ -17,6 +17,7 @@ const test = base.extend<{ startStage: (stage: "Refine" | "Trim" | "Implement") 
         ["Trim", { spec: `${forge}/2` }],
         ["Tickets", { spec: `${forge}/2` }],
         ["Implement", { tickets: [{ reference: `${forge}/3`, title: "Visitors sign up" }] }],
+        ["Settle", { pr: "https://github.com/slamdev/newsletter/pull/9" }],
       ] as const;
       for (const [next, report] of reports) {
         await agent.callTool("deliverer_report", report);
@@ -58,23 +59,23 @@ test("a child with other settings than its row's is refused, and the refusal nam
 const rows = { default: fake, implementer: { ...fake, model: "small" } };
 const implementer = { provider: "fake/small", settings: { modeId: "auto" } };
 
-test("every child under Implement gets the Implementer row, in whatever workspace and at any depth", async ({
-  paseo,
-  startStage,
-}) => {
-  paseo.settings = settings(rows);
-  const implement = await startStage("Implement");
-  paseo.workspaces.push({ id: "wks_2", directory: paseo.workspace("wks_1").directory });
-  await expect(implement.createChild({ title: "Sign up", provider: "fake/large" })).rejects.toThrow(
-    refusal("fake/small", '{"modeId":"auto"}'),
-  );
-  const child = await implement.createChild({ title: "Sign up", ...implementer, workspaceId: "wks_2" });
-  await expect(child.createChild({ title: "Explore", provider: "fake/large" })).rejects.toThrow(
-    refusal("fake/small", '{"modeId":"auto"}'),
-  );
-  const grandchild = await child.createChild({ title: "Explore", ...implementer });
-  await expect(grandchild.createChild({ title: "Look", provider: "fake/large" })).rejects.toThrow("not created");
-});
+test.for(["Implement", "Settle"] as const)(
+  "every child under %s gets the Implementer row, in whatever workspace and at any depth",
+  async (stage, { paseo, startStage }) => {
+    paseo.settings = settings(rows);
+    const stageAgent = await startStage(stage);
+    paseo.workspaces.push({ id: "wks_2", directory: paseo.workspace("wks_1").directory });
+    await expect(stageAgent.createChild({ title: "Sign up", provider: "fake/large" })).rejects.toThrow(
+      refusal("fake/small", '{"modeId":"auto"}'),
+    );
+    const child = await stageAgent.createChild({ title: "Sign up", ...implementer, workspaceId: "wks_2" });
+    await expect(child.createChild({ title: "Explore", provider: "fake/large" })).rejects.toThrow(
+      refusal("fake/small", '{"modeId":"auto"}'),
+    );
+    const grandchild = await child.createChild({ title: "Explore", ...implementer });
+    await expect(grandchild.createChild({ title: "Look", provider: "fake/large" })).rejects.toThrow("not created");
+  },
+);
 
 for (const [stage, row] of [
   ["Refine", "refine"],

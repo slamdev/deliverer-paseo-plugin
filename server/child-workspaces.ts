@@ -22,6 +22,7 @@ import {
   type StoredRun,
 } from "./run-store";
 import { isWorking } from "./states";
+import { rowNamesOf } from "./stages";
 
 type Paseo = PluginServerContext["paseo"];
 
@@ -192,7 +193,7 @@ function archiveWarnings(run: StoredRun, agents: PaseoAgents) {
   );
   const count = working.length;
   if (count === 0) return [];
-  const name = working.every((stage) => stage === "implement") ? "implementer" : "child agent";
+  const name = working.every((stage) => rowNamesOf(stage).children === "implementer") ? "implementer" : "child agent";
   const message =
     count === 1
       ? `1 ${name} of this run is still working in a workspace of its own and will be stopped.`

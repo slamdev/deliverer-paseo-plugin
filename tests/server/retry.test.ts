@@ -264,7 +264,7 @@ test("a failed stage goes on with the fresh agent", async ({ paseo, implement, r
   await expect.poll(() => states(shown("Implement"))).toEqual(["replaced, stopped", "running"]);
   expect(shown("Implement")?.state).toBe("running");
   await finish(fresh, { branch: "newsletter" });
-  await paseo.waitForAgent("PR");
+  await paseo.waitForAgent("Settle");
 });
 
 // The settings name a model that the provider has withdrawn.
@@ -543,6 +543,9 @@ test("a corrected reference is checked like a report, and holds for all later st
   });
 
   await finish(fresh, { branch: "newsletter" });
+  const settle = await paseo.waitForAgent("Settle");
+  expect(settle.created.prompt).toContain(`The spec is ${folder}/spec.md.`);
+  await finish(settle, { branch: "newsletter" });
   const pr = await paseo.waitForAgent("PR");
   expect(pr.created.prompt).toContain(`The spec is ${folder}/spec.md.`);
   await finish(pr, { branch: "newsletter" });
@@ -564,7 +567,9 @@ test("Trim starts again from the spec, which can be corrected", async ({ trim, r
   expect(fresh.created.prompt).toBe(retried(trim.created.prompt?.replaceAll(`${forge}/2`, `${forge}/5`)));
 });
 
-test("PR gets the corrected pull request of Implement", async ({
+const pulls = "https://github.com/slamdev/newsletter/pull";
+
+test("Settle starts again from the PR and the spec with the human's answers, and PR from what it reports", async ({
   paseo,
   implement,
   finish,
@@ -572,8 +577,69 @@ test("PR gets the corrected pull request of Implement", async ({
   freshAfter,
   shown,
 }) => {
-  const pulls = "https://github.com/slamdev/newsletter/pull";
   await finish(implement, { pr: `${pulls}/8` });
+  const settle = await paseo.waitForAgent("Settle");
+  const twice = { title: "Signing up twice", body: "The second one changes nothing", recommended: "Accept" };
+  await settle.callTool("deliverer_ask", { questions: [twice] });
+  const roundId = shown("Settle")?.agents[0]?.round?.id ?? "";
+  const answers = [{ picks: ["Accept"], text: "" }];
+  await paseo.plugin.call(saveAnswersRpc, { agentId: settle.id, roundId, answers });
+  await paseo.plugin.call(sendAnswersRpc, { agentId: settle.id, roundId });
+  expect(shown("Settle")).toMatchObject({
+    agents: [
+      {
+        retry: {
+          answers: 1,
+          references: [reference("pr", "PR", `${pulls}/8`), reference("spec", "Spec", `${forge}/2`)],
+        },
+      },
+    ],
+  });
+
+  await retry(settle, { withAnswers: true, corrections: [{ id: "pr", value: `${pulls}/9` }] });
+  const fresh = await freshAfter(settle);
+  expect(fresh.created.prompt).toBe(
+    retried(
+      settle.created.prompt?.replaceAll(`${pulls}/8`, `${pulls}/9`),
+      "The user already answered these questions. Do not ask them again:",
+      "**Signing up twice**\nThe second one changes nothing\n\nAnswer: Accept",
+    ),
+  );
+  await finish(fresh, { pr: `${pulls}/10` });
+  expect((await paseo.waitForAgent("PR")).created.prompt).toContain(`in the draft PR ${pulls}/10.`);
+  expect(shown("Settle")).toMatchObject({
+    agents: [{ startedWith: `${pulls}/8\n${forge}/2` }, { startedWith: `${pulls}/9\n${forge}/2` }],
+  });
+});
+
+// Without a forge.
+test("Settle starts again from a corrected branch", async ({
+  paseo,
+  workspaceId,
+  implement,
+  finish,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  git(paseo.workspace(workspaceId).directory, "branch", "letters");
+  await finish(implement, { branch: "newsletter" });
+  const settle = await paseo.waitForAgent("Settle");
+  expect(shown("Settle")).toMatchObject({
+    agents: [
+      { retry: { references: [reference("branch", "Branch", "newsletter"), reference("spec", "Spec", `${forge}/2`)] } },
+    ],
+  });
+  await retry(settle, { corrections: [{ id: "branch", value: "letters" }] });
+  const fresh = await freshAfter(settle);
+  expect(fresh.created.prompt).toContain("Implement handed on the branch `letters`,");
+  await finish(fresh, { branch: "letters" });
+  expect((await paseo.waitForAgent("PR")).created.prompt).toContain("This run's code is on the branch `letters`.");
+});
+
+test("PR gets the corrected pull request of Settle", async ({ paseo, implement, finish, retry, freshAfter, shown }) => {
+  await finish(implement, { pr: `${pulls}/7` });
+  await finish(await paseo.waitForAgent("Settle"), { pr: `${pulls}/8` });
   const pr = await paseo.waitForAgent("PR");
   expect(shown("PR")).toMatchObject({
     agents: [{ retry: { references: [reference("pr", "PR", `${pulls}/8`), reference("spec", "Spec", `${forge}/2`)] } }],

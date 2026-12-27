@@ -57,7 +57,7 @@ class Server {
       sentRounds: [],
       children: [],
     };
-    const later = ["Spec", "Trim", "Tickets", "Implement", "PR"].map((name) => ({
+    const later = ["Spec", "Trim", "Tickets", "Implement", "Settle", "PR"].map((name) => ({
       name,
       state: "not started" as const,
       agents: [],

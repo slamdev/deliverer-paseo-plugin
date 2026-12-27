@@ -12,6 +12,7 @@ import { mapAgent } from "./map-agent";
 import { pr } from "./pr";
 import { refine } from "./refine";
 import { retryText } from "./retry";
+import { settle } from "./settle";
 import { spec } from "./spec";
 import { ticketAgent } from "./ticket-agent";
 import { tickets } from "./tickets";
@@ -57,6 +58,7 @@ export const STAGES = {
   trim,
   tickets,
   implement,
+  settle,
   pr,
 } satisfies Record<string, Stage>;
 

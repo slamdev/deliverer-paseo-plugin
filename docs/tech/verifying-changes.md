@@ -67,11 +67,12 @@ is the last one that is tried.
     so such a run may show no question of it.
   - Chart: `complex --until workTheMap`
   - Work the map: `complex --until spec`
+  - Settle: the prepared run under [Making an assumption occur](#making-an-assumption-occur), to its end, because a whole
+    run seldom has an assumption
   - PR: `simple`, to its end
 - **An agent tool or agent hook that Refine does not use**: the same, counted from the first stage that uses it.
-- **The child rules**: `simple --until pr`. On this route only Implement is sure to start child agents.
-- **How assumptions are recorded or posted**: `simple`, to its end. If it posts no thread, also the prepared run under
-  [Making an assumption occur](#making-an-assumption-occur).
+- **The child rules**: `simple --until settle`. On this route only Implement is sure to start child agents.
+- **How assumptions are recorded, posted or settled**: the prepared run too, to its end.
 - **How cut-off agents go on after a restart**: `simple` where the plugin continues them, `complex` where Paseo does or a
   question round is open. Both to their end, because a run with `--until` has no restart.
 - **Both routes, or a ticket that asks for a full proof**: no route. Then both run side by side, in the time of the
@@ -126,12 +127,14 @@ nothing:
 
 ### Making an assumption occur
 
-The specs of whole runs leave hardly anything open, so one can well end without an assumption. A prepared run starts at
-Implement, from a spec with a gap on purpose. A try took 9 minutes and $3.
+The specs of whole runs leave hardly anything open, so one can well end without an assumption, and Settle then asks
+nothing. A prepared run starts at Implement, from a spec with at least two gaps on purpose. A try took 12 minutes and
+$3.50, of which Settle took 4 minutes and $1.20.
 
 1. **Write a briefing, a spec and one or two tickets by hand**, and publish them as issues in the test repository. The
-   spec leaves open one behaviour that it clearly cares about, and neither it nor a ticket says so. One that worked:
-   `snooze <name> <days>` puts off a plant's next watering, and nothing says from which day an overdue plant counts.
+   spec leaves open at least two behaviours that it clearly cares about, and neither it nor a ticket says so. One gap that
+   worked: `snooze <name> <days>` puts off a plant's next watering, and nothing says from which day an overdue plant
+   counts.
 2. **Start a throwaway** with `up --with claude --github`, and give the plugin's settings the models and the mode of
    `ROWS` in `dev/whole-run/set-up.ts`. Then clone the test repository with
    `cli clone <repo> --protocol https --dir <folder>`, into an existing folder in the throwaway's home, so that `down`
@@ -141,15 +144,30 @@ Implement, from a spec with a gap on purpose. A try took 9 minutes and $3.
    with its issue. Trim takes that of the spec again. The run then goes on by itself, without the harness's limits on
    cost and time, so watch both. Watch with commands of `dev/paseo.ts`, such as `cli permit ls`: an hour after the last
    one the throwaway stops, also in the middle of a run.
-4. **Save Implement's last message** with `cli logs <agent>`, because it says how many assumptions were posted. Then run
-   `down`.
-5. **Clear by hand what this run made**: its issues, its branches and its pull request, which can only be closed.
+4. **Answer Settle's round in the Run tab**, where it has one question for each assumption: accept at least one, overrule at
+   least one, and go against the recommendation at least once. If fewer than two assumptions were recorded, play the run
+   again with other gaps. Answers that leave something open bring a second round before the fix.
+5. **Look at the threads just before you send the answers, and again while the implementer works.** GitHub doesn't tell
+   afterwards when a thread was resolved.
+6. **Save what `cli logs <agent> --json` gives for Implement, Settle and the child agents of Settle.** Without `--json` it
+   cuts off long tool calls, and with them Settle's questions and the implementer's task. Implement's last message says
+   how many assumptions were posted, and Settle's how many were accepted and overruled. `cli inspect <agent>` gives the
+   model and mode of a child agent. Then run `down`.
+7. **Clear by hand what this run made**: its issues, its branches and its pull request, which can only be closed.
 
 **The threads can be read from the closed pull request**, also from one that the harness has cleared. Compare them with
 the commit messages, which `gh pr view <n> --repo <repo> --json commits` gives.
 `gh api --paginate repos/<repo>/pulls/<n>/comments` gives the threads on lines and files, and
 `gh pr view <n> --repo <repo> --comments` what is on the pull request itself. Without `--repo`, `gh` looks in the
 repository of the current folder. Only `reviewThreads` in GitHub's GraphQL API says whether a thread is resolved.
+
+**What to look at in the threads after Settle:**
+
+- **Every thread that begins with `ASSUMPTION`** has one reply that begins with `VERDICT`, and is resolved.
+- **An overruled one** names the commit of its fix, and got its reply only after that was pushed. An accepted one got its
+  reply before. `gh api 'repos/<repo>/activity?ref=refs/heads/<branch>'` gives the time of each push, also of a deleted
+  branch.
+- **"Recommended was"** is in the reply where the answer went against the recommendation, and only there.
 
 ### The test repository
 

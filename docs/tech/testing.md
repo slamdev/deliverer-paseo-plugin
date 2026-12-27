@@ -102,7 +102,7 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 
 What a run remembers shows in what it does after `reloadPlugin()`, so a test doesn't read its file. The exceptions are
 the tests of the file's format and of files that cannot be read, those that give a stage several agents by writing
-them into it, and the one that takes Trim's agent out of it.
+them into it, and those that take a stage's agent out of it, for a run from before that stage.
 
 ### What they do not prove
 
@@ -184,8 +184,8 @@ its own workspace, and one that restarts Paseo or reloads the plugin starts its 
 The run begins with the Default row set to the fake agent, so that `/deliver` works, and the settings test changes its
 model at some point: a test must not count on a particular model or mode, and never make the settings such that a start
 is refused. A test that wants one brings about a reason of its own workspace, such as its branch. The Implementer row
-has the model `small` and the mode `auto`, and no test changes it, because a child agent under Implement must be created
-with exactly that.
+has the model `small` and the mode `auto`, and no test changes it, because a child agent under Implement or Settle must
+be created with exactly that.
 
 **`testWithOwnPaseo`** gives the tests of one file a Paseo of their own, which costs about five seconds. Notifications
 need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many. So does

@@ -21,6 +21,7 @@ const SIMPLE_ROUTE_ROWS = [
   "trim",
   "tickets",
   "implement",
+  "settle",
   "pr",
   "implementer",
 ] as const satisfies (keyof Settings["rows"])[];
@@ -99,7 +100,7 @@ test("every row that the Simple route uses is checked", async ({ paseo }) => {
   const broken = { ...fake, model: "medium" };
   paseo.settings = settings({ default: fake, ...Object.fromEntries(SIMPLE_ROUTE_ROWS.map((row) => [row, broken])) });
   expect(await titles(paseo)).toEqual(
-    ["Refine", "Spec", "Trim", "Tickets", "Implement", "Implementer", "PR"].map(
+    ["Refine", "Spec", "Trim", "Tickets", "Implement", "Implementer", "Settle", "PR"].map(
       (row) => `${row}: this model is no longer offered`,
     ),
   );

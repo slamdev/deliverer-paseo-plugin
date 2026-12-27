@@ -13,12 +13,16 @@ The way a run gets to its spec: Simple starts with Refine, Complex with Chart an
 _Avoid_: Flow, mode, track
 
 **Stage**:
-One step of a run: Refine, Chart, Work the map, Spec, Trim, Tickets, Implement or PR.
+One step of a run: Refine, Chart, Work the map, Spec, Trim, Tickets, Implement, Settle or PR.
 _Avoid_: Phase, step
 
 **Trim**:
 The stage that checks a finished spec for parts that are not needed or could be simpler, and drops or simplifies those the human agrees to.
 _Avoid_: Spec review, simplify, challenge
+
+**Settle**:
+The stage that checks every assumption, has the human accept or overrule it, and has the overruled ones changed.
+_Avoid_: Assumption review, adjudication
 
 **Stage agent**:
 An agent that the plugin itself starts to do a stage. On Work the map these are the ticket agents and the map agent.
@@ -57,7 +61,7 @@ An agent started by a stage agent, or by one of its child agents, for what a ski
 _Avoid_: Subagent, helper
 
 **Implementer**:
-Any child agent under Implement: one that builds a ticket, merges, explores or reviews.
+Any child agent under Implement or Settle: one that builds a ticket, changes what was overruled, merges, explores or reviews.
 _Avoid_: Worker, coder
 
 **Child workspace**:
@@ -103,6 +107,10 @@ _Avoid_: Summary, brief, PRD
 **Assumption**:
 A choice an agent made alone where its input left it open, and where another reasonable choice would change behaviour the spec cares about. One that the spec lists is settled for the agents that build it.
 _Avoid_: Fork, guess, gap, open question
+
+**Verdict**:
+What the human decides about an assumption: accept or overrule.
+_Avoid_: Ruling, resolution
 
 **Waiting for the human**:
 The state of an agent, stage or run that goes on only once the human answers or writes. An agent that waits for its child agents or a command is running instead.
