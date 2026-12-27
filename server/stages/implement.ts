@@ -1,17 +1,12 @@
 import { RUN } from "../../shared/first-prompt";
 import { handedOn, type StoredRun } from "../run-store";
 import { specInput, ticketInputs } from "./inputs";
-import { prOrBranch } from "./pr-or-branch";
+import { branchOf, prOrBranch } from "./pr-or-branch";
 import { childAgents, POST_ASSUMPTIONS, RECORD_ASSUMPTIONS, REPORT, SKILLS, TRACKER_LATER, USER } from "./texts";
 import type { Stage } from "./index";
 
 const specOf = (run: StoredRun) => handedOn(run, "spec");
 const ticketsOf = (run: StoredRun) => handedOn(run, "tickets").map(({ reference, title }) => `${reference}: ${title}`);
-
-function branchOf({ branch }: StoredRun): string {
-  if (!branch) throw new Error("No agent of this run has reported yet, so its branch is not known");
-  return branch;
-}
 
 export const implement: Stage = {
   row: "implement",

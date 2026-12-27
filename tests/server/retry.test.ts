@@ -637,6 +637,67 @@ test("Settle starts again from a corrected branch", async ({
   expect((await paseo.waitForAgent("PR")).created.prompt).toContain("This run's code is on the branch `letters`.");
 });
 
+test("Review starts again from the PR and the spec with the human's answers", async ({
+  paseo,
+  implement,
+  finish,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  paseo.settings = settings({ default: fake }, { isOn: true });
+  const pr = `${pulls}/8`;
+  await finish(implement, { pr });
+  await finish(await paseo.waitForAgent("Settle"), { pr });
+  const review = await paseo.waitForAgent("Review");
+  await review.callTool("deliverer_ask", { questions: [question("Go on after the third round?")] });
+  const roundId = shown("Review")?.agents[0]?.round?.id ?? "";
+  const answers = [{ picks: ["Yes"], text: "" }];
+  await paseo.plugin.call(saveAnswersRpc, { agentId: review.id, roundId, answers });
+  await paseo.plugin.call(sendAnswersRpc, { agentId: review.id, roundId });
+  expect(shown("Review")).toMatchObject({
+    agents: [
+      {
+        startedWith: `${pr}\n${forge}/2`,
+        retry: { answers: 1, references: [reference("pr", "PR", pr), reference("spec", "Spec", `${forge}/2`)] },
+      },
+    ],
+  });
+
+  expect(await retry(review, { withAnswers: true })).toEqual({ refused: null });
+  const fresh = await freshAfter(review);
+  const answered = "**Go on after the third round?**\nDecide this\n\nAnswer: Yes";
+  const added = [REPLACED, "The user already answered these questions. Do not ask them again:", answered].join("\n\n");
+  // Its first prompt has no skill, so this follows the first paragraph.
+  const paragraphs = review.created.prompt?.split("\n\n") ?? [];
+  expect(fresh.created.prompt).toBe([...paragraphs.slice(0, 2), added, ...paragraphs.slice(2)].join("\n\n"));
+  await finish(fresh, { pr });
+  await paseo.waitForAgent("PR");
+});
+
+test("Review starts again from a corrected branch where there is no PR", async ({
+  paseo,
+  workspaceId,
+  implement,
+  finish,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  paseo.settings = settings({ default: fake }, { isOn: true });
+  git(paseo.workspace(workspaceId).directory, "branch", "letters");
+  await finish(implement, { branch: "letters" });
+  await finish(await paseo.waitForAgent("Settle"), { branch: "letters" });
+  const review = await paseo.waitForAgent("Review");
+  expect(shown("Review")).toMatchObject({
+    agents: [
+      { retry: { references: [reference("branch", "Branch", "letters"), reference("spec", "Spec", `${forge}/2`)] } },
+    ],
+  });
+  await retry(review, { corrections: [{ id: "branch", value: "newsletter" }] });
+  expect((await freshAfter(review)).created.prompt).toContain("Settle handed on the branch `newsletter`,");
+});
+
 test("PR gets the corrected pull request of Settle", async ({ paseo, implement, finish, retry, freshAfter, shown }) => {
   await finish(implement, { pr: `${pulls}/7` });
   await finish(await paseo.waitForAgent("Settle"), { pr: `${pulls}/8` });

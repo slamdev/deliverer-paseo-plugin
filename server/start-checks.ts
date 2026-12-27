@@ -6,6 +6,7 @@ import { ROW_LABELS, type RowName, rowNameInEffect, type SettingsRow } from "../
 import { STAGE_IDS, type StageId } from "../shared/stages";
 import { currentBranch, defaultBranches, git } from "./git";
 import type { StoredSettings } from "./parts";
+import { isReviewOn } from "./settings-rows";
 import { rowNamesOf } from "./stages";
 
 type Paseo = PluginServerContext["paseo"];
@@ -160,7 +161,8 @@ export async function findReasons(
     paseo.config.get(),
     branchReasons(paseo, workspaceId),
   ]);
-  const used = usedRows(settings, STAGE_IDS);
+  const stages = STAGE_IDS.filter((stage) => stage !== "review" || isReviewOn(settings));
+  const used = usedRows(settings, stages);
   const usedProviders = new Set([...used.values()].flatMap((row) => row?.provider ?? []));
   return [
     ...defaultRowReasons(settings),

@@ -11,6 +11,10 @@ const rowSchema = z.object({
 
 const rowOrOff = rowSchema.nullable().default(null);
 
+// How thorough Claude's `/code-review` can be. It also takes `ultra`, which is billed separately and which only a human
+// may start.
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+
 export const settingsDocument = defineSettings({
   id: "settings",
   scope: "host",
@@ -26,10 +30,13 @@ export const settingsDocument = defineSettings({
         tickets: rowOrOff,
         implement: rowOrOff,
         settle: rowOrOff,
+        review: rowOrOff,
         pr: rowOrOff,
         implementer: rowOrOff,
       })
       .prefault({}),
+    // Whether a run has the stage Review, and what it tells its reviewers.
+    review: z.object({ isOn: z.boolean().default(false), effort: z.enum(EFFORTS).default("high") }).prefault({}),
     parallelConversations: z.int().min(1).default(2),
     // The skills source where it is not the tried skills.
     skillsDirectory: z.string().nullable().default(null),
@@ -49,6 +56,7 @@ export const ROW_LABELS: Record<RowName, string> = {
   tickets: "Tickets",
   implement: "Implement",
   settle: "Settle",
+  review: "Review",
   pr: "PR",
   implementer: "Implementer",
 };

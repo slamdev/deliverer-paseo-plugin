@@ -66,7 +66,7 @@ export function createAgent(
         ...(ticket && { "deliverer/ticket": ticket.reference }),
       },
       config: { provider: providerAndModel(rows.agent), ...agentSettings(rows.agent) },
-      prompt: firstPrompt(findStage(agent), copies.read(skills.copy), run, rows.children, agent),
+      prompt: firstPrompt(findStage(agent), copies.read(skills.copy), run, rows, agent),
     });
   starting.add(id);
   const created = create().finally(() => starting.delete(id));

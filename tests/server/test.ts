@@ -8,8 +8,9 @@ import { Paseo } from "./stand-in/paseo";
 
 export const fake: SettingsRow = { provider: "fake", model: "large", thinking: null, mode: "auto" };
 
-export function settings(rows: Partial<Settings["rows"]>): unknown {
-  return { rows };
+// Without `review`, as a version without Review has stored them.
+export function settings(rows: Partial<Settings["rows"]>, review?: Partial<Settings["review"]>): unknown {
+  return { rows, ...(review && { review }) };
 }
 
 export function git(folder: string, ...args: string[]): string {

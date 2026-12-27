@@ -9,7 +9,7 @@ One pass of the skills flow for one piece of work, bound to one workspace.
 _Avoid_: Job, pipeline, session
 
 **Stage**:
-One step of a run: Refine, Work the map, Spec, Trim, Tickets, Implement, Settle or PR.
+One step of a run: Refine, Work the map, Spec, Trim, Tickets, Implement, Settle, Review or PR.
 _Avoid_: Phase, step
 
 **Trim**:
@@ -19,6 +19,10 @@ _Avoid_: Spec review, simplify, challenge
 **Settle**:
 The stage that checks every assumption, has the human accept or overrule it, and has the overruled ones changed.
 _Avoid_: Assumption review, adjudication
+
+**Review**:
+The optional stage that has Claude's own review commands look at the finished code, and has what they find fixed.
+_Avoid_: Code review, which is a part of Implement, and Harden
 
 **Stage agent**:
 An agent that the plugin itself starts to do a stage. On Work the map these are the ticket agents and the map agent.
@@ -57,8 +61,12 @@ An agent started by a stage agent, or by one of its child agents, for what a ski
 _Avoid_: Subagent, helper
 
 **Implementer**:
-Any child agent under Implement or Settle: one that builds a ticket, changes what was overruled, merges, explores or reviews.
+Any child agent under Implement, Settle or Review that is not a reviewer: one that builds a ticket, changes what was overruled, fixes a finding, merges, explores or reviews.
 _Avoid_: Worker, coder
+
+**Reviewer**:
+A child agent that runs one of the two review commands for Review.
+_Avoid_: Implementer, which covers the agents that review under Implement
 
 **Child workspace**:
 A workspace that a run's agent created and a child agent works in. It belongs to the run, but is not the run's workspace.
@@ -107,6 +115,10 @@ _Avoid_: Fork, guess, gap, open question
 **Verdict**:
 What the human decides about an assumption: accept or overrule.
 _Avoid_: Ruling, resolution
+
+**Finding**:
+A bug, security hole or nit that a review command reports. It counts once the stage's agent has confirmed it.
+_Avoid_: Comment, issue
 
 **Waiting for the human**:
 The state of an agent, stage or run that goes on only once the human answers or writes. An agent that waits for its child agents or a command is running instead.

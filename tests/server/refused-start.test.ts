@@ -22,6 +22,7 @@ const OWN_ROWS = [
   "tickets",
   "implement",
   "settle",
+  "review",
   "pr",
   "implementer",
 ] as const satisfies (keyof Settings["rows"])[];
@@ -97,13 +98,25 @@ test.for([{ enabled: false }, { status: "error" as const }])(
 // Map ticket too, because any run can get a map.
 test("the row of every stage is checked", async ({ paseo }) => {
   const broken = { ...fake, model: "medium" };
-  paseo.settings = settings({ default: fake, ...Object.fromEntries(OWN_ROWS.map((row) => [row, broken])) });
+  paseo.settings = settings(
+    { default: fake, ...Object.fromEntries(OWN_ROWS.map((row) => [row, broken])) },
+    { isOn: true },
+  );
   expect(await titles(paseo)).toEqual(
-    ["Refine", "Map ticket", "Spec", "Trim", "Tickets", "Implement", "Implementer", "Settle", "PR"].map(
+    ["Refine", "Map ticket", "Spec", "Trim", "Tickets", "Implement", "Implementer", "Settle", "Review", "PR"].map(
       (row) => `${row}: this model is no longer offered`,
     ),
   );
 });
+
+// Its row stays in the settings when it is switched off.
+test.for([{ isOn: false }, undefined])(
+  "the row of Review is not checked while that is off: %o",
+  async (review, { paseo }) => {
+    paseo.settings = settings({ default: fake, review: { ...fake, model: "medium" } }, review);
+    expect(await start(paseo)).toEqual([]);
+  },
+);
 
 test("a Default row that no stage falls back to is not checked", async ({ paseo }) => {
   const broken = { ...fake, model: "medium" };

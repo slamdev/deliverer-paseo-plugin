@@ -7,8 +7,10 @@ import { drawMessage, loadClientPart } from "./client-part";
 import { noPaseo, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
-// The first prompt that the server tests expect of the server part.
-const prompt = readFileSync(path.join(import.meta.dirname, "../server/prompts/refine.txt"), "utf8");
+// The first prompts that the server tests expect of the server part.
+const promptOf = (stage: string) =>
+  readFileSync(path.join(import.meta.dirname, `../server/prompts/${stage}.txt`), "utf8");
+const prompt = promptOf("refine");
 const work = "Visitors leave their address to get the newsletter";
 
 let client: ReturnType<typeof loadClientPart>;
@@ -63,8 +65,7 @@ test("still folds the prompt when the run doesn't know the agent", async () => {
 // Nothing stands above its handoff suffix then.
 test("folds the first prompt of a stage without a skill", async () => {
   server.send(runSubscription, { run: null });
-  const suffix = "# This run\n\nYou are one stage of an automatic run. A fresh agent does each stage.\n\n## Your task";
-  expect(showMessage(suffix)).toBe(true);
+  expect(showMessage(promptOf("review"))).toBe(true);
   expect(await screen.findByText("This agent started with")).toBeTruthy();
 });
 

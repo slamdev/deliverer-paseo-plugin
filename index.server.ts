@@ -15,6 +15,7 @@ import { closeAnswers } from "./server/open-answers";
 import { watchPaseoAgents } from "./server/paseo-agents";
 import { remindAgents } from "./server/reminder";
 import { retryAgents } from "./server/retry-run";
+import { followReviewSwitch } from "./server/review-switch";
 import { openRunStore } from "./server/run-store";
 import { handleSetResult } from "./server/set-result";
 import { openSkillCopies } from "./server/skills";
@@ -29,6 +30,7 @@ import { settingsDocument } from "./shared/settings";
 
 export default async function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(settingsDocument);
+  const review = await followReviewSwitch(settings);
   const runs = openRunStore(server.dataDir);
   const agents = await watchPaseoAgents(server.paseo, runs);
   await adoptChildren(server.paseo, runs, agents);
@@ -59,7 +61,7 @@ export default async function contribute(server: PluginServerContext) {
   closeAnswers(runs, agents, start);
   handleStartRun(parts);
   handleAnswers(server, runs, messages);
-  handleWatchRun(server, runs, agents);
+  handleWatchRun(server, runs, agents, review);
   handleWatchAllRuns(server, runs, agents);
   await noteArchives(server.paseo, runs, (workspaceId) => {
     stopArchived(workspaceId);

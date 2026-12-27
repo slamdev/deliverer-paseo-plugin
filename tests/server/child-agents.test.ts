@@ -6,7 +6,9 @@ const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter/issues";
 
 // `startStage` plays the run up to a stage and gives its agent.
-const test = base.extend<{ startStage: (stage: "Refine" | "Trim" | "Implement" | "Settle") => Promise<Agent> }>({
+const test = base.extend<{
+  startStage: (stage: "Refine" | "Trim" | "Implement" | "Settle" | "Review") => Promise<Agent>;
+}>({
   startStage: async ({ paseo, workspaceId }, use) =>
     use(async (stage) => {
       await paseo.plugin.call(startRunRpc, { workspaceId, work });
@@ -18,6 +20,7 @@ const test = base.extend<{ startStage: (stage: "Refine" | "Trim" | "Implement" |
         ["Tickets", { spec: `${forge}/2` }],
         ["Implement", { tickets: [{ reference: `${forge}/3`, title: "Visitors sign up" }] }],
         ["Settle", { pr: "https://github.com/slamdev/newsletter/pull/9" }],
+        ["Review", { pr: "https://github.com/slamdev/newsletter/pull/9" }],
       ] as const;
       for (const [next, report] of reports) {
         await agent.callTool("deliverer_report", report);
@@ -76,6 +79,33 @@ test.for(["Implement", "Settle"] as const)(
     await expect(grandchild.createChild({ title: "Look", provider: "fake/large" })).rejects.toThrow("not created");
   },
 );
+
+// A reviewer gets the row of the stage itself, and may start any agent that the stage's agent may start.
+test("a child under Review gets the Review row or the Implementer row, in whatever workspace and at any depth", async ({
+  paseo,
+  startStage,
+}) => {
+  paseo.settings = settings({ ...rows, review: { ...fake, mode: "default" } }, { isOn: true });
+  const review = await startStage("Review");
+  paseo.workspaces.push({ id: "wks_2", directory: paseo.workspace("wks_1").directory });
+  const reviewer = { provider: "fake/large", settings: { modeId: "default" } };
+  const refused =
+    'This agent was not created. A reviewer uses provider `fake/large` with settings `{"modeId":"default"}`. Every other agent here uses provider `fake/small` with settings `{"modeId":"auto"}`. Create it again with exactly these.';
+  const wrong = [
+    { title: "Fix", provider: "fake/large", settings: { modeId: "auto" } },
+    { title: "Fix", provider: "fake/small", settings: { modeId: "default" } },
+  ];
+  const parents = [
+    review,
+    await review.createChild({ title: "Look for bugs", ...reviewer }),
+    await review.createChild({ title: "Fix", ...implementer, workspaceId: "wks_2" }),
+  ];
+  for (const parent of parents) {
+    for (const options of wrong) await expect(parent.createChild(options)).rejects.toThrow(refused);
+    await parent.createChild({ title: "Look", ...reviewer });
+    await parent.createChild({ title: "Explore", ...implementer });
+  }
+});
 
 for (const [stage, row] of [
   ["Refine", "refine"],

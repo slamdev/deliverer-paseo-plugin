@@ -112,6 +112,42 @@ test("each stage can be set by hand, and the next one starts with the result", a
   await expect.poll(() => paseo.notifications.map(({ title }) => title)).toEqual(["PR ready"]);
 });
 
+test("setting Settle starts Review where that is on, and setting Review starts PR", async ({
+  paseo,
+  directory,
+  start,
+  set,
+  run,
+  stage,
+}) => {
+  paseo.settings = settings({ default: fake }, { isOn: true });
+  git(directory, "branch", "letters");
+  await start();
+  await set("refine", "briefing", issue(1));
+  await paseo.waitForAgent("Spec");
+  await set("spec", "spec", issue(2));
+  await paseo.waitForAgent("Trim");
+  await set("trim", "spec", issue(2));
+  await paseo.waitForAgent("Tickets");
+  await set("tickets", "tickets", `${issue(3)} Form`);
+  await paseo.waitForAgent("Implement");
+  await set("implement", "pr", `${forge}/pull/5`);
+  await paseo.waitForAgent("Settle");
+  expect(await set("settle", "pr", `${forge}/pull/6`)).toBeNull();
+  const review = await paseo.waitForAgent("Review");
+  expect(review.created.prompt).toContain(`Settle handed on the draft PR ${forge}/pull/6.`);
+  expect(run()?.settable).toEqual({ stage: "review", working: ["Review"], tickets: [] });
+
+  expect(await set("review", "spec", issue(2))).toBe("This stage has no such result.");
+  expect(await set("review", "pr", "5")).toBe('"5" is not the full web address of a PR.');
+  expect(await set("review", "branch", "news")).toBe("news does not exist in this worktree.");
+  expect(await set("review", "branch", "letters")).toBeNull();
+  const pr = await paseo.waitForAgent("PR");
+  expect(pr.created.prompt).toContain("This run's code is on the branch `letters`.");
+  expect(review.isInTurn).toBe(false);
+  expect(stage("Review")).toMatchObject({ state: "finished", setByHand: true });
+});
+
 test("Refine can be set to a briefing, which leads to Spec without a map", async ({ paseo, start, set, run }) => {
   await start();
   expect(await set("refine", "briefing", issue(1))).toBeNull();

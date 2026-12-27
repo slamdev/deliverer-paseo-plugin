@@ -22,8 +22,8 @@ There is no coverage percentage: it counts lines run, not behaviour proven.
 They run server and shared logic in Node. They prove nothing on screen, and nothing about Paseo: the real caller of a
 function may never call it, or call it differently. Some look at the tried skills that the plugin really ships. One of
 them fails when a skill no longer has a sentence that a handoff suffix quotes. It covers every stage in `server/stages`
-by itself, and takes all words in quotation marks for a quote, except those it lists. Others read made-up skills, with
-the reader that both the bundling script and the server part use.
+by itself, and takes all words in quotation marks for a quote, except those it lists. A stage without a skill may quote
+nothing. Others read made-up skills, with the reader that both the bundling script and the server part use.
 
 Of `dev`, they run what could do harm where nobody looks: the sync logic of `dev/sync-paseo.ts`, the clearing of the whole
 test repository in `dev/test-repo.ts` and of one run in `dev/whole-run/clearing.ts`, both against a made-up GitHub, the
@@ -186,7 +186,8 @@ The run begins with the Default row set to the fake agent, so that `/deliver` wo
 model at some point: a test must not count on a particular model or mode, and never make the settings such that a start
 is refused. A test that wants one brings about a reason of its own workspace, such as its branch. The Implementer row
 has the model `small` and the mode `auto`, and no test changes it, because a child agent under Implement or Settle must
-be created with exactly that.
+be created with exactly that. One under Review must match one of two rows: Review's for a reviewer, or the Implementer
+row for any other.
 
 **`testWithOwnPaseo`** gives the tests of one file a Paseo of their own, which costs about five seconds. Notifications
 need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many. So does
