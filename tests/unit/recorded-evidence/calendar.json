@@ -2,6 +2,7 @@
   "facts.json": {
     "name": "calendar",
     "work": "calendar",
+    "review": false,
     "rows": {
       "default": {
         "provider": "claude",
@@ -356,6 +357,13 @@
       "items": [
         {
           "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "(This prompt was not recorded)"
+          }
+        },
+        {
+          "type": "tool_call",
           "name": "mcp__paseo__deliverer_skill"
         }
       ]
@@ -425,10 +433,26 @@
       ]
     },
     "4d2f802b-039b-4930-bdc5-65939a9d54f0": {
-      "items": []
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "(This prompt was not recorded)"
+          }
+        }
+      ]
     },
     "4e799a95-5cb7-421f-8134-8b144c81a1c7": {
-      "items": []
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "(This prompt was not recorded)"
+          }
+        }
+      ]
     },
     "5227bb5b-00db-47b4-a564-ff0c0fa0d31c": {
       "items": [
@@ -460,6 +484,13 @@
     },
     "712d339e-4e28-4686-8bfd-fb209cc0c52f": {
       "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "(This prompt was not recorded)"
+          }
+        },
         {
           "type": "tool_call",
           "name": "mcp__paseo__deliverer_skill"
@@ -526,12 +557,27 @@
       "items": [
         {
           "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "(This prompt was not recorded)"
+          }
+        },
+        {
+          "type": "tool_call",
           "name": "Read"
         }
       ]
     },
     "a11a270e-5090-4dd8-8e76-c01baa4865e2": {
-      "items": []
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "(This prompt was not recorded)"
+          }
+        }
+      ]
     },
     "a5b11be6-aa10-4559-a50c-c3c414ad1b62": {
       "items": [
@@ -574,7 +620,15 @@
       ]
     },
     "df40422e-def6-41d2-9659-f14af5ae9951": {
-      "items": []
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "(This prompt was not recorded)"
+          }
+        }
+      ]
     },
     "ead7416a-1dac-4f05-a724-d1ba35050f12": {
       "items": [

@@ -37,6 +37,8 @@ interface Files {
 // The two whole runs of 2026-12-26, trimmed. What was not saved then is written out from their recorded steps: the
 // rooms run's PR, and the workspaces, worktrees and uncommitted files of both. One press of the rooms run is left out,
 // on "Try again" after the restart: the page didn't follow its run by itself yet, and the harness has no such press.
+// Nobody saved the prompts of child agents then, so each has a text that says so in the place of its prompt. Both runs
+// were without Review, which there was no switch for yet.
 // Three things are edited, so that they stand for runs of today, which all start with Refine: the stored run has no
 // route, the calendar run's first stage is Refine and no longer Chart, and the submitted commands name no route.
 const recorded = (work: Work) =>
