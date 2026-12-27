@@ -1,8 +1,10 @@
 # The sheet for a whole run
 
-What the made-up human of a whole run wants. The agent that checks the run plays that human in the Run tab and answers
-from here, so that every run is asked for the same work. How to start one is in
-[`verifying-changes.md`](verifying-changes.md#a-whole-run-with-a-real-claude).
+What the made-up human of a whole run wants, so that every run is asked for the same work. `node dev/whole-run.ts` submits
+the work from here and has Claude answer each question round with this whole page in hand. When to start it is in
+[`verifying-changes.md`](verifying-changes.md#a-run-with-a-real-claude).
+
+A run's report lists the questions that no line here covers. One that keeps coming up gets a line.
 
 The human waters houseplants with `plant-care`, the made-up command-line tool in the test repository.
 

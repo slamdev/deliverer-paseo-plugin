@@ -4,6 +4,7 @@
 node_modules/
 *.tsbuildinfo
 /.paseo-dev/
+/whole-runs/
 /test-results/
 /.playwright-cli/
 /server/skills.generated.json*

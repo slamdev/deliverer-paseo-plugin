@@ -1,0 +1,712 @@
+{
+  "facts.json": {
+    "name": "rooms",
+    "route": "simple",
+    "rows": {
+      "default": {
+        "provider": "claude",
+        "model": "claude-opus-5-6",
+        "thinking": null,
+        "mode": "auto"
+      },
+      "implementer": {
+        "provider": "claude",
+        "model": "claude-sonnet-5-6",
+        "thinking": null,
+        "mode": "auto"
+      }
+    },
+    "startedAt": "2026-12-26T21:30:03Z",
+    "workspaceId": "wks_2cd2c0c4b54087bd",
+    "mainBefore": "0a7467f34ea85dc4408e4479b69b46f2b1081a81",
+    "mainAfter": "0a7467f34ea85dc4408e4479b69b46f2b1081a81",
+    "branchesBefore": ["main"],
+    "submittedAt": "2026-12-26T21:39:43.312Z"
+  },
+  "stored-run.json": {
+    "route": "simple",
+    "branch": "rooms",
+    "root": "<worktree>/.paseo-dev/default/paseo/worktrees/1vjopfr9/rooms",
+    "agents": [
+      {
+        "id": "99aca8d2-e44c-449c-ab4d-9805ca73899f",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "refine",
+        "rounds": [],
+        "finished": true,
+        "report": {
+          "briefing": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/5"
+        },
+        "children": []
+      },
+      {
+        "id": "bd48f916-19fb-4878-9f92-ada0e7c56c9e",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "spec",
+        "rounds": [],
+        "finished": true,
+        "report": {
+          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/6"
+        },
+        "children": []
+      },
+      {
+        "id": "94d5b9e5-2ad4-4ac1-97fb-ea4bfa7b0318",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "tickets",
+        "rounds": [],
+        "finished": true,
+        "report": {
+          "tickets": [
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/7",
+              "title": "Add a plant in a room and show the room in the list"
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/8",
+              "title": "Show only the plants of one room in list and due"
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/9",
+              "title": "Move a plant to a room"
+            }
+          ]
+        },
+        "children": []
+      },
+      {
+        "id": "c91fd801-5f1c-495b-bb23-884d925fb515",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "implement",
+        "rounds": [],
+        "finished": true,
+        "report": {
+          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/10"
+        },
+        "children": [
+          {
+            "id": "5bfc735e-5802-478c-a53e-0a5d95cbdbae",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Implement ticket 7",
+            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+          },
+          {
+            "id": "fdbffb4a-aa74-4b94-84ed-ac3e01bdcccb",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Merge ticket 7 and open draft PR",
+            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+          },
+          {
+            "id": "52193782-0fe5-43ee-b546-afe96a4dc290",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Implement ticket 8",
+            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+          },
+          {
+            "id": "206f59de-dd7c-4a81-8bcb-7256db550f3b",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Implement ticket 9",
+            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+          },
+          {
+            "id": "0727c012-0447-4103-b0b0-4f6915f36217",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Merge ticket 8",
+            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+          },
+          {
+            "id": "7b7157ab-7960-4b53-bb2a-da6dc8e6844c",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Merge ticket 9 and main",
+            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+          },
+          {
+            "id": "3e52c4bc-094c-46a3-9251-fd3a2a665fa0",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Review: Standards",
+            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+          },
+          {
+            "id": "557bd9d6-e3be-41cb-a365-6184d06198d3",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Review: Spec",
+            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+          },
+          {
+            "id": "d4ec45c5-006b-4253-9bd5-3a2a27229922",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Fix review findings",
+            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+          }
+        ]
+      },
+      {
+        "id": "ee470d24-6875-4164-b408-fb32dd4f6eec",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "pr",
+        "rounds": [],
+        "finished": true,
+        "report": {
+          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/10"
+        },
+        "children": []
+      }
+    ]
+  },
+  "presses.jsonl": [
+    {
+      "at": "2026-12-26T21:39:43.312Z",
+      "kind": "submit",
+      "did": "getByRole(textbox).fill(\"/deliver simple <work>\"); press Enter"
+    },
+    {
+      "at": "2026-12-26T21:40:27.854Z",
+      "kind": "answer",
+      "did": "round 1 (refine)"
+    },
+    {
+      "at": "2026-12-26T21:40:47.681Z",
+      "kind": "answer",
+      "did": "round 2 (refine)"
+    },
+    {
+      "at": "2026-12-26T21:41:05.802Z",
+      "kind": "answer",
+      "did": "round 3 (refine)"
+    },
+    {
+      "at": "2026-12-26T21:41:40.773Z",
+      "kind": "answer",
+      "did": "round 4 (spec)"
+    },
+    {
+      "at": "2026-12-26T21:42:44.150Z",
+      "kind": "answer",
+      "did": "round 5 (tickets)"
+    }
+  ],
+  "chats": {
+    "0727c012-0447-4103-b0b0-4f6915f36217": {
+      "items": []
+    },
+    "206f59de-dd7c-4a81-8bcb-7256db550f3b": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "user_message",
+          "text": "A restart of Paseo cut off your last turn. Carry on where you left off. A comman"
+        }
+      ]
+    },
+    "3e52c4bc-094c-46a3-9251-fd3a2a665fa0": {
+      "items": []
+    },
+    "52193782-0fe5-43ee-b546-afe96a4dc290": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "user_message",
+          "text": "A restart of Paseo cut off your last turn. Carry on where you left off. A comman"
+        }
+      ]
+    },
+    "557bd9d6-e3be-41cb-a365-6184d06198d3": {
+      "items": []
+    },
+    "5bfc735e-5802-478c-a53e-0a5d95cbdbae": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        }
+      ]
+    },
+    "7b7157ab-7960-4b53-bb2a-da6dc8e6844c": {
+      "items": []
+    },
+    "94d5b9e5-2ad4-4ac1-97fb-ea4bfa7b0318": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "# To Tickets\n\nBreak a plan, spec, or conversation into a set of **tickets**: tra"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (1 of 1)\n\n**Ticket breakdown for rooms**\nMerge 1 and 2 into o"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "99aca8d2-e44c-449c-ab4d-9805ca73899f": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "Call the Skill tool twice, for \"grilling\" and \"domain-modeling\".\n\n---\n\n# This ru"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (6 of 6)\n\n**What a room is**\nJust a name on the plant\n\n**Plan"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 2 (4 of 4)\n\n**Capital letters in room names**\nExact match\n\n**A "
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 3 (1 of 1)\n\n**Confirm the shared understanding**\nYes, publish i"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "bd48f916-19fb-4878-9f92-ada0e7c56c9e": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "This skill takes the current conversation context and codebase understanding and"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (1 of 1)\n\n**Where rooms are tested**\nOnly the command line"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "c91fd801-5f1c-495b-bb23-884d925fb515": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "You have been provided a spec. This spec should have tickets associated with it,"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__create_workspace"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__create_agent"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__archive_workspace"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "d4ec45c5-006b-4253-9bd5-3a2a27229922": {
+      "items": []
+    },
+    "ee470d24-6875-4164-b408-fb32dd4f6eec": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "Use this template for writing the PR body:\n\n```markdown\n## Summary\n\n<diagram, di"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "fdbffb4a-aa74-4b94-84ed-ac3e01bdcccb": {
+      "items": []
+    }
+  },
+  "agent-details.json": [
+    {
+      "Id": "99aca8d2-e44c-449c-ab4d-9805ca73899f",
+      "Name": "Refine",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "bd48f916-19fb-4878-9f92-ada0e7c56c9e",
+      "Name": "Spec",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "94d5b9e5-2ad4-4ac1-97fb-ea4bfa7b0318",
+      "Name": "Tickets",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "c91fd801-5f1c-495b-bb23-884d925fb515",
+      "Name": "Implement",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "5bfc735e-5802-478c-a53e-0a5d95cbdbae",
+      "Name": "Implement ticket 7",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+    },
+    {
+      "Id": "fdbffb4a-aa74-4b94-84ed-ac3e01bdcccb",
+      "Name": "Merge ticket 7 and open draft PR",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+    },
+    {
+      "Id": "52193782-0fe5-43ee-b546-afe96a4dc290",
+      "Name": "Implement ticket 8",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+    },
+    {
+      "Id": "206f59de-dd7c-4a81-8bcb-7256db550f3b",
+      "Name": "Implement ticket 9",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+    },
+    {
+      "Id": "0727c012-0447-4103-b0b0-4f6915f36217",
+      "Name": "Merge ticket 8",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+    },
+    {
+      "Id": "7b7157ab-7960-4b53-bb2a-da6dc8e6844c",
+      "Name": "Merge ticket 9 and main",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+    },
+    {
+      "Id": "3e52c4bc-094c-46a3-9251-fd3a2a665fa0",
+      "Name": "Review: Standards",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+    },
+    {
+      "Id": "557bd9d6-e3be-41cb-a365-6184d06198d3",
+      "Name": "Review: Spec",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+    },
+    {
+      "Id": "d4ec45c5-006b-4253-9bd5-3a2a27229922",
+      "Name": "Fix review findings",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+    },
+    {
+      "Id": "ee470d24-6875-4164-b408-fb32dd4f6eec",
+      "Name": "PR",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    }
+  ],
+  "code-looks.jsonl": [
+    {
+      "at": "2026-12-26T21:41:30Z",
+      "ended": ["refine"],
+      "implementStarted": false,
+      "worktree": {
+        "branch": "rooms",
+        "files": ["GLOSSARY.md"]
+      },
+      "branches": []
+    },
+    {
+      "at": "2026-12-26T21:42:21Z",
+      "ended": ["refine", "spec"],
+      "implementStarted": false,
+      "worktree": {
+        "branch": "rooms",
+        "files": ["GLOSSARY.md"]
+      },
+      "branches": []
+    },
+    {
+      "at": "2026-12-26T21:43:34Z",
+      "ended": ["refine", "spec", "tickets"],
+      "implementStarted": true,
+      "worktree": {
+        "branch": "rooms",
+        "files": ["GLOSSARY.md"]
+      },
+      "branches": []
+    },
+    {
+      "at": "2026-12-26T21:51:25Z",
+      "ended": ["refine", "spec", "tickets", "implement", "pr"],
+      "implementStarted": true,
+      "worktree": {
+        "branch": "rooms",
+        "files": ["GLOSSARY.md", "README.md", "src/cli.js", "src/plants.js", "test/cli.test.js"]
+      },
+      "branches": []
+    }
+  ],
+  "leftovers.json": {
+    "workspaces": [
+      {
+        "workspaceId": "wks_2cd2c0c4b54087bd",
+        "name": "Rooms"
+      }
+    ],
+    "worktrees": [
+      {
+        "folder": "<worktree>/.paseo-dev/default/home/projects/deliverer-paseo-plugin-test",
+        "branch": "main",
+        "uncommitted": []
+      },
+      {
+        "folder": "<worktree>/.paseo-dev/default/paseo/worktrees/1vjopfr9/rooms",
+        "branch": "rooms",
+        "uncommitted": []
+      }
+    ]
+  },
+  "pull-request.json": {
+    "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/10",
+    "headRefName": "rooms",
+    "state": "OPEN",
+    "isDraft": false,
+    "statusCheckRollup": [
+      {
+        "name": "check",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS"
+      }
+    ],
+    "closingIssuesReferences": [
+      {
+        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/5"
+      },
+      {
+        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/6"
+      },
+      {
+        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/7"
+      },
+      {
+        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/8"
+      },
+      {
+        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/9"
+      }
+    ]
+  },
+  "restart.json": {
+    "at": "2026-12-26T21:45:33.973Z",
+    "cutOff": ["52193782-0fe5-43ee-b546-afe96a4dc290", "206f59de-dd7c-4a81-8bcb-7256db550f3b"]
+  },
+  "pr-readings.jsonl": [
+    {
+      "at": "2026-12-26T21:50:33.374Z",
+      "checks": [
+        {
+          "name": "check",
+          "status": "COMPLETED"
+        }
+      ],
+      "shownAs": "running"
+    },
+    {
+      "at": "2026-12-26T21:51:23.041Z",
+      "checks": [
+        {
+          "name": "check",
+          "status": "COMPLETED"
+        }
+      ],
+      "shownAs": "finished"
+    }
+  ],
+  "costs.json": [
+    {
+      "agentId": "99aca8d2-e44c-449c-ab4d-9805ca73899f",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "bd48f916-19fb-4878-9f92-ada0e7c56c9e",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "94d5b9e5-2ad4-4ac1-97fb-ea4bfa7b0318",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "5bfc735e-5802-478c-a53e-0a5d95cbdbae",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "fdbffb4a-aa74-4b94-84ed-ac3e01bdcccb",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "52193782-0fe5-43ee-b546-afe96a4dc290",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "206f59de-dd7c-4a81-8bcb-7256db550f3b",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "0727c012-0447-4103-b0b0-4f6915f36217",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "7b7157ab-7960-4b53-bb2a-da6dc8e6844c",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "3e52c4bc-094c-46a3-9251-fd3a2a665fa0",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "557bd9d6-e3be-41cb-a365-6184d06198d3",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "d4ec45c5-006b-4253-9bd5-3a2a27229922",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "ee470d24-6875-4164-b408-fb32dd4f6eec",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    }
+  ]
+}

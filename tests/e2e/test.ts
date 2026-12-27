@@ -2,9 +2,10 @@ import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { test as base, type Locator, type Page } from "@playwright/test";
+import { test as base, type Locator } from "@playwright/test";
 import type { Script } from "../../dev/fake-script";
-import { devPaseo, SHARED, startPaseo, stateOf, stopPaseo, worktree } from "./paseo";
+import { openWorkspace } from "../../dev/open-workspace";
+import { devPaseo, SHARED, startPaseo, stateOf, stopPaseo } from "./paseo";
 
 const run = promisify(execFile);
 
@@ -62,19 +63,6 @@ function readJson<Content>(file: string): Content {
   return JSON.parse(readFileSync(file, "utf8")) as Content;
 }
 
-// Resolves once the browser has run the plugin's client part, which nothing on the page tells.
-async function clientPartRan(page: Page): Promise<{ ran: Promise<void> }> {
-  const { id } = readJson<{ id: string }>(path.join(worktree, "paseo-plugin.json"));
-  const debug = await page.context().newCDPSession(page);
-  const ran = new Promise<void>((resolve) => {
-    debug.on("Debugger.scriptParsed", ({ url }) => {
-      if (url.startsWith("paseo-plugin://") && url.includes(`/${id}/`)) resolve();
-    });
-  });
-  await debug.send("Debugger.enable");
-  return { ran: ran.then(() => debug.detach()) };
-}
-
 export const test = base.extend<{ workspace: Workspace; runTab: Locator }, { instance: string }>({
   // Which Paseo the test uses.
   instance: [SHARED, { option: true, scope: "worker" }],
@@ -98,16 +86,7 @@ export const test = base.extend<{ workspace: Workspace; runTab: Locator }, { ins
 
   // Opened in the test's workspace, with the plugin allowed and its client part run.
   page: async ({ page, workspace, instance }, use) => {
-    const { ran } = await clientPartRan(page);
-    await page.goto(readJson<{ url: string }>(path.join(stateOf(instance), "instance.json")).url);
-    const dialog = page.getByRole("dialog").filter({ hasText: "Allow plugin in this app?" });
-    await Promise.race([ran, dialog.getByRole("button", { name: "Allow", exact: true }).click()]);
-    await ran;
-    // A new browser profile does not follow a workspace's address, so this goes through the sidebar.
-    await page.getByRole("button", { name: workspace.title, exact: true }).click();
-    await page.waitForURL(`**/workspace/${workspace.id}`);
-    // A mouse that rests on the sidebar opens a card, which can cover what the test wants to press.
-    await page.mouse.move(640, 0);
+    await openWorkspace(page, readJson<{ url: string }>(path.join(stateOf(instance), "instance.json")).url, workspace);
     await use(page);
   },
 
