@@ -35,9 +35,11 @@ What surprises:
 - **`browser` runs in the screenshot folder** that `up` prints. The file names it prints, and relative ones you pass,
   are relative to that folder.
 - **It stops by itself** after an hour without a command, when the worktree is deleted, and when its Paseo workspace is
-  archived. After the hour its files stay until the next `up`, which starts empty.
-- **Its temporary files** go through a short link, `/tmp/paseo-dev-*`, because the path of a socket has to be short. The
-  files themselves are in the state folder, `.paseo-dev`.
+  archived. After the hour its files stay until the next `up`, which starts empty. If the worktree is deleted before
+  that, they stay until the machine clears its `/tmp`.
+- **Everything it writes is in its state folder**, `/tmp/paseo-dev-*`, which holds the screenshot folder that `up` prints.
+  It is outside the worktree, because npm, Git and Node look in the parent folders, and an agent's `npm install` in a new
+  temporary folder would otherwise change the plugin's own `package.json`.
 - **A second one in the same worktree**, such as a test run's, takes `--instance <name>` before the command. Each has
   its own state, so neither reuses or stops the other.
 
@@ -83,7 +85,7 @@ agents, or an hour after its submit.
 1. **Start it in the background**, after `npm ci`. It can take over two hours, because it first waits until the Claude
    login lasts for a whole run.
 2. **Leave the worktree as it is until it ends.** The throwaway runs the plugin from there, and the restart in the middle
-   loads it again.
+   loads it again. A file or commit that changed during the run is a finding in the report.
 3. **Look through the report that it names at the end.** It is posted nowhere, and the raw evidence beside it stays on
    this machine. Both hold whatever the agents printed, so take out tokens, machine names and home paths.
 4. **Put the verdict into the pull request**, with the command, the version of Claude Code, which the report lacks, and
@@ -115,8 +117,9 @@ before the PR agent looks (point 6). Whether the built feature is right is not j
 A run that ends by itself, also by a failure, clears what it made and names what it could not. A killed one clears
 nothing:
 
-1. **Its agents go on working with both logins.** Run `node dev/paseo.ts --instance <name> down` at once. The name is in
-   the first lines of the output and in `.paseo-dev`. After a kill with both routes there are two.
+1. **Its agents go on working with both logins.** Run `node dev/paseo.ts --instance <name> down` at once, in the same
+   worktree. The name is in the first lines of the output, and `pgrep -af 'dev/paseo.ts --instance'` lists the name and
+   the worktree of every throwaway that runs. After a kill with both routes there are two.
 2. **Its issues, branches and pull request stay in the test repository.** A later run still works, but its agents can
    find them and ask about them. Remove them by hand, or all at once as below.
 

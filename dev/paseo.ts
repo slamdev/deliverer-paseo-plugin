@@ -5,7 +5,6 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
-  rmdirSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -17,6 +16,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { bundleSkills } from "./bundle-skills.ts";
+import { stateFolderOf, worktree } from "./state-folder.ts";
 
 const IDLE_MS = 60 * 60_000;
 const START_TIMEOUT_MS = 30_000;
@@ -58,7 +58,6 @@ down                        stop it and delete everything it wrote
 interface Instance {
   url: string;
   keeper: number;
-  tmpLink: string;
 }
 
 interface PaseoConfig {
@@ -79,14 +78,11 @@ interface PluginEntry {
   error?: string;
 }
 
-const worktree = path.resolve(import.meta.dirname, "..");
-
 const argv = process.argv.slice(2);
 const instanceName = argv[0] === "--instance" ? (argv.splice(0, 2)[1] ?? "") : "default";
 if (!/^[a-z0-9-]+$/.test(instanceName)) fail("--instance takes a name of lowercase letters, digits and dashes");
 
-const allStates = path.join(worktree, ".paseo-dev");
-const stateFolder = path.join(allStates, instanceName);
+const stateFolder = stateFolderOf(instanceName);
 const instanceFile = path.join(stateFolder, "instance.json");
 const keeperLog = path.join(stateFolder, "keeper.log");
 const paseoHome = path.join(stateFolder, "paseo");
@@ -112,12 +108,12 @@ function bin(name: string): string {
 }
 
 // An allowlist, because agents run inside the live Paseo and inherit its PASEO_* variables.
-function isolatedEnv(tmpLink: string): NodeJS.ProcessEnv {
+function isolatedEnv(): NodeJS.ProcessEnv {
   return {
     PATH: `${lentCommands}${path.delimiter}${process.env.PATH ?? ""}`,
     LANG: process.env.LANG ?? "C.UTF-8",
     HOME: userHome,
-    TMPDIR: tmpLink,
+    TMPDIR: tmp,
     PASEO_HOME: paseoHome,
   };
 }
@@ -151,12 +147,12 @@ function requireRunning(): Instance {
   return runningInstance() ?? fail(`No Paseo runs here as "${instanceName}". Start it with: up`);
 }
 
-function paseo(instance: Instance, args: string[]) {
-  return spawnSync(bin("paseo"), args, { env: isolatedEnv(instance.tmpLink), cwd: worktree, encoding: "utf8" });
+function paseo(args: string[]) {
+  return spawnSync(bin("paseo"), args, { env: isolatedEnv(), cwd: worktree, encoding: "utf8" });
 }
 
-function passThrough(instance: Instance, command: string, args: string[], cwd: string): number {
-  return spawnSync(bin(command), args, { env: isolatedEnv(instance.tmpLink), cwd, stdio: "inherit" }).status ?? 1;
+function passThrough(command: string, args: string[], cwd: string): number {
+  return spawnSync(bin(command), args, { env: isolatedEnv(), cwd, stdio: "inherit" }).status ?? 1;
 }
 
 function freePort(host: string): Promise<number> {
@@ -198,10 +194,10 @@ function writeConfigs(listen: string): void {
   });
 }
 
-function startKeeper(tmpLink: string): number {
+function startKeeper(): number {
   const log = openSync(keeperLog, "a");
   const keeper = spawn(process.execPath, [import.meta.filename, "--instance", instanceName, KEEP], {
-    env: isolatedEnv(tmpLink),
+    env: isolatedEnv(),
     cwd: "/",
     detached: true,
     stdio: ["ignore", log, log],
@@ -228,20 +224,18 @@ function isHealthy(url: string): Promise<boolean> {
 
 async function start(): Promise<Instance> {
   await stopAndDelete();
-  for (const dir of [paseoHome, userHome, tmp, shots]) mkdirSync(dir, { recursive: true });
-  // A Unix socket path may hold about 104 bytes, which a worktree's own path can use up. Through this short link the
-  // sockets, and all other temporary files, still end up in the state folder.
-  const tmpLink = `/tmp/paseo-dev-${randomBytes(4).toString("hex")}`;
-  symlinkSync(tmp, tmpLink);
+  // Other users can look into /tmp. Not `recursive`, so that this fails on a folder that someone else has put there.
+  mkdirSync(stateFolder, { mode: 0o700 });
+  for (const dir of [paseoHome, userHome, tmp, shots]) mkdirSync(dir);
   const listen = `127.0.0.1:${await freePort("127.0.0.1")}`;
   writeConfigs(listen);
-  const instance = { url: `http://${listen}`, keeper: startKeeper(tmpLink), tmpLink };
+  const instance = { url: `http://${listen}`, keeper: startKeeper() };
   writeJson(instanceFile, instance);
 
   try {
     await waitUntil(async () => !isKeeper(instance.keeper) || (await isHealthy(instance.url)), START_TIMEOUT_MS);
     if (!(await isHealthy(instance.url))) throw new Error("Paseo did not start");
-    disableNewProviders(instance);
+    disableNewProviders();
   } catch (error) {
     console.error(readFileSync(keeperLog, "utf8"));
     await stopAndDelete();
@@ -251,20 +245,20 @@ async function start(): Promise<Instance> {
 }
 
 // A Paseo update can bring a provider that KNOWN_PROVIDERS does not name yet.
-function disableNewProviders(instance: Instance): void {
-  const listed = paseo(instance, ["provider", "ls", "--json"]);
+function disableNewProviders(): void {
+  const listed = paseo(["provider", "ls", "--json"]);
   if (listed.status !== 0) throw new Error(`Could not list the agent providers: ${listed.stderr}`);
   const providers = JSON.parse(listed.stdout) as { provider: string; enabled: string }[];
   const enabled = providers.filter((entry) => entry.enabled !== "Disabled").map((entry) => entry.provider);
   if (enabled.length === 0) return;
-  changeConfig(instance, (config) => {
+  changeConfig((config) => {
     config.agents.providers = providersOff([...KNOWN_PROVIDERS, ...enabled]);
   });
 }
 
-function switchOn(instance: Instance, agents: string[]): void {
+function switchOn(agents: string[]): void {
   if (agents.length === 0) return;
-  changeConfig(instance, (config) => {
+  changeConfig((config) => {
     for (const name of agents) config.agents.providers[name] = { ...AGENTS[name], enabled: true };
   });
 }
@@ -300,20 +294,20 @@ function lentLogins(): string[] {
   return logins;
 }
 
-function changeConfig(instance: Instance, change: (config: PaseoConfig) => void): void {
+function changeConfig(change: (config: PaseoConfig) => void): void {
   const config = readConfig();
   change(config);
   writeJson(paseoConfig, config);
-  const reloaded = paseo(instance, ["daemon", "reload"]);
+  const reloaded = paseo(["daemon", "reload"]);
   if (reloaded.status !== 0) throw new Error(`Paseo did not take the changed config: ${reloaded.stderr}`);
 }
 
 async function restart(instance: Instance, resume: boolean): Promise<void> {
   // Before it stops, because it notes then which agents to continue.
-  changeConfig(instance, ({ agents }) => {
+  changeConfig(({ agents }) => {
     agents.resumeOnStartup = resume;
   });
-  const { status, stderr } = paseo(instance, ["daemon", "restart"]);
+  const { status, stderr } = paseo(["daemon", "restart"]);
   if (status !== 0) fail(`Paseo did not restart: ${stderr}`);
   if (!(await waitUntil(() => isHealthy(instance.url), START_TIMEOUT_MS))) fail("Paseo did not come back");
   printStatusAndSetExitCode(instance);
@@ -331,14 +325,14 @@ async function share(instance: Instance): Promise<void> {
   const { hashDaemonPassword } = await import("@getpaseo/server");
   const password = randomBytes(16).toString("base64url");
   // Two reloads, because Paseo opens a new address before it takes a new password.
-  changeConfig(instance, ({ daemon }) => {
+  changeConfig(({ daemon }) => {
     daemon.auth = { password: hashDaemonPassword(password) };
   });
   const { status } = await fetch(`${instance.url}/api/status`);
   if (status !== 401) fail(`Not shared: Paseo answered ${status} without the password`);
 
   const address = `${ip}:${await freePort(ip)}`;
-  changeConfig(instance, ({ daemon }) => {
+  changeConfig(({ daemon }) => {
     daemon.listen = `${new URL(instance.url).host},${address}`;
   });
   if (!(await waitUntil(() => isHealthy(`http://${address}`), START_TIMEOUT_MS))) {
@@ -355,26 +349,16 @@ async function stopAndDelete(): Promise<void> {
     if (!(await waitUntil(() => !isAlive(instance.keeper), 2 * STOP_TIMEOUT_MS))) {
       fail(`The keeper process ${instance.keeper} does not stop; see ${keeperLog}`);
     }
-  } else if (instance && existsSync(instance.tmpLink)) {
+  } else if (instance) {
     // A killed keeper leaves its daemon running. Paseo finds it through its own PID file.
-    paseo(instance, ["daemon", "stop"]);
-    closeBrowser(isolatedEnv(instance.tmpLink));
-    rmSync(instance.tmpLink, { force: true });
+    paseo(["daemon", "stop"]);
+    closeBrowser(isolatedEnv());
   }
   removeState();
 }
 
 function removeState(): void {
   rmSync(stateFolder, { recursive: true, force: true, maxRetries: 5 });
-  removeIfEmpty(allStates);
-}
-
-function removeIfEmpty(folder: string): void {
-  try {
-    rmdirSync(folder);
-  } catch {
-    // It holds something else, or is gone already.
-  }
 }
 
 // playwright-cli lists its sessions under HOME, so this closes only this instance's.
@@ -399,24 +383,23 @@ function keep(): void {
   daemon.on("exit", (code) => {
     console.log(`keeper: daemon exited with ${code}`);
     if (!stopping) closeBrowser(process.env);
-    if (process.env.TMPDIR !== undefined) rmSync(process.env.TMPDIR, { force: true });
-    void removeDeletedWorktree().then(() => process.exit());
+    void removeStateOfDeletedWorktree().then(() => process.exit());
   });
   process.on("SIGTERM", () => stop("asked to"));
   setInterval(() => {
     const lastCommand = statSync(instanceFile, { throwIfNoEntry: false })?.mtimeMs;
-    if (lastCommand === undefined) stop("the worktree is gone");
+    if (!existsSync(worktree)) stop("the worktree is gone");
+    else if (lastCommand === undefined) stop("its state is gone");
     else if (Date.now() - lastCommand > IDLE_MS) stop("idle");
   }, 2_000);
 }
 
-// With the worktree, playwright-cli is gone too, so Chrome ends only when it misses its socket, about a second later.
-// Until then it writes its profile again, into a worktree that no longer exists.
-async function removeDeletedWorktree(): Promise<void> {
+// With the worktree, playwright-cli is gone too, so Chrome ends only when it misses its socket, about a second after that
+// is deleted. Until then it writes its profile again.
+async function removeStateOfDeletedWorktree(): Promise<void> {
   const deadline = Date.now() + 5_000;
-  while (!existsSync(instanceFile) && Date.now() < deadline) {
+  while (!existsSync(worktree) && Date.now() < deadline) {
     removeState();
-    removeIfEmpty(worktree);
     await sleep(500);
   }
 }
@@ -424,21 +407,21 @@ async function removeDeletedWorktree(): Promise<void> {
 function loadPlugin(instance: Instance, args: string[]): void {
   // Paseo runs the manifest's build step for an installation from Git only, not for a worktree.
   bundleSkills();
-  const result = paseo(instance, ["plugin", ...args]);
+  const result = paseo(["plugin", ...args]);
   const plugin = printStatusAndSetExitCode(instance);
   if (result.status === 0) return;
   process.exitCode = 1;
   if (!plugin?.error) console.error(result.stderr || result.stdout);
 }
 
-function findPlugin(instance: Instance): PluginEntry | undefined {
-  const listed = paseo(instance, ["plugin", "ls", "--json"]);
+function findPlugin(): PluginEntry | undefined {
+  const listed = paseo(["plugin", "ls", "--json"]);
   if (listed.status !== 0) fail(`Could not list the plugins: ${listed.stderr}`);
   return (JSON.parse(listed.stdout) as PluginEntry[]).find(({ id }) => id === pluginId());
 }
 
 function printStatusAndSetExitCode(instance: Instance): PluginEntry | undefined {
-  const plugin = findPlugin(instance);
+  const plugin = findPlugin();
   console.log(`url     ${instance.url}`);
   console.log(`plugin  ${pluginId()}: ${plugin?.status ?? "not installed"}`);
   console.log(`shots   ${shots}`);
@@ -466,8 +449,8 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
         fail("This Paseo is shared, and whoever is connected could use the login. Run down first");
       }
       if (values.github) lendGitHubLogin();
-      switchOn(instance, values.with);
-      if (!findPlugin(instance)) return loadPlugin(instance, ["install", worktree]);
+      switchOn(values.with);
+      if (!findPlugin()) return loadPlugin(instance, ["install", worktree]);
       printStatusAndSetExitCode(instance);
       return;
     }
@@ -478,13 +461,16 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
       return restart(requireRunning(), values.resume);
     }
     case "logs":
-      process.exitCode = passThrough(requireRunning(), "paseo", ["plugin", "logs", pluginId()], process.cwd());
+      requireRunning();
+      process.exitCode = passThrough("paseo", ["plugin", "logs", pluginId()], process.cwd());
       return;
     case "browser":
-      process.exitCode = passThrough(requireRunning(), "playwright-cli", args, shots);
+      requireRunning();
+      process.exitCode = passThrough("playwright-cli", args, shots);
       return;
     case "cli":
-      process.exitCode = passThrough(requireRunning(), "paseo", args, process.cwd());
+      requireRunning();
+      process.exitCode = passThrough("paseo", args, process.cwd());
       return;
     case "share":
       return share(requireRunning());

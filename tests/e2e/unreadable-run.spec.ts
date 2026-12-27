@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { stateFolderOf } from "../../dev/state-folder";
 import { deliver } from "./play-run";
 import { expect, testWithOwnPaseo, writeScript } from "./test";
-import { reloadPlugin, stateOf } from "./paseo";
+import { reloadPlugin } from "./paseo";
 
 // The plugin reads the files of runs only when it starts, which would disturb the other tests in the shared Paseo.
 const test = testWithOwnPaseo("unreadable-run");
@@ -27,7 +28,7 @@ test("a run in a newer format leaves the human its agents' chats", async ({ page
   await expect(runTab.getByText("What time do you open?")).toBeVisible();
   await expect(runTab.getByRole("button", { name: "Look at the menu, finished" })).toBeVisible();
 
-  const file = path.join(stateOf(instance), "paseo/plugin-data/deliverer/runs", `${workspace.id}.json`);
+  const file = path.join(stateFolderOf(instance), "paseo/plugin-data/deliverer/runs", `${workspace.id}.json`);
   const newer = readFileSync(file, "utf8").replace('"format": 1', '"format": 2');
   writeFileSync(file, newer);
   reloadPlugin(instance);

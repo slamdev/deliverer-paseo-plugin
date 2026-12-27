@@ -5,7 +5,8 @@ import { promisify } from "node:util";
 import { test as base, type Locator } from "@playwright/test";
 import type { Script } from "../../dev/fake-script";
 import { openWorkspace } from "../../dev/open-workspace";
-import { devPaseo, SHARED, startPaseo, stateOf, stopPaseo } from "./paseo";
+import { stateFolderOf } from "../../dev/state-folder";
+import { devPaseo, SHARED, startPaseo, stopPaseo } from "./paseo";
 
 const run = promisify(execFile);
 
@@ -72,9 +73,8 @@ export const test = base.extend<{ workspace: Workspace; runTab: Locator }, { ins
   workspace: async ({ instance }, use, testInfo) => {
     // The folder of the test's results has a name that no other test of the run shares.
     const title = path.basename(testInfo.outputDir);
-    const folder = path.join(stateOf(instance), "projects", title);
+    const folder = path.join(stateFolderOf(instance), "projects", title);
     mkdirSync(folder, { recursive: true });
-    // Without a repository of its own, Paseo takes the folder for a part of the worktree around it.
     await run("git", ["init", "--initial-branch", "work", folder]);
     // The throwaway's home has no identity, and a script commits.
     await run("git", ["-C", folder, "config", "user.name", "Fake agent"]);
@@ -86,7 +86,11 @@ export const test = base.extend<{ workspace: Workspace; runTab: Locator }, { ins
 
   // Opened in the test's workspace, with the plugin allowed and its client part run.
   page: async ({ page, workspace, instance }, use) => {
-    await openWorkspace(page, readJson<{ url: string }>(path.join(stateOf(instance), "instance.json")).url, workspace);
+    await openWorkspace(
+      page,
+      readJson<{ url: string }>(path.join(stateFolderOf(instance), "instance.json")).url,
+      workspace,
+    );
     await use(page);
   },
 

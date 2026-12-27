@@ -3,12 +3,11 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
+import { stateFolderOf, worktree } from "../state-folder.ts";
 import { countCost, type SessionCost } from "./cost.ts";
 import { parseStoredRun, type StoredRun } from "./stored-run.ts";
 
 const run = promisify(execFile);
-
-export const worktree = path.resolve(import.meta.dirname, "../..");
 
 /** The throwaway Paseo of one run. */
 export interface Throwaway {
@@ -32,7 +31,7 @@ export interface Throwaway {
 }
 
 export function openThrowaway(name: string): Throwaway {
-  const folder = path.join(worktree, ".paseo-dev", name);
+  const folder = stateFolderOf(name);
   const transcripts = path.join(folder, "home/.claude/projects");
 
   async function dev(...command: string[]): Promise<string> {
