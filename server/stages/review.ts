@@ -16,7 +16,7 @@ export const review: Stage = {
   childRow: "implementer",
   startedWith: (run) => codeStartedWith(run, "review"),
   inputs: (run) => codeInputs(run, "review"),
-  suffix(run, childRow, _, reviewers) {
+  suffix(run, rows) {
     const { pr, branch = branchOf(run) } = codeOf(run, "review");
     const spec = handedOn(run, "spec");
     return `${RUN_WITHOUT_SKILL}
@@ -35,19 +35,19 @@ A GitLab merge request counts as a PR here. The target branch is the one the PR 
 
 ${USER}
 
-${childAgents(childRow)}
+${childAgents(rows.children)}
 
 ## Reviewers
 
 A reviewer is a subagent too, but three things from the section above are different for it:
 
 - **Its prompt is one of the two commands below and nothing else**: no task, no block "Rules for this agent", and nothing before or after the command.
-- **Its settings**: provider \`${providerAndModel(reviewers.row)}\` and settings \`${JSON.stringify(agentSettings(reviewers.row))}\`.
+- **Its settings**: provider \`${providerAndModel(rows.agent)}\` and settings \`${JSON.stringify(agentSettings(rows.agent))}\`.
 - **It may use subagents of its own kind.** The commands need them.
 
 The commands, with the PR's target branch in place of \`<target>\`:
 
-    /code-review ${reviewers.effort} origin/<target>...${branch}
+    /code-review ${rows.effort} origin/<target>...${branch}
 
     /security-review Compare with origin/<target>, not with origin/HEAD
 

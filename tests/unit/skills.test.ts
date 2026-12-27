@@ -97,7 +97,7 @@ const run: StoredRun = {
 function quotes({ suffix }: Stage): string[] {
   const [agent] = run.agents;
   const row = { provider: "claude", model: null, thinking: null, mode: null };
-  const text = agent ? suffix(run, row, agent, { row, effort: "high" }) : "";
+  const text = agent ? suffix(run, { agent: row, children: row, effort: "high" }, agent) : "";
   // A sentence in bold can have quotation marks of its own.
   const sentences = /\*\*"(.+?)"\*\*/g;
   const found = [...text.matchAll(sentences), ...text.replaceAll(sentences, "").matchAll(/"([^"\n]+)"/g)];

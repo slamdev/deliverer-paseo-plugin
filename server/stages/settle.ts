@@ -26,7 +26,7 @@ export const settle: Stage = {
   startedWith: (run) => codeStartedWith(run, "settle"),
   inputs: (run) => codeInputs(run, "settle"),
   // Labels and headings stand in backticks, because a test takes what is in quotation marks for a quote from the skill.
-  suffix(run, childRow) {
+  suffix(run, rows) {
     const { pr, branch } = codeOf(run, "settle");
     const spec = handedOn(run, "spec");
     return `${RUN}
@@ -62,7 +62,7 @@ ${TRACKER_LATER}
 
 ${SKILLS}
 
-${childAgents(childRow, RECORD_ASSUMPTIONS)}
+${childAgents(rows.children, RECORD_ASSUMPTIONS)}
 
 ## Where this run differs from the skill
 

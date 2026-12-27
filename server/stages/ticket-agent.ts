@@ -24,7 +24,7 @@ export const ticketAgent: Stage = {
     };
     return [{ id: "ticket", label: "Ticket", kind: "issue", value: ticketOf(agent).reference, correct }, mapInput(run)];
   },
-  suffix(run, childRow, agent) {
+  suffix(run, rows, agent) {
     const { reference, title } = ticketOf(agent);
     return `${RUN}
 
@@ -40,7 +40,7 @@ ${TRACKER_LATER}
 
 ${SKILLS}
 
-${childAgents(childRow)}
+${childAgents(rows.children)}
 
 ## Where this run differs from the skill
 

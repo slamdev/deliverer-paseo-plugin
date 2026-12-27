@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { RUN, RUN_WITHOUT_SKILL } from "../../shared/first-prompt";
-import type { RowName, SettingsRow } from "../../shared/settings";
+import type { RowName } from "../../shared/settings";
 import type { Skills } from "../../shared/skills";
 import { STAGE_IDS, type StageId } from "../../shared/stages";
 import type { Reference } from "../references";
@@ -28,11 +28,6 @@ export interface Input extends Reference {
   correct(run: StoredRun, agent: StoredAgent, value: string): void;
 }
 
-interface Reviewers {
-  row: SettingsRow;
-  effort: Rows["effort"];
-}
-
 export interface Stage {
   // The settings row of its agent.
   row: RowName;
@@ -42,9 +37,9 @@ export interface Stage {
   skill?: string;
   // What the human sees as its input.
   startedWith(run: StoredRun, agent: StoredAgent): string;
-  // The handoff suffix. `childRow` is what its child agents have to be created with. Only Review has `reviewers`, which
-  // get the row of its own agent.
-  suffix(run: StoredRun, childRow: SettingsRow, agent: StoredAgent, reviewers: Reviewers): string;
+  // The handoff suffix. Its child agents have to be created with `rows.children`, and the reviewers under Review with
+  // `rows.agent`.
+  suffix(run: StoredRun, rows: Rows, agent: StoredAgent): string;
   // The references that it starts from. None where that is the typed work.
   inputs(run: StoredRun, agent: StoredAgent): Input[];
   report: {
@@ -98,8 +93,7 @@ export function firstPrompt(
 ): string {
   // Every suffix begins with one of these texts, and what a fresh agent has to know follows it.
   const start = skill === undefined ? RUN_WITHOUT_SKILL : RUN;
-  const reviewers = { row: rows.agent, effort: rows.effort };
-  const rest = suffix(run, rows.children, agent, reviewers).slice(start.length);
+  const rest = suffix(run, rows, agent).slice(start.length);
   const whole = `${start}${retryText(run, agent)}${rest}`;
   if (skill === undefined) return whole;
   const text = skills[skill]?.["SKILL.md"];

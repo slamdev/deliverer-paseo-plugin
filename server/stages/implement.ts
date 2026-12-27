@@ -14,7 +14,7 @@ export const implement: Stage = {
   skill: "implement-spec",
   startedWith: (run) => [specOf(run), ...ticketsOf(run)].join("\n"),
   inputs: (run) => [specInput(run), ...ticketInputs(run)],
-  suffix: (run, childRow) => `${RUN}
+  suffix: (run, rows) => `${RUN}
 
 ## Your input
 
@@ -30,7 +30,7 @@ ${TRACKER_LATER}
 
 ${SKILLS}
 
-${childAgents(childRow, RECORD_ASSUMPTIONS)}
+${childAgents(rows.children, RECORD_ASSUMPTIONS)}
 
 ## Where this run differs from the skill
 
