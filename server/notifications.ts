@@ -31,7 +31,8 @@ interface Call {
   key: string;
   title: string;
   why?: string;
-  // Whether it isn't made yet, because the usage limit that it is about may soon be over.
+  // Whether it isn't made yet, because its usage limit has not lasted for two minutes, or because the stage agent has
+  // failed itself.
   waits?: boolean;
 }
 
@@ -66,7 +67,7 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
   // The agents that are looked at again soon.
   const held = new Map<string, NodeJS.Timeout>();
   // The agents and child agents that are stopped at a usage limit, in the order in which the plugin learned of it.
-  const limits = new Map<string, { timer: NodeJS.Timeout; isOver: boolean }>();
+  const limits = new Map<string, { timer: NodeJS.Timeout; hasLasted: boolean }>();
 
   function find(agentId: string) {
     const run = runs.findByAgent(agentId);
@@ -74,7 +75,7 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
     // What they were told before a stop still applies after it, and calls them once.
     // The end of the run is news on their other devices also when they set its last result by hand.
     if (!run || !agent || (isHalted(run, agent) && !endsRun(agent))) return undefined;
-    const lasting = [...limits].filter(([, { isOver }]) => isOver).map(([id]) => id);
+    const lasting = [...limits].filter(([, { hasLasted }]) => hasLasted).map(([id]) => id);
     const calls = callsOf(run, agent, agents, lasting);
     const { told = [] } = agent;
     return { run, agent, calls, told, due: calls.filter(({ key, waits }) => !waits && !told.includes(key)) };
@@ -135,11 +136,11 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
     clearTimeout(known?.timer);
     limits.delete(agentId);
     if (!isStopped) return;
-    const onOver = () => {
-      limit.isOver = true;
+    const onLasted = () => {
+      limit.hasLasted = true;
       check(stageAgentId);
     };
-    const limit = { timer: setTimeout(onOver, LIMIT_MS), isOver: false };
+    const limit = { timer: setTimeout(onLasted, LIMIT_MS), hasLasted: false };
     limits.set(agentId, limit);
   }
 

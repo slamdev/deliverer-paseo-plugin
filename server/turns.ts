@@ -2,13 +2,13 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { isOtherPlugin } from "./messages";
 import { isStageAgent, type RunStore, type StoredAgent, type StoredChild } from "./run-store";
 
-// Notes that a turn has begun. `forHuman` where it answers the human although the note was for an earlier turn, and
-// `forOther` where it answers another plugin.
-export function beginTurn(agent: StoredAgent | StoredChild, { forHuman = false, forOther = false } = {}): void {
+// Notes that a turn has begun. `answers` where it answers another plugin, or the human although the note was for an
+// earlier turn.
+export function beginTurn(agent: StoredAgent | StoredChild, answers?: "human" | "other plugin"): void {
   agent.inTurn = true;
   // The human's message still gets a turn of its own.
-  if (forOther && agent.byHuman === "next turn") return;
-  if (agent.byHuman === "next turn" || forHuman) agent.byHuman = "last turn";
+  if (answers === "other plugin" && agent.byHuman === "next turn") return;
+  if (agent.byHuman === "next turn" || answers === "human") agent.byHuman = "last turn";
   else delete agent.byHuman;
   if (isStageAgent(agent) && agent.openAnswer) agent.openAnswer = "last turn";
 }
@@ -21,8 +21,8 @@ export function noteTurns(server: PluginServerContext, runs: RunStore, onEnd: (a
     // at once, while Paseo keeps its news back for two seconds after a turn was cancelled.
     const replaces = Date.now() - (cancelledAt.get(agent.id) ?? 0) < 1000;
     runs.changeAnyAgent(agent.id, (current) => {
-      const forOther = isOtherPlugin(account);
-      beginTurn(current, { forHuman: replaces && !forOther && current.byHuman !== undefined, forOther });
+      if (isOtherPlugin(account)) beginTurn(current, "other plugin");
+      else beginTurn(current, replaces && current.byHuman !== undefined ? "human" : undefined);
     });
   });
   server.addHook("agent.turn.after", async ({ agent, turnId, outcome }) => {
