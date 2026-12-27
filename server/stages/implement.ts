@@ -2,7 +2,7 @@ import { RUN } from "../../shared/first-prompt";
 import { handedOn, type StoredRun } from "../run-store";
 import { specInput, ticketInputs } from "./inputs";
 import { prOrBranch } from "./pr-or-branch";
-import { REPORT, SKILLS, childAgents, TRACKER_LATER, USER } from "./texts";
+import { childAgents, POST_ASSUMPTIONS, RECORD_ASSUMPTIONS, REPORT, SKILLS, TRACKER_LATER, USER } from "./texts";
 import type { Stage } from "./index";
 
 const specOf = (run: StoredRun) => handedOn(run, "spec");
@@ -12,27 +12,6 @@ function branchOf({ branch }: StoredRun): string {
   if (!branch) throw new Error("No agent of this run has reported yet, so its branch is not known");
   return branch;
 }
-
-// The format of an entry is indented and not fenced, because the child rules around it are a fenced block.
-const RECORD_ASSUMPTIONS = `### Assumptions
-
-An assumption is a choice that your code makes silently where the ticket and the spec are silent or ambiguous. Both must hold:
-
-- a different reasonable engineer could have gone the other way, **and**
-- going the other way would change behaviour the spec cares about.
-
-The first alone is taste, the second alone is a forced move. Record neither. What the spec lists as an assumption is settled, and a test seam that you add is not one. Zero assumptions is a valid result.
-
-Note each assumption as you make it, and don't stop to ask about it. Put it in the message of the commit that contains the code, also of a merge commit, after the description. Leave the section out when there are none:
-
-    Assumptions:
-    1. file: <path>; line: <number>;
-       assumed: <what the code does>;
-       reason: <why, including anything you tried or found in the code that ruled another choice out>
-
-- **Before you record one**, name to yourself the other choice and the behaviour it would change. If you can't, it isn't an assumption. Don't write that alternative down: a separate review explores the options independently.
-- **Before you commit**, open the file at that line and check that it is the code the assumption is about.
-- **Keep the commits**: merge branches without a squash, and don't rebase once a commit has recorded an assumption. The review refers to those commit hashes.`;
 
 export const implement: Stage = {
   row: "implement",
@@ -78,22 +57,7 @@ ${childAgents(childRow, RECORD_ASSUMPTIONS)}
 
 The block "Rules for this agent" has your agents record their assumptions in commit messages. You post each one on the draft PR, where a separate review adjudicates it after this run. Do that yourself, once the fixes for the code review are merged and pushed:
 
-1. **Collect them.** Read every commit message on this branch that isn't on the current target branch, in full, and collect the \`Assumptions:\` entries. If a later commit removed or reversed an assumption, skip it.
-2. **Read all existing comments on the PR**, every page, those on lines and files as well as those on the PR itself. Skip any assumption that is already posted.
-3. **Post each remaining one as its own resolvable thread**, with this body:
-
-       ASSUMPTION (<full commit hash>)
-
-       <the entry, verbatim>
-
-   Later commits move lines, so find the recorded line's text in the current head and anchor there. If the diff doesn't include that line, anchor to the file. If the diff doesn't include the file, post on the PR itself.
-
-   Write each body to a file in a \`mktemp -d\` directory and pass the file, so that the shell can't mangle quotes or backticks:
-   - **GitHub**: \`gh api --method POST 'repos/{owner}/{repo}/pulls/<n>/comments' -F body=@<file> -f commit_id=<head sha> -f path=<path> -F line=<line> -f side=RIGHT\`. For a file anchor, replace \`line\` and \`side\` with \`-f subject_type=file\`. On the PR itself: \`gh pr comment <n> --body-file <file>\`.
-   - **GitLab**: \`glab api --method POST 'projects/:fullpath/merge_requests/<iid>/discussions' -F body=@<file> -F 'position={...}'\`, with \`position_type\`, \`new_path\`, \`old_path\`, \`new_line\` and the three SHAs from \`merge_requests/<iid>/versions\`. An unchanged line also needs \`old_line\`. For a file anchor, use \`"position_type":"file"\` and no line numbers. On the PR itself, leave \`position\` out.
-
-   If a post fails, check whether the comment landed before you retry.
-4. **Read the comments back** and confirm that each assumption has exactly one.
+${POST_ASSUMPTIONS}
 
 Leave every thread unresolved and don't reply to it. Don't add labels, files or documentation about this to the repository.
 

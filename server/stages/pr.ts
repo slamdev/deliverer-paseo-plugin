@@ -1,40 +1,18 @@
 import { RUN } from "../../shared/first-prompt";
-import { handedOn, reportOf, type StoredRun } from "../run-store";
-import { specInput } from "./inputs";
-import { prOrBranch } from "./pr-or-branch";
+import { handedOn, type StoredRun } from "../run-store";
+import { codeInputs, codeOf, codeStartedWith, prOrBranch } from "./pr-or-branch";
 import { LAST_STAGE_REPORT, TRACKER_LATER, USER } from "./texts";
-import type { Input, Stage } from "./index";
+import type { Stage } from "./index";
 
 const specOf = (run: StoredRun) => handedOn(run, "spec");
-
-// What Implement handed on, unless the human has corrected it since.
-const implemented = (run: StoredRun) =>
-  run.agents.findLast(({ corrected }) => corrected?.pr ?? corrected?.branch)?.corrected ?? reportOf(run, "implement");
-
-function codeInput(run: StoredRun): Input {
-  const { pr, branch = "" } = implemented(run);
-  const [kind, label, value] = pr === undefined ? (["branch", "Branch", branch] as const) : (["pr", "PR", pr] as const);
-  return {
-    id: kind,
-    label,
-    kind,
-    value,
-    correct: (_, agent, corrected) => {
-      agent.corrected = { ...agent.corrected, [kind]: corrected };
-    },
-  };
-}
 
 export const pr: Stage = {
   row: "pr",
   skill: "pr",
-  startedWith(run) {
-    const { pr, branch } = implemented(run);
-    return `${pr ?? branch}\n${specOf(run)}`;
-  },
-  inputs: (run) => [codeInput(run), specInput(run)],
+  startedWith: codeStartedWith,
+  inputs: codeInputs,
   suffix(run) {
-    const { pr, branch } = implemented(run);
+    const { pr, branch } = codeOf(run);
     return `${RUN}
 
 ## Your input
