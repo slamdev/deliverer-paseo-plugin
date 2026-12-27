@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { reasonOf } from "../../shared/reason-of.ts";
 import type { Route, StageId } from "../../shared/stages.ts";
+import type { findMade } from "./clearing.ts";
 import type { Throwaway } from "./throwaway.ts";
 
 /** What the harness itself knows of a run, besides its notes. A field is missing if the run didn't get that far. */
@@ -9,15 +10,21 @@ export interface Facts {
   name: string;
   route: Route;
   until: StageId;
+  startedAt: string;
   workspaceId?: string;
   // The commit of `main` in the test repository.
   mainBefore?: string;
+  // The branches in the test repository, which other runs use too.
+  branchesBefore?: string[];
   // When the work was submitted, if the start was not refused.
   submittedAt?: string;
   endedAt?: string;
   // Why the run ended early, if it did.
   endedEarly?: string;
 }
+
+const writeJson = (folder: string, name: string, content: unknown) =>
+  writeFileSync(path.join(folder, name), `${JSON.stringify(content, null, 2)}\n`);
 
 /** Saves what the throwaway's end would delete. Tries everything, and then fails with all that could not be saved. */
 export async function saveEvidence(throwaway: Throwaway, folder: string, facts: Facts): Promise<void> {
@@ -29,8 +36,7 @@ export async function saveEvidence(throwaway: Throwaway, folder: string, facts: 
       faults.push(`${what}: ${reasonOf(error)}`);
     }
   }
-  const write = (name: string, content: unknown) =>
-    writeFileSync(path.join(folder, name), `${JSON.stringify(content, null, 2)}\n`);
+  const write = (name: string, content: unknown) => writeJson(folder, name, content);
 
   await save("facts", () => write("facts.json", facts));
 
@@ -55,5 +61,12 @@ export async function saveEvidence(throwaway: Throwaway, folder: string, facts: 
   }
   await save("plugin.log", async () => writeFileSync(path.join(folder, "plugin.log"), await throwaway.dev("logs")));
 
+  if (faults.length > 0) throw new Error(faults.join("\n"));
+}
+
+/** Saves what the run made on GitHub, with the texts of its issues. Fails if some of it could not be read. */
+export function saveMade(folder: string, { made, issueTexts, faults }: ReturnType<typeof findMade>): void {
+  writeJson(folder, "made.json", made);
+  writeJson(folder, "issues.json", issueTexts);
   if (faults.length > 0) throw new Error(faults.join("\n"));
 }

@@ -25,9 +25,10 @@ them fails when a skill no longer has a sentence that a handoff suffix quotes. I
 by itself, and takes all words in quotation marks for a quote, except those it lists. Others read made-up skills, with
 the reader that both the bundling script and the server part use.
 
-Of `dev`, they run what could do harm where nobody looks: the sync logic of `dev/sync-paseo.ts`, the clearing of
-`dev/test-repo.ts` against a made-up GitHub, the lent login of `dev/github-login.ts` against a made-up `gh`, and the
-check in `dev/made-up-human.ts` of what Claude answers to a question round, with the rounds of two recorded runs.
+Of `dev`, they run what could do harm where nobody looks: the sync logic of `dev/sync-paseo.ts`, the clearing of the whole
+test repository in `dev/test-repo.ts` and of one run in `dev/whole-run/clearing.ts`, both against a made-up GitHub, the
+lent login of `dev/github-login.ts` against a made-up `gh`, and the check in `dev/made-up-human.ts` of what Claude
+answers to a question round, with the rounds of two recorded runs.
 
 The fake agent has end-to-end tests, because a mistake in it would look like one of the plugin. The rest of `dev` gets
 no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`, and so proves it. A
