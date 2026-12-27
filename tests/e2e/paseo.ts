@@ -14,17 +14,20 @@ export function devPaseo(instance: string, ...command: string[]): string[] {
 const run = (instance: string, ...command: string[]) =>
   execFileSync(process.execPath, devPaseo(instance, ...command), { stdio: "inherit" });
 
-export function startPaseo(instance: string): void {
+export function startPaseo(instance: string, { review = false } = {}): void {
   // An interrupted run can have left its Paseo behind.
   run(instance, "down");
-  run(instance, "up", "--with", "fake");
+  run(instance, "up", "--with", "fake", "--with", "fake-claude");
   // Where Paseo keeps what the settings screen saves. Every run needs the Default row. The Implementer
   // row is one that the settings test leaves alone, because a child agent has to match it.
   const settings = path.join(stateFolderOf(instance), "paseo/plugin-settings/deliverer/settings.json");
   mkdirSync(path.dirname(settings), { recursive: true });
   const fake = { provider: "fake", model: "large", thinking: null, mode: "default" };
   const implementer = { ...fake, model: "small", mode: "auto" };
-  writeFileSync(settings, JSON.stringify({ version: 1, values: { rows: { default: fake, implementer } } }));
+  // Review starts only with Claude's type.
+  const claude = { ...fake, provider: "fake-claude", mode: "auto" };
+  const rows = { default: fake, implementer, ...(review && { review: claude }) };
+  writeFileSync(settings, JSON.stringify({ version: 1, values: { rows, review: { isOn: review } } }));
 }
 
 // Keeps its logs beside the results of the tests.
