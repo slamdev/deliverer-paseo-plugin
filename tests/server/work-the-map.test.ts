@@ -8,6 +8,7 @@ import {
   startRunRpc,
   stopRunRpc,
 } from "../../shared/run";
+import type { Route } from "../../shared/stages";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
 import { commit, expect, fake, settings, test as base, write } from "./test";
@@ -38,10 +39,12 @@ const report = (agent: Agent, value: object) => agent.callTool("deliverer_report
 type Ticket = ReturnType<typeof ticket>;
 type StageView = RunView["stages"][number];
 
-// The agent of a Complex run's first stage, a report of an agent that then ends its turn, and what the Run tab shows of
-// Work the map.
+// The agent of each route's first stage, a report of an agent that then ends its turn, and what the Run tab shows of Work
+// the map.
 const test = base.extend<{
+  begin: (route: Route, first: string) => Promise<Agent>;
   chart: Agent;
+  refine: Agent;
   // The agents of the map's first workable tickets.
   working: (...tickets: Ticket[]) => Promise<Agent[]>;
   finish: (agent: Agent, value: object) => Promise<void>;
@@ -62,13 +65,16 @@ const test = base.extend<{
     const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
     await use(() => events.at(-1)?.run?.stages.find(({ name }) => name === "Work the map"));
   },
-  chart: async ({ paseo, workspaceId }, use) => {
-    paseo.settings = settings({ default: fake, refine: { ...fake, model: "small" } });
-    expect(await paseo.plugin.call(startRunRpc, { workspaceId, route: "complex", work })).toEqual({ reasons: [] });
-    const files = [law, wording, form, rhythm, measure, account].map(({ reference }) => reference);
-    commit(paseo.workspace(workspaceId).directory, `${folder}/briefing.md`, map, ...files);
-    await use(await paseo.waitForAgent("Chart"));
-  },
+  begin: async ({ paseo, workspaceId }, use) =>
+    use(async (route, first) => {
+      paseo.settings = settings({ default: fake, refine: { ...fake, model: "small" } });
+      expect(await paseo.plugin.call(startRunRpc, { workspaceId, route, work })).toEqual({ reasons: [] });
+      const files = [law, wording, form, rhythm, measure, account].map(({ reference }) => reference);
+      commit(paseo.workspace(workspaceId).directory, `${folder}/briefing.md`, map, ...files);
+      return paseo.waitForAgent(first);
+    }),
+  chart: async ({ begin }, use) => use(await begin("complex", "Chart")),
+  refine: async ({ begin }, use) => use(await begin("simple", "Refine")),
 });
 
 test("a Complex run starts with Chart", async ({ paseo, workspaceId, chart }) => {
@@ -478,26 +484,68 @@ test("a ticket with a long title starts", async ({ paseo, chart, finish }) => {
   expect(await started(paseo)).toEqual([title.slice(0, 200)]);
 });
 
+// The work turned out to have more open questions than one conversation can settle.
+test("a map that Refine reports is worked ticket by ticket, and Spec follows once it is complete", async ({
+  paseo,
+  workspaceId,
+  refine,
+  finish,
+}) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const outline = () => events.at(-1)?.run?.stages.map(({ name }) => name);
+  expect(outline()).toEqual(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"]);
+
+  await finish(refine, { map, workable: [law, wording] });
+  const agents = await Promise.all([law, wording].map(({ title }) => paseo.waitForAgent(title)));
+  expect(agents[0]?.created.prompt).toContain(`Work through the map ${map}, with this ticket: ${law.reference}`);
+  const withMap = ["Refine", "Work the map", "Spec", "Trim", "Tickets", "Implement", "PR"];
+  expect(outline()).toEqual(withMap);
+
+  for (const agent of agents) await finish(agent, closed());
+  await finish(await paseo.waitForAgent("Map agent"), { complete: true });
+  const spec = await paseo.waitForAgent("Spec");
+  expect(spec.created.prompt).toBe(promptOf("spec").replaceAll(`${folder}/briefing.md`, map));
+  expect(await started(paseo)).toEqual([law.title, wording.title, "Map agent", "Spec"]);
+  expect(outline()).toEqual(withMap);
+});
+
+test("a map agent starts when Refine has reported no workable ticket", async ({ paseo, refine, finish, shown }) => {
+  await finish(refine, { map, workable: [] });
+  expect((await paseo.waitForAgent("Map agent")).created.prompt).toBe(promptWithoutTickets);
+  expect(await started(paseo)).toEqual(["Map agent"]);
+  expect(shown()).toMatchObject({ state: "running", agents: [{ name: "Map agent" }] });
+});
+
 const noTickets = "Give `map` and `workable`, or `briefing` where there is no map, and not both.";
 
-test("Chart reports a map with its workable tickets, or a briefing", async ({ chart }) => {
-  expect(chart.describeInput("deliverer_report")).toEqual(["map", "workable", "briefing"]);
-  const briefing = `${folder}/briefing.md`;
-  const refusals: [object, string][] = [
-    [{}, noTickets],
-    [{ map, workable: [], briefing }, noTickets],
-    [{ map }, "`map` and `workable` go together."],
-    [{ briefing, workable: [law] }, "`map` and `workable` go together."],
-    [{ map, workable: [{ ...account, withoutUser: undefined }] }, "Say with `withoutUser`"],
-    [{ map, workable: [{ ...law, type: "decision" }] }, "Invalid"],
-    [{ map: `${folder}/plan.md`, workable: [law] }, `Not accepted: ${folder}/plan.md does not exist in this worktree.`],
-    [{ map, workable: [{ ...law, reference: "01" }] }, 'Not accepted: "01" is not the full web address of an issue'],
-  ];
-  for (const [value, why] of refusals) {
-    expect(await report(chart, value)).toEqual({ isError: true, text: expect.stringContaining(why) });
-  }
-  expect(await report(chart, { map, workable: [] })).toEqual(ACCEPTED);
-});
+test.for([
+  ["complex", "Chart"],
+  ["simple", "Refine"],
+] as const)(
+  "on the %s route, %s reports a map with its workable tickets, or a briefing",
+  async ([route, first], { begin }) => {
+    const agent = await begin(route, first);
+    expect(agent.describeInput("deliverer_report")).toEqual(["map", "workable", "briefing"]);
+    const briefing = `${folder}/briefing.md`;
+    const refusals: [object, string][] = [
+      [{}, noTickets],
+      [{ map, workable: [], briefing }, noTickets],
+      [{ map }, "`map` and `workable` go together."],
+      [{ briefing, workable: [law] }, "`map` and `workable` go together."],
+      [{ map, workable: [{ ...account, withoutUser: undefined }] }, "Say with `withoutUser`"],
+      [{ map, workable: [{ ...law, type: "decision" }] }, "Invalid"],
+      [
+        { map: `${folder}/plan.md`, workable: [law] },
+        `Not accepted: ${folder}/plan.md does not exist in this worktree.`,
+      ],
+      [{ map, workable: [{ ...law, reference: "01" }] }, 'Not accepted: "01" is not the full web address of an issue'],
+    ];
+    for (const [value, why] of refusals) {
+      expect(await report(agent, value)).toEqual({ isError: true, text: expect.stringContaining(why) });
+    }
+    expect(await report(agent, { map, workable: [] })).toEqual(ACCEPTED);
+  },
+);
 
 test("a ticket agent reports what became of its ticket, and every workable one", async ({ working }) => {
   const [agent] = await working(law);

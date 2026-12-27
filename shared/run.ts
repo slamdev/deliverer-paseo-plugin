@@ -126,7 +126,7 @@ const settableSchema = z.object({
 // A run as the client part shows it, worked out by the server part.
 const runSchema = z.object({
   work: z.string(),
-  // All stages of the route, in order.
+  // The stages of the route, in order. Work the map only once a run that began with Refine has a map.
   stages: z.array(stageSchema),
   // Only if there are any.
   leftovers: leftoversSchema.optional(),

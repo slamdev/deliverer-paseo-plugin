@@ -23,6 +23,7 @@ test("a stage's result that the human sets starts the next stage", async ({ page
   // Paseo shows it above the whole app.
   const form = page.getByRole("dialog");
   await expect(form.getByText("notes.txt")).toBeVisible();
+  await form.getByRole("radio", { name: "Briefing" }).click();
   const field = form.getByRole("textbox", { name: "Briefing" });
   await field.fill("briefing.md");
   await form.getByRole("button", { name: "Set result" }).click();

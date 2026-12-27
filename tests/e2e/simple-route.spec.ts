@@ -69,9 +69,12 @@ test("a Simple run goes from /deliver to its summary", async ({ page, runTab, wo
   writeScript(workspace, script);
   await deliver(page, "simple Take bookings for tables");
 
+  const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
+  const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"];
+  await expect(outline).toContainText(stages);
+  await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await answerRound(runTab, "Do visitors pay a deposit?", "Can they cancel?");
   await expect(runTab.getByText(/Accepted\. The run moves on without you\./)).toBeVisible();
-  const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
   await expect(outline.nth(1)).toHaveText("Specnot started");
   goOn(workspace, "end Refine's turn");
 
@@ -109,7 +112,8 @@ test("a Simple run goes from /deliver to its summary", async ({ page, runTab, wo
   await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 20_000 });
   await expect(runTab.getByText("PR started with")).toBeVisible();
   await expect(runTab.getByText("The PR has its body")).toBeVisible();
-  await expect(outline).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"]);
+  await expect(outline).toContainText(stages);
+  await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
   await expect(child).toHaveText("Booking formfinished");
 

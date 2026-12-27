@@ -8,7 +8,7 @@ test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, run
     { prompt: "Until when can they cancel?", steps: [{ say: "Until the day before" }] },
     {
       prompt: "Visitors book a table",
-      steps: [{ tool: "deliverer_skill", input: { name: "grill-with-docs" } }, { say: "What time do you open?" }],
+      steps: [{ tool: "deliverer_skill", input: { name: "grilling" } }, { say: "What time do you open?" }],
     },
   ]);
 
@@ -17,7 +17,7 @@ test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, run
   await expect(runTab.getByText("Refine started with")).toBeVisible();
   const outline = runTab.getByRole("list", { name: "Run outline" });
   await expect(outline.getByRole("listitem")).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"]);
-  await expect(runTab.getByText(/Call the Skill tool twice, for "grilling" and "domain-modeling"/)).toBeVisible();
+  await expect(runTab.getByText(/Interview the user relentlessly/)).toBeVisible();
   await expect(runTab.getByText(/What time do you open\?/)).toBeVisible();
   await expect(runTab.getByText("You are one stage of an automatic run.")).toHaveCount(0);
   await runTab.getByRole("button", { name: "Show the full prompt" }).click();

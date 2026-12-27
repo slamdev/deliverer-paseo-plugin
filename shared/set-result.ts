@@ -6,7 +6,7 @@ import type { StageId } from "./stages";
 // What the human can enter as the result of a stage: one of these. On Work the map that is a ticket that is closed, by
 // its reference, or that nothing of the map is left to work.
 export const RESULT_FIELDS = {
-  refine: ["briefing"],
+  refine: ["map", "briefing"],
   chart: ["map", "briefing"],
   workTheMap: ["ticket", "complete"],
   spec: ["spec"],

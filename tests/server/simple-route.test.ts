@@ -189,6 +189,9 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   expect(finished?.run?.stages.map(({ agents }) => agents.length)).toEqual([1, 1, 1, 1, 1, 1]);
 
   expect(finished?.run?.stages.map(({ state }) => state)).toEqual(Array(6).fill("finished"));
+  // There was no map to work.
+  const names = ["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"];
+  expect(finished?.run?.stages.map(({ name }) => name)).toEqual(names);
 
   for (const agent of paseo.agents) {
     await agent.hear("Why?");

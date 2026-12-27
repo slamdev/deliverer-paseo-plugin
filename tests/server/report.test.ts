@@ -158,7 +158,7 @@ test("a turn without a report starts nothing", async ({ paseo, refine }) => {
 });
 
 test("each stage's agent reports its own fields only", async ({ paseo, refine }) => {
-  expect(refine.describeInput("deliverer_report")).toEqual(["briefing"]);
+  expect(refine.describeInput("deliverer_report")).toEqual(["map", "workable", "briefing"]);
   expect(await refine.callTool("deliverer_report", { spec: briefing })).toMatchObject({ isError: true });
   await report(refine, briefing);
   refine.endTurn();

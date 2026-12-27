@@ -122,6 +122,26 @@ test("Chart needs no workable tickets, because a map agent looks for them", asyn
   expect(stage("Chart")).toMatchObject({ state: "finished", setByHand: true });
 });
 
+test("Refine can be set to a briefing, which leads to Spec without a map", async ({ paseo, start, set, run }) => {
+  await start("simple", "Refine");
+  expect(await set("refine", "briefing", issue(1))).toBeNull();
+  await paseo.waitForAgent("Spec");
+  expect(run()?.stages.map(({ name }) => name)).toEqual(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"]);
+});
+
+test("Refine can be set to a map, whose tickets a map agent looks for", async ({ paseo, start, set, run, stage }) => {
+  await start("simple", "Refine");
+  expect(await set("refine", "map", issue(1))).toBeNull();
+  const mapAgent = await paseo.waitForAgent("Map agent");
+  expect(mapAgent.created.prompt).toContain(`Read the whole map ${issue(1)}`);
+  expect(stage("Refine")).toMatchObject({ state: "finished", setByHand: true });
+  expect(
+    run()
+      ?.stages.map(({ name }) => name)
+      .slice(0, 3),
+  ).toEqual(["Refine", "Work the map", "Spec"]);
+});
+
 const ticket = (number: number, title: string, type: string) => ({ reference: issue(number), title, type });
 const wording = ticket(2, "What does the mail say?", "grilling");
 const form = ticket(3, "How does the form look?", "prototype");
@@ -320,7 +340,7 @@ test("what an agent could not report is refused, and the agent works on", async 
   expect(await set("refine", "briefing", "  ")).toBe("Enter the result first.");
   expect(await set("refine", "briefing", "#12")).toBe(`"#12" ${FORM}`);
   expect(await set("refine", "briefing", "docs/brief.md")).toBe("docs/brief.md does not exist in this worktree.");
-  expect(await set("refine", "map", issue(1))).toBe("This stage has no such result.");
+  expect(await set("refine", "spec", issue(1))).toBe("This stage has no such result.");
   expect(await set("spec", "spec", issue(1))).toBe("The run has moved on meanwhile. Nothing was set.");
   git(directory, "checkout", "--quiet", "--detach");
   expect(await set("refine", "briefing", issue(1))).toBe(

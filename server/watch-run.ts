@@ -101,12 +101,17 @@ const toRetry = (run: StoredRun, agent: StoredAgent): AgentView["retry"] => ({
 const endsStage = (agent: StoredAgent, stage: StageId) =>
   agent.stage === stage && agent.setByHand && (stage !== "workTheMap" || agent.report?.complete === true);
 
+// Refine decides whether there is a map to work. On the Complex route one is expected from the start.
+const isShown = (run: StoredRun, stage: StageId) =>
+  stage !== "workTheMap" || run.route === "complex" || findHandedOn(run, "map") !== undefined;
+
 function toView(run: StoredRun, seen: PaseoAgents): RunView {
   const leftovers = toLeftovers(run);
   const settable = toSettable(run, seen);
+  const shown = ROUTES[run.route].filter((stage) => isShown(run, stage));
   return {
     work: run.work,
-    stages: ROUTES[run.route].map((stage) => {
+    stages: shown.map((stage) => {
       const agents = run.agents
         .filter((agent) => agent.stage === stage)
         // One that never started has left no chat.

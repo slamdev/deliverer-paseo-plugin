@@ -9,7 +9,6 @@ import { expect, fake, git, test } from "./test";
 
 const SKILLS = {
   engineering: [
-    "grill-with-docs",
     "wayfinder",
     "to-spec",
     "to-tickets",
@@ -68,7 +67,7 @@ test("a run keeps the skills that the human's directory had at its start", async
   own.write("engineering/tdd/tests.md", "Short ones");
   expect(await start(paseo, workspaceId)).toEqual([]);
   const refine = await paseo.waitForAgent("Refine");
-  expect(refine.created.prompt).toMatch(/^My own grill-with-docs\n\n---\n\n# This run/);
+  expect(refine.created.prompt).toMatch(/^My own wayfinder\n\n---\n\n# This run/);
 
   own.write("engineering/tdd/SKILL.md", "Test last");
   own.write("engineering/to-spec/SKILL.md", "Changed");
@@ -105,7 +104,7 @@ test("a changed source applies from the next run", async ({ paseo, workspaceId }
   paseo.workspaces.push({ id: "wks_2", directory });
   await start(paseo, "wks_2");
   await expect.poll(() => paseo.agents.at(-1)?.workspaceId).toBe("wks_2");
-  expect(paseo.agents.at(-1)?.created.prompt).toMatch(/^My own grill-with-docs/);
+  expect(paseo.agents.at(-1)?.created.prompt).toMatch(/^My own wayfinder/);
 });
 
 // Without a copy, the tried skills would do the work and nobody would notice.
@@ -127,7 +126,6 @@ test("a stage fails when the run's copy of the skills is gone", async ({ paseo, 
 
 test("a start names every skill and linked file that the directory lacks", async ({ paseo, workspaceId }) => {
   const own = ownSkills(paseo);
-  // Only the Complex route begins with `wayfinder`.
   own.remove("skills/engineering/wayfinder");
   own.remove("skills/productivity");
   own.write("engineering/tdd/SKILL.md", "See [good tests](tests.md)");

@@ -8,7 +8,6 @@ import { type Stage, STAGES } from "../../server/stages";
 import { readSkills } from "../../shared/skills";
 
 const SKILLS = {
-  "grill-with-docs": "engineering",
   wayfinder: "engineering",
   "to-spec": "engineering",
   "to-tickets": "engineering",
@@ -135,7 +134,7 @@ test("a skill brings every file it links to, and no other", () => {
 });
 
 // Upstream renames, moves or deletes a skill.
-test("names a skill of the 13 that is missing", () => {
+test("names a skill of the 12 that is missing", () => {
   rmSync(path.join(madeUp, "engineering/to-spec"), { recursive: true });
   expect(readMadeUp().missing).toEqual(["engineering/to-spec/SKILL.md"]);
 });

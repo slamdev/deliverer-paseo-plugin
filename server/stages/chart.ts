@@ -1,8 +1,6 @@
-import { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
-import { ISSUE, issue } from "../references";
 import { BRIEFING, COMMIT, PLAN, REPORT, SKILLS, childAgents, TRACKER_FIRST, USER, WORKABLE } from "./texts";
-import { workable, workableReferences } from "./workable";
+import { refine } from "./refine";
 import type { Stage } from "./index";
 
 export const chart: Stage = {
@@ -47,19 +45,5 @@ When the map, its tickets and their blocking edges are published and everything 
 ${WORKABLE}
 
 ${REPORT}`,
-  report: {
-    fields: z
-      .object({
-        map: z.string().optional().describe(`The map: ${ISSUE}`),
-        workable: workable.optional(),
-        briefing: z.string().optional().describe(`Only where there is no map, the briefing: ${ISSUE}`),
-      })
-      .refine((report) => (report.map === undefined) === (report.workable === undefined), {
-        message: "`map` and `workable` go together.",
-      })
-      .refine((report) => (report.map === undefined) !== (report.briefing === undefined), {
-        message: "Give `map` and `workable`, or `briefing` where there is no map, and not both.",
-      }),
-    references: (report) => [...issue(report.map), ...workableReferences(report), ...issue(report.briefing)],
-  },
+  report: refine.report,
 };

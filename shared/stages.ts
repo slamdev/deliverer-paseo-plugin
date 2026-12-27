@@ -14,8 +14,9 @@ export type StageId = keyof typeof STAGE_NAMES;
 // Every route that the human can name.
 export const ROUTE_NAMES = { simple: "Simple", complex: "Complex" } as const;
 
+// A run without a map skips Work the map.
 export const ROUTES = {
-  simple: ["refine", "spec", "trim", "tickets", "implement", "pr"],
+  simple: ["refine", "workTheMap", "spec", "trim", "tickets", "implement", "pr"],
   complex: ["chart", "workTheMap", "spec", "trim", "tickets", "implement", "pr"],
 } as const satisfies Record<keyof typeof ROUTE_NAMES, readonly StageId[]>;
 
