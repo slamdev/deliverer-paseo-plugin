@@ -83,7 +83,9 @@ const script: Script = [
     prompt: `The spec is ${spec}. Its tickets are:\n\n- ${slice.reference}: ${slice.title}`,
     steps: [...implementer("Booking form", "booking"), ...implementer("Opening hours", "hours")],
   },
+  // It finds no assumption, and so asks nothing.
   { prompt: `Implement handed on the draft PR ${pr}.`, steps: [report({ pr })] },
+  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
   { prompt: "Take bookings for tables", steps: [ask("Is the deposit still unclear?")] },
 ];
 
@@ -106,7 +108,16 @@ test("a Complex run goes from /deliver over its map to its summary", async ({ pa
 
   // Nothing is asked from here on, and Paseo takes a while to tell Implement of each child agent.
   await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 40_000 });
-  await expect(outline).toContainText(["Chart", "Work the map", "Map agent", "Spec", "Tickets", "Implement", "PR"]);
+  await expect(outline).toContainText([
+    "Chart",
+    "Work the map",
+    "Map agent",
+    "Spec",
+    "Tickets",
+    "Implement",
+    "Settle",
+    "PR",
+  ]);
   for (const child of ["Booking form", "Opening hours"]) {
     await expect(outline.filter({ hasText: child })).toHaveText(`${child}finished`);
   }

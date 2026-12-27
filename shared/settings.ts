@@ -25,6 +25,7 @@ export const settingsDocument = defineSettings({
         spec: rowOrOff,
         tickets: rowOrOff,
         implement: rowOrOff,
+        settle: rowOrOff,
         pr: rowOrOff,
         implementer: rowOrOff,
       })
@@ -47,6 +48,7 @@ export const ROW_LABELS: Record<RowName, string> = {
   spec: "Spec",
   tickets: "Tickets",
   implement: "Implement",
+  settle: "Settle",
   pr: "PR",
   implementer: "Implementer",
 };

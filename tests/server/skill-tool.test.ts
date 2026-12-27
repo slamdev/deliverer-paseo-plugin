@@ -8,6 +8,7 @@ const SKILLS = [
   "to-spec",
   "to-tickets",
   "implement-spec",
+  "implement",
   "pr",
   "grilling",
   "domain-modeling",
@@ -23,7 +24,7 @@ async function startRefine(paseo: Paseo, workspaceId: string) {
   return paseo.waitForAgent("Refine");
 }
 
-test("an agent of a run gets each of the 13 skills by its name", async ({ paseo, workspaceId }) => {
+test("an agent of a run gets each of the 14 skills by its name", async ({ paseo, workspaceId }) => {
   const refine = await startRefine(paseo, workspaceId);
   for (const name of SKILLS) {
     const { text, isError } = await refine.callTool("deliverer_skill", { name });

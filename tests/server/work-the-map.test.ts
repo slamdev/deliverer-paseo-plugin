@@ -602,12 +602,19 @@ test("a finished Complex run links its map", async ({ paseo, workspaceId, chart,
     "Map agent": { complete: true },
     Spec: { spec },
     Tickets: { tickets },
-    Implement: { pr },
+    Implement: { pr: "https://github.com/slamdev/newsletter/pull/8" },
+    Settle: { pr },
     PR: { pr },
   };
   for (const [name, value] of Object.entries(reports)) await finish(await paseo.waitForAgent(name), value);
+  expect((await paseo.waitForAgent("Settle")).created.prompt).toContain(
+    `Implement handed on the draft PR ${reports.Implement.pr}. The spec is ${spec}.`,
+  );
+  expect((await paseo.waitForAgent("PR")).created.prompt).toContain(
+    `This run's code is in the draft PR ${pr}. The spec is ${spec}.`,
+  );
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ map, briefing: null, spec, pr });
-  expect(events.at(-1)?.run?.stages.map(({ state }) => state)).toEqual(Array(6).fill("finished"));
+  expect(events.at(-1)?.run?.stages.map(({ state }) => state)).toEqual(Array(7).fill("finished"));
 });
 
 test("a ticket that was closed while the plugin was not running is followed by one map agent", async ({

@@ -1,10 +1,11 @@
-// The 13 skills that a run uses, each with its folder in Matt Pocock's repository.
+// The 14 skills that a run uses, each with its folder in Matt Pocock's repository.
 const SKILLS = {
   "grill-with-docs": "engineering",
   wayfinder: "engineering",
   "to-spec": "engineering",
   "to-tickets": "engineering",
   "implement-spec": "engineering",
+  implement: "engineering",
   pr: "engineering",
   grilling: "productivity",
   "domain-modeling": "engineering",

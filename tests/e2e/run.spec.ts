@@ -16,7 +16,7 @@ test("/deliver simple leads to Refine's chat in the Run tab", async ({ page, run
 
   await expect(runTab.getByText("Refine started with")).toBeVisible();
   const outline = runTab.getByRole("list", { name: "Run outline" });
-  await expect(outline.getByRole("listitem")).toContainText(["Refine", "Spec", "Tickets", "Implement", "PR"]);
+  await expect(outline.getByRole("listitem")).toContainText(["Refine", "Spec", "Tickets", "Implement", "Settle", "PR"]);
   await expect(runTab.getByText(/Call the Skill tool twice, for "grilling" and "domain-modeling"/)).toBeVisible();
   await expect(runTab.getByText(/What time do you open\?/)).toBeVisible();
   await expect(runTab.getByText("You are one stage of an automatic run.")).toHaveCount(0);

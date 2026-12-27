@@ -9,15 +9,15 @@ const specOf = (run: StoredRun) => handedOn(run, "spec");
 export const pr: Stage = {
   row: "pr",
   skill: "pr",
-  startedWith: codeStartedWith,
-  inputs: codeInputs,
+  startedWith: (run) => codeStartedWith(run, "pr"),
+  inputs: (run) => codeInputs(run, "pr"),
   suffix(run) {
-    const { pr, branch } = codeOf(run);
+    const { pr, branch } = codeOf(run, "pr");
     return `${RUN}
 
 ## Your input
 
-Implement handed on ${pr ? `the draft PR ${pr}` : `the branch \`${branch}\``}. The spec is ${specOf(run)}. Read both with their comments, and follow the spec's source line back to the briefing or map and to the submitted issue.
+This run's code is ${pr ? `in the draft PR ${pr}` : `on the branch \`${branch}\``}. The spec is ${specOf(run)}. Read both with their comments, and follow the spec's source line back to the briefing or map and to the submitted issue.
 
 ${USER}
 
@@ -33,7 +33,7 @@ The skill covers only the PR's body. "PR" also means a GitLab merge request. The
 4. **Closing references**: keep those that are there, and make sure they cover the tickets, the spec, the briefing or map, and the submitted issue if this work is that issue. If the tracker doc has its own rule about closing issues, follow that and only mention them. If the target is not the default branch, say that the issues stay open after the merge.
 5. **Mark it ready for review**, at once unless the repository's own rules ask for more first, such as green checks. Then wait for that, and repair what is red.
 
-Comments on the PR that begin with \`ASSUMPTION\` are for a separate review after this run. Don't reply to them, resolve them, change code for them or wait for them. Mark the PR ready with those threads open, also where the repository wants threads resolved first.
+Threads on the PR that begin with \`ASSUMPTION\` are choices that the spec left open, each with the user's verdict. A verdict counts like the spec: don't undo one.
 
 Change code only for a conflict or for a check you have to wait for, and commit and push that. If a repair would change what the spec asks for, or the forge refuses you, ask the user.
 

@@ -49,13 +49,13 @@ ${childAgents(childRow, RECORD_ASSUMPTIONS)}
 - **Test seams**: \`tdd\` says to confirm seams with the user. The seams in the spec's "Testing Decisions" are confirmed. If an implementer needs another one, it decides, and names the seam and the reason in its commit message and in its result. Put this in every implementer's task.
 - **Merging**: ticket branches are merged with their commits intact. No squash, and no rebase once a commit has recorded an assumption, because the threads below name commit hashes.
 - **Before the code review**, merge the current target branch. The review's fixed point is the target branch, and its spec is ${specOf(run)}.
-- **"rewrite its body [...] and mark it ready for review"**: leave both to the next stage. Post the review's two reports as comments on the draft, together with a list of the seams that implementers added.
+- **"rewrite its body [...] and mark it ready for review"**: leave both to a later stage. Post the review's two reports as comments on the draft, together with a list of the seams that implementers added.
 - **"Otherwise, resolve each ticket"**: tickets kept as files are set to resolved on this branch, also when there is a PR.
 - **A ticket that can't be finished**, an expired login or a refused push goes to the user as a question.
 
 ## Assumptions
 
-The block "Rules for this agent" has your agents record their assumptions in commit messages. You post each one on the draft PR, where a separate review adjudicates it after this run. Do that yourself, once the fixes for the code review are merged and pushed:
+The block "Rules for this agent" has your agents record their assumptions in commit messages. You post each one on the draft PR, where the next stage settles it with the user. Do that yourself, once the fixes for the code review are merged and pushed:
 
 ${POST_ASSUMPTIONS}
 

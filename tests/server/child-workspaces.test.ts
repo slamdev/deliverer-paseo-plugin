@@ -435,6 +435,18 @@ test("archiving the run's workspace warns of the agents elsewhere that it will s
   expect(paseo.workspaces).toHaveLength(3);
 });
 
+test("a child agent under Settle is an implementer in that warning too", async ({ paseo, workspaceId, play }) => {
+  await play.startChild("sign-up");
+  await play.report();
+  const settle = await paseo.waitForAgent("Settle");
+  const { id } = settle.createWorkspace("no-double-sign-up");
+  await settle.createChild({ title: "Overruled", provider: "fake/large", workspaceId: id });
+  const { warnings = [] } = await paseo.archiveWorkspace(workspaceId);
+  expect(warnings.filter(({ code }) => code === "children.running")).toMatchObject([
+    { message: "1 implementer of this run is still working in a workspace of its own and will be stopped." },
+  ]);
+});
+
 const STOPPED =
   "The user stopped this run and has now continued it. Carry on where you left off. A command that was cut off has to be started again.";
 const AGENTS_CONTINUE =
@@ -591,6 +603,9 @@ test("an agent that is archived with the run's workspace doesn't go on running i
   play,
 }) => {
   await play.report();
+  const settle = await paseo.waitForAgent("Settle");
+  await settle.callTool("deliverer_report", { pr });
+  settle.endTurn();
   const prAgent = await paseo.waitForAgent("PR");
   await prAgent.callTool("deliverer_report", { pr });
   prAgent.endTurn();
@@ -599,13 +614,13 @@ test("an agent that is archived with the run's workspace doesn't go on running i
   await prAgent.hear("Try another form");
   const workspace = prAgent.createWorkspace("sign-up");
   await prAgent.createChild({ title: "Try it", provider: "fake/large", workspaceId: workspace.id });
-  const children = () => events.at(-1)?.run?.stages[4]?.agents[0]?.children;
+  const children = () => events.at(-1)?.run?.stages[5]?.agents[0]?.children;
   await expect.poll(children).toMatchObject([{ state: "running" }]);
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(children).toMatchObject([{ state: "finished" }]);
   await paseo.reloadPlugin();
   const again = paseo.plugin.watch(runSubscription, { workspaceId }).events[0];
-  expect(again?.run?.stages[4]?.agents[0]?.children).toMatchObject([{ state: "finished" }]);
+  expect(again?.run?.stages[5]?.agents[0]?.children).toMatchObject([{ state: "finished" }]);
 });
 
 function initRepository(folder: string): void {
@@ -964,6 +979,9 @@ test("a child agent in the run's own workspace has finished once it is archived 
 }) => {
   await play.implement.createChild({ title: "Look", provider: "fake/large" });
   await play.report();
+  const settle = await paseo.waitForAgent("Settle");
+  await settle.callTool("deliverer_report", { pr });
+  settle.endTurn();
   const prAgent = await paseo.waitForAgent("PR");
   await prAgent.callTool("deliverer_report", { pr });
   prAgent.endTurn();

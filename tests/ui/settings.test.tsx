@@ -261,6 +261,7 @@ const optionalRows = [
   ["spec", "Spec"],
   ["tickets", "Tickets"],
   ["implement", "Implement"],
+  ["settle", "Settle"],
   ["pr", "PR"],
   ["implementer", "Implementer"],
 ] as const;
@@ -278,10 +279,17 @@ test("every other row is off at first, and says what it follows", async () => {
   }
 });
 
-test("the Implementer row says that it applies to every child agent under Implement, on or off", async () => {
+test("the rows stand in the order of the stages", async () => {
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, store().answer, offering(claude));
+  await row("default");
+  const labels = screen.getAllByRole("switch").map((control) => control.getAttribute("aria-label"));
+  expect(labels).toEqual(optionalRows.map(([, label]) => label));
+});
+
+test("the Implementer row says that it applies to every child agent under Implement and Settle, on or off", async () => {
   const saved = store({ rows: { default: onClaude } });
   renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
-  const hint = /Applies to every child agent under Implement\./;
+  const hint = /Applies to every child agent under Implement and Settle\./;
 
   expect((await row("implementer")).getByText(hint)).toBeTruthy();
   await turn("implementer");

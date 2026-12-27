@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import type { Script } from "../../dev/fake-script";
 import { answerRound, ask, deliver, publish, report } from "./play-run";
 import { expect, goOn, test, writeScript } from "./test";
@@ -10,6 +12,19 @@ const tickets = [
   { reference: `${folder}/issues/02-cancel.md`, title: "Visitors cancel a table" },
 ];
 const pr = "https://github.com/slamdev/booking/pull/7";
+
+const lateCancel = "Cancelling a table that is already due";
+const sameTable = "The same table booked twice";
+const refuseIt = "Overrule: refuse the second booking";
+const assumptions = [
+  { title: lateCancel, body: "The command cancels it.", options: [{ label: "Accept" }], recommended: "Accept" },
+  {
+    title: sameTable,
+    body: "The second booking replaces the first one.",
+    options: [{ label: "Accept" }, { label: refuseIt }],
+    recommended: "Accept",
+  },
+];
 
 const createChild = (settings: object) => ({
   tool: "create_agent",
@@ -51,7 +66,27 @@ const script: Script = [
       createChild({ provider: "fake/small", settings: { modeId: "auto" } }),
     ],
   },
-  { prompt: `Implement handed on the draft PR ${pr}.`, steps: [{ say: "The PR has its body" }, report({ pr })] },
+  { prompt: 'source-agent-title="Overruled" event="finished"', steps: [report({ pr })] },
+  { prompt: "Refuse a second booking", steps: [{ wait: "change it" }, publish("refused.txt")] },
+  {
+    prompt: `**${lateCancel}**\nAccept\n\n**${sameTable}**\n${refuseIt}`,
+    steps: [
+      {
+        tool: "create_agent",
+        input: {
+          title: "Overruled",
+          provider: "fake/small",
+          settings: { modeId: "auto" },
+          initialPrompt: "Refuse a second booking",
+        },
+      },
+    ],
+  },
+  {
+    prompt: `Implement handed on the draft PR ${pr}.`,
+    steps: [{ tool: "deliverer_ask", input: { questions: assumptions } }],
+  },
+  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [{ say: "The PR has its body" }, report({ pr })] },
   { prompt: "Why is there a deposit?", steps: [{ say: "You wanted one" }] },
   { prompt: "Take bookings for tables", steps: [ask("Do visitors pay a deposit?", "Can they cancel?")] },
 ];
@@ -94,13 +129,29 @@ test("a Simple run goes from /deliver to its summary", async ({ page, runTab, wo
   await expect(outline.nth(3)).toHaveText(/^Implementrunning/);
   goOn(workspace, "build");
 
+  await expect(runTab.getByText("Settle started with")).toBeVisible({ timeout: 20_000 });
+  await runTab.getByRole("radio", { name: "Accept" }).click();
+  await runTab.getByRole("button", { name: "Next" }).click();
+  await runTab.getByRole("radio", { name: refuseIt }).click();
+  await runTab.getByRole("button", { name: "Review" }).click();
+  await runTab.getByRole("button", { name: "Send answers" }).click();
+  // It reports only once its implementer is done.
+  const overruled = outline.filter({ hasText: "Overruled" });
+  await expect(overruled).toHaveText("Overruledrunning");
+  await expect(outline.nth(5)).toHaveText(/^Settlerunning/);
+  await expect(outline.last()).toHaveText("PRnot started");
+  goOn(workspace, "change it");
+
   // Nothing is asked from here on, so the last stage may be over before the test looks.
   await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 20_000 });
   await expect(runTab.getByText("PR started with")).toBeVisible();
   await expect(runTab.getByText("The PR has its body")).toBeVisible();
-  await expect(outline).toContainText(["Refine", "Spec", "Tickets", "Implement", "PR"]);
+  await expect(outline).toContainText(["Refine", "Spec", "Tickets", "Implement", "Settle", "PR"]);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
   await expect(child).toHaveText("Booking formfinished");
+  await expect(overruled).toHaveText("Overruledfinished");
+  // It worked in the run's workspace, so nobody had to merge this.
+  expect(existsSync(path.join(workspace.path, "refused.txt"))).toBe(true);
 
   await runTab.getByRole("textbox", { name: "Message agent..." }).fill("Why is there a deposit?");
   await page.keyboard.press("Enter");

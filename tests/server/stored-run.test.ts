@@ -3,9 +3,17 @@ import path from "node:path";
 import { saveAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
 import { triedSkills } from "../../server/skills";
+import type { Agent } from "./stand-in/agents";
+import type { Paseo } from "./stand-in/paseo";
 import { expect, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
+const forge = "https://github.com/slamdev/newsletter";
+
+async function finish(agent: Agent, value: object): Promise<void> {
+  expect(await agent.callTool("deliverer_report", value)).not.toHaveProperty("isError");
+  agent.endTurn();
+}
 
 // A reload is also what an update of the plugin is to a run.
 test("a run is there again after a reload of the plugin", async ({ paseo, workspaceId }) => {
@@ -19,6 +27,57 @@ test("a run is there again after a reload of the plugin", async ({ paseo, worksp
   const again = await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
   expect(again.reasons).toMatchObject([{ title: "This workspace already has a run" }]);
   expect(paseo.agents).toHaveLength(1);
+});
+
+const spec = `${forge}/issues/2`;
+const pr = `${forge}/pull/4`;
+
+async function startImplement(paseo: Paseo, workspaceId: string): Promise<Agent> {
+  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await finish(await paseo.waitForAgent("Refine"), { briefing: `${forge}/issues/1` });
+  await finish(await paseo.waitForAgent("Spec"), { spec });
+  const tickets = [{ reference: `${forge}/issues/3`, title: "Visitors sign up" }];
+  await finish(await paseo.waitForAgent("Tickets"), { tickets });
+  return paseo.waitForAgent("Implement");
+}
+
+// The plugin is updated from a version without Settle.
+test("a run that has not left Implement gets Settle next", async ({ paseo, workspaceId }) => {
+  const implement = await startImplement(paseo, workspaceId);
+  await paseo.reloadPlugin();
+  await finish(implement, { pr });
+  expect((await paseo.waitForAgent("Settle")).created.prompt).toContain(`the draft PR ${pr}.`);
+});
+
+test("a run that was past Implement before Settle existed goes on to its end without it", async ({
+  paseo,
+  workspaceId,
+}) => {
+  await finish(await startImplement(paseo, workspaceId), { pr });
+  await finish(await paseo.waitForAgent("Settle"), { pr });
+  const prAgent = await paseo.waitForAgent("PR");
+  await paseo.reloadPlugin(() => {
+    const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
+    const run = JSON.parse(readFileSync(file, "utf8"));
+    run.agents = run.agents.filter(({ stage }: { stage: string }) => stage !== "settle");
+    writeFileSync(file, JSON.stringify(run));
+  });
+
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const states = () =>
+    events
+      .at(-1)
+      ?.run?.stages.slice(3)
+      .map(({ name, state }) => `${name}: ${state}`);
+  expect(states()).toEqual(["Implement: finished", "Settle: not started", "PR: running"]);
+  expect(events.at(-1)?.run?.stages.at(-1)).toMatchObject({
+    agents: [{ startedWith: `${pr}\n${spec}`, retry: { references: [{ value: pr }, { value: spec }] } }],
+  });
+  const started = paseo.agents.length;
+  await finish(prAgent, { pr });
+  await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, spec });
+  expect(states()).toEqual(["Implement: finished", "Settle: not started", "PR: finished"]);
+  expect(paseo.agents).toHaveLength(started);
 });
 
 test("a run is one file with a format number", async ({ paseo, workspaceId }) => {

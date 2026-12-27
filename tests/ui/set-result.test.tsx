@@ -86,6 +86,7 @@ test("the form takes the result of the stage, and sending it is the confirmation
 test.each<[Settable["stage"], string[]]>([
   ["chart", ["Map", "Briefing"]],
   ["implement", ["PR", "Branch, without a forge"]],
+  ["settle", ["PR", "Branch, without a forge"]],
   ["pr", ["PR", "Branch, without a forge"]],
 ])("the form for %s asks which of two results it is", async (stage, choices) => {
   await openForm(only(stage));
