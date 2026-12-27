@@ -82,6 +82,16 @@ export class Paseo {
       ],
       modes,
     },
+    {
+      provider: "claude-work",
+      label: "Claude at work",
+      status: "ready",
+      enabled: true,
+      source: "custom",
+      extends: "claude",
+      models: [{ provider: "claude-work", id: "large", label: "Large" }],
+      modes,
+    },
     { provider: "plain", label: "Plain", status: "ready", enabled: true },
   ];
   // What the plugin waits for when it reads its settings.
@@ -135,7 +145,7 @@ export class Paseo {
     this.dataDir = dataDir;
   }
 
-  // What the settings screen has stored. The plugin hears of a change.
+  // What the settings screen has stored. The plugin hears of a change, unless it can't be read.
   get settings(): unknown {
     return this.#settings;
   }

@@ -1,11 +1,12 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { type Field, type Provider, readRow } from "../shared/choices";
+import { type Field, findWrongReviewRow, type Provider, readRow } from "../shared/choices";
 import { reasonOf } from "../shared/reason-of";
 import type { Reason } from "../shared/run";
 import { ROW_LABELS, type RowName, rowNameInEffect, type SettingsRow } from "../shared/settings";
 import { STAGE_IDS, type StageId } from "../shared/stages";
 import { currentBranch, defaultBranches, git } from "./git";
 import type { StoredSettings } from "./parts";
+import { isReviewOn } from "./settings-rows";
 import { rowNamesOf } from "./stages";
 
 type Paseo = PluginServerContext["paseo"];
@@ -63,13 +64,29 @@ function rowReasons(name: RowName, row: SettingsRow, providers: Provider[]): Rea
     }));
 }
 
+function reviewReasons(settings: StoredSettings, stages: readonly StageId[], providers: Provider[]): Reason[] {
+  if (settings.status !== "ready" || !stages.includes("review")) return [];
+  const wrong = findWrongReviewRow(settings.values.rows, providers);
+  if (!wrong) return [];
+  return [
+    {
+      title: "Review needs Claude",
+      detail: `Its two commands exist only there, but the ${ROW_LABELS[wrong.name]} row is set to “${wrong.provider}”. Choose Claude in the Review row.`,
+      inSettings: true,
+    },
+  ];
+}
+
 // For one stage, just before it starts: why its agent or its child agents cannot get the settings of their rows.
 export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stage: StageId): Promise<Reason[]> {
   const used = usedRows(settings, [stage]);
   if ([...used.values()].includes(null)) return defaultRowReasons(settings);
   try {
     const { entries } = await paseo.providers.waitForReady();
-    return [...used].flatMap(([name, row]) => (row ? rowReasons(name, row, entries) : []));
+    return [
+      ...[...used].flatMap(([name, row]) => (row ? rowReasons(name, row, entries) : [])),
+      ...reviewReasons(settings, [stage], entries),
+    ];
   } catch (error) {
     const detail = reasonOf(error);
     return [{ title: "The settings could not be checked", detail, inSettings: false }];
@@ -160,11 +177,13 @@ export async function findReasons(
     paseo.config.get(),
     branchReasons(paseo, workspaceId),
   ]);
-  const used = usedRows(settings, STAGE_IDS);
+  const stages = STAGE_IDS.filter((stage) => stage !== "review" || isReviewOn(settings));
+  const used = usedRows(settings, stages);
   const usedProviders = new Set([...used.values()].flatMap((row) => row?.provider ?? []));
   return [
     ...defaultRowReasons(settings),
     ...[...used].flatMap(([name, row]) => (row ? rowReasons(name, row, providers) : [])),
+    ...reviewReasons(settings, stages, providers),
     ...toolReasons(config, [...usedProviders], providers),
     ...skillReasons,
     ...branch,

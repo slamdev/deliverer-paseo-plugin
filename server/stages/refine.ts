@@ -12,7 +12,7 @@ export const refine: Stage = {
   inputs: () => [],
   // `Without a map` stands in backticks, because it is a heading of this suffix, and a test takes what is in quotation
   // marks for a quote from the skill.
-  suffix: ({ work }, childRow) => `${RUN}
+  suffix: ({ work }, rows) => `${RUN}
 
 ${PLAN}
 
@@ -28,7 +28,7 @@ ${TRACKER_FIRST}
 
 ${SKILLS}
 
-${childAgents(childRow)}
+${childAgents(rows.children)}
 
 ## Where this run differs from the skill
 

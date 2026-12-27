@@ -15,12 +15,14 @@ import {
   choose,
   type Field,
   type FieldState,
+  findWrongReviewRow,
   mayAskForPermission,
   offeredProviders,
   type Provider,
   readRow,
 } from "../shared/choices";
 import {
+  EFFORTS,
   ROW_LABELS,
   type RowName,
   rowInEffect,
@@ -39,7 +41,17 @@ const FIELDS: [Field, string][] = [
 ];
 
 const SAME_AS_DEFAULT = "Same as Default";
-const OPTIONAL_ROWS: { name: RowName; off: string; on?: string }[] = [
+const REVIEWS = "Applies to the agent of Review and its reviewers.";
+const IMPLEMENTS = "Applies to every child agent under Implement and Settle, and to those that fix what Review finds.";
+
+interface OptionalRow {
+  name: RowName;
+  // What it says while it is off and while it is on.
+  off: string;
+  on?: string;
+}
+
+const OPTIONAL_ROWS: OptionalRow[] = [
   { name: "refine", off: SAME_AS_DEFAULT },
   { name: "mapTicket", off: SAME_AS_DEFAULT },
   { name: "spec", off: SAME_AS_DEFAULT },
@@ -48,12 +60,9 @@ const OPTIONAL_ROWS: { name: RowName; off: string; on?: string }[] = [
   { name: "implement", off: SAME_AS_DEFAULT },
   { name: "settle", off: SAME_AS_DEFAULT },
   { name: "pr", off: SAME_AS_DEFAULT },
-  {
-    name: "implementer",
-    off: "Same as Implement. Applies to every child agent under Implement and Settle.",
-    on: "Applies to every child agent under Implement and Settle.",
-  },
+  { name: "implementer", off: `Same as Implement. ${IMPLEMENTS}`, on: IMPLEMENTS },
 ];
+const REVIEW_ROW: OptionalRow = { name: "review", off: `${SAME_AS_DEFAULT}. ${REVIEWS}`, on: REVIEWS };
 
 export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   const paseo = usePaseo();
@@ -108,7 +117,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   }
 
   const { values, revision, saving, saveError, save, reload } = settings;
-  const { rows, parallelConversations, skillsDirectory } = values;
+  const { rows, review, parallelConversations, skillsDirectory } = values;
   // Every save carries the whole document, so a second one must not start from what the first replaces.
   const change = (part: Partial<Settings>) => save({ ...values, ...part }, revision);
   const fieldsOf = (name: RowName) =>
@@ -119,6 +128,22 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       theme,
       onChange: (row) => void change({ rows: { ...rows, [name]: row } }),
     });
+  const wrong = findWrongReviewRow(rows, providers.data.entries);
+  const place = wrong?.name === "review" ? "this row" : `the ${ROW_LABELS.default} row`;
+  const needsClaude = wrong && `Review needs Claude, but ${place} is set to “${wrong.provider}”.`;
+  const optionalRow = ({ name, off, on }: OptionalRow, error?: string | null) => (
+    <SettingsCard key={name} testID={`settings-row-${name}`}>
+      <SettingsSwitch
+        label={ROW_LABELS[name]}
+        hint={rows[name] ? on : off}
+        error={error}
+        value={rows[name] !== null}
+        disabled={saving || rows.default === null}
+        onValueChange={(isOn) => void change({ rows: { ...rows, [name]: isOn ? rowInEffect(rows, name) : null } })}
+      />
+      {rows[name] && fieldsOf(name)}
+    </SettingsCard>
+  );
   return (
     <>
       {saveError !== null && (
@@ -127,21 +152,27 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       <SettingsSection title={ROW_LABELS.default}>
         <SettingsCard testID="settings-row-default">{fieldsOf("default")}</SettingsCard>
       </SettingsSection>
-      <SettingsSection title="Stages and implementers">
-        {OPTIONAL_ROWS.map(({ name, off, on }) => (
-          <SettingsCard key={name} testID={`settings-row-${name}`}>
-            <SettingsSwitch
-              label={ROW_LABELS[name]}
-              hint={rows[name] ? on : off}
-              value={rows[name] !== null}
-              disabled={saving || rows.default === null}
-              onValueChange={(isOn) =>
-                void change({ rows: { ...rows, [name]: isOn ? rowInEffect(rows, name) : null } })
-              }
+      <SettingsSection title="Stages and implementers">{OPTIONAL_ROWS.map((row) => optionalRow(row))}</SettingsSection>
+      <SettingsSection title="Review">
+        <SettingsCard>
+          <SettingsSwitch
+            label="Review the code before the PR is ready"
+            hint="After Settle, Claude's /code-review and /security-review look at the draft PR, and what they find is fixed. Needs Claude."
+            value={review.isOn}
+            disabled={saving}
+            onValueChange={(isOn) => void change({ review: { ...review, isOn } })}
+          />
+          {review.isOn && (
+            <SettingsSelect
+              label="Effort of /code-review"
+              value={review.effort}
+              options={EFFORTS.map((effort) => ({ value: effort, label: effort }))}
+              disabled={saving}
+              onValueChange={(effort) => void change({ review: { ...review, effort } })}
             />
-            {rows[name] && fieldsOf(name)}
-          </SettingsCard>
-        ))}
+          )}
+        </SettingsCard>
+        {review.isOn && optionalRow(REVIEW_ROW, needsClaude)}
       </SettingsSection>
       <SettingsSection title="Map">
         <SettingsCard testID="settings-row-cap">

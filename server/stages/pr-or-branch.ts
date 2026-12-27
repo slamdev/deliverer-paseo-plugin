@@ -14,6 +14,11 @@ export function codeOf({ agents }: StoredRun, startedStage: StageId): Pick<Repor
   return code;
 }
 
+export function branchOf({ branch }: StoredRun): string {
+  if (!branch) throw new Error("No agent of this run has reported yet, so its branch is not known");
+  return branch;
+}
+
 function codeInput(run: StoredRun, stage: StageId): Input {
   const { pr, branch = "" } = codeOf(run, stage);
   const [kind, label, value] = pr === undefined ? (["branch", "Branch", branch] as const) : (["pr", "PR", pr] as const);

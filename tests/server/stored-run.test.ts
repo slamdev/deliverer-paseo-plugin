@@ -6,7 +6,7 @@ import type { StageId } from "../../shared/stages";
 import { triedSkills } from "../../server/skills";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
-import { expect, test } from "./test";
+import { expect, fake, settings, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
@@ -128,6 +128,32 @@ test("a run that was past Implement before Settle existed goes on to its end wit
   await finish(prAgent, { pr });
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, spec });
   expect(states()).toEqual(["Implement: finished", "Settle: not started", "PR: finished"]);
+  expect(paseo.agents).toHaveLength(started);
+});
+
+// The plugin is updated from a version without Review, whose settings lack the switch, and it is switched on then.
+test("a run that was past Settle before Review existed goes on to its end without it", async ({
+  paseo,
+  workspaceId,
+}) => {
+  await finish(await startImplement(paseo, workspaceId), { pr });
+  await finish(await paseo.waitForAgent("Settle"), { pr });
+  const prAgent = await paseo.waitForAgent("PR");
+  await paseo.reloadPlugin(() => {
+    paseo.settings = settings({ default: fake }, { isOn: true });
+  });
+
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const names = () =>
+    events
+      .at(-1)
+      ?.run?.stages.slice(4)
+      .map(({ name }) => name);
+  expect(names()).toEqual(["Implement", "Settle", "PR"]);
+  const started = paseo.agents.length;
+  await finish(prAgent, { pr });
+  await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, spec });
+  expect(names()).toEqual(["Implement", "Settle", "PR"]);
   expect(paseo.agents).toHaveLength(started);
 });
 

@@ -15,7 +15,7 @@ export const trim: Stage = {
   inputs: (run) => [specInput(run)],
   // The headings of the spec stand in backticks, because a test takes what is in quotation marks for a quote from the
   // skill.
-  suffix: (run, childRow) => `${RUN}
+  suffix: (run, rows) => `${RUN}
 
 ${PLAN}
 
@@ -41,7 +41,7 @@ ${TRACKER_LATER}
 
 ${SKILLS}
 
-${childAgents(childRow)}
+${childAgents(rows.children)}
 
 ## Where this run differs from the skill
 

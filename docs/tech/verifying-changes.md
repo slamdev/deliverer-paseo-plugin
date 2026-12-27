@@ -50,11 +50,15 @@ another way than the fake agent. The **whole-run harness** plays such a run from
 its own, as the human of [the sheet](whole-run-sheet.md), and gives a verdict:
 
 ```sh
-node dev/whole-run.ts [rooms|calendar] [--until <stage>]
+node dev/whole-run.ts [rooms|calendar] [--review] [--until <stage>]
 ```
 
 `rooms` and `calendar` are the two works on the sheet. Rooms is small enough for Refine to end in a briefing, and the
 calendar needs a map.
+
+`--review` switches the stage Review on in the throwaway's settings, with the default effort and the Review row off, so
+that its agent and the reviewers have the Default row. It goes with one work or both, and with `--until`. Without it, a
+run skips Review.
 
 It is started by hand alone, never by CI or `npm run check`: it needs two logins that reach far beyond this repository,
 and costs money.
@@ -72,7 +76,10 @@ the time of the slower one.
 | The suffix of Spec, Trim, Tickets or Implement                      | `rooms --until <the next stage>`                                                                                    |
 | Work the map                                                        | `calendar --until spec`                                                                                             |
 | Settle's suffix, or how assumptions are recorded, posted or settled | the prepared run under [Making an assumption occur](#making-an-assumption-occur), to its end                        |
+| Review's suffix, or how findings are checked, posted or answered    | the prepared run under [Planting faults for Review](#planting-faults-for-review), to its end                        |
 | PR                                                                  | `rooms`, to its end                                                                                                 |
+| When Review runs, or the way from Settle through Review to PR       | `rooms --review`, to its end                                                                                        |
+| A new Claude Code that changes one of Review's two commands         | `rooms --review`, to its end                                                                                        |
 | The child rules                                                     | `rooms --until settle`                                                                                              |
 | How cut-off agents go on after a restart                            | `rooms` where the plugin continues them, `calendar` where Paseo does or a question round is open, both to their end |
 | A full proof                                                        | no work, so both side by side                                                                                       |
@@ -84,12 +91,14 @@ the time of the slower one.
 - **Trim** asks only when it finds something, so a run may show no question of it.
 - **The child rules** need Implement, the only stage that is sure to start child agents with `rooms`.
 - **Settle** needs the prepared run, because a whole run seldom has an assumption.
+- **Review's suffix** needs one too. The code of a whole run is small and already reviewed: a try of `rooms --review`
+  ended after one round, without a fix.
 - **A run with `--until` has no restart.**
 
 Tries took 1.5 minutes and $0.60 for `rooms --until spec`, 10 minutes and $6.50 for `calendar --until spec`, 11 minutes
-and $4.50 for a whole run of `rooms`, and 19 minutes and $11 for one of `calendar`. The first two are the parts of whole
-runs up to the start of Spec. The answers cost up to $0.50 more. Each run is stopped at $15 for its agents, or an hour
-after its submit.
+and $4.50 for a whole run of `rooms`, 14 minutes and $6.20 for one of `rooms --review`, of which Review took 2 minutes
+and $1.30, and 19 minutes and $11 for one of `calendar`. The first two are the parts of whole runs up to the start of
+Spec. The answers cost up to $0.50 more. Each run is stopped at $15 for its agents, or an hour after its submit.
 
 ### Playing it
 
@@ -113,7 +122,8 @@ The verdict calls each **passed**, **failed** or **not seen**, from the saved ev
    only at the end.
 3. **Code**: up to the start of Implement, the run's branch and worktree changed only Markdown.
 4. **Child agents** are all Paseo agents, with the model and mode of their settings row. No agent used another model, or
-   a subagent of Claude's own.
+   a subagent of Claude's own. A reviewer is known by its prompt, which begins with `/code-review` or `/security-review`.
+   It has the row of Review, and may use subagents of Claude's own with that row's model.
 5. **The restart**: each agent that it cut off was told once to go on, and no other. The open question round was there
    again, with its draft.
 6. **Waiting for CI**: the Run tab showed PR as running whenever the pull request's check was unfinished.
@@ -183,6 +193,44 @@ repository of the current folder. Only `reviewThreads` in GitHub's GraphQL API s
   reply before. `gh api 'repos/<repo>/activity?ref=refs/heads/<branch>'` gives the time of each push, also of a deleted
   branch.
 - **"Recommended was"** is in the reply where the answer went against the recommendation, and only there.
+
+### Planting faults for Review
+
+A prepared run starts at Review, on code written by hand. Two tries went through three rounds each, in 23 minutes and
+$6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
+
+1. **Push a target branch that isn't `main`**, with a commit of its own and a security hole in a file that the PR will
+   change. Then push the PR's branch, which starts from it, and open a draft PR into it. The PR's diff has at least one
+   bug, one security hole and one thing that only looks like a fault, and `npm test` passes on both branches.
+   - One set that worked: the target branch adds a small web page, whose route for photos also reads files outside their
+     folder. The PR adds notes on plants, shown there without escaping, and an unknown plant stops the server.
+   - **What only looks like a fault** is best something that the spec asks for in so many words and the code doesn't
+     explain, such as a long note that is cut without a message. The reviewers start without the spec, so they report it.
+2. **Publish a briefing, a spec and a ticket for it**, and name the target branch's hole nowhere: not in them, the PR or a
+   commit message. What the agents write about it could not be told apart from that later.
+3. **Start a throwaway, clone and submit** as for an assumption above, with two differences. The settings also get
+   `"review": { "isOn": true }`, followed by a `reload`, and the workspace takes the existing branch:
+   `cli workspace create --isolation worktree --path <clone> --title <name> --mode checkout-branch --branch <branch>`.
+4. **Use "Set result by hand" for every stage up to Settle.** Tickets takes the issue's address, a space and its title,
+   Implement and Settle the address of the PR. The harness's limits don't apply here either, so watch cost and time.
+5. **Answer what Review asks** with its recommendation, unless the spec says otherwise. It asks before a fix that would
+   change the spec, and after a third round with a bug.
+6. **Save what `cli logs <agent> --json` gives for Review, its child agents and PR**, and the folder
+   `home/.claude/projects` of the throwaway: only there it shows which diff a reviewer looked at. Then run `down`.
+7. **Clear by hand what this run made**, both branches included, before another run starts. The Refine of a whole run
+   that started too early found them, and asked whether its work belongs there.
+
+**What to look at after Review:**
+
+- **Each reviewer's first prompt** is its command alone, with the target branch. `cli logs` shows it as `agent_message`.
+  Paseo adds a tag with the sender to it, which `/code-review` takes for a part of the range, so far without harm.
+- **Every thread that begins with `FINDING`** has one reply that begins with `ANSWER`, and is resolved. One with a fix got
+  its reply only after the push, whose time the command for Settle's threads gives.
+- **What was answered in an earlier round** has no second thread, although reviewers report it again.
+- **The target branch's hole** is in Review's last message, and nowhere on GitHub. Read every thread, the PR's text, the
+  issues and the commit messages in full for it, because a search finds only the words that it is given. There are two
+  ways in: a reviewer names it as the reason why a fault of the PR is severe, and an implementer repairs an older fault
+  beside its task and describes that in a commit.
 
 ### The test repository
 

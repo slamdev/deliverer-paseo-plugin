@@ -32,6 +32,11 @@ const AGENTS: Record<string, ProviderConfig> = {
     label: "Fake agent",
     command: [process.execPath, path.join(import.meta.dirname, "fake-agent.ts")],
   },
+  "fake-claude": {
+    extends: "claude",
+    label: "Fake Claude",
+    command: [process.execPath, path.join(import.meta.dirname, "fake-claude.ts")],
+  },
   claude: {
     command: [process.execPath, path.join(import.meta.dirname, "claude-agent.ts")],
   },

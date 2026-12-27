@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { allRunsSubscription, continueRunRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo, Workspace } from "./stand-in/paseo";
-import { commit, expect, git, test as base, write } from "./test";
+import { claude, commit, expect, fake, git, settings, test as base, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
@@ -443,17 +443,27 @@ test("archiving the run's workspace warns of the agents elsewhere that it will s
   expect(paseo.workspaces).toHaveLength(3);
 });
 
-test("a child agent under Settle is an implementer in that warning too", async ({ paseo, workspaceId, play }) => {
-  await play.startChild("sign-up");
-  await play.report();
-  const settle = await paseo.waitForAgent("Settle");
-  const { id } = settle.createWorkspace("no-double-sign-up");
-  await settle.createChild({ title: "Overruled", provider: "fake/large", workspaceId: id });
-  const { warnings = [] } = await paseo.archiveWorkspace(workspaceId);
-  expect(warnings.filter(({ code }) => code === "children.running")).toMatchObject([
-    { message: "1 implementer of this run is still working in a workspace of its own and will be stopped." },
-  ]);
-});
+test.for(["Settle", "Review"])(
+  "a child agent under %s is an implementer in that warning too",
+  async (stage, { paseo, workspaceId, play }) => {
+    paseo.settings = settings({ default: fake, review: claude }, { isOn: true });
+    await play.startChild("sign-up");
+    await play.report();
+    let agent = await paseo.waitForAgent("Settle");
+    if (stage === "Review") {
+      await agent.callTool("deliverer_report", { pr });
+      agent.endTurn();
+      agent = await paseo.waitForAgent("Review");
+    }
+    const { id } = agent.createWorkspace("no-double-sign-up");
+    const implementer = { provider: "fake/large", settings: { modeId: "auto" } };
+    await agent.createChild({ title: "Fix", ...implementer, workspaceId: id });
+    const { warnings = [] } = await paseo.archiveWorkspace(workspaceId);
+    expect(warnings.filter(({ code }) => code === "children.running")).toMatchObject([
+      { message: "1 implementer of this run is still working in a workspace of its own and will be stopped." },
+    ]);
+  },
+);
 
 const STOPPED =
   "The user stopped this run and has now continued it. Carry on where you left off. A command that was cut off has to be started again.";

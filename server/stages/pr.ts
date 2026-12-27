@@ -35,6 +35,8 @@ The skill covers only the PR's body. "PR" also means a GitLab merge request. The
 
 Threads on the PR that begin with \`ASSUMPTION\` are choices that the spec left open, each with the user's verdict. A verdict counts like the spec: don't undo one.
 
+Threads that begin with \`FINDING\` are what a review of the code found, each with its answer. Don't undo a fix.
+
 Change code only for a conflict or for a check you have to wait for, and commit and push that. If a repair would change what the spec asks for, or the forge refuses you, ask the user.
 
 Without a forge there is no PR: write the body as a message in this chat.

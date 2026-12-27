@@ -18,6 +18,8 @@ export interface Facts {
   work: Work;
   // Missing if the run was to go to its end.
   until?: StageId;
+  // Whether the switch of Review was on.
+  review: boolean;
   // The settings that the run's agents start with.
   rows: Rows;
   startedAt: string;

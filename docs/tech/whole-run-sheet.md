@@ -16,6 +16,7 @@ The human waters houseplants with `plant-care`, the made-up command-line tool in
 - **A question that it does not cover** gets the recommended answer, unless that contradicts the sheet.
 - **An approval**, such as of a shared understanding, test seams or a list of tickets, is given if nothing in it
   contradicts the sheet. Otherwise name what does.
+- **Whether to go on with the review of the code** after its third round is answered with no.
 
 ## Rooms
 

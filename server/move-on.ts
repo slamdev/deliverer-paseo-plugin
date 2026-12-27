@@ -2,7 +2,7 @@ import { markForClearing } from "./child-workspaces";
 import { queueTickets } from "./map-tickets";
 import type { Parts } from "./parts";
 import { findAgent, withChildren } from "./run-store";
-import { rowsFor } from "./settings-rows";
+import { isReviewOn, rowsFor } from "./settings-rows";
 import { keepTriedSkills } from "./skills";
 import { stageAfter } from "./stages";
 import { createAgent, newAgent } from "./start-agents";
@@ -24,10 +24,10 @@ export function moveRunsOn(parts: Parts): Moving["moveOn"] {
     const run = runs.findByAgent(agentId);
     const agent = findAgent(run, agentId);
     if (!run || !agent || !isOver(agent)) return;
-    const stage = stageAfter(agent);
+    const stored = await settings.read();
+    const stage = stageAfter(agent, isReviewOn(stored));
     // The report counts, and what follows from it waits until the run is continued.
     if (stage && run.stopped) return;
-    const stored = await settings.read();
     const rows = stage ? rowsFor(stored, stage) : null;
     const faults = stage ? await findRowFaults(server.paseo, stored, stage) : [];
     const next = stage && newAgent(stage, run.skills ?? keepTriedSkills(copies));
