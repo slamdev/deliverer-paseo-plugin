@@ -127,7 +127,7 @@ An answer is a verdict: accept or overrule. If the user wrote something else, su
    - Its code review covers only its own commits. The fixed point is the commit that this branch is on now: give its full hash. What the review holds the code against is the answers, then the spec.
    - What an answer decides is settled and no assumption.
    - Commit, and don't push. The result names the commit that carries out each answer.
-3. **Look at its commits** and make sure that every answer is carried out. Then push this branch. A refused push goes to the user as a question.
+3. **Look at its commits** and make sure that every answer is carried out. Then push this branch, and go on only once you have seen that the push went through. A refused push goes to the user as a question.
 4. **Post the assumptions** that these commits recorded, with the same steps as before.
 5. **Give each overruled thread its verdict**, with the fix's commit. Until then it stays open, so that an open thread always means unfinished work.
 6. **Check the new assumptions** like the first ones and ask about them in another round. Go on until a fix brings none.
