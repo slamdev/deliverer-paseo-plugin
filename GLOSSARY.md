@@ -112,6 +112,10 @@ _Avoid_: Ruling, resolution
 The state of an agent, stage or run that goes on only once the human answers or writes. An agent that waits for its child agents or a command is running instead.
 _Avoid_: Blocked, paused, idle, needs input
 
+**Usage limit**:
+A provider's refusal to go on with an agent, because its account has used up what it may use for now. Short-term throttling counts too.
+_Avoid_: Rate limit, quota, spend limit
+
 **Reminder**:
 The plugin's message to an agent that stopped without a question round and without a report.
 _Avoid_: Nudge, ping, retry

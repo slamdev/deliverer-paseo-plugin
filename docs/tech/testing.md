@@ -86,7 +86,8 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   `sendAnswerTakes`, `cannotStop`, `archiveTakes`, `tooManyNotifications`. `afterCancel` and `duringArchive` are functions that Paseo
   calls at that moment, for what comes in between or breaks off there.
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
-  none has to wait longer than that.
+  none has to wait longer than that. That of a usage limit, a turn that fails with the code `rate_limit`, waits two
+  minutes, which `pass` in `notifications.test.ts` lets go by on a fake clock.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
   test watches anew. What is done in its first argument happens without the plugin, and in its second one between the

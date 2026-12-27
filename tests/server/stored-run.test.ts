@@ -187,6 +187,29 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
   });
 });
 
+// The plugin is updated from a version that did not know usage limits.
+test("a failed turn that was stored without a code is any other failure", async ({ paseo, workspaceId }) => {
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const refine = await paseo.waitForAgent("Refine");
+  refine.endTurn({ kind: "failed", error: { message: "Out of tokens", code: "rate_limit" } });
+  await paseo.stopPlugin();
+
+  const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
+  const run = JSON.parse(readFileSync(file, "utf8"));
+  const [agent] = run.agents;
+  expect(run.format).toBe(1);
+  expect(agent.lastTurn).toEqual({ kind: "failed", message: "Out of tokens", code: "rate_limit" });
+  delete agent.lastTurn.code;
+  writeFileSync(file, JSON.stringify(run));
+
+  await paseo.startPlugin();
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  expect(events.at(-1)?.run?.stages[0]?.agents).toMatchObject([
+    { state: "failed", failure: [{ title: "Its last turn failed", detail: "Out of tokens" }] },
+  ]);
+  await expect.poll(() => paseo.notifications).toMatchObject([{ title: "Refine failed" }]);
+});
+
 // Going back to an older version must not lose what the newer one stored, where the older one can do without it.
 test("a field of a newer version survives a change by this one", async ({ paseo, workspaceId }) => {
   await paseo.plugin.call(startRunRpc, { workspaceId, work });
