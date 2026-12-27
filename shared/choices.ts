@@ -20,6 +20,8 @@ interface Mode extends Choice {
 // What Paseo says about a provider, as far as a settings row needs it.
 export interface Provider {
   provider: string;
+  // The built-in provider that a provider of the human's own is made from.
+  extends?: string;
   label?: string;
   status: string;
   enabled: boolean;
@@ -53,11 +55,16 @@ function defaultThinking(model: Model | undefined): string | null {
   return model?.defaultThinkingOptionId ?? levels.find(({ isDefault }) => isDefault)?.id ?? levels[0]?.id ?? null;
 }
 
+// By its type, so that a second account counts too. Paseo lets a provider extend only a built-in one, so one look is
+// enough.
+const isClaude = ({ provider, extends: base }: Provider) => provider === "claude" || base === "claude";
+
 // Paseo marks only Bypass as unattended for Claude, which is unproven here. Auto never asked for permission where it
 // was tried.
-const isClaudeAuto = (provider: string, mode: string) => provider === "claude" && mode === "auto";
+const isClaudeAuto = (provider: Provider, mode: string) => isClaude(provider) && mode === "auto";
 
-function defaultMode({ provider, modes = [], defaultModeId }: Provider): string | null {
+function defaultMode(provider: Provider): string | null {
+  const { modes = [], defaultModeId } = provider;
   const mode =
     modes.find(({ id }) => isClaudeAuto(provider, id)) ??
     modes.find(({ isUnattended }) => isUnattended) ??
@@ -126,6 +133,7 @@ export function readRow(row: SettingsRow, providers: Provider[]): Record<Field, 
 }
 
 export function mayAskForPermission(row: SettingsRow, providers: Provider[]): boolean {
-  const mode = findProvider(providers, row.provider)?.modes?.find(({ id }) => id === row.mode);
-  return mode !== undefined && !mode.isUnattended && !isClaudeAuto(row.provider, mode.id);
+  const provider = findProvider(providers, row.provider);
+  const mode = provider?.modes?.find(({ id }) => id === row.mode);
+  return provider !== undefined && mode !== undefined && !mode.isUnattended && !isClaudeAuto(provider, mode.id);
 }

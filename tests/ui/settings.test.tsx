@@ -42,6 +42,8 @@ const claude: Entry = {
   ],
   defaultModeId: "default",
 };
+// A second account, which Paseo runs as Claude under an ID of its own.
+const claudeAtWork: Entry = { ...claude, provider: "claude-work", label: "Claude at work", extends: "claude" };
 const codex: Entry = {
   provider: "codex",
   label: "Codex",
@@ -69,6 +71,8 @@ const asking: Entry = {
 };
 const plain: Entry = { provider: "plain", label: "Plain", status: "ready", enabled: true, models: [], modes: [] };
 const off: Entry = { provider: "off", label: "Switched off", status: "unavailable", enabled: false };
+
+const mayStop = "This mode can stop a run to ask for permission.";
 
 const onClaude = { provider: "claude", model: "claude-opus", thinking: "medium", mode: "auto" };
 
@@ -118,6 +122,16 @@ test("picking Claude fills in its default model, that model's thinking level and
   await choose("default", "Provider", "Claude");
   await shows("default", { Provider: "Claude", Model: "Opus", Thinking: "Medium", Mode: "Auto mode" });
   expect(saved.values.rows.default).toEqual(onClaude);
+});
+
+test("picking a provider that extends Claude fills in Auto too, without the warning", async () => {
+  const saved = store();
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, claudeAtWork));
+
+  await choose("default", "Provider", "Claude at work");
+  await shows("default", { Provider: "Claude at work", Model: "Opus", Thinking: "Medium", Mode: "Auto mode" });
+  expect(saved.values.rows.default).toEqual({ ...onClaude, provider: "claude-work" });
+  expect((await row("default")).queryByText(mayStop)).toBeNull();
 });
 
 // Until then nothing would run, so the row does not look as if something were chosen.
@@ -177,8 +191,6 @@ test("offers only what can be chosen", async () => {
   expect(await offered("Provider")).toEqual(["Claude"]);
   expect(await offered("Model")).toEqual(["Haiku", "Opus", "Old one"]);
 });
-
-const mayStop = "This mode can stop a run to ask for permission.";
 
 test.each([
   { name: "warns at a mode that is not marked unattended", mode: "default", warns: true },
