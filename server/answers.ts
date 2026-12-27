@@ -28,21 +28,21 @@ const NOT_SENT = { refused: "This answer can no longer be changed." };
 
 const whileStopped = (what: string) => ({ refused: `This run is stopped. ${what} once it is continued.` });
 
-const answered = ({ title }: Question, answer: Answer) => ({ question: title, answer: answerText(answer) });
+const questionAndAnswer = ({ title }: Question, answer: Answer) => ({ question: title, answer: answerText(answer) });
 
 function answersMessage(number: number, { questions, answers }: StoredRound): string {
-  const given: ReturnType<typeof answered>[] = [];
+  const answered: ReturnType<typeof questionAndAnswer>[] = [];
   const missing: string[] = [];
   for (const [index, question] of questions.entries()) {
     const answer = answers[index];
-    if (answer && isAnswered(answer)) given.push(answered(question, answer));
+    if (answer && isAnswered(answer)) answered.push(questionAndAnswer(question, answer));
     else missing.push(`"${question.title}"`);
   }
   return agentText("messages/answers", {
     round: number,
-    given: given.length,
+    answeredCount: answered.length,
     all: questions.length,
-    answered: given,
+    answered,
     missing: missing.join(", "),
   });
 }
@@ -95,7 +95,7 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore, messa
     const question = rounds[index]?.questions[at];
     const earlier = rounds[index]?.answers[at];
     if (!question || !earlier || !isAnswered(earlier)) return NOT_SENT;
-    const message = agentText("messages/changed-answer", { round: index + 1, ...answered(question, answer) });
+    const message = agentText("messages/changed-answer", { round: index + 1, ...questionAndAnswer(question, answer) });
     const note = inRound(roundId, ({ answers }) => {
       answers[at] = answer;
     });

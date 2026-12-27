@@ -37,7 +37,7 @@ interface OfItsAgents {
   agentsContinue: boolean;
 }
 
-const NOTHING: OfItsAgents = { workspacesGone: false, branches: [], agentsContinue: false };
+const NOTHING_ABOUT_ITS_AGENTS: OfItsAgents = { workspacesGone: false, branches: [], agentsContinue: false };
 
 const carryOn = ({ lastTurn }: StoredAgent | StoredChild, { branches, ...ofItsAgents }: OfItsAgents) =>
   agentText("messages/after-continue", {
@@ -141,7 +141,7 @@ export function continueRuns(
       // The agent that started a failed one archives it when it is done with it.
       const hasFailed = !report && !seen.isGone && readOwnState(child, seen) === "failed";
       if (!stoppedAtWork && !hasFailed) return;
-      write(child, carryOn(child, NOTHING));
+      write(child, carryOn(child, NOTHING_ABOUT_ITS_AGENTS));
       delete child.cleared;
       // It could not be cleared after an archive, and is in use again.
       const workspace = childWorkspaces.find((one) => one.id === where);
@@ -167,7 +167,7 @@ export function continueRuns(
         return { workspacesGone: true, branches: [...new Set(branches)], agentsContinue: false };
       }
       const agentsContinue = children.some((child) => child.parentId === id && isContinued(child.id));
-      return { ...NOTHING, agentsContinue };
+      return { ...NOTHING_ABOUT_ITS_AGENTS, agentsContinue };
     }
 
     function continueAgent(run: StoredRun, agent: StoredAgent): void {

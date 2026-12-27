@@ -219,7 +219,7 @@ test("recognises the answers as the agent text puts them, and no change", () => 
   const [question, answer] = ["How late a table can be cancelled", "The day before"];
   const answers = agentText("messages/answers", {
     round: 2,
-    given: 1,
+    answeredCount: 1,
     all: 1,
     answered: [{ question, answer }],
     missing: null,

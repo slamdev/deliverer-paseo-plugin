@@ -15,16 +15,16 @@ const readAgentTextFile = (name: string): string => readFileSync(path.join(folde
 /** The text of this name, without its frontmatter. */
 export const readAgentText = (name: string): string => readAgentTextFile(name).replace(FRONTMATTER, "");
 
-/** Every file of the folder by its name. */
-export function readAgentTextFiles(): Record<string, string> {
+function readAll(read: (name: string) => string): Record<string, string> {
   const files = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".md"));
   const names = files.map((file) => file.slice(0, -".md".length)).toSorted();
-  return Object.fromEntries(names.map((name) => [name, readAgentTextFile(name)]));
+  return Object.fromEntries(names.map((name) => [name, read(name)]));
 }
 
+export const readAgentTextFiles = () => readAll(readAgentTextFile);
+
 export function bundleAgentTexts(): void {
-  const texts = Object.entries(readAgentTextFiles()).map(([name, file]) => [name, file.replace(FRONTMATTER, "")]);
-  writeGenerated("server/agent-texts.generated.json", Object.fromEntries(texts));
+  writeGenerated("server/agent-texts.generated.json", readAll(readAgentText));
 }
 
 if (import.meta.main) bundleAgentTexts();

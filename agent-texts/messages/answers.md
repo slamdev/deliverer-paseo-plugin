@@ -3,7 +3,7 @@ sent: To a stage agent, when the human sends the answers to its question round
 values:
   # The client part finds the message by its first line and shows a summary in its place, also in chats of older versions.
   round: Which of the agent's question rounds this is, counted from 1
-  given: How many questions of the round are answered
+  answeredCount: How many questions of the round are answered
   all: How many questions the round has
   answered: The questions that are answered, each with its answer
   question: Title of the question
@@ -11,7 +11,7 @@ values:
   missing: Titles of the questions that are not answered, in quotation marks and separated by commas
 ---
 
-Answers to round {{round}} ({{given}} of {{all}})
+Answers to round {{round}} ({{answeredCount}} of {{all}})
 {{#answered}}
 
 **{{question}}**

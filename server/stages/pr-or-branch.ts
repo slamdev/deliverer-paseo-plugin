@@ -39,10 +39,10 @@ export function codeStartedWith(run: StoredRun, stage: StageId): string {
   return `${pr ?? branch}\n${handedOn(run, "spec")}`;
 }
 
-// What the handoff suffix of a stage that starts from code says of it.
+// What the handoff suffix of every stage that starts from code names.
 export function codeValues(run: StoredRun, stage: StageId) {
   const { pr = null, branch = branchOf(run) } = codeOf(run, stage);
-  return { pr, branch };
+  return { pr, branch, spec: handedOn(run, "spec") };
 }
 
 export const codeInputs = (run: StoredRun, stage: StageId): Input[] => [codeInput(run, stage), specInput(run)];
