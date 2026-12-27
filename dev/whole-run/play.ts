@@ -61,8 +61,8 @@ export async function play(playing: Playing): Promise<void> {
   const lookAtCheck = followCheck(page, notes);
   // The answers of each round that Claude was asked for, by the round's id.
   const prepared = new Map<string, { answers: HumanAnswer[]; picture: string; isPictured: boolean }>();
-  const isTimeOnSimple = followImplementers();
-  const findTimeOnComplex = followTicketAgents();
+  const areTwoImplementersAtWork = followImplementers();
+  const findRoundsToLeaveOpen = followTicketAgents();
   let isRestartDue = until === undefined;
   let severalOpen = "";
   let lookAtPage: ReturnType<typeof followPage> | undefined;
@@ -177,18 +177,17 @@ export async function play(playing: Playing): Promise<void> {
   // Returns whether Paseo was restarted.
   async function restartIfTime(run: StoredRun): Promise<boolean> {
     const restarting = { throwaway, page, read, notes };
-    if (run.route === "simple") {
-      if (!isTimeOnSimple(run)) return false;
+    if (areTwoImplementersAtWork(run)) {
       await restartPaseo(restarting);
       return true;
     }
-    const open = findTimeOnComplex(run).find(({ round }) => prepared.has(round.id));
+    const open = findRoundsToLeaveOpen(run).find(({ round }) => prepared.has(round.id));
     if (!open) return false;
     const { name, round } = open;
     if (!(await whileOpen(open, () => fillIn(open, 1)))) return false;
     say(`Typed a draft for ${name}`);
     // The other agent's turn can have ended by now.
-    if (!findTimeOnComplex(read()).some((one) => one.round.id === round.id)) return false;
+    if (!findRoundsToLeaveOpen(read()).some((one) => one.round.id === round.id)) return false;
     await restartPaseo({ ...restarting, open });
     return true;
   }

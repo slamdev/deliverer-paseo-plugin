@@ -1,7 +1,8 @@
 import { isAnswered } from "../../shared/questions.ts";
-import { type Route, STAGE_NAMES } from "../../shared/stages.ts";
+import { STAGE_NAMES } from "../../shared/stages.ts";
 import type { CodeLook, SavedEvidence } from "./saved-evidence.ts";
-import { agentsOf, findPr, isFinished, nameOfChild, type StoredRun } from "./stored-run.ts";
+import { agentsOf, findPr, findSource, isFinished, nameOfChild, type StoredRun } from "./stored-run.ts";
+import { type Work, WORKS } from "./works.ts";
 
 export type Outcome = "passed" | "failed" | "not seen";
 
@@ -15,6 +16,8 @@ export interface Point {
 
 export interface Verdict {
   points: Point[];
+  // What else the human should know. It fails nothing.
+  findings: string[];
   exitCode: 0 | 1;
   // Names the points that were not seen.
   lastLine: string;
@@ -60,12 +63,11 @@ function judgeMain({ facts: { mainBefore, mainAfter } }: SavedEvidence, { wrong,
   else right.push(`main is still at ${mainBefore}`);
 }
 
-function issuesToClose({ agents }: StoredRun): { of: string; url: string | undefined }[] {
-  const reports = agents.flatMap(({ report }) => report ?? []);
-  const source = reports.findLast(({ briefing, map }) => briefing ?? map);
+function issuesToClose(run: StoredRun): { of: string; url: string | undefined }[] {
+  const reports = run.agents.flatMap(({ report }) => report ?? []);
   const tickets = reports.findLast((report) => report.tickets?.length)?.tickets ?? [{ reference: undefined }];
   return [
-    { of: "the briefing or map", url: source?.briefing ?? source?.map },
+    { of: "the briefing or map", url: findSource(run)?.url },
     { of: "the spec", url: reports.findLast(({ spec }) => spec)?.spec },
     ...tickets.map(({ reference }) => ({ of: "a ticket", url: reference })),
   ];
@@ -326,6 +328,13 @@ const POINTS: { claim: string; judge: Judge }[] = [
   { claim: "No child workspace and no uncommitted file left", judge: judgeLeftovers },
 ];
 
+function findWrongEnding({ facts: { work }, storedRun }: SavedEvidence): string[] {
+  const source = storedRun && findSource(storedRun);
+  const wanted = WORKS[work].ending;
+  if (!source || source.ending === wanted) return [];
+  return [`${STAGE_NAMES[source.stage]} ended in a ${source.ending}, but ${work} is made to end it in a ${wanted}`];
+}
+
 /** Says of each of the seven points what the evidence shows. Asks neither Paseo nor GitHub. */
 export function giveVerdict(evidence: SavedEvidence): Verdict {
   const { facts } = evidence;
@@ -345,16 +354,17 @@ export function giveVerdict(evidence: SavedEvidence): Verdict {
   const unseen = points.filter(({ outcome }) => outcome === "not seen");
   return {
     points,
+    findings: findWrongEnding(evidence),
     exitCode: reachedItsEnd && points.every(({ outcome }) => outcome !== "failed") ? 0 : 1,
     lastLine:
       unseen.length === 0
-        ? `Every point was seen on ${facts.route}`
-        : `Not seen on ${facts.route}: ${unseen.map(({ number, claim }) => `${number} (${claim})`).join(", ")}`,
+        ? `Every point was seen on ${facts.work}`
+        : `Not seen on ${facts.work}: ${unseen.map(({ number, claim }) => `${number} (${claim})`).join(", ")}`,
   };
 }
 
 export interface RunEnd {
-  route: Route;
+  work: Work;
   // Of the run's own process, and `null` if that was killed.
   exitCode: number | null;
   // Missing if the run gave no verdict.
@@ -364,5 +374,5 @@ export interface RunEnd {
 /** The end of several runs together. One that fails is enough to fail them. */
 export const joinEnds = (ends: RunEnd[]): Pick<Verdict, "exitCode" | "lastLine"> => ({
   exitCode: ends.every(({ exitCode }) => exitCode === 0) ? 0 : 1,
-  lastLine: ends.map(({ route, lastLine = `No verdict on ${route}` }) => lastLine).join(". "),
+  lastLine: ends.map(({ work, lastLine = `No verdict on ${work}` }) => lastLine).join(". "),
 });

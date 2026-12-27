@@ -1,6 +1,6 @@
 [
   {
-    "name": "simple 1",
+    "name": "rooms 1",
     "questions": [
       {
         "title": "What a room is",
@@ -71,7 +71,7 @@
     ]
   },
   {
-    "name": "simple 2",
+    "name": "rooms 2",
     "questions": [
       {
         "title": "Capital letters in room names",
@@ -106,7 +106,7 @@
     ]
   },
   {
-    "name": "simple 3",
+    "name": "rooms 3",
     "questions": [
       {
         "title": "Confirm the shared understanding",
@@ -123,7 +123,7 @@
     ]
   },
   {
-    "name": "simple 4",
+    "name": "rooms 4",
     "questions": [
       {
         "title": "Where rooms are tested",
@@ -140,7 +140,7 @@
     ]
   },
   {
-    "name": "simple 5",
+    "name": "rooms 5",
     "questions": [
       {
         "title": "Ticket breakdown for rooms",
@@ -161,7 +161,7 @@
     ]
   },
   {
-    "name": "complex 1",
+    "name": "calendar 1",
     "questions": [
       {
         "title": "Which calendar apps",
@@ -205,7 +205,7 @@
     ]
   },
   {
-    "name": "complex 2",
+    "name": "calendar 2",
     "questions": [
       {
         "title": "Publish this map",
@@ -222,7 +222,7 @@
     ]
   },
   {
-    "name": "complex 3",
+    "name": "calendar 3",
     "questions": [
       {
         "title": "One entry per plant or per day",
@@ -245,7 +245,7 @@
     ]
   },
   {
-    "name": "complex 4",
+    "name": "calendar 4",
     "questions": [
       {
         "title": "Reminder",
@@ -268,7 +268,7 @@
     ]
   },
   {
-    "name": "complex 5",
+    "name": "calendar 5",
     "questions": [
       {
         "title": "How old entries go away",
@@ -295,7 +295,7 @@
     ]
   },
   {
-    "name": "complex 6",
+    "name": "calendar 6",
     "questions": [
       {
         "title": "Repeating entries",
@@ -326,7 +326,7 @@
     ]
   },
   {
-    "name": "complex 7",
+    "name": "calendar 7",
     "questions": [
       {
         "title": "Name of the command",
@@ -401,7 +401,7 @@
     ]
   },
   {
-    "name": "complex 8",
+    "name": "calendar 8",
     "questions": [
       {
         "title": "A name that does not end in .ics",
@@ -438,7 +438,7 @@
     ]
   },
   {
-    "name": "complex 9",
+    "name": "calendar 9",
     "questions": [
       {
         "title": "Emptying the plants' calendar",
@@ -488,7 +488,7 @@
     ]
   },
   {
-    "name": "complex 10",
+    "name": "calendar 10",
     "questions": [
       {
         "title": "The README text",
@@ -505,7 +505,7 @@
     ]
   },
   {
-    "name": "complex 11",
+    "name": "calendar 11",
     "questions": [
       {
         "title": "Where the export command is tested",
@@ -525,7 +525,7 @@
     ]
   },
   {
-    "name": "complex 12",
+    "name": "calendar 12",
     "questions": [
       {
         "title": "Approve the ticket breakdown",

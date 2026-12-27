@@ -1,7 +1,7 @@
 {
   "facts.json": {
     "name": "rooms",
-    "route": "simple",
+    "work": "rooms",
     "rows": {
       "default": {
         "provider": "claude",

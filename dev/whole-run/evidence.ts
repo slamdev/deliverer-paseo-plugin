@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { reasonOf } from "../../shared/reason-of.ts";
-import type { Route, StageId } from "../../shared/stages.ts";
+import type { StageId } from "../../shared/stages.ts";
 import { readCommitOfMain, readPr, runGh } from "../test-repo.ts";
 import type { findMade } from "./clearing.ts";
 import { costOf } from "./cost.ts";
@@ -10,11 +10,12 @@ import type { AgentCost, PullRequest } from "./saved-evidence.ts";
 import { cloneOf, type Rows } from "./set-up.ts";
 import { findPr } from "./stored-run.ts";
 import type { Throwaway } from "./throwaway.ts";
+import type { Work } from "./works.ts";
 
 /** What the harness itself knows of a run, besides its notes. A field is missing if the run didn't get that far. */
 export interface Facts {
   name: string;
-  route: Route;
+  work: Work;
   // Missing if the run was to go to its end.
   until?: StageId;
   // The settings that the run's agents start with.

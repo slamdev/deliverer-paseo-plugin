@@ -1,7 +1,7 @@
 {
   "facts.json": {
     "name": "calendar",
-    "route": "complex",
+    "work": "calendar",
     "rows": {
       "default": {
         "provider": "claude",
