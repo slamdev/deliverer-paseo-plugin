@@ -1,27 +1,12 @@
 import { appendFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { CodeLook, PrReading, Restart } from "./saved-evidence.ts";
-import type { Question } from "../../shared/questions.ts";
-import type { CallCost, HumanAnswer } from "../made-up-human.ts";
-
-/** A question round, and how the made-up human answered it. */
-export interface AskedRound {
-  // The name of the agent that asked, and the round's id in the stored run.
-  agent: string;
-  id: string;
-  questions: Question[];
-  // Missing if the made-up human gave no valid answer.
-  answers?: HumanAnswer[];
-  // The calls to Claude for the answers, and how long they took together.
-  calls: CallCost[];
-  milliseconds: number;
-}
+import type { AllowedPrompt, AskedRound, CodeLook, PrReading, Restart } from "./saved-evidence.ts";
 
 /** What only the harness knows of a run. Written at once, into the evidence of the run. */
 export interface Notes {
   // Everything that was pressed or typed in the page after it was set up.
   press(kind: "submit" | "open chat" | "answer" | "allow" | "stop", did: string): void;
-  prompt(prompt: { agent: string; tool: string; description: string }): void;
+  prompt(prompt: AllowedPrompt): void;
   code(look: Omit<CodeLook, "at">): void;
   round(round: AskedRound): void;
   // The one restart of the run.

@@ -44,6 +44,8 @@ export async function playRun(route: Route, until?: StageId): Promise<Verdict | 
   const facts: Facts = { name, route, until, rows: ROWS, startedAt };
   const findings: string[] = [];
   let page: RunPage | undefined;
+  // Also of a submit that failed, because its run can have started all the same.
+  let submittedAt: string | undefined;
 
   const tell = (finding: string) => {
     findings.push(finding);
@@ -57,7 +59,7 @@ export async function playRun(route: Route, until?: StageId): Promise<Verdict | 
     facts.mainBefore = readCommitOfMain(runGh);
     facts.branchesBefore = listBranches(runGh);
     say(`Submitting: ${sheet.command}`);
-    const submittedAt = new Date().toISOString();
+    submittedAt = new Date().toISOString();
     await page.submit(sheet.command);
     facts.submittedAt = submittedAt;
     await play({ throwaway, workspaceId, page, submittedAt, sheet, until, notes, tell });
@@ -92,8 +94,8 @@ export async function playRun(route: Route, until?: StageId): Promise<Verdict | 
     const { workspaceId, branchesBefore } = facts;
     const run = workspaceId === undefined ? undefined : throwaway.readRun(workspaceId);
     // Then no agent has started.
-    if (!run || !branchesBefore) return;
-    const all = findMade(runGh, { run, clone: cloneOf(throwaway), name, startedAt, branchesBefore });
+    if (!run || !branchesBefore || submittedAt === undefined) return;
+    const all = findMade(runGh, { run, clone: cloneOf(throwaway), name, submittedAt, branchesBefore });
     found.push(all.made);
     saveMade(evidence, all);
   });

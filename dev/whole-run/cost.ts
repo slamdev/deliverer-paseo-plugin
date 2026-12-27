@@ -8,28 +8,31 @@ const PRICES: Record<string, { [Kind in keyof Tokens]: number }> = {
 // What Claude Code names for a message that it wrote itself, without a call to Claude.
 const NO_MODEL = "<synthetic>";
 
-export interface Tokens {
-  input: number;
-  output: number;
-  cacheRead: number;
+const tokensSchema = z.object({
+  input: z.number(),
+  output: z.number(),
+  cacheRead: z.number(),
   // Written to the cache for 5 minutes, and for an hour.
-  written5m: number;
-  written1h: number;
-}
+  written5m: z.number(),
+  written1h: z.number(),
+});
+type Tokens = z.infer<typeof tokensSchema>;
 
 /** What one session of Claude used, with the subagents that Claude itself started in it. */
-export interface SessionCost {
-  session: string;
-  models: string[];
-  messages: number;
+export const sessionCostSchema = z.object({
+  session: z.string(),
+  models: z.array(z.string()),
+  messages: z.number(),
   // How many of them those subagents wrote.
-  fromSubagents: number;
-  tokens: Tokens;
-  dollars: number;
+  fromSubagents: z.number(),
+  tokens: tokensSchema,
+  // Missing if the price of one of its models is not known.
+  dollars: z.number().optional(),
   // The first and the last message, those to Claude included.
-  startedAt: string;
-  endedAt: string;
-}
+  startedAt: z.string(),
+  endedAt: z.string(),
+});
+export type SessionCost = z.infer<typeof sessionCostSchema>;
 
 const messageSchema = z.object({ sessionId: z.string(), timestamp: z.string() });
 const answerSchema = messageSchema.extend({
@@ -66,9 +69,9 @@ function readLine(line: string): z.infer<typeof messageSchema> | Answer | undefi
   return parse(answerSchema, content);
 }
 
-function priceOf(model: string, tokens: Tokens): number {
+function priceOf(model: string, tokens: Tokens): number | undefined {
   const prices = PRICES[model];
-  if (!prices) throw new Error(`The price of ${model} is not known. Add it to dev/whole-run/cost.ts`);
+  if (!prices) return undefined;
   const kinds = Object.keys(prices) as (keyof Tokens)[];
   return kinds.reduce((sum, kind) => sum + (tokens[kind] * prices[kind]) / 1e6, 0);
 }
@@ -105,12 +108,22 @@ export function countCost(lines: Iterable<string>): SessionCost[] {
       written1h: usage.cache_creation.ephemeral_1h_input_tokens,
     };
     for (const kind of Object.keys(tokens) as (keyof Tokens)[]) session.tokens[kind] += tokens[kind];
-    session.dollars += priceOf(model, tokens);
+    const price = priceOf(model, tokens);
+    session.dollars = price === undefined || session.dollars === undefined ? undefined : session.dollars + price;
     session.messages += 1;
     if (isSidechain) session.fromSubagents += 1;
     if (!session.models.includes(model)) session.models.push(model);
   }
   return [...sessions.values()];
+}
+
+/** What these sessions cost together. Fails if a price is not known, so that no model counts as free. */
+export function costOf(sessions: SessionCost[]): number {
+  const unknown = new Set(sessions.flatMap(({ models }) => models.filter((model) => !PRICES[model])));
+  if (unknown.size > 0) {
+    throw new Error(`The price of ${[...unknown].join(", ")} is not known. Add it to dev/whole-run/cost.ts`);
+  }
+  return sessions.reduce((sum, { dollars }) => sum + dollars!, 0);
 }
 
 export const totalOf = (costs: { dollars: number }[]) => costs.reduce((sum, { dollars }) => sum + dollars, 0);

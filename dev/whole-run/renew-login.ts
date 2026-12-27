@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { tmpdir, userInfo } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
+import { bareEnv, NOTHING_ELSE } from "../bare-claude.ts";
 import { readClaudeLogin } from "../claude-login.ts";
 import { say } from "./notes.ts";
 
@@ -36,11 +37,9 @@ export async function waitForLongLogin(): Promise<void> {
 }
 
 function useClaude(): Promise<void> {
-  const nothingElse = ["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"];
-  // Without the rest of the environment, where an agent's own login can be set, which is never renewed.
-  const env = { PATH: process.env.PATH, LANG: process.env.LANG, HOME: userInfo().homedir, DISABLE_AUTOUPDATER: "1" };
+  const env = { ...bareEnv(userInfo().homedir), DISABLE_AUTOUPDATER: "1" };
   return new Promise((resolve) => {
-    const args = ["-p", "Say ok", "--model", "claude-haiku-5-5", ...nothingElse];
+    const args = ["-p", "Say ok", "--model", "claude-haiku-5-5", ...NOTHING_ELSE];
     const child = execFile("claude", args, { cwd: tmpdir(), env, timeout: 2 * MINUTE }, (error, stdout) => {
       // Whether it renewed the login shows in the login itself.
       if (error) say(`Claude Code failed: ${stdout.trim() || error.message}`);

@@ -34,7 +34,8 @@ interface Known {
   clone: string;
   // The run's own branch.
   name: string;
-  startedAt: string;
+  // Nothing that was there by then is the run's.
+  submittedAt: string;
   branchesBefore: string[];
 }
 
@@ -72,7 +73,7 @@ function readPushedBranches(clone: string): string[] {
 }
 
 /** Finds what a run made, once its agents can't make more. A fault is something that could not be read. */
-export function findMade(gh: Gh, { run, clone, name, startedAt, branchesBefore }: Known) {
+export function findMade(gh: Gh, { run, clone, name, submittedAt, branchesBefore }: Known) {
   const made: Made = { prs: [], issues: [], branches: [], notOurs: [] };
   const issueTexts: unknown[] = [];
   const faults: string[] = [];
@@ -108,7 +109,7 @@ export function findMade(gh: Gh, { run, clone, name, startedAt, branchesBefore }
       return JSON.parse(gh(["issue", "view", number, ...IN_REPO, "--json", fields])) as { createdAt: string };
     });
     // An agent can name what another run made, and what is deleted here can't be brought back.
-    if (issue && Date.parse(issue.createdAt) < Date.parse(startedAt)) {
+    if (issue && Date.parse(issue.createdAt) < Date.parse(submittedAt)) {
       made.notOurs.push({ address, why: "It was there before the run" });
       return;
     }

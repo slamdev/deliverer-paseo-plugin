@@ -6,7 +6,7 @@ import { type Route, ROUTES, type StageId, STAGE_NAMES } from "../../shared/stag
 
 // `shared/run.ts` has these two as well, but Node can't load it unbundled.
 const routeSchema = z.enum(Object.keys(ROUTES) as [Route, ...Route[]]);
-const stageIdSchema = z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]);
+export const stageIdSchema = z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]);
 
 const anyAgentShape = {
   id: z.string(),
@@ -71,7 +71,6 @@ export interface RunAgent {
   // What its button in the run outline can be called. The only agent of a stage has that of the stage.
   buttons: string[];
   inTurn: boolean;
-  // What it is doing, in a few words.
   state: string;
   // Why it has failed, if it has.
   failure?: string;
@@ -79,6 +78,8 @@ export interface RunAgent {
 
 const nameOf = ({ stage, ticket }: StageAgent) =>
   ticket?.title ?? (stage === "workTheMap" ? "Map agent" : STAGE_NAMES[stage]);
+
+export const nameOfChild = ({ title }: StageAgent["children"][number]) => title ?? "Child agent";
 
 const buttonsOf = (agent: StageAgent) => [...new Set([nameOf(agent), STAGE_NAMES[agent.stage]])];
 
@@ -108,8 +109,8 @@ export const agentsOf = ({ agents }: StoredRun): RunAgent[] =>
       { id, name: nameOf(agent), buttons: buttonsOf(agent), inTurn, state: stateOf(agent), failure },
       ...children.map((child) => ({
         id: child.id,
-        name: child.title ?? "Child agent",
-        buttons: [child.title ?? "Child agent"],
+        name: nameOfChild(child),
+        buttons: [nameOfChild(child)],
         inTurn: child.inTurn,
         state: child.inTurn ? "works" : child.created ? "is in no turn" : "starts",
         failure: failureOf(child),

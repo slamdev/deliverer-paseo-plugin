@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { answerText, countQuestions, shownOptions } from "../../shared/questions.ts";
 import { REMINDER } from "../../shared/reminder.ts";
@@ -6,14 +6,13 @@ import { STAGE_NAMES } from "../../shared/stages.ts";
 import type { HumanAnswer } from "../made-up-human.ts";
 import type { NotCleared } from "./clearing.ts";
 import { totalOf } from "./cost.ts";
-import type { AgentCost, Facts } from "./evidence.ts";
-import type { AskedRound } from "./notes.ts";
-import type { Restart } from "./saved-evidence.ts";
-import { agentsOf, findRound, openRounds, parseStoredRun, type RunAgent, type StoredRun } from "./stored-run.ts";
+import type { Facts } from "./evidence.ts";
+import { type AgentCost, type AskedRound, type ChatItem, readForReport, type Restart } from "./saved-evidence.ts";
+import { agentsOf, findRound, openRounds, type RunAgent, type StoredRun } from "./stored-run.ts";
 import type { Verdict } from "./verdict.ts";
 
 /** What the harness made of a run, in plain texts. */
-interface Outcome {
+interface Results {
   // Missing if it could not be given.
   verdict?: Verdict;
   findings: string[];
@@ -21,38 +20,19 @@ interface Outcome {
   notCleared?: NotCleared[];
 }
 
-interface Chat {
-  items: { type: string; text?: string; name?: string; status?: string; error?: unknown }[];
-}
-
-/** Writes `report.md` into the folder of a run, from the evidence and the screenshots that are saved in it. */
-export function writeReport(folder: string, facts: Facts, { verdict, findings, notCleared }: Outcome): void {
+/**
+ * Writes `report.md` into the folder of a run, from the evidence and the screenshots that are saved in it. Of a file that
+ * is missing or can't be read, it says that this is not known.
+ */
+export function writeReport(folder: string, facts: Facts, { verdict, findings, notCleared }: Results): void {
   const evidence = path.join(folder, "evidence");
-  const read = (file: string) => {
-    const saved = path.join(evidence, file);
-    return existsSync(saved) ? readFileSync(saved, "utf8") : undefined;
-  };
-  const readJson = <Content>(file: string) => {
-    const content = read(file);
-    return content === undefined ? undefined : (JSON.parse(content) as Content);
-  };
-  const readLines = <Line>(file: string) =>
-    (read(file) ?? "")
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as Line);
-
-  const stored = read("stored-run.json");
-  const run = stored === undefined ? undefined : parseStoredRun(stored);
+  const { storedRun: run, chats, costs, rounds, prompts, restart, faults } = readForReport(evidence);
   const agents = run ? agentsOf(run) : [];
-  const costs = readJson<AgentCost[]>("costs.json");
-  const rounds = readLines<AskedRound>("rounds.jsonl");
-  const prompts = readLines<{ agent: string; tool: string; description: string }>("permission-prompts.jsonl");
+  const areAgentsKnown = run !== undefined || facts.submittedAt === undefined;
   const pictures = path.join(folder, "screenshots");
   const taken = existsSync(pictures) ? readdirSync(pictures) : [];
   const showPicture = (name: string, says: string) =>
     taken.includes(`${name}.png`) ? [`![${says}](screenshots/${name}.png)`] : [];
-  const readChat = ({ id }: RunAgent) => readJson<Chat>(`chats/${id}.json`);
 
   const sections = [
     `# Whole run ${facts.name}`,
@@ -60,7 +40,7 @@ export function writeReport(folder: string, facts: Facts, { verdict, findings, n
     "## Verdict",
     verdict ? describeVerdict(verdict) : "None was given.",
     "## Findings",
-    list(findings.map(escape)),
+    list([...findings, ...faults].map(escape)),
     "## Not cleared on GitHub",
     list(
       notCleared?.map(({ address, why }) => escape(`${address}. ${why}`)),
@@ -69,20 +49,21 @@ export function writeReport(folder: string, facts: Facts, { verdict, findings, n
     "## Question rounds",
     ...describeRounds(run, rounds, showPicture),
     "## Questions without a line of the sheet",
-    list(listUncovered(rounds)),
+    list(rounds && listUncovered(rounds)),
     "## Time, tokens and cost",
     describeCosts(run, agents, costs),
     "### Answering the questions",
-    describeCalls(rounds),
+    rounds ? describeCalls(rounds) : NOT_KNOWN,
     "## Reminders, refused reports and permission prompts",
     list([
-      ...agents.flatMap((agent) => describeTroubles(agent, readChat(agent))),
-      ...prompts.map(
+      ...(areAgentsKnown ? [] : ["The agents are not known, so their reminders and refused reports are not either"]),
+      ...agents.flatMap((agent) => describeTroubles(agent, chats.get(agent.id))),
+      ...(prompts?.map(
         ({ agent, tool, description }) => `Permission prompt of ${escape(agent)}: ${escape(`${tool}, ${description}`)}`,
-      ),
+      ) ?? ["The permission prompts are not known"]),
     ]),
     "## The restart",
-    ...describeRestart(readJson<Restart>("restart.json"), agents, showPicture),
+    ...describeRestart(restart, agents, showPicture),
     "## The end",
     showPicture("end", "The page at the end of the run")[0] ?? "There is no screenshot of it.",
     "## Evidence",
@@ -96,7 +77,9 @@ export function writeReport(folder: string, facts: Facts, { verdict, findings, n
   writeFileSync(path.join(folder, "report.md"), `${sections.join("\n\n")}\n`);
 }
 
-const list = (entries: string[] | undefined, ifMissing = "Not known.") => {
+const NOT_KNOWN = "Not known.";
+
+const list = (entries: string[] | undefined, ifMissing = NOT_KNOWN) => {
   if (!entries) return ifMissing;
   return entries.length > 0 ? entries.map((entry) => `- ${entry.replaceAll("\n", "\n  ")}`).join("\n") : "None.";
 };
@@ -117,6 +100,10 @@ const escape = (text: string) =>
 const quote = (text: string) => text.replaceAll(/^/gm, "> ");
 
 const dollars = (amount: number) => `$${amount.toFixed(2)}`;
+const sumUp = (costs: { dollars?: number }[] | undefined) =>
+  costs?.every((cost): cost is { dollars: number } => cost.dollars !== undefined)
+    ? dollars(totalOf(costs))
+    : "an unknown amount";
 const inThousands = (tokens: number) => (tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1)}k`);
 
 function duration(milliseconds: number): string {
@@ -127,7 +114,7 @@ const between = (start: string, end: string) => duration(Date.parse(end) - Date.
 
 const callsOf = (rounds: AskedRound[]) => rounds.flatMap(({ calls }) => calls);
 
-function describeRun(facts: Facts, costs: AgentCost[] | undefined, rounds: AskedRound[]): string[] {
+function describeRun(facts: Facts, costs: AgentCost[] | undefined, rounds: AskedRound[] | undefined): string[] {
   const { route, until, submittedAt, endedAt, endedEarly } = facts;
   const time =
     submittedAt === undefined || endedAt === undefined
@@ -137,7 +124,7 @@ function describeRun(facts: Facts, costs: AgentCost[] | undefined, rounds: Asked
     `Route ${route}, ${until === undefined ? "to its end" : `until ${STAGE_NAMES[until]}`}`,
     endedEarly === undefined ? "**Reached its end**" : `**Ended early**: ${escape(endedEarly)}`,
     time,
-    `The agents cost ${costs ? dollars(totalOf(costs)) : "an unknown amount"}, and answering their questions ${dollars(totalOf(callsOf(rounds)))}`,
+    `The agents cost ${sumUp(costs)}, and answering their questions ${sumUp(rounds && callsOf(rounds))}`,
   ];
 }
 
@@ -154,9 +141,10 @@ const describeVerdict = ({ points }: Verdict) =>
 
 function describeRounds(
   run: StoredRun | undefined,
-  rounds: AskedRound[],
+  rounds: AskedRound[] | undefined,
   showPicture: (name: string, says: string) => string[],
 ): string[] {
+  if (!rounds) return [NOT_KNOWN];
   const open = run ? openRounds(run) : [];
   const described = rounds.flatMap(({ agent, id, questions, answers }, index) => {
     const number = index + 1;
@@ -209,11 +197,11 @@ const listUncovered = (rounds: AskedRound[]) =>
   );
 
 function describeRestart(
-  restart: Restart | undefined,
+  restart: Restart | null | undefined,
   agents: RunAgent[],
   showPicture: (name: string, says: string) => string[],
 ): string[] {
-  if (!restart) return ["Paseo was not restarted."];
+  if (!restart) return [restart === null ? "Paseo was not restarted." : NOT_KNOWN];
   const cutOff = agents.filter(({ id }) => restart.cutOff.includes(id)).map(({ name }) => escape(name));
   const { openRound } = restart;
   const asking = agents.find(({ id }) => id === openRound?.agentId);
@@ -232,7 +220,7 @@ verdict says who was told to go on.`,
 }
 
 function describeCosts(run: StoredRun | undefined, agents: RunAgent[], costs: AgentCost[] | undefined): string {
-  if (!costs) return "Not known.";
+  if (!costs) return NOT_KNOWN;
   const stageAgents = new Set(run?.agents.map(({ id }) => id));
   const row = (name: string, { models, startedAt, endedAt, tokens, dollars: amount }: AgentCost) => [
     name,
@@ -240,7 +228,7 @@ function describeCosts(run: StoredRun | undefined, agents: RunAgent[], costs: Ag
     startedAt.slice(11, 19),
     between(startedAt, endedAt),
     ...[tokens.input, tokens.written5m + tokens.written1h, tokens.cacheRead, tokens.output].map(inThousands),
-    dollars(amount),
+    amount === undefined ? "not known" : dollars(amount),
   ];
   const known = agents.flatMap(({ id, name }) => {
     const shown = stageAgents.has(id) ? `**${escape(name)}**` : escape(name);
@@ -251,7 +239,7 @@ function describeCosts(run: StoredRun | undefined, agents: RunAgent[], costs: Ag
   const rows = [
     ...known,
     ...others.map((cost) => row(`Not an agent of the run: session ${cost.session}`, cost)),
-    ["**All**", ...Array(7).fill(""), `**${dollars(totalOf(costs))}**`],
+    ["**All**", ...Array(7).fill(""), `**${sumUp(costs)}**`],
   ];
   const head = ["Agent", "Model", "Start (UTC)", "Took", "Input", "Cache write", "Cache read", "Output", "Cost"];
   return `${table(head, rows)}
@@ -272,9 +260,12 @@ function describeCalls(rounds: AskedRound[]): string {
   );
 }
 
-function describeTroubles({ name }: RunAgent, chat: Chat | undefined): string[] {
-  if (!chat) return [`The chat of ${escape(name)} was not saved, so its reminders and refused reports are not known`];
-  return chat.items.flatMap(({ type, text, name: tool, status, error }) => {
+function describeTroubles({ name }: RunAgent, chat: ChatItem[] | undefined): string[] {
+  if (!chat)
+    return [
+      `The chat of ${escape(name)} is missing or can't be read, so its reminders and refused reports are not known`,
+    ];
+  return chat.flatMap(({ type, text, name: tool, status, error }) => {
     if (type === "user_message" && text?.includes(REMINDER)) return [`Reminder to ${escape(name)}`];
     if (!tool?.endsWith("deliverer_report") || status !== "failed") return [];
     const { content } = (error ?? {}) as { content?: unknown };

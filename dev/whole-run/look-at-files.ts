@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import { reasonOf } from "../../shared/reason-of.ts";
 import { type Notes, say } from "./notes.ts";
@@ -66,5 +67,13 @@ export function followCode(notes: Notes): (stored: StoredRun) => Promise<void> {
 /** What Git still has of worktrees and uncommitted files, the clone itself first. */
 export async function lookAtWorktrees(clone: string): Promise<Leftovers["worktrees"]> {
   const worktrees = await listWorktrees(clone);
-  return Promise.all(worktrees.map(async (one) => ({ ...one, uncommitted: await uncommittedIn(one.folder) })));
+  return Promise.all(
+    worktrees.map(async (one) => {
+      const uncommitted = await uncommittedIn(one.folder).catch((error: unknown) => {
+        if (existsSync(one.folder)) throw error;
+        return null;
+      });
+      return { ...one, uncommitted };
+    }),
+  );
 }

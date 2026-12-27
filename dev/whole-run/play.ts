@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { type StageId, STAGE_NAMES } from "../../shared/stages.ts";
 import { followCode } from "./look-at-files.ts";
 import { answerRound, type CallCost, type HumanAnswer } from "../made-up-human.ts";
-import { totalOf } from "./cost.ts";
+import { costOf, totalOf } from "./cost.ts";
 import { followCheck } from "./look-at-pr.ts";
 import { type Notes, say } from "./notes.ts";
 import { asKept, type RunPage } from "./page.ts";
@@ -115,7 +115,8 @@ export async function play(playing: Playing): Promise<void> {
     let answers: HumanAnswer[] | undefined;
     try {
       const onCost = (cost: CallCost) => calls.push(cost);
-      answers = await answerRound({ sheet: sheet.text, questions, earlier: answered, onCost });
+      const round = { sheet: sheet.text, questions, earlier: answered, onCost };
+      answers = await withinLimits((signal) => answerRound({ ...round, signal }));
     } finally {
       notes.round({ agent: name, id, questions, answers, calls, milliseconds: Date.now() - askedAt });
     }
@@ -210,9 +211,26 @@ export async function play(playing: Playing): Promise<void> {
     if (Date.now() - Date.parse(submittedAt) >= MOST_MINUTES * 60_000) {
       throw new Error(`The run was stopped ${MOST_MINUTES} minutes after its submit`);
     }
-    const dollars = totalOf(throwaway.readCosts());
+    const dollars = costOf(throwaway.readCosts());
     if (dollars < MOST_DOLLARS) return;
     throw new Error(`The run was stopped at $${MOST_DOLLARS}. Its agents have cost $${dollars.toFixed(2)}`);
+  }
+
+  // For what takes long while other agents go on working.
+  async function withinLimits<Result>(act: (signal: AbortSignal) => Promise<Result>): Promise<Result> {
+    const limit = new AbortController();
+    const checking = setInterval(() => {
+      try {
+        checkLimits();
+      } catch (error) {
+        limit.abort(error);
+      }
+    }, COUNT_MS);
+    try {
+      return await act(limit.signal);
+    } finally {
+      clearInterval(checking);
+    }
   }
 
   for (;;) {

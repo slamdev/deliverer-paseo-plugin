@@ -10,7 +10,7 @@ import { type Contents, madeUpGitHub } from "./made-up-github";
 const web = `https://github.com/${REPO}`;
 const issue = (number: number) => `${web}/issues/${number}`;
 const BEFORE = "2026-12-26T20:00:00Z";
-const STARTED = "2026-12-26T21:00:00Z";
+const SUBMITTED = "2026-12-26T21:00:00Z";
 const LATER = "2026-12-26T22:00:00Z";
 
 // What another run has there: issue 1, PR 2 and two branches.
@@ -47,8 +47,6 @@ function clonePushing(...branches: string[]): string {
   return path.join(folder, "clone");
 }
 
-// A Complex run with a map, a spec, a ticket that only GitHub knows of under each, a PR and a research branch, beside
-// another run. Its clone pushed `main` too.
 test("clears all that a run made, and nothing of another run", () => {
   const contents = others();
   const before = [...contents.branches];
@@ -75,7 +73,7 @@ test("clears all that a run made, and nothing of another run", () => {
     },
     clone: clonePushing("main", "own", "research/ical#uid"),
     name: "own",
-    startedAt: STARTED,
+    submittedAt: SUBMITTED,
     branchesBefore: before,
   });
   expect(faults).toEqual([]);
@@ -98,7 +96,7 @@ test("leaves alone and lists what was there before the run, and what is in anoth
     },
     clone: clonePushing("prototype/other"),
     name: "own",
-    startedAt: STARTED,
+    submittedAt: SUBMITTED,
     branchesBefore: contents.branches,
   });
   expect(faults).toEqual([]);
@@ -155,7 +153,7 @@ test("says which text of an issue could not be read, and still knows what the ru
     run: { agents: [{ report: { spec: issue(99) } }] },
     clone: clonePushing("own"),
     name: "own",
-    startedAt: STARTED,
+    submittedAt: SUBMITTED,
     branchesBefore: others().branches,
   });
   expect(faults).toEqual([expect.stringContaining(issue(99))]);

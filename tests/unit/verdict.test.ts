@@ -174,7 +174,17 @@ const changes: [number, string, (files: Files) => unknown][] = [
     "a worktree is left",
     (files) => files["leftovers.json"].worktrees.push({ folder: "/ticket-7", branch: "ticket-7", uncommitted: [] }),
   ],
-  [7, "a file is not committed", (files) => files["leftovers.json"].worktrees[1]!.uncommitted.push("notes.txt")],
+  [
+    7,
+    "a worktree is left whose folder is gone",
+    (files) => files["leftovers.json"].worktrees.push({ folder: "/ticket-7", branch: "ticket-7", uncommitted: null }),
+  ],
+  [
+    7,
+    "the folder of the run's worktree is gone",
+    (files) => (files["leftovers.json"].worktrees[1]!.uncommitted = null),
+  ],
+  [7, "a file is not committed", (files) => files["leftovers.json"].worktrees[1]!.uncommitted!.push("notes.txt")],
 ];
 
 test.each(
@@ -221,10 +231,23 @@ test("Stop run at the end of a run is no wrong press", () => {
   expect(withOutcome(verdict, "failed")).toEqual([]);
 });
 
-test("a run that goes on after Stop run was continued", () => {
+// Paseo was gone when Stop run was pressed, so nothing stored the stop.
+function stopUnheard(files: Files): void {
+  files["facts.json"].endedEarly = "This could not be done in the page";
+  files["presses.jsonl"].push({ kind: "stop", did: 'Pressed "Stop run"' });
+  stageAgent(files, "pr").finished = false;
+}
+
+test("a run that never stored its stop does not count as continued", () => {
+  const verdict = judge("simple", stopUnheard);
+  expect(withOutcome(verdict, "failed")).toEqual([]);
+  expect(verdict.points[1]!.outcome).toBe("not seen");
+});
+
+test("a run that was continued after Stop run fails", () => {
   const verdict = judge("simple", (files) => {
-    files["presses.jsonl"].push({ kind: "stop", did: 'Pressed "Stop run"' });
-    stageAgent(files, "pr").finished = false;
+    stopUnheard(files);
+    tell(files, stageAgent(files, "pr").id, "The user stopped this run and has now continued it. Carry on");
   });
   expect(withOutcome(verdict, "failed")).toEqual([2]);
 });

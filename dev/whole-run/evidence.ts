@@ -4,9 +4,9 @@ import { reasonOf } from "../../shared/reason-of.ts";
 import type { Route, StageId } from "../../shared/stages.ts";
 import { readCommitOfMain, readPr, runGh } from "../test-repo.ts";
 import type { findMade } from "./clearing.ts";
-import type { SessionCost } from "./cost.ts";
+import { costOf } from "./cost.ts";
 import { lookAtWorktrees } from "./look-at-files.ts";
-import type { PullRequest } from "./saved-evidence.ts";
+import type { AgentCost, PullRequest } from "./saved-evidence.ts";
 import { cloneOf, type Rows } from "./set-up.ts";
 import { findPr } from "./stored-run.ts";
 import type { Throwaway } from "./throwaway.ts";
@@ -36,16 +36,15 @@ export interface Facts {
 const writeJson = (folder: string, name: string, content: unknown) =>
   writeFileSync(path.join(folder, name), `${JSON.stringify(content, null, 2)}\n`);
 
-/** What a session of Claude cost, with the agent of Paseo that it belongs to. */
-export type AgentCost = SessionCost & { agentId?: string };
-
-/** Saves what Claude's transcripts say of the costs. They are deleted with the throwaway. */
+/** Saves what Claude's transcripts say of the costs. They are deleted with the throwaway. Fails if a price is not known. */
 export function saveCosts(throwaway: Throwaway, folder: string): void {
   const costs = throwaway.readCosts();
   // Without a session there may be no database yet either.
   const agents = new Map(costs.length > 0 ? throwaway.readSessions().map((one) => [one.session, one.agentId]) : []);
   const content: AgentCost[] = costs.map((cost) => ({ ...cost, agentId: agents.get(cost.session) }));
   writeJson(folder, "costs.json", content);
+  // Only now, because the verdict needs the models of all sessions.
+  costOf(costs);
 }
 
 /** Saves what the throwaway's end would delete. Tries everything, and then fails with all that could not be saved. */

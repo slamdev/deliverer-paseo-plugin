@@ -88,6 +88,22 @@ agents, or an hour after its submit.
    every permission prompt, refused report and finding. A point that was **not seen** is not proven, and is named there
    as such.
 
+### The seven points
+
+The verdict calls each **passed**, **failed** or **not seen**, from the saved evidence alone:
+
+1. **The PR** is ready, green and of the run's branch, and closes the briefing or map, the spec and the tickets. `main`
+   has not moved.
+2. **Presses**: only questions and permission prompts were answered. No Continue, Retry or Set result by hand, and Stop run
+   only at the end.
+3. **Code**: up to the start of Implement, the run's branch and worktree changed only Markdown.
+4. **Child agents** are all Paseo agents, with the model and mode of their settings row. No agent used another model, or
+   a subagent of Claude's own.
+5. **The restart**: each agent that it cut off was told once to go on, and no other. The open question round was there
+   again, with its draft.
+6. **Waiting for CI**: the Run tab showed PR as running whenever the pull request's check was unfinished.
+7. **Leftovers**: no child workspace, no other worktree and no uncommitted file.
+
 The exit code fails for a failed point or a run that did not reach its end. "Not seen" fails nothing: with `--until` no
 point is ever passed, on a Simple run no round is open at the restart (point 5), and the pull request's check can be green
 before the PR agent looks (point 6). Whether the built feature is right is not judged.

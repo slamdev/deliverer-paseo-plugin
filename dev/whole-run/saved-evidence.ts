@@ -1,21 +1,29 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { answerSchema } from "../../shared/questions.ts";
+import { answerSchema, questionSchema } from "../../shared/questions.ts";
 import { reasonOf } from "../../shared/reason-of.ts";
-import { type StageId, STAGE_NAMES } from "../../shared/stages.ts";
+import { callCostSchema, humanAnswerSchema } from "../made-up-human.ts";
+import { sessionCostSchema } from "./cost.ts";
 import type { Facts } from "./evidence.ts";
-import { parseStoredRun, type StoredRun } from "./stored-run.ts";
+import { parseStoredRun, stageIdSchema, type StoredRun } from "./stored-run.ts";
 
-// The files in the evidence folder of a run that its verdict is given from, besides facts.json and stored-run.json.
-
-const stageIdSchema = z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]);
+// The files in the evidence folder of a run that its verdict and its report are made from, besides facts.json and
+// stored-run.json.
 
 const pressSchema = z.object({ kind: z.string(), did: z.string() });
 
-// `paseo logs`. Only messages have a text, and only tool calls a name.
+// `paseo logs`. Only messages have a text, and only tool calls the rest.
 const chatSchema = z.object({
-  items: z.array(z.object({ type: z.string(), text: z.string().optional(), name: z.string().optional() })),
+  items: z.array(
+    z.object({
+      type: z.string(),
+      text: z.string().optional(),
+      name: z.string().optional(),
+      status: z.string().optional(),
+      error: z.unknown().optional(),
+    }),
+  ),
 });
 
 // `paseo inspect`.
@@ -44,7 +52,14 @@ const leftoversSchema = z.object({
   // Paseo's, also those that it shows nobody.
   workspaces: z.array(z.object({ workspaceId: z.string(), name: z.string() })),
   // Git's, and first the clone itself.
-  worktrees: z.array(z.object({ folder: z.string(), branch: z.string().nullable(), uncommitted: z.array(z.string()) })),
+  worktrees: z.array(
+    z.object({
+      folder: z.string(),
+      branch: z.string().nullable(),
+      // `null` if the folder is gone.
+      uncommitted: z.array(z.string()).nullable(),
+    }),
+  ),
 });
 
 // `gh pr view <the reported PR> --json` with these fields, once the run has ended. GitHub forgets the closing references of
@@ -87,13 +102,27 @@ const prReadingSchema = z.object({
 });
 
 // What a session of Claude used, as its transcript says.
-const sessionSchema = z.object({
+const agentCostSchema = sessionCostSchema.extend({
   // Missing if Paseo knows no agent for it.
   agentId: z.string().optional(),
-  models: z.array(z.string()),
-  // How many messages are from subagents that Claude itself started.
-  fromSubagents: z.number(),
 });
+// What the verdict needs of it.
+const sessionSchema = agentCostSchema.pick({ agentId: true, models: true, fromSubagents: true });
+
+// A question round, and how the made-up human answered it.
+const askedRoundSchema = z.object({
+  // The name of the agent that asked, and the round's id in the stored run.
+  agent: z.string(),
+  id: z.string(),
+  questions: z.array(questionSchema),
+  // Missing if the made-up human gave no valid answer.
+  answers: z.array(humanAnswerSchema).optional(),
+  // The calls to Claude for the answers, and how long they took together.
+  calls: z.array(callCostSchema),
+  milliseconds: z.number(),
+});
+
+const allowedPromptSchema = z.object({ agent: z.string(), tool: z.string(), description: z.string() });
 
 export type Press = z.infer<typeof pressSchema>;
 export type AgentDetails = z.infer<typeof agentDetailsSchema>;
@@ -102,16 +131,20 @@ export type Leftovers = z.infer<typeof leftoversSchema>;
 export type PullRequest = z.infer<typeof pullRequestSchema>;
 export type Restart = z.infer<typeof restartSchema>;
 export type PrReading = z.infer<typeof prReadingSchema>;
+export type AgentCost = z.infer<typeof agentCostSchema>;
 export type Session = z.infer<typeof sessionSchema>;
+export type AskedRound = z.infer<typeof askedRoundSchema>;
+export type AllowedPrompt = z.infer<typeof allowedPromptSchema>;
+export type ChatItem = z.infer<typeof chatSchema>["items"][number];
 
-/** What is saved of a run. A field is missing if its file is: the run didn't get that far, or saving it failed. */
+/** What the verdict is given from. A field is missing if its file is: the run didn't get that far, or saving it failed. */
 export interface SavedEvidence {
   facts: Facts;
   storedRun?: StoredRun;
   // presses.jsonl
   presses?: Press[];
   // chats/<agent id>.json
-  chats: Map<string, z.infer<typeof chatSchema>["items"]>;
+  chats: Map<string, ChatItem[]>;
   // agent-details.json, of all agents that Paseo has.
   agentDetails?: AgentDetails[];
   // code-looks.jsonl, one for each time that a stage ended or Implement started.
@@ -128,45 +161,90 @@ export interface SavedEvidence {
   sessions?: Session[];
 }
 
-/** Reads the evidence folder of a run. Fails if a file is there and is not what it should be. */
-export function readEvidence(folder: string): SavedEvidence {
+/** What the report is written from, besides what the harness still knows. */
+export interface ReportedEvidence extends Pick<SavedEvidence, "storedRun" | "chats"> {
+  // Missing if they are not known.
+  costs?: AgentCost[];
+  // These three are missing if their file can't be read. Without a file there were none.
+  rounds?: AskedRound[];
+  prompts?: AllowedPrompt[];
+  restart?: Restart | null;
+  // Why a file can't be read, for each.
+  faults: string[];
+}
+
+// A file that is there and is not what it should be is a fault, by its name, and gives the same as a missing one.
+function openFolder(folder: string) {
+  const faults = new Map<string, string>();
   function read<Content>(name: string, parse: (content: string) => Content): Content | undefined {
     const file = path.join(folder, name);
     if (!existsSync(file)) return undefined;
     try {
       return parse(readFileSync(file, "utf8"));
     } catch (error) {
-      throw new Error(`${name} can't be read: ${reasonOf(error)}`, { cause: error });
+      faults.set(name, `${name} can't be read: ${reasonOf(error)}`);
+      return undefined;
     }
   }
-  const json =
-    <Content>(schema: z.ZodType<Content>) =>
-    (content: string) =>
-      schema.parse(JSON.parse(content));
-  const lines =
-    <Content>(schema: z.ZodType<Content>) =>
-    (content: string) =>
+  const readJson = <Content>(name: string, schema: z.ZodType<Content>) =>
+    read(name, (content) => schema.parse(JSON.parse(content)));
+  const readLines = <Content>(name: string, schema: z.ZodType<Content>) =>
+    read(name, (content) =>
       content
         .split("\n")
         .filter(Boolean)
-        .map((line) => schema.parse(JSON.parse(line)));
+        .map((line) => schema.parse(JSON.parse(line))),
+    );
+  function readChats(): SavedEvidence["chats"] {
+    const chats: SavedEvidence["chats"] = new Map();
+    for (const name of existsSync(path.join(folder, "chats")) ? readdirSync(path.join(folder, "chats")) : []) {
+      const chat = readJson(`chats/${name}`, chatSchema);
+      if (chat) chats.set(path.basename(name, ".json"), chat.items);
+    }
+    return chats;
+  }
+  return { faults, read, readJson, readLines, readChats };
+}
 
+/** Reads what a verdict needs of the evidence folder. Fails if a file is there and is not what it should be. */
+export function readEvidence(folder: string): SavedEvidence {
+  const { faults, read, readJson, readLines, readChats } = openFolder(folder);
   const facts = read("facts.json", (content) => JSON.parse(content) as Facts);
-  if (!facts) throw new Error("facts.json is missing");
-  const chats = existsSync(path.join(folder, "chats")) ? readdirSync(path.join(folder, "chats")) : [];
-  return {
-    facts,
+  const evidence = {
     storedRun: read("stored-run.json", parseStoredRun),
-    presses: read("presses.jsonl", lines(pressSchema)),
-    chats: new Map(
-      chats.map((name) => [path.basename(name, ".json"), read(`chats/${name}`, json(chatSchema))?.items ?? []]),
-    ),
-    agentDetails: read("agent-details.json", json(z.array(agentDetailsSchema))),
-    codeLooks: read("code-looks.jsonl", lines(codeLookSchema)),
-    leftovers: read("leftovers.json", json(leftoversSchema)),
-    pullRequest: read("pull-request.json", json(pullRequestSchema)),
-    restart: read("restart.json", json(restartSchema)),
-    prReadings: read("pr-readings.jsonl", lines(prReadingSchema)),
-    sessions: read("costs.json", json(z.array(sessionSchema))),
+    presses: readLines("presses.jsonl", pressSchema),
+    chats: readChats(),
+    agentDetails: readJson("agent-details.json", z.array(agentDetailsSchema)),
+    codeLooks: readLines("code-looks.jsonl", codeLookSchema),
+    leftovers: readJson("leftovers.json", leftoversSchema),
+    pullRequest: readJson("pull-request.json", pullRequestSchema),
+    restart: readJson("restart.json", restartSchema),
+    prReadings: readLines("pr-readings.jsonl", prReadingSchema),
+    sessions: readJson("costs.json", z.array(sessionSchema)),
+  };
+  if (faults.size > 0) throw new Error([...faults.values()].join("\n"));
+  if (!facts) throw new Error("facts.json is missing");
+  return { facts, ...evidence };
+}
+
+/** Reads what a report needs of the evidence folder, as far as it can be read. */
+export function readForReport(folder: string): ReportedEvidence {
+  const { faults, read, readJson, readLines, readChats } = openFolder(folder);
+  const orNone = <Content, None>(name: string, content: Content | undefined, none: None) =>
+    faults.has(name) ? undefined : (content ?? none);
+  const storedRun = read("stored-run.json", parseStoredRun);
+  const costs = readJson("costs.json", z.array(agentCostSchema));
+  const rounds = readLines("rounds.jsonl", askedRoundSchema);
+  const prompts = readLines("permission-prompts.jsonl", allowedPromptSchema);
+  const restart = readJson("restart.json", restartSchema);
+  const chats = readChats();
+  return {
+    storedRun,
+    chats,
+    costs,
+    rounds: orNone("rounds.jsonl", rounds, []),
+    prompts: orNone("permission-prompts.jsonl", prompts, []),
+    restart: orNone("restart.json", restart, null),
+    faults: [...faults.values()],
   };
 }

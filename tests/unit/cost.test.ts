@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { countCost } from "../../dev/whole-run/cost";
+import { costOf, countCost } from "../../dev/whole-run/cost";
 
 interface Message {
   id: string;
@@ -80,8 +80,19 @@ test("tells how many messages are from subagents of Claude's own", () => {
   expect(countCost([line({ id: "1" }), ofSubagent])).toMatchObject([{ messages: 2, fromSubagents: 1 }]);
 });
 
-test("fails on a model without a known price", () => {
-  expect(() => countCost([line({ id: "1", model: "claude-opus-9" })])).toThrow("claude-opus-9");
+test("a model without a known price is named, and never counts as free", () => {
+  const lines = [
+    line({ id: "1", output: 100 }),
+    line({ id: "2", model: "claude-opus-9", output: 100 }),
+    line({ id: "3", output: 100 }),
+    line({ id: "4", session: "spec", output: 100 }),
+  ];
+  const sessions = countCost(lines);
+  expect(sessions).toMatchObject([
+    { models: ["claude-opus-5-6", "claude-opus-9"], tokens: { output: 300 }, dollars: undefined },
+    { models: ["claude-opus-5-6"], dollars: 0.002 },
+  ]);
+  expect(() => costOf(sessions)).toThrow("claude-opus-9");
 });
 
 test("fails if a message does not say what it used", () => {

@@ -1,7 +1,7 @@
 import { isAnswered } from "../../shared/questions.ts";
 import { type Route, STAGE_NAMES } from "../../shared/stages.ts";
 import type { CodeLook, SavedEvidence } from "./saved-evidence.ts";
-import { agentsOf, findPr, isFinished, type StoredRun } from "./stored-run.ts";
+import { agentsOf, findPr, isFinished, nameOfChild, type StoredRun } from "./stored-run.ts";
 
 export type Outcome = "passed" | "failed" | "not seen";
 
@@ -137,7 +137,8 @@ const judgePresses: Judge = (evidence, { wrong, missing, right }) => {
     if (setByHand || dismissed === "set by hand") wrong.push(`The result of ${names.get(id)} was set by hand`);
   }
   const stopped = presses?.at(-1)?.kind === "stop";
-  if (stopped && !storedRun.stopped && !isFinished(storedRun)) wrong.push("The run was continued after Stop run");
+  // Continue takes the stop out of the stored run, but a Paseo that was gone at the press never stored it.
+  if (stopped && !storedRun.stopped && !isFinished(storedRun)) missing.push("The stop in the stored run");
   if (presses && !stopped && storedRun.stopped) wrong.push("The run was stopped, and not by the harness");
   for (const { id, name } of agentsOf(storedRun)) {
     const messages = messagesTo(evidence, id);
@@ -176,14 +177,14 @@ const judgeCode: Judge = (evidence, { wrong, missing, right }) => {
   const code = [...files].filter((file) => !isMarkdown(file));
   if (code.length > 0) wrong.push(`Changed before Implement: ${code.join(", ")}`);
 
-  const planning = new Set(storedRun?.agents.map(({ stage }) => stage));
-  if (!planning.has("implement")) missing.push("The start of Implement");
-  for (const stage of planning) {
+  const stages = new Set(storedRun?.agents.map(({ stage }) => stage));
+  if (!stages.has("implement")) missing.push("The start of Implement");
+  for (const stage of stages) {
     if (stage === "implement" || stage === "pr") continue;
     if (!looks.some(({ ended }) => ended.at(-1) === stage))
       missing.push(`A look at the files after ${STAGE_NAMES[stage]}`);
   }
-  if (planning.has("implement") && !looks.some(({ implementStarted }) => implementStarted)) {
+  if (stages.has("implement") && !looks.some(({ implementStarted }) => implementStarted)) {
     missing.push("A look at the files when Implement started");
   }
   right.push(
@@ -206,7 +207,7 @@ const judgeChildren: Judge = (evidence, { wrong, missing, right }) => {
   const children = storedRun.agents.flatMap(({ stage, children: ofStage }) =>
     ofStage.map((child) => ({
       ...child,
-      name: child.title ?? "Child agent",
+      name: nameOfChild(child),
       row: stage === "implement" ? facts.rows.implementer : facts.rows.default,
     })),
   );
@@ -309,7 +310,8 @@ const judgeLeftovers: Judge = (evidence, { wrong, missing, right }) => {
   if (!clone || !others.some(({ folder }) => folder === storedRun.root)) missing.push("The run's worktree");
   for (const { folder } of others) if (folder !== storedRun.root) wrong.push(`The worktree ${folder} is left`);
   for (const { folder, uncommitted } of worktrees) {
-    if (uncommitted.length > 0) wrong.push(`Not committed in ${folder}: ${uncommitted.join(", ")}`);
+    if (uncommitted === null) wrong.push(`Git still lists the worktree ${folder}, whose folder is gone`);
+    else if (uncommitted.length > 0) wrong.push(`Not committed in ${folder}: ${uncommitted.join(", ")}`);
   }
   right.push(`${counted(workspaces.length, "workspace")}, and ${counted(others.length, "worktree")} beside the clone`);
 };
@@ -324,7 +326,7 @@ const POINTS: { claim: string; judge: Judge }[] = [
   { claim: "No child workspace and no uncommitted file left", judge: judgeLeftovers },
 ];
 
-/** Says of each point of "Passed means" what the evidence shows. Asks neither Paseo nor GitHub. */
+/** Says of each of the seven points what the evidence shows. Asks neither Paseo nor GitHub. */
 export function giveVerdict(evidence: SavedEvidence): Verdict {
   const { facts } = evidence;
   const wholeRun = wasSeenToItsEnd(evidence);
