@@ -14,6 +14,7 @@ test("a failed stage is retried with the answers and a corrected reference, and 
       prompt: `The user already answered these questions. Do not ask them again:\n\n**${seam}**\nSettle this: ${seam}\n\nAnswer: Yes`,
       steps: [publish("docs/spec.md"), report({ spec: "docs/spec.md" }), { say: "I carried on from there" }],
     },
+    { prompt: "The spec to check is docs/spec.md.", steps: [report({ spec: "docs/spec.md" })] },
     { prompt: "The spec is docs/spec.md. Read it", steps: [{ wait: "never" }] },
     { prompt: `**${seam}**\nYes`, steps: [{ fail: "You have hit your limit" }] },
     { prompt: "## Your input\n\ndocs/old.md", steps: [ask(seam)] },

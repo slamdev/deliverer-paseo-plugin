@@ -20,7 +20,11 @@ const promptOf = (stage: string) => readFileSync(path.join(import.meta.dirname, 
 const report = (agent: Agent, value: object) => agent.callTool("deliverer_report", value);
 
 // `play` reports for a stage's agent, ends its turn and gives the agent of the stage after it.
-const test = base.extend<{ play: (agent: Agent, value: object, next: string) => Promise<Agent>; ticketsAgent: Agent }>({
+const test = base.extend<{
+  play: (agent: Agent, value: object, next: string) => Promise<Agent>;
+  trimAgent: Agent;
+  ticketsAgent: Agent;
+}>({
   play: async ({ paseo }, use) =>
     use(async (agent, value, next) => {
       expect(await report(agent, value)).toEqual(ACCEPTED);
@@ -28,20 +32,44 @@ const test = base.extend<{ play: (agent: Agent, value: object, next: string) => 
       return paseo.waitForAgent(next);
     }),
   // The agent of the third stage, with all files that a run publishes before it reports.
-  ticketsAgent: async ({ paseo, workspaceId, play }, use) => {
+  trimAgent: async ({ paseo, workspaceId, play }, use) => {
     paseo.settings = settings({
       default: fake,
+      trim: { ...fake, model: "small", thinking: "high" },
       implementer: { ...fake, model: "small", thinking: "high", mode: "default" },
     });
     await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
     const refine = await paseo.waitForAgent("Refine");
     commit(paseo.workspace(workspaceId).directory, briefing, spec, ...tickets.map(({ reference }) => reference));
-    await use(await play(await play(refine, { briefing }, "Spec"), { spec }, "Tickets"));
+    await use(await play(await play(refine, { briefing }, "Spec"), { spec }, "Trim"));
   },
+  ticketsAgent: async ({ play, trimAgent }, use) => use(await play(trimAgent, { spec }, "Tickets")),
+});
+
+// Its child agents get the settings of its own row.
+test("Trim starts with the spec", async ({ trimAgent }) => {
+  expect(trimAgent.created.prompt).toBe(promptOf("trim"));
+  expect(trimAgent.created.config).toEqual({ provider: "fake/small", modeId: "auto", thinkingOptionId: "high" });
+});
+
+test("Trim reports a spec that exists", async ({ trimAgent }) => {
+  expect(trimAgent.describeInput("deliverer_report")).toEqual(["spec"]);
+  expect(await report(trimAgent, { spec: `${folder}/trimmed.md` })).toEqual({
+    isError: true,
+    text: `Not accepted: ${folder}/trimmed.md does not exist in this worktree. Correct it and report again.`,
+  });
+  expect(await report(trimAgent, { spec })).toEqual(ACCEPTED);
 });
 
 test("Tickets starts with the spec", async ({ ticketsAgent }) => {
   expect(ticketsAgent.created.prompt).toBe(promptOf("tickets"));
+});
+
+// Mostly the one that Trim was given, but what counts is what it reports.
+test("Tickets starts with the spec that Trim reported", async ({ play, trimAgent }) => {
+  const trimmed = "https://github.com/slamdev/newsletter/issues/12";
+  const { created } = await play(trimAgent, { spec: trimmed }, "Tickets");
+  expect(created.prompt).toBe(promptOf("tickets").replaceAll(spec, trimmed));
 });
 
 test("Tickets reports at least one ticket, each with a reference that exists and a title", async ({ ticketsAgent }) => {
@@ -91,7 +119,7 @@ test("Implement fails at its start when the row of its child agents no longer wo
     },
   ];
   await expect
-    .poll(() => events.at(-1)?.run?.stages[3])
+    .poll(() => events.at(-1)?.run?.stages[4])
     .toMatchObject({ state: "failed", agents: [{ created: false, failure }] });
   expect(paseo.agents.at(-1)).toBe(ticketsAgent);
 });
@@ -158,9 +186,9 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   const summary = { root, pr, branch: null, briefing, map: null, spec, tickets };
   await expect.poll(() => events.at(-1)?.run?.summary).toEqual(summary);
   const finished = events.at(-1);
-  expect(finished?.run?.stages.map(({ agents }) => agents.length)).toEqual([1, 1, 1, 1, 1]);
+  expect(finished?.run?.stages.map(({ agents }) => agents.length)).toEqual([1, 1, 1, 1, 1, 1]);
 
-  expect(finished?.run?.stages.map(({ state }) => state)).toEqual(Array(5).fill("finished"));
+  expect(finished?.run?.stages.map(({ state }) => state)).toEqual(Array(6).fill("finished"));
 
   for (const agent of paseo.agents) {
     await agent.hear("Why?");
@@ -168,7 +196,7 @@ test("a finished run has a summary, and writing to its agents changes nothing in
     agent.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
   }
   await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(paseo.agents).toHaveLength(5);
+  expect(paseo.agents).toHaveLength(6);
   expect(events.at(-1)).toEqual(finished);
   expect(all.events.at(-1)).toEqual({ runs: [{ workspaceId, stage: "PR", state: "finished", questions: 0 }] });
 
@@ -208,6 +236,7 @@ test("the Run tab shows what each stage started with", async ({ paseo, workspace
   expect(events.at(-1)?.run?.stages.map(({ agents }) => agents[0]?.startedWith)).toEqual([
     work,
     briefing,
+    spec,
     spec,
     `${spec}\n${folder}/issues/01-sign-up.md: Visitors sign up\n${folder}/issues/02-leave.md: Visitors leave again`,
     `newsletter\n${spec}`,

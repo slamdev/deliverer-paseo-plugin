@@ -259,6 +259,7 @@ const optionalRows = [
   ["chart", "Chart"],
   ["mapTicket", "Map ticket"],
   ["spec", "Spec"],
+  ["trim", "Trim"],
   ["tickets", "Tickets"],
   ["implement", "Implement"],
   ["pr", "PR"],
@@ -276,6 +277,13 @@ test("every other row is off at first, and says what it follows", async () => {
     expect(shown.getByText(name === "implementer" ? /^Same as Implement\./ : "Same as Default")).toBeTruthy();
     expect(shown.queryAllByRole("button")).toHaveLength(0);
   }
+});
+
+test("the rows stand in the order of the stages", async () => {
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, store().answer, offering(claude));
+  await row("default");
+  const labels = screen.getAllByRole("switch").map((control) => control.getAttribute("aria-label"));
+  expect(labels).toEqual(optionalRows.map(([, label]) => label));
 });
 
 test("the Implementer row says that it applies to every child agent under Implement, on or off", async () => {

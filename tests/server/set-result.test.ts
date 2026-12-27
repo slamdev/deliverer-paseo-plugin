@@ -70,7 +70,11 @@ test("each stage of a Simple run can be set by hand, and the next one starts wit
   expect(stage("Refine")).toMatchObject({ state: "finished", setByHand: true, agents: [{ setByHand: true }] });
   expect(stage("Spec")).not.toHaveProperty("setByHand");
 
-  expect(await set("spec", "spec", "docs/spec.md")).toBeNull();
+  expect(await set("spec", "spec", issue(2))).toBeNull();
+  const trim = await paseo.waitForAgent("Trim");
+  expect(trim.created.prompt).toContain(`The spec to check is ${issue(2)}.`);
+
+  expect(await set("trim", "spec", "docs/spec.md")).toBeNull();
   const tickets = await paseo.waitForAgent("Tickets");
   expect(tickets.created.prompt).toContain("The spec is docs/spec.md.");
 
@@ -337,6 +341,10 @@ test("what an agent could not report is refused, and the agent works on", async 
   );
   git(directory, "checkout", "--quiet", "newsletter");
   expect(await set("spec", "spec", issue(2))).toBeNull();
+  await paseo.waitForAgent("Trim");
+  expect(await set("trim", "tickets", `${issue(3)} Form`)).toBe("This stage has no such result.");
+  expect(await set("trim", "spec", "docs/spec.md")).toBe("docs/spec.md does not exist in this worktree.");
+  expect(await set("trim", "spec", issue(2))).toBeNull();
   await paseo.waitForAgent("Tickets");
   const words = "Every line needs the reference of a ticket, then a space and its title.";
   expect(await set("tickets", "tickets", `${issue(3)} Form\n${issue(4)}`)).toBe(words);
@@ -460,12 +468,12 @@ test("a stage that could not start can be set, and its agent never starts", asyn
   refine.endTurn();
   await expect.poll(() => stage("Spec")?.state).toBe("failed");
   expect(await set("spec", "spec", issue(2))).toBeNull();
-  await paseo.waitForAgent("Tickets");
+  await paseo.waitForAgent("Trim");
   expect(stage("Spec")).toMatchObject({ state: "finished", agents: [{ created: false, failure: [] }] });
   await paseo.reloadPlugin();
   // The plugin catches up with Paseo half a second after its start.
   await new Promise((resolve) => setTimeout(resolve, 700));
-  expect(paseo.agents.map(({ created }) => created.title)).toEqual(["Refine", "Tickets"]);
+  expect(paseo.agents.map(({ created }) => created.title)).toEqual(["Refine", "Trim"]);
 });
 
 test("in a stopped run, the stage is set and the run goes on", async ({ paseo, workspaceId, start, set, run }) => {

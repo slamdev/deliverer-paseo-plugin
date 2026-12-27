@@ -44,6 +44,7 @@ const OPTIONAL_ROWS: { name: RowName; off: string; on?: string }[] = [
   { name: "chart", off: SAME_AS_DEFAULT },
   { name: "mapTicket", off: SAME_AS_DEFAULT },
   { name: "spec", off: SAME_AS_DEFAULT },
+  { name: "trim", off: SAME_AS_DEFAULT },
   { name: "tickets", off: SAME_AS_DEFAULT },
   { name: "implement", off: SAME_AS_DEFAULT },
   { name: "pr", off: SAME_AS_DEFAULT },

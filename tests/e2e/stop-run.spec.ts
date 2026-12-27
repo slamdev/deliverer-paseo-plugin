@@ -50,6 +50,7 @@ const script: Script = [
     prompt: `The spec is ${forge}/2. Read it`,
     steps: [report({ tickets: [{ reference: `${forge}/3`, title: "Form" }] })],
   },
+  { prompt: `The spec to check is ${forge}/2.`, steps: [report({ spec: `${forge}/2` })] },
   { prompt: `## Your input\n\n${forge}/1`, steps: [report({ spec: `${forge}/2` })] },
   {
     prompt: "Take bookings for tables",

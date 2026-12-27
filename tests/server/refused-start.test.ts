@@ -17,7 +17,7 @@ const titles = async (paseo: Paseo, route?: Route) => (await start(paseo, route)
 const folderOf = (paseo: Paseo) => paseo.workspace("wks_1").directory;
 const allRowsBut = (...left: (keyof Settings["rows"])[]) =>
   Object.fromEntries(
-    (["refine", "spec", "tickets", "implement", "pr", "implementer"] as const)
+    (["refine", "spec", "trim", "tickets", "implement", "pr", "implementer"] as const)
       .filter((name) => !left.includes(name))
       .map((name) => [name, fake]),
   );
@@ -92,10 +92,10 @@ test.for([{ enabled: false }, { status: "error" as const }])(
 
 test("every row that the Simple route uses is checked", async ({ paseo }) => {
   const broken = { ...fake, model: "medium" };
-  const rows = { refine: broken, spec: broken, tickets: broken, implement: broken, pr: broken, implementer: broken };
-  paseo.settings = settings({ default: fake, ...rows });
+  const simple = ["refine", "spec", "trim", "tickets", "implement", "pr", "implementer"];
+  paseo.settings = settings({ default: fake, ...Object.fromEntries(simple.map((row) => [row, broken])) });
   expect(await titles(paseo)).toEqual(
-    ["Refine", "Spec", "Tickets", "Implement", "Implementer", "PR"].map(
+    ["Refine", "Spec", "Trim", "Tickets", "Implement", "Implementer", "PR"].map(
       (row) => `${row}: this model is no longer offered`,
     ),
   );

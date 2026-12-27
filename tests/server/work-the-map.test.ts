@@ -89,6 +89,16 @@ test("Spec starts at once when Chart reports a briefing", async ({ paseo, chart 
   expect(paseo.agents).toEqual([chart, spec]);
 });
 
+test("Trim starts with the spec on the Complex route too", async ({ paseo, workspaceId, chart, finish }) => {
+  const spec = `${folder}/spec.md`;
+  commit(paseo.workspace(workspaceId).directory, spec);
+  paseo.settings = settings({ default: fake, trim: { ...fake, model: "small", thinking: "high" } });
+  await finish(chart, { map, workable: [] });
+  await finish(await paseo.waitForAgent("Map agent"), { complete: true });
+  await finish(await paseo.waitForAgent("Spec"), { spec });
+  expect((await paseo.waitForAgent("Trim")).created.prompt).toBe(promptOf("trim"));
+});
+
 // Time for an agent that must not start.
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -601,13 +611,14 @@ test("a finished Complex run links its map", async ({ paseo, workspaceId, chart,
   const reports = {
     "Map agent": { complete: true },
     Spec: { spec },
+    Trim: { spec },
     Tickets: { tickets },
     Implement: { pr },
     PR: { pr },
   };
   for (const [name, value] of Object.entries(reports)) await finish(await paseo.waitForAgent(name), value);
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ map, briefing: null, spec, pr });
-  expect(events.at(-1)?.run?.stages.map(({ state }) => state)).toEqual(Array(6).fill("finished"));
+  expect(events.at(-1)?.run?.stages.map(({ state }) => state)).toEqual(Array(7).fill("finished"));
 });
 
 test("a ticket that was closed while the plugin was not running is followed by one map agent", async ({

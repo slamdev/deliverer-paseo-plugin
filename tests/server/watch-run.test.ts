@@ -4,7 +4,11 @@ import { expect, test } from "./test";
 
 const { commit, date } = triedSkills;
 const work = "Visitors leave their address to get the newsletter";
-const notStarted = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({ name, state: "not started", agents: [] }));
+const notStarted = ["Spec", "Trim", "Tickets", "Implement", "PR"].map((name) => ({
+  name,
+  state: "not started",
+  agents: [],
+}));
 
 // The Run tab is open before the run starts, and a phone opens it later: both show the same.
 test("the Run tab gets the whole run at first and after every change", async ({ paseo, workspaceId }) => {

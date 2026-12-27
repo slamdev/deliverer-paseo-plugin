@@ -37,6 +37,7 @@ const test = base.extend<{ play: Play }>({
     let implement = await paseo.waitForAgent("Refine");
     const reports = [
       ["Spec", { briefing: `${forge}/issues/1` }],
+      ["Trim", { spec: `${forge}/issues/2` }],
       ["Tickets", { spec: `${forge}/issues/2` }],
       ["Implement", { tickets: [{ reference: `${forge}/issues/3`, title: "Visitors sign up" }] }],
     ] as const;
@@ -560,7 +561,7 @@ test("an agent that was stopped by the clearing is finished, and waits for nobod
   await play.report();
   await expect.poll(play.leftovers).toBeDefined();
   await expect
-    .poll(() => events.at(-1)?.run?.stages[3]?.agents[0]?.children)
+    .poll(() => events.at(-1)?.run?.stages[4]?.agents[0]?.children)
     .toMatchObject([{ name: "sign-up", state: "finished" }]);
 });
 
@@ -599,13 +600,13 @@ test("an agent that is archived with the run's workspace doesn't go on running i
   await prAgent.hear("Try another form");
   const workspace = prAgent.createWorkspace("sign-up");
   await prAgent.createChild({ title: "Try it", provider: "fake/large", workspaceId: workspace.id });
-  const children = () => events.at(-1)?.run?.stages[4]?.agents[0]?.children;
+  const children = () => events.at(-1)?.run?.stages[5]?.agents[0]?.children;
   await expect.poll(children).toMatchObject([{ state: "running" }]);
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(children).toMatchObject([{ state: "finished" }]);
   await paseo.reloadPlugin();
   const again = paseo.plugin.watch(runSubscription, { workspaceId }).events[0];
-  expect(again?.run?.stages[4]?.agents[0]?.children).toMatchObject([{ state: "finished" }]);
+  expect(again?.run?.stages[5]?.agents[0]?.children).toMatchObject([{ state: "finished" }]);
 });
 
 function initRepository(folder: string): void {
@@ -968,7 +969,7 @@ test("a child agent in the run's own workspace has finished once it is archived 
   await prAgent.callTool("deliverer_report", { pr });
   prAgent.endTurn();
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
-  const children = () => events.at(-1)?.run?.stages[3]?.agents[0]?.children;
+  const children = () => events.at(-1)?.run?.stages[4]?.agents[0]?.children;
   await expect.poll(children).toMatchObject([{ state: "running" }]);
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(children).toMatchObject([{ state: "finished" }]);

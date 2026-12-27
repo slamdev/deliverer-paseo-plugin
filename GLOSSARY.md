@@ -13,8 +13,12 @@ The way a run gets to its spec: Simple starts with Refine, Complex with Chart an
 _Avoid_: Flow, mode, track
 
 **Stage**:
-One step of a run: Refine, Chart, Work the map, Spec, Tickets, Implement or PR.
+One step of a run: Refine, Chart, Work the map, Spec, Trim, Tickets, Implement or PR.
 _Avoid_: Phase, step
+
+**Trim**:
+The stage that checks a finished spec for parts that are not needed or could be simpler, and drops or simplifies those the human agrees to.
+_Avoid_: Spec review, simplify, challenge
 
 **Stage agent**:
 An agent that the plugin itself starts to do a stage. On Work the map these are the ticket agents and the map agent.

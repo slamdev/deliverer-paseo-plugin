@@ -3,6 +3,7 @@ export const STAGE_NAMES = {
   chart: "Chart",
   workTheMap: "Work the map",
   spec: "Spec",
+  trim: "Trim",
   tickets: "Tickets",
   implement: "Implement",
   pr: "PR",
@@ -14,8 +15,8 @@ export type StageId = keyof typeof STAGE_NAMES;
 export const ROUTE_NAMES = { simple: "Simple", complex: "Complex" } as const;
 
 export const ROUTES = {
-  simple: ["refine", "spec", "tickets", "implement", "pr"],
-  complex: ["chart", "workTheMap", "spec", "tickets", "implement", "pr"],
+  simple: ["refine", "spec", "trim", "tickets", "implement", "pr"],
+  complex: ["chart", "workTheMap", "spec", "trim", "tickets", "implement", "pr"],
 } as const satisfies Record<keyof typeof ROUTE_NAMES, readonly StageId[]>;
 
 export type Route = keyof typeof ROUTES;
