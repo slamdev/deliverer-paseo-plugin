@@ -23,7 +23,7 @@ export const mapAgent: Stage = {
   },
   // Not those that were handed back: what is wrong with them, this agent settles with the human.
   inputs: (run) => [mapInput(run)],
-  suffix: (run, childRow, agent) => `${RUN}
+  suffix: (run, rows, agent) => `${RUN}
 
 ${PLAN}
 
@@ -39,7 +39,7 @@ ${TRACKER_LATER}
 
 ${SKILLS}
 
-${childAgents(childRow)}
+${childAgents(rows.children)}
 
 ## Where this run differs from the skill
 

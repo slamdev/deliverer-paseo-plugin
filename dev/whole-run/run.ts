@@ -24,11 +24,18 @@ import type { Work } from "./works.ts";
 
 const STOP_TIMEOUT_MS = 60_000;
 
+export interface RunOptions {
+  // Missing if the run is to go to its end.
+  until?: StageId;
+  // Whether the run has the stage Review.
+  review: boolean;
+}
+
 /**
  * Plays a run until this stage has started, or to its end, and deletes its throwaway. Returns its verdict, unless none
  * could be given.
  */
-export async function playRun(work: Work, until?: StageId): Promise<Verdict | undefined> {
+export async function playRun(work: Work, { until, review }: RunOptions): Promise<Verdict | undefined> {
   const sheet = readSheet(work);
   const startedAt = new Date().toISOString();
   // For the throwaway, the branch and the folder of the run alike.
@@ -45,7 +52,7 @@ export async function playRun(work: Work, until?: StageId): Promise<Verdict | un
   const pictures = path.join(folder, "screenshots");
   mkdirSync(pictures);
   const notes = openNotes(evidence);
-  const facts: Facts = { name, work, until, rows: ROWS, startedAt };
+  const facts: Facts = { name, work, until, review, rows: ROWS, startedAt };
   const findings: string[] = [];
   let page: RunPage | undefined;
   // Also of a submit that failed, because its run can have started all the same.
@@ -77,7 +84,7 @@ export async function playRun(work: Work, until?: StageId): Promise<Verdict | un
   });
 
   try {
-    const workspaceId = await setUp(throwaway, name);
+    const workspaceId = await setUp(throwaway, name, review);
     facts.workspaceId = workspaceId;
     page = await openRunPage(throwaway.url(), { id: workspaceId, title: name }, notes, pictures);
     facts.mainBefore = readCommitOfMain(runGh);

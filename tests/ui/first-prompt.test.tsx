@@ -7,8 +7,10 @@ import { drawMessage, loadClientPart } from "./client-part";
 import { noPaseo, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
-// The first prompt that the server tests expect of the server part.
-const prompt = readFileSync(path.join(import.meta.dirname, "../server/prompts/refine.txt"), "utf8");
+// The first prompts that the server tests expect of the server part.
+const promptOf = (stage: string) =>
+  readFileSync(path.join(import.meta.dirname, `../server/prompts/${stage}.txt`), "utf8");
+const prompt = promptOf("refine");
 const work = "Visitors leave their address to get the newsletter";
 
 let client: ReturnType<typeof loadClientPart>;
@@ -60,9 +62,17 @@ test("still folds the prompt when the run doesn't know the agent", async () => {
   expect(screen.getByRole("button", { name: "Show the full prompt" })).toBeTruthy();
 });
 
+// Nothing stands above its handoff suffix then.
+test("folds the first prompt of a stage without a skill", async () => {
+  server.send(runSubscription, { run: null });
+  expect(showMessage(promptOf("review"))).toBe(true);
+  expect(await screen.findByText("This agent started with")).toBeTruthy();
+});
+
 // The transformer sees every message of every chat on the host.
 test("leaves every other message to Paseo", () => {
   expect(showMessage("Fix the login")).toBe(false);
   expect(showMessage("# This run\n\nWhy is it red?")).toBe(false);
   expect(showMessage("Carry on where you left off.\n\n---\n\nThe work")).toBe(false);
+  expect(showMessage("Why does it say this?\n\n# This run\n\nYou are one stage of an automatic run.")).toBe(false);
 });

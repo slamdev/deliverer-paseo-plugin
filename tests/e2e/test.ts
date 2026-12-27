@@ -99,15 +99,16 @@ export const test = base.extend<{ workspace: Workspace; runTab: Locator }, { ins
   runTab: async ({ page }, use) => use(page.getByTestId("plugin-panel-safe-area")),
 });
 
-// The same with a Paseo of their own for the tests of one file. `name` is one that no other file has.
-export function testWithOwnPaseo(name: string): typeof test {
+// The same with a Paseo of their own for the tests of one file. `name` is one that no other file has. With `review`, the
+// stage Review is switched on there.
+export function testWithOwnPaseo(name: string, options?: { review: boolean }): typeof test {
   return test.extend<object, { ownPaseo: void }>({
     // Repeated tests can run at the same time.
     // oxlint-disable-next-line no-empty-pattern -- Playwright insists on a destructured first argument.
     instance: [async ({}, use, { parallelIndex }) => use(`${SHARED}-${name}-${parallelIndex}`), { scope: "worker" }],
     ownPaseo: [
       async ({ instance }, use) => {
-        startPaseo(instance);
+        startPaseo(instance, options);
         await use();
         stopPaseo(instance);
       },

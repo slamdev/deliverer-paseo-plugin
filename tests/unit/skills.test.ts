@@ -62,6 +62,7 @@ const GITLAB_THREAD = ["position_type", "file"];
 const OWN_WORDS_OF: Partial<Record<string, string[]>> = {
   implement: ["Testing Decisions", "refs/heads/work", ...GITLAB_THREAD],
   settle: GITLAB_THREAD,
+  review: GITLAB_THREAD,
 };
 
 // Every stage has reported all there is, and nothing that is filled in has quotation marks.
@@ -95,7 +96,8 @@ const run: StoredRun = {
 // `[...]` stands for words that the suffix leaves out.
 function quotes({ suffix }: Stage): string[] {
   const [agent] = run.agents;
-  const text = agent ? suffix(run, { provider: "claude", model: null, thinking: null, mode: null }, agent) : "";
+  const row = { provider: "claude", model: null, thinking: null, mode: null };
+  const text = agent ? suffix(run, { agent: row, children: row, effort: "high" }, agent) : "";
   // A sentence in bold can have quotation marks of its own.
   const sentences = /\*\*"(.+?)"\*\*/g;
   const found = [...text.matchAll(sentences), ...text.replaceAll(sentences, "").matchAll(/"([^"\n]+)"/g)];
@@ -104,9 +106,11 @@ function quotes({ suffix }: Stage): string[] {
 
 const withoutEmphasis = (text: string) => text.replace(/[*`]/g, "");
 
-// A suffix overrules sentences of its skill by quoting them, so the agent has to find them there.
+// A suffix overrules sentences of its skill by quoting them, so the agent has to find them there. One without a skill has
+// none to quote.
 test.each(Object.entries(STAGES))("the skill of %s still says what its suffix quotes", (id, stage) => {
-  const skill = withoutEmphasis(triedSkills.skills[stage.skill]?.["SKILL.md"] ?? "");
+  const { skill: name } = stage;
+  const skill = withoutEmphasis((name && triedSkills.skills[name]?.["SKILL.md"]) ?? "");
   const ownWords = [...OWN_WORDS, ...(OWN_WORDS_OF[id] ?? [])];
   const missing = quotes(stage).filter((quote) => !ownWords.includes(quote) && !skill.includes(withoutEmphasis(quote)));
   expect(missing).toEqual([]);

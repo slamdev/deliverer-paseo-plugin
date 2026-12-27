@@ -82,7 +82,11 @@ export class Plugin {
         return only<Handle>("settings", {
           read,
           subscribe: (listener) => {
-            const tell = async () => listener(await read());
+            const tell = async () => {
+              const state = await read();
+              // Paseo tells of what it has saved or migrated, and that is always valid.
+              if (state.status === "ready") await listener(state);
+            };
             this.#settingsListeners.add(tell);
             return () => void this.#settingsListeners.delete(tell);
           },

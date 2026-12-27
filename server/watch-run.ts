@@ -11,6 +11,7 @@ import {
 import { STAGE_IDS, type StageId, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import { canBeReplaced } from "./retry-run";
+import type { ReviewSwitch } from "./review-switch";
 import {
   asOf,
   findHandedOn,
@@ -101,13 +102,19 @@ const toRetry = (run: StoredRun, agent: StoredAgent): AgentView["retry"] => ({
 const endsStage = (agent: StoredAgent, stage: StageId) =>
   agent.stage === stage && agent.setByHand && (stage !== "workTheMap" || agent.report?.complete === true);
 
-// Refine decides whether there is a map to work.
-const isShown = (run: StoredRun, stage: StageId) => stage !== "workTheMap" || findHandedOn(run, "map") !== undefined;
+function isShown(run: StoredRun, stage: StageId, reviewIsOn: boolean): boolean {
+  // Refine decides whether there is a map to work.
+  if (stage === "workTheMap") return findHandedOn(run, "map") !== undefined;
+  if (stage !== "review") return true;
+  const has = (started: StageId) => run.agents.some((agent) => agent.stage === started);
+  // The switch counts until the run moves on from Settle, to one of these two.
+  return has("review") || (reviewIsOn && !has("pr"));
+}
 
-function toView(run: StoredRun, seen: PaseoAgents): RunView {
+function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView {
   const leftovers = toLeftovers(run);
   const settable = toSettable(run, seen);
-  const shown = STAGE_IDS.filter((stage) => isShown(run, stage));
+  const shown = STAGE_IDS.filter((stage) => isShown(run, stage, reviewIsOn));
   return {
     work: run.work,
     stages: shown.map((stage) => {
@@ -145,7 +152,12 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
   };
 }
 
-export function handleWatchRun(server: PluginServerContext, runs: RunStore, agents: PaseoAgents): void {
+export function handleWatchRun(
+  server: PluginServerContext,
+  runs: RunStore,
+  agents: PaseoAgents,
+  review: ReviewSwitch,
+): void {
   server.handle(runSubscription, ({ workspaceId }, { push }) => {
     const why = runs.unreadable.get(workspaceId);
     if (why) {
@@ -157,7 +169,7 @@ export function handleWatchRun(server: PluginServerContext, runs: RunStore, agen
     }
     const send = () => {
       const run = runs.get(workspaceId);
-      push({ run: run ? toView(run, agents) : null }).catch((error: unknown) => {
+      push({ run: run ? toView(run, agents, review.isOn()) : null }).catch((error: unknown) => {
         console.error(`Could not send the run of ${workspaceId}:`, error);
       });
     };
@@ -168,6 +180,7 @@ export function handleWatchRun(server: PluginServerContext, runs: RunStore, agen
       agents.subscribe((agentId) => {
         if (runs.findByAgent(agentId)?.workspaceId === workspaceId) send();
       }),
+      review.subscribe(send),
     ];
     send();
     return () => stops.forEach((stop) => stop());

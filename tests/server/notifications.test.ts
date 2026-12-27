@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import { continueRunRpc, retryRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
-import { commit, expect, fake, settings, test as base } from "./test";
+import { claude, commit, expect, fake, settings, test as base } from "./test";
 
 const work = "Visitors leave their address to get the newsletter\n\nAlso on phones";
 const firstLine = "Visitors leave their address to get the newsletter";
@@ -527,33 +527,41 @@ test("a stage that could not be started calls the human", async ({ paseo, refine
     ]);
 });
 
-test("a finished run calls the human, and a stage before its end doesn't", async ({ paseo, refine, titles }) => {
-  const { directory } = paseo.workspace(refine.workspaceId);
-  commit(directory, "briefing.md", "spec.md", "ticket.md");
-  const reports = [
-    { stage: "Refine", report: { briefing: "briefing.md" } },
-    { stage: "Spec", report: { spec: "spec.md" } },
-    { stage: "Trim", report: { spec: "spec.md" } },
-    { stage: "Tickets", report: { tickets: [{ reference: "ticket.md", title: "Visitors sign up" }] } },
-    { stage: "Implement", report: { branch: "newsletter" } },
-    { stage: "Settle", report: { branch: "newsletter" } },
-    { stage: "PR", report: { branch: "newsletter" } },
-  ];
-  for (const { stage, report } of reports) {
-    expect(titles()).toEqual([]);
-    const agent = await paseo.waitForAgent(stage);
-    expect(await agent.callTool("deliverer_report", report)).not.toHaveProperty("isError");
-    agent.endTurn();
-  }
-  await expect.poll(titles).toEqual(["PR ready"]);
-  // The human may still talk to its agents.
-  const last = await paseo.waitForAgent("PR");
-  await last.hear("Why no pull request?");
-  last.endTurn();
-  await paseo.reloadPlugin();
-  await aWhile();
-  expect(titles()).toEqual(["PR ready"]);
-});
+test.for([
+  { with: "without Review", isOn: false },
+  { with: "with Review", isOn: true },
+])(
+  "a run $with calls the human when it is finished, and no stage before its end does",
+  async ({ isOn }, { paseo, refine, titles }) => {
+    paseo.settings = settings({ default: fake, review: claude }, { isOn });
+    const { directory } = paseo.workspace(refine.workspaceId);
+    commit(directory, "briefing.md", "spec.md", "ticket.md");
+    const reports = [
+      { stage: "Refine", report: { briefing: "briefing.md" } },
+      { stage: "Spec", report: { spec: "spec.md" } },
+      { stage: "Trim", report: { spec: "spec.md" } },
+      { stage: "Tickets", report: { tickets: [{ reference: "ticket.md", title: "Visitors sign up" }] } },
+      { stage: "Implement", report: { branch: "newsletter" } },
+      { stage: "Settle", report: { branch: "newsletter" } },
+      ...(isOn ? [{ stage: "Review", report: { branch: "newsletter" } }] : []),
+      { stage: "PR", report: { branch: "newsletter" } },
+    ];
+    for (const { stage, report } of reports) {
+      expect(titles()).toEqual([]);
+      const agent = await paseo.waitForAgent(stage);
+      expect(await agent.callTool("deliverer_report", report)).not.toHaveProperty("isError");
+      agent.endTurn();
+    }
+    await expect.poll(titles).toEqual(["PR ready"]);
+    // The human may still talk to its agents.
+    const last = await paseo.waitForAgent("PR");
+    await last.hear("Why no pull request?");
+    last.endTurn();
+    await paseo.reloadPlugin();
+    await aWhile();
+    expect(titles()).toEqual(["PR ready"]);
+  },
+);
 
 test.for<{ need: string; bring: (agent: Agent) => unknown }>([
   {

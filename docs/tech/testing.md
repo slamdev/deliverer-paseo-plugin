@@ -22,8 +22,8 @@ There is no coverage percentage: it counts lines run, not behaviour proven.
 They run server and shared logic in Node. They prove nothing on screen, and nothing about Paseo: the real caller of a
 function may never call it, or call it differently. Some look at the tried skills that the plugin really ships. One of
 them fails when a skill no longer has a sentence that a handoff suffix quotes. It covers every stage in `server/stages`
-by itself, and takes all words in quotation marks for a quote, except those it lists. Others read made-up skills, with
-the reader that both the bundling script and the server part use.
+by itself, and takes all words in quotation marks for a quote, except those it lists. A stage without a skill may quote
+nothing. Others read made-up skills, with the reader that both the bundling script and the server part use.
 
 Of `dev`, they run what could do harm where nobody looks: the sync logic of `dev/sync-paseo.ts`, the clearing of the whole
 test repository in `dev/test-repo.ts` and of one run in `dev/whole-run/clearing.ts`, both against a made-up GitHub, the
@@ -36,9 +36,9 @@ The verdict's tests change one thing at a time in that evidence, `tests/unit/rec
 then fails or is not seen, or the finding that then appears. A new kind of evidence gets its fields in
 `dev/whole-run/saved-evidence.ts`, a place in both recordings, and a test that its absence never gives "passed".
 
-The fake agent has end-to-end tests, because a mistake in it would look like one of the plugin. So has the place of a
-throwaway's temporary and home folders, because an agent's command that reaches the plugin's worktree from there goes
-unnoticed. The rest of `dev` gets no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`, and so proves it. A
+The fake agent and the fake Claude have end-to-end tests, because a mistake in them would look like one of the plugin. So
+has the place of a throwaway's temporary and home folders, because an agent's command that reaches the plugin's worktree
+from there goes unnoticed. The rest of `dev` gets no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`, and so proves it. A
 change to what no run uses, such as `share` or the stop after an idle hour, is tried by hand and reported in the pull
 request. The rest of the whole-run harness, such as its presses, its restart and its calls to Claude, is proven only by a
 real run up to the stage that the change touches. No test starts the harness.
@@ -92,6 +92,8 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
   none has to wait longer than that. That of a usage limit, a turn that fails with the code `rate_limit`, waits two
   minutes, which `pass` in `notifications.test.ts` lets go by on a fake clock.
+- **`fake` and `claude`** beside `test` are settings rows. `claude` names a provider that extends Claude, as a second
+  account does, because Review doesn't start with any other type.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
   test watches anew. What is done in its first argument happens without the plugin, and in its second one between the
@@ -166,10 +168,11 @@ import in this one file.
 ## End-to-end tests
 
 They prove in a real Paseo, in headless Chrome, that a connection between the plugin and Paseo works. Each connection
-gets one, and its variations go into faster tests. Besides, two tests play whole runs, from `/deliver` to the finished
-run's summary, with question rounds and child agents. In `briefing-run.spec.ts` Refine ends in a briefing, and in
-`map-run.spec.ts` in a map. A change of the stages goes into them. What the agents and the human do in both is in
-`play-run.ts`.
+gets one, and its variations go into faster tests. Besides, three tests play whole runs, from `/deliver` to the finished
+run's summary, with child agents. In `briefing-run.spec.ts` Refine ends in a briefing, and in `map-run.spec.ts` in a map,
+both with question rounds and without Review. `review-run.spec.ts` hurries to Review and plays two rounds of it. A change
+of the stages goes into them. Each has a script of its own, and what they share, the agents' steps and what the
+human does, is in `play-run.ts`.
 
 A run starts one throwaway Paseo for all its tests, the instance `e2e`, and deletes it at the end, also when a test
 fails. It leaves an agent's own throwaway in the same worktree alone. Two runs at once in one worktree stop each other.
@@ -191,12 +194,14 @@ The run begins with the Default row set to the fake agent, so that `/deliver` wo
 model at some point: a test must not count on a particular model or mode, and never make the settings such that a start
 is refused. A test that wants one brings about a reason of its own workspace, such as its branch. The Implementer row
 has the model `small` and the mode `auto`, and no test changes it, because a child agent under Implement or Settle must
-be created with exactly that.
+be created with exactly that. One under Review must match one of two rows: Review's for a reviewer, or the Implementer
+row for any other.
 
 **`testWithOwnPaseo`** gives the tests of one file a Paseo of their own, which costs about five seconds. Notifications
 need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many. So does
 a test that calls `reloadPlugin` or `restartPaseo`, and one whose Refine starts child agents, which have to match the
-Default row.
+Default row. A run with Review needs it too, because the switch is one of the shared settings: with `{ review: true }` as
+the second argument it is on, and the Review row is set to the fake Claude.
 
 **The second plugin**, in `tests/e2e/second-plugin`, stands for any other plugin that writes to the agents of a run. From
 inside its hook, it tells every agent whose turn failed to continue. `other-plugins.spec.ts` installs it in a Paseo of its
@@ -227,6 +232,23 @@ Paseo's own tools and the plugin's together. It asks for them anew in each turn.
 
 It offers the models `large`, its default, and `small`, and the modes `default` and `auto`. They change nothing in what
 it does. A throwaway that ran before a change of these keeps showing the old ones until `down`.
+
+### The fake Claude
+
+Review starts only with a provider of Claude's type. The **fake Claude**, `dev/fake-claude.ts`, is one: a provider that
+extends `claude`, so that Paseo runs it as Claude, with this program in place of Claude Code. It needs no login either, so
+a throwaway with it can be shared. Every end-to-end Paseo has it as `fake-claude`, with the models `large` and `small` and
+Claude's own modes, and `up --with fake-claude` switches it on in a throwaway.
+
+It follows the same script file, but plays only what Review's agent and its reviewers use: the steps `tool`, `shell`, `say`
+and `wait`, with `save`. Any other step fails the turn. It can't be cancelled, and forgets what it saved when Paseo ends
+its process, so use the fake agent for permission prompts, stops and restarts.
+
+It speaks the part of Claude Code's own protocol that Paseo needs: it tells its models, answers each prompt
+with a start, messages and a result, and calls Paseo's tools and the plugin's through the same pipe, as Claude does. Paseo
+sends it a message at once, also in the middle of a turn, and it plays that one after the turn.
+
+`startFakeAgent` and `runFakeAgent` start it with `"--provider", "fake-claude"` as their last arguments.
 
 ### The script file
 
@@ -295,10 +317,11 @@ restart of Paseo, but not other agents. Results of Paseo's own tools have fields
 
 - **Notifications on a device.** The test puts a stand-in in the place of the browser's own, and presses that.
 - **Phones.** Chrome runs the plugin's client part through `react-native-web`. Code that only a phone rejects passes.
-- **Claude.** The plugin's hook and tool run as they would for Claude, but Paseo hands Claude its tools another way, in
-  its own process instead of over HTTP. Nor does the fake agent show whether a model understands the tool's description
-  and decides to call it, or whether Claude asks for permission first. It has no question tool of its own that the plugin
-  could decline. A run with a real Claude, as in `verifying-changes.md`, shows what it does.
+- **Claude.** The plugin's hook and tool run as they would for Claude, but Paseo hands Claude its tools another way than
+  the fake agent, in its own process instead of over HTTP. Only the fake Claude gets them like that. Neither shows whether
+  a model understands the tool's description and decides to call it, whether Claude asks for permission first, or what
+  `/code-review` and `/security-review` do. Neither has a question tool of its own that the plugin could decline. A run
+  with a real Claude, as in `verifying-changes.md`, shows what it does.
 - **Installing and updating.** The plugin runs from the worktree, not from a release.
 - **Errors nobody looks at.** The loading test covers both parts of the plugin while they load. What goes wrong later
   fails a test only where it changes what that test checks.
