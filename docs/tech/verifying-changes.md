@@ -6,7 +6,7 @@ A **throwaway Paseo** is a private, isolated Paseo started for one worktree or o
 stands in for the **live Paseo**, where the human's agents work. `node dev/paseo.ts` runs it and lists its commands.
 
 1. **`up`**, after `npm ci`. The plugin runs from the worktree itself, so there is nothing to build or copy: `up` and
-   `reload` bundle the tried skills themselves.
+   `reload` bundle the tried skills and the texts in `agent-texts` themselves.
 2. **`cli workspace create --isolation local --path . --title "Made-up work"`**. A new Paseo has no workspace, and most
    of what a plugin adds shows only inside one.
 3. **`browser open <url>`** with the URL from `up`. Answer "Allow plugin in this app?" with Allow: until then the
@@ -84,6 +84,8 @@ the time of the slower one.
 | How cut-off agents go on after a restart                            | `rooms` where the plugin continues them, `calendar` where Paseo does or a question round is open, both to their end |
 | A full proof                                                        | no work, so both side by side                                                                                       |
 
+- **A stage's suffix** is its file in `agent-texts/stages`, with the blocks that it includes from `agent-texts/shared`.
+  The child rules are in the block `child-agents`.
 - **When `rooms` was played, look for the finding first** that Refine ended the other way. The run proves these things
   only while it has no map.
 - **A skill's text** where a suffix relies on it counts as a change of that suffix.

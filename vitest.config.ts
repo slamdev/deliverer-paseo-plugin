@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    globalSetup: "tests/setup.ts",
     projects: [
       { test: { name: "unit", include: ["tests/unit/**/*.test.ts"] } },
       {

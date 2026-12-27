@@ -1,8 +1,8 @@
 import type { z } from "zod";
-import { RUN, RUN_WITHOUT_SKILL } from "../../shared/first-prompt";
 import type { RowName } from "../../shared/settings";
 import type { Skills } from "../../shared/skills";
 import { STAGE_IDS, type StageId } from "../../shared/stages";
+import { agentText, type AgentTextName, type Values } from "../agent-texts";
 import type { Reference } from "../references";
 import type { Report, StoredAgent, StoredRun } from "../run-store";
 import type { Rows } from "../settings-rows";
@@ -12,7 +12,7 @@ import { mapAgent } from "./map-agent";
 import { pr } from "./pr";
 import { refine } from "./refine";
 import { review } from "./review";
-import { retryText } from "./retry";
+import { retryValues } from "./retry";
 import { settle } from "./settle";
 import { spec } from "./spec";
 import { ticketAgent } from "./ticket-agent";
@@ -37,9 +37,6 @@ export interface Stage {
   skill?: string;
   // What the human sees as its input.
   startedWith(run: StoredRun, agent: StoredAgent): string;
-  // The handoff suffix. Its child agents have to be created with `rows.children`, and the reviewers under Review with
-  // `rows.agent`.
-  suffix(run: StoredRun, rows: Rows, agent: StoredAgent): string;
   // The references that it starts from. None where that is the typed work.
   inputs(run: StoredRun, agent: StoredAgent): Input[];
   report: {
@@ -48,6 +45,10 @@ export interface Stage {
     // Everything in it that has to be checked before the next stage gets it.
     references(report: Report): Reference[];
   };
+  // The handoff suffix: a file in `agent-texts`, and what is filled in there beside what `handoffSuffix` adds.
+  text: Extract<AgentTextName, `stages/${string}`>;
+  // Its child agents have to be created with `rows.children`, and the reviewers under Review with `rows.agent`.
+  values(run: StoredRun, rows: Rows, agent: StoredAgent): Values;
 }
 
 // Work the map has two, one for each kind of its agents.
@@ -84,19 +85,23 @@ export function stageAfter({ stage, report }: StoredAgent, reviewIsOn: boolean):
   return STAGE_IDS.slice(STAGE_IDS.indexOf(stage) + 1).find((id) => !isSkipped(id));
 }
 
-export function firstPrompt(
-  { skill, suffix }: Stage,
-  skills: Skills,
-  run: StoredRun,
-  rows: Rows,
-  agent: StoredAgent,
-): string {
-  // Every suffix begins with one of these texts, and what a fresh agent has to know follows it.
-  const start = skill === undefined ? RUN_WITHOUT_SKILL : RUN;
-  const rest = suffix(run, rows, agent).slice(start.length);
-  const whole = `${start}${retryText(run, agent)}${rest}`;
-  if (skill === undefined) return whole;
+export function handoffSuffix(stage: Stage, run: StoredRun, rows: Rows, agent: StoredAgent): string {
+  return agentText(stage.text, {
+    hasSkill: stage.skill !== undefined,
+    isFirstStage: stage === refine,
+    isLastStage: stage === pr,
+    recordAssumptions: stage === implement || stage === settle,
+    threadsAreFindings: stage === review,
+    ...retryValues(run, agent),
+    ...stage.values(run, rows, agent),
+  });
+}
+
+export function firstPrompt(stage: Stage, skills: Skills, run: StoredRun, rows: Rows, agent: StoredAgent): string {
+  const suffix = handoffSuffix(stage, run, rows, agent);
+  const { skill } = stage;
+  if (skill === undefined) return suffix;
   const text = skills[skill]?.["SKILL.md"];
   if (text === undefined) throw new Error(`The skill ${skill} is missing`);
-  return `${withoutFrontmatter(text)}\n\n---\n\n${whole}`;
+  return `${withoutFrontmatter(text)}\n\n---\n\n${suffix}`;
 }

@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { answerText, countQuestions, shownOptions } from "../../shared/questions.ts";
-import { REMINDER } from "../../shared/reminder.ts";
 import { STAGE_NAMES } from "../../shared/stages.ts";
+import { readAgentText } from "../bundle-agent-texts.ts";
 import type { HumanAnswer } from "../made-up-human.ts";
 import type { NotCleared } from "./clearing.ts";
 import { totalOf } from "./cost.ts";
@@ -10,6 +10,9 @@ import type { Facts } from "./evidence.ts";
 import { type AgentCost, type AskedRound, type ChatItem, readForReport, type Restart } from "./saved-evidence.ts";
 import { agentsOf, findRound, openRounds, type RunAgent, type StoredRun } from "./stored-run.ts";
 import type { Verdict } from "./verdict.ts";
+
+// Read when the harness starts, as the plugin does.
+const REMINDER = readAgentText("messages/reminder").trim();
 
 /** What the harness made of a run, in plain texts. */
 interface Results {

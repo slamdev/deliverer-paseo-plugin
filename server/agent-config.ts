@@ -1,4 +1,5 @@
 import type { SettingsRow } from "../shared/settings";
+import type { Rows } from "./settings-rows";
 
 // Paseo insists on a model, and reads this name as none: the provider then takes its own default.
 const PROVIDERS_CHOICE = "default";
@@ -12,3 +13,9 @@ export function agentSettings({ mode, thinking }: SettingsRow): { modeId?: strin
     ...(thinking !== null && { thinkingOptionId: thinking }),
   };
 }
+
+// For the shared block that tells an agent how to create its child agents.
+export const childAgentValues = ({ children }: Rows) => ({
+  childProvider: providerAndModel(children),
+  childSettings: JSON.stringify(agentSettings(children)),
+});

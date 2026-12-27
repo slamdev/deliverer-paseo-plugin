@@ -254,6 +254,18 @@ This replaces the earlier answer. Rework what followed from it, and ask again wh
   expect(sentRounds()).toMatchObject([{ answers: [changed, guests] }]);
 });
 
+// `$&` and its like mean something where text is replaced in a string, and braces and `<` in a template.
+test("the human's words reach the agent as they were typed", async ({ paseo, refine, openRound, sentRounds }) => {
+  const odd = 'Costs $& or $1\n\n{{answer}} {{…}} {{/answered}} <b> & "it"\n{{> run}}\nis bold';
+  await ask(refine, size);
+  await answer(paseo, refine, openRound(), [{ picks: [], text: odd }]);
+  expect(refine.messages.at(-1)?.text).toBe(`Answers to round 1 (1 of 1)\n\n**The largest party**\n${odd}`);
+
+  const target = { agentId: refine.id, roundId: sentRounds()?.[0]?.id ?? "", question: 0 };
+  await paseo.plugin.call(changeAnswerRpc, { ...target, answer: { picks: ["Ten"], text: odd } });
+  expect(refine.messages.at(-1)?.text).toContain(`\n\n**The largest party**\nTen - ${odd}\n\n`);
+});
+
 // What the summary shows is always what the agent was told.
 test("a change that did not reach the agent changes nothing", async ({ paseo, refine, openRound, sentRounds }) => {
   await ask(refine, size);

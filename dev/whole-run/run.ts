@@ -4,6 +4,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { reasonOf } from "../../shared/reason-of.ts";
 import type { StageId } from "../../shared/stages.ts";
+import { bundleAgentTexts } from "../bundle-agent-texts.ts";
 import { bundleSkills } from "../bundle-skills.ts";
 import { worktree } from "../state-folder.ts";
 import { listBranches, readCommitOfMain, REPO, runGh } from "../test-repo.ts";
@@ -80,6 +81,7 @@ export async function playRun(work: Work, { until, review }: RunOptions): Promis
   await end("Noting the state of the plugin's worktree", async () => {
     // The throwaway does this too when it starts, and it can bring the tried skills to another commit.
     bundleSkills();
+    bundleAgentTexts();
     worktreeBefore = await noteWorktree(worktree);
   });
 

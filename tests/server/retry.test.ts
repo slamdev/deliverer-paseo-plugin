@@ -490,6 +490,27 @@ test("the fresh agent gets the answers that were sent, if the human hands them o
   expect((await freshAfter(second)).created.prompt).toBe(retried(refine.created.prompt));
 });
 
+test("a fresh agent hears of several branches that aren't merged, and then of the answers", async ({
+  paseo,
+  implement,
+  retry,
+  freshAfter,
+}) => {
+  await startChild(implement, "sign-up");
+  await startChild(implement, "leave");
+  await (
+    await answer(paseo, implement, { "By mail?": "Yes, weekly" })
+  )();
+  await retry(implement, { withAnswers: true });
+  expect((await freshAfter(implement)).created.prompt).toBe(
+    retried(
+      implement.created.prompt,
+      "These branches of its subagents were not merged: sign-up, leave",
+      known(["By mail?", "Yes, weekly"]),
+    ),
+  );
+});
+
 test("Refine shows no reference, because the typed work can't be corrected", async ({ refine, retry, shown }) => {
   expect(shown("Refine")).toMatchObject({ agents: [{ startedWith: work, retry: { references: [] } }] });
   expect(await retry(refine, { corrections: [{ id: "work", value: "Something else" }] })).toEqual({ refused: null });

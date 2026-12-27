@@ -9,7 +9,9 @@ files beside its code, so `dev/bundle-skills.ts` turns the 13 skills a run uses,
 
 `npm ci`, and nothing else. `npm run check`, CI and the throwaway Paseo fetch the submodule and write the file
 themselves, in a new worktree too. The first time needs the network. Run `npm run bundle-skills` before a type check or a
-unit test on its own in a worktree where none of them has run yet.
+unit test on its own in a worktree where none of them has run yet. The type check also needs
+`npm run bundle-agent-texts`, which packs `agent-texts` the same way, without the network. Tests pack that folder
+themselves.
 
 An installation from Git runs the same script through `build` in `paseo-plugin.json`. Paseo skips that step for a plugin
 loaded from a worktree.
@@ -42,15 +44,17 @@ list in `shared/skills.ts` and whatever relies on the old name. Links inside cod
 ## The weekly pull request
 
 Dependabot raises the submodule to the newest commit of upstream's `main`, in a pull request of its own. The check shows
-only that no file is missing, and that every sentence which a handoff suffix in `server/stages` quotes is still in its
-skill. Whether the new text still fits the suffixes takes a reader, because each suffix overrules what it quotes. So
+only that no file is missing, and that every sentence which a handoff suffix in `agent-texts/stages` quotes is still in
+its skill. Whether the new text still fits the suffixes takes a reader, because each suffix overrules what it quotes. So
 before the human merges, an agent compares the two:
 
 1. **Get the change**: `gh pr checkout <number>`, `npm run bundle-skills`, then
    `git diff --submodule=diff origin/main...HEAD -- vendor/skills`. Only the 13 skills and the files they link to count.
-2. **Read the changed text against every handoff suffix and the child rules**, also those of other stages: several stages
-   use the same skill. A clash is a sentence that a suffix quotes and that is gone or reworded, a new instruction that
-   a suffix contradicts or does not cover, or a renamed skill or file.
+2. **Read the changed text against every handoff suffix in `agent-texts/stages` and every block in
+   `agent-texts/shared`**, also those of other stages: several stages use the same skill. The blocks overrule skills too,
+   such as the child rules in `child-agents.md`, `user.md` and `tracker.md`. A clash is a sentence that a suffix quotes
+   and that is gone or reworded, a new instruction that a suffix contradicts or does not cover, or a renamed skill or
+   file.
 3. **Write a comment on the pull request**: for each changed skill, what changed in meaning, and what clashes, quoting
    both sides. When nothing changed in the 13 skills, or nothing clashes, it says that.
 

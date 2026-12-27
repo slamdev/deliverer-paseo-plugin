@@ -1,9 +1,10 @@
 // Imports only Node's own modules, also through other files: Paseo runs this in an installation from Git, which has no
 // `node_modules`.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { readSkills } from "../shared/skills.ts";
+import { writeGenerated } from "./write-generated.ts";
 
 export function bundleSkills(): void {
   const root = path.resolve(import.meta.dirname, "..");
@@ -18,16 +19,9 @@ export function bundleSkills(): void {
   });
   if (missing.length > 0) throw new Error(`The skills lack ${missing.join(", ")}`);
 
-  const write = (file: string, content: unknown) => {
-    // Renamed into place, because another throwaway Paseo of this worktree may be reading it.
-    const target = path.join(root, file);
-    const unfinished = `${target}.${process.pid}`;
-    writeFileSync(unfinished, JSON.stringify(content));
-    renameSync(unfinished, target);
-  };
-  write("server/skills.generated.json", { commit, date, skills });
+  writeGenerated("server/skills.generated.json", { commit, date, skills });
   // The client part shows the commit, and has no use for the texts.
-  write("shared/tried-commit.generated.json", { commit, date });
+  writeGenerated("shared/tried-commit.generated.json", { commit, date });
 }
 
 if (import.meta.main) bundleSkills();

@@ -530,14 +530,14 @@ test.each(["rooms", "calendar"] as const)("%s without a report of its first stag
 
 // The verdict finds these messages by their words, and a changed one would go unnoticed.
 test.each([
-  ["continue-run.ts", "The user stopped this run and has now continued it."],
-  ["continue-run.ts", "Your last turn failed"],
-  ["continue-run.ts", "The user has now continued this run."],
-  ["catch-up.ts", "A restart of Paseo cut off your last turn."],
-  ["stages/review.ts", "    /code-review "],
-  ["stages/review.ts", "    /security-review "],
+  ["agent-texts/messages/after-continue.md", "The user stopped this run and has now continued it."],
+  ["agent-texts/messages/after-continue.md", "Your last turn failed"],
+  ["agent-texts/messages/after-continue.md", "The user has now continued this run."],
+  ["agent-texts/messages/after-restart.md", "A restart of Paseo cut off your last turn."],
+  ["agent-texts/stages/review.md", "    /code-review "],
+  ["agent-texts/stages/review.md", "    /security-review "],
 ])("%s still writes: %s", (file, words) => {
-  expect(readFileSync(path.join(import.meta.dirname, "../../server", file), "utf8")).toContain(words);
+  expect(readFileSync(path.join(import.meta.dirname, "../..", file), "utf8")).toContain(words);
 });
 
 test("both works together name the points that were not seen by work", () => {

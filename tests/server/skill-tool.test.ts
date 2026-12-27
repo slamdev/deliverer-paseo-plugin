@@ -46,6 +46,13 @@ test("an agent gets the files that a skill links to", async ({ paseo, workspaceI
   }
 });
 
+test("the skill tool is described word for word", async ({ paseo, workspaceId }) => {
+  const refine = await startRefine(paseo, workspaceId);
+  expect(refine.describe("deliverer_skill")).toBe(
+    "Get the text of a skill, and follow it. Use this wherever a skill or your task says to call the Skill tool with a name. For a file that the skill links to, pass its path from the link as `file`.",
+  );
+});
+
 test("a skill or file that the plugin lacks", async ({ paseo, workspaceId }) => {
   const refine = await startRefine(paseo, workspaceId);
   expect(await refine.callTool("deliverer_skill", { name: "frontend-design" })).toEqual({

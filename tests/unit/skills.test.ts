@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { StoredRun } from "../../server/run-store";
+import type { Rows } from "../../server/settings-rows";
 import { triedSkills } from "../../server/skills";
-import { type Stage, STAGES } from "../../server/stages";
+import { firstPrompt, handoffSuffix, type Stage, STAGES } from "../../server/stages";
+import { isFirstPrompt } from "../../shared/first-prompt";
 import { readSkills } from "../../shared/skills";
 
 const SKILLS = {
@@ -93,11 +95,12 @@ const run: StoredRun = {
   ],
 };
 
+const row = { provider: "claude", model: null, thinking: null, mode: null };
+const rows: Rows = { agent: row, children: row, effort: "high" };
+
 // `[...]` stands for words that the suffix leaves out.
-function quotes({ suffix }: Stage): string[] {
-  const [agent] = run.agents;
-  const row = { provider: "claude", model: null, thinking: null, mode: null };
-  const text = agent ? suffix(run, { agent: row, children: row, effort: "high" }, agent) : "";
+function quotes(stage: Stage): string[] {
+  const text = run.agents.map((agent) => handoffSuffix(stage, run, rows, agent)).join();
   // A sentence in bold can have quotation marks of its own.
   const sentences = /\*\*"(.+?)"\*\*/g;
   const found = [...text.matchAll(sentences), ...text.replaceAll(sentences, "").matchAll(/"([^"\n]+)"/g)];
@@ -133,6 +136,13 @@ test("Settle's suffix quotes its skill", () => {
     "Do not act on it until the user confirms you have reached a shared understanding.",
     "Rules for this agent",
   ]);
+});
+
+// Review has no skill, so its first prompt begins with the suffix. Both beginnings come from `agent-texts`, and what the
+// client part looks for doesn't.
+test.each(Object.entries(STAGES))("the client part recognises the first prompt of %s", (_, stage) => {
+  const prompts = run.agents.map((agent) => firstPrompt(stage, triedSkills.skills, run, rows, agent));
+  expect(prompts.map(isFirstPrompt)).toEqual([true]);
 });
 
 // A linked file that links on to another one, with and without a leading "./" or an anchor.

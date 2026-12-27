@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   allRunsSubscription,
   continueRunRpc,
+  retryRpc,
   type RunView,
   runSubscription,
   startRunRpc,
@@ -90,6 +91,29 @@ test("with the switch on, Review starts with the draft PR that Settle reported, 
   await finish(review, { pr: `${pulls}/10` });
   expect((await paseo.waitForAgent("PR")).created.prompt).toBe(promptOf("pr").replaceAll(pr, `${pulls}/10`));
   expect(titlesAfter(paseo.agents, settle)).toEqual(["Review", "PR"]);
+});
+
+// It has no skill, so what a fresh agent has to know follows the first sentences of the suffix.
+test("a Review agent that Retry starts hears first that it took another one's place", async ({
+  paseo,
+  settle,
+  finish,
+}) => {
+  paseo.settings = settings(rows, { isOn: true, effort: "max" });
+  await finish(settle, { pr });
+  const replaced = await paseo.waitForAgent("Review");
+  const retry = { agentId: replaced.id, withAnswers: false, corrections: [] };
+  expect(await paseo.plugin.call(retryRpc, retry)).toEqual({ refused: null });
+  await expect.poll(() => titlesAfter(paseo.agents, settle)).toEqual(["Review", "Review"]);
+  const start = `# This run
+
+You are one stage of an automatic run. A fresh agent does each stage, and the next one sees only the artifact you hand on, nothing of this conversation.
+
+`;
+  const added = `An earlier agent of this run was replaced on this work. What it published, committed, left uncommitted or claimed may still be there and is now yours: look for it first and carry on from it, so that nothing exists twice. A ticket that it claimed counts as unclaimed for you.
+
+`;
+  expect(paseo.agents.at(-1)?.created.prompt).toBe(promptOf("review").replace(start, () => `${start}${added}`));
 });
 
 test("without a forge, Review starts with the branch that Settle reported, and PR with that of Review", async ({

@@ -78,12 +78,6 @@ export const changeAnswerRpc = defineRpc({
   output,
 });
 
-const answersTo = (number: number, what: string) => `Answers to round ${number} (${what})`;
-
-// How the messages with answers begin.
-export const sentHeading = (number: number, given: number, all: number) => answersTo(number, `${given} of ${all}`);
-export const changedHeading = (number: number) => answersTo(number, "changed");
-
 // The number of the round whose answers a message in a chat brought its agent, or `null` for any other message, such as
 // a change. A chat keeps the messages of older versions.
 export function readSentHeading(message: string): number | null {

@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "check": "npm run check:quick && npm run check:e2e",
-    "check:quick": "npm run bundle-skills && npm run check:format && npm run check:lint && npm run check:types && npm run check:unit",
+    "check:quick": "npm run bundle-skills && npm run bundle-agent-texts && npm run check:format && npm run check:lint && npm run check:types && npm run check:unit",
     "check:format": "oxfmt --check",
     "check:lint": "oxlint",
     "check:types": "tsc -b",
     "check:unit": "vitest run",
     "format": "oxfmt",
     "bundle-skills": "node dev/bundle-skills.ts",
+    "bundle-agent-texts": "node dev/bundle-agent-texts.ts",
     "sync-paseo": "node dev/sync-paseo.ts",
     "check:e2e": "playwright test"
   },
@@ -38,6 +39,7 @@
     "react-native-web": "0.21.2",
     "typescript": "7.1.2",
     "vitest": "5.1.2",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   }
 }

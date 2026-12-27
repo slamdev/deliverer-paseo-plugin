@@ -1,4 +1,3 @@
-import { REMINDER } from "../../shared/reminder";
 import { continueRunRpc, startRunRpc, stopRunRpc } from "../../shared/run";
 import { human, own, pluginAccount, schedule } from "./stand-in/accounts";
 import type { Agent } from "./stand-in/agents";
@@ -7,6 +6,10 @@ import { expect, test as base } from "./test";
 const work = "Visitors leave their address to get the newsletter";
 const otherPlugin = pluginAccount("other");
 const failure = { kind: "failed" as const, error: { message: "You've hit your limit" } };
+
+// Written out, so that the tests compare with a text that doesn't come from the plugin.
+const REMINDER =
+  "Your turn ended without a question and without a report. If you need the user, ask with `deliverer_ask`. If this stage is finished, call `deliverer_report`. Otherwise carry on, or end your turn again if you are only waiting for a command that still runs.";
 
 // Word for word from the spec of Continue.
 const STOPPED =

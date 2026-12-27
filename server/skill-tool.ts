@@ -1,6 +1,7 @@
 import path from "node:path";
 import { type AgentToolDefinition, defineAgentTool } from "@getpaseo/plugin/server";
 import { z } from "zod";
+import { agentText } from "./agent-texts";
 import { type SkillCopies, withoutFrontmatter } from "./skills";
 
 const MAIN_FILE = "SKILL.md";
@@ -9,8 +10,7 @@ const MAIN_FILE = "SKILL.md";
 export function createSkillTool(copies: SkillCopies, copy: string): AgentToolDefinition {
   return defineAgentTool({
     name: "deliverer_skill",
-    description:
-      "Get the text of a skill, and follow it. Use this wherever a skill or your task says to call the Skill tool with a name. For a file that the skill links to, pass its path from the link as `file`.",
+    description: agentText("tools/skill"),
     input: z.object({ name: z.string(), file: z.string().optional() }),
     execute({ name, file = MAIN_FILE }) {
       const skills = copies.read(copy);
