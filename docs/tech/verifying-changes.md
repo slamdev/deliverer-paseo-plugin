@@ -86,9 +86,10 @@ the time of the slower one.
 - **Settle** needs the prepared run, because a whole run seldom has an assumption.
 - **A run with `--until` has no restart.**
 
-Tries took 2 minutes and $0.60 for `rooms --until spec`, 11 minutes and $6 for `calendar --until spec`, 12 minutes and
-$4.60 for a whole run of `rooms`, and 20 minutes and $8.50 for one of `calendar`. Each run is stopped at $15 for its
-agents, or an hour after its submit.
+Tries took 1.5 minutes and $0.60 for `rooms --until spec`, 10 minutes and $6.50 for `calendar --until spec`, 11 minutes
+and $4.50 for a whole run of `rooms`, and 19 minutes and $11 for one of `calendar`. The first two are the parts of whole
+runs up to the start of Spec. The answers cost up to $0.50 more. Each run is stopped at $15 for its agents, or an hour
+after its submit.
 
 ### Playing it
 
