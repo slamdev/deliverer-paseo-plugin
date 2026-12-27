@@ -27,7 +27,7 @@ import {
 import { toSettable } from "./set-result";
 import { findStage } from "./stages";
 import { answersKnownTo } from "./stages/retry";
-import { endsRun, readChildState, readState, seenWithChildren, stageState } from "./states";
+import { childrenAtUsageLimit, endsRun, readChildState, readState, seenWithChildren, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
 
 function toRounds({ stopped }: StoredRun, agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
@@ -139,6 +139,7 @@ function toView(run: StoredRun, seen: PaseoAgents): RunView {
     }),
     ...(leftovers && { leftovers }),
     ...(run.stopped && { stopped: { notStopped: namesOfNotStopped(run) } }),
+    ...(run.agents.some((agent) => childrenAtUsageLimit(agent, seen).length > 0) && { childAtUsageLimit: true }),
     ...(settable && { settable }),
     summary: toSummary(run),
   };
