@@ -128,8 +128,8 @@ nothing:
 ### Making an assumption occur
 
 The specs of whole runs leave hardly anything open, so one can well end without an assumption, and Settle then asks
-nothing. A prepared run starts at Implement, from a spec with at least two gaps on purpose. A try without Settle took
-9 minutes and $3.
+nothing. A prepared run starts at Implement, from a spec with at least two gaps on purpose. A try took 12 minutes and
+$3.50, of which Settle took 4 minutes and $1.20.
 
 1. **Write a briefing, a spec and one or two tickets by hand**, and publish them as issues in the test repository. The
    spec leaves open at least two behaviours that it clearly cares about, and neither it nor a ticket says so. One gap that
@@ -146,10 +146,14 @@ nothing. A prepared run starts at Implement, from a spec with at least two gaps 
    one the throwaway stops, also in the middle of a run.
 4. **Answer Settle's round in the Run tab**, where it has one question for each assumption: accept at least one, overrule at
    least one, and go against the recommendation at least once. If fewer than two assumptions were recorded, play the run
-   again with other gaps.
-5. **Save what `cli logs <agent>` gives for Implement and Settle.** Implement's last message says how many assumptions were
-   posted, and Settle's how many were accepted and overruled. Settle's chat also has its questions. Then run `down`.
-6. **Clear by hand what this run made**: its issues, its branches and its pull request, which can only be closed.
+   again with other gaps. Answers that leave something open bring a second round before the fix.
+5. **Look at the threads just before you send the answers, and again while the implementer works.** GitHub doesn't tell
+   afterwards when a thread was resolved.
+6. **Save what `cli logs <agent> --json` gives for Implement, Settle and the child agents of Settle.** Without `--json` it
+   cuts off long tool calls, and with them Settle's questions and the implementer's task. Implement's last message says
+   how many assumptions were posted, and Settle's how many were accepted and overruled. `cli inspect <agent>` gives the
+   model and mode of a child agent. Then run `down`.
+7. **Clear by hand what this run made**: its issues, its branches and its pull request, which can only be closed.
 
 **The threads can be read from the closed pull request**, also from one that the harness has cleared. Compare them with
 the commit messages, which `gh pr view <n> --repo <repo> --json commits` gives.
@@ -161,7 +165,8 @@ repository of the current folder. Only `reviewThreads` in GitHub's GraphQL API s
 
 - **Every thread that begins with `ASSUMPTION`** has one reply that begins with `VERDICT`, and is resolved.
 - **An overruled one** names the commit of its fix, and got its reply only after that was pushed. An accepted one got its
-  reply before.
+  reply before. `gh api 'repos/<repo>/activity?ref=refs/heads/<branch>'` gives the time of each push, also of a deleted
+  branch.
 - **"Recommended was"** is in the reply where the answer went against the recommendation, and only there.
 
 ### The test repository
