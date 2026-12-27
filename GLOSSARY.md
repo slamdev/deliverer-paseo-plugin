@@ -117,7 +117,7 @@ What the human decides about an assumption: accept or overrule.
 _Avoid_: Ruling, resolution
 
 **Finding**:
-A bug, security hole or nit that a review command reports. It counts once the stage's agent has confirmed it.
+A bug, security hole or nit that a review command reports, or that an agent under Review notices. It counts once the stage's agent has confirmed it.
 _Avoid_: Comment, issue
 
 **Waiting for the human**:

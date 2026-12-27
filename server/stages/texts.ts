@@ -111,8 +111,10 @@ Note each assumption as you make it, and don't stop to ask about it. Put it in t
 - **Before you commit**, open the file at that line and check that it is the code the assumption is about.
 - **Keep the commits**: merge branches without a squash, and don't rebase once a commit has recorded an assumption. The review refers to those commit hashes.`;
 
-// How to anchor a thread on the PR and post it.
-export const POST_THREAD = `Later commits move lines, so find the recorded line's text in the current head and anchor there. If the diff doesn't include that line, anchor to the file. If the diff doesn't include the file, post on the PR itself.
+// How to anchor a thread on the PR and post it. `findLine` says which line it belongs to.
+export const postThread = (
+  findLine: string,
+) => `${findLine} If the diff doesn't include that line, anchor to the file. If the diff doesn't include the file, post on the PR itself.
 
 Write each body to a file in a \`mktemp -d\` directory and pass the file, so that the shell can't mangle quotes or backticks:
 - **GitHub**: \`gh api --method POST 'repos/{owner}/{repo}/pulls/<n>/comments' -F body=@<file> -f commit_id=<head sha> -f path=<path> -F line=<line> -f side=RIGHT\`. For a file anchor, replace \`line\` and \`side\` with \`-f subject_type=file\`. On the PR itself: \`gh pr comment <n> --body-file <file>\`.
@@ -131,7 +133,7 @@ export const POST_ASSUMPTIONS = `1. **Collect them.** Read every commit message 
 
        <the entry, verbatim>
 
-${indented(POST_THREAD)}
+${indented(postThread("Later commits move lines, so find the recorded line's text in the current head and anchor there."))}
 4. **Read the comments back** and confirm that each assumption has exactly one.`;
 
 // How to list the threads on the PR, and how to answer, resolve and reopen one. `reply` is what the stage calls the

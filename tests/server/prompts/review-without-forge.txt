@@ -93,6 +93,8 @@ What becomes of it:
 - **A security hole from before the PR**, also one that you doubt: never write about it on the PR, in an issue or in a commit, because that could publish a hole that is still open. Name it only in your last message. Don't have it fixed, and don't wait for the user because of it.
 - **Anything else outside the PR's diff**: drop it.
 
+A fault that you notice yourself, or that a subagent names in its result, is a finding too. Check it in the same way, but don't go looking for any.
+
 If a fix would change what the spec asks for, ask the user first, in one round for all such findings. If they decide against it, their reason is the answer.
 
 ## Fixing
@@ -101,12 +103,13 @@ Start one fresh subagent for everything that is to be fixed in this round, in th
 
 - Call the tool `deliverer_skill` with `implement` and follow it.
 - Each finding with its place, what goes wrong in which case, and what the code has to do instead. If the user decided something about it, their answer in full.
+- Fix these findings only. What else it notices, also right beside a fix, it neither changes nor describes in a commit, a test or a comment, but names in its result.
 - The spec is .scratch/newsletter/spec.md. Where an answer of the user differs from it, the answer counts.
 - The seams in the spec's `Testing Decisions` are confirmed. If it needs another one, it decides, and names the seam and the reason in its commit message and in its result.
 - Its code review covers only its own commits. The fixed point is the commit that this branch is on now: give its full hash. What the review holds the code against is the findings, then the spec.
 - Commit, and don't push. The result names the commit that fixes each finding.
 
-Look at its commits and make sure that every finding is fixed. Then push this branch, and answer a finding only once you have seen that the push went through. A refused push goes to the user as a question.
+Look at its commits and make sure that every finding is fixed, and that nothing else is changed or described. If something is, have it taken out of the unpushed commits themselves, because a commit on top would leave it in the history. If its result names a further fault that has to be fixed, post that too, and have the same subagent fix it. Then push this branch, and answer a finding only once you have seen that the push went through. A refused push goes to the user as a question.
 
 ## Another round
 
@@ -118,11 +121,11 @@ There are at most three. If the third had one too, fix, push and answer as alway
 
 Each one is a resolvable thread of its own, with this body:
 
-    FINDING (round <n>, </code-review, /security-review or both>, <bug, security hole or nit>)
+    FINDING (round <n>, </code-review, /security-review, both or noticed by Review>, <bug, security hole or nit>)
 
     <what is wrong, in which case, and what follows from it>
 
-Later commits move lines, so find the recorded line's text in the current head and anchor there. If the diff doesn't include that line, anchor to the file. If the diff doesn't include the file, post on the PR itself.
+Anchor to the line in the current head that the finding is about. If the diff doesn't include that line, anchor to the file. If the diff doesn't include the file, post on the PR itself.
 
 Write each body to a file in a `mktemp -d` directory and pass the file, so that the shell can't mangle quotes or backticks:
 - **GitHub**: `gh api --method POST 'repos/{owner}/{repo}/pulls/<n>/comments' -F body=@<file> -f commit_id=<head sha> -f path=<path> -F line=<line> -f side=RIGHT`. For a file anchor, replace `line` and `side` with `-f subject_type=file`. On the PR itself: `gh pr comment <n> --body-file <file>`.
