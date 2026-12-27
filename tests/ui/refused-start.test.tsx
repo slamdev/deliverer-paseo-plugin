@@ -121,7 +121,7 @@ test("says why the call for a run failed, and can try again", async () => {
   expect(screen.getByText("Starting Refine…")).toBeTruthy();
 });
 
-// Every word is the work, also one that could name a kind of run.
+// No word has a meaning of its own, whether it is the first or the only one.
 test.each([
   [work, work],
   [` ${work}\n`, work],

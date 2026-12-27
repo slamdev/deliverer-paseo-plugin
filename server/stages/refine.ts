@@ -10,8 +10,8 @@ export const refine: Stage = {
   skill: "wayfinder",
   startedWith: ({ work }) => work,
   inputs: () => [],
-  // The skill `grilling` stands in backticks, because a test takes what is in quotation marks for a quote from the stage's
-  // own skill.
+  // `Without a map` stands in backticks, because it is a heading of this suffix, and a test takes what is in quotation
+  // marks for a quote from the skill.
   suffix: ({ work }, childRow) => `${RUN}
 
 ${PLAN}

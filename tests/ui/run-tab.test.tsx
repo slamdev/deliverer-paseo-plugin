@@ -79,8 +79,8 @@ test("shows that Refine is starting with the typed work, and then the run", asyn
   expect(screen.getByLabelText("Chat of agent-1")).toBeTruthy();
 });
 
-// All stages from the start, so that the human sees what is still to come.
-test("lists every stage beside the chat of Refine's agent", async () => {
+// Also those that have not started, so that the human sees what is still to come.
+test("lists the stages that the server sends beside the chat of Refine's agent", async () => {
   server.send(runSubscription, { run: run(refine) });
   openRunTab();
   expect(await screen.findByLabelText("Chat of agent-1")).toBeTruthy();

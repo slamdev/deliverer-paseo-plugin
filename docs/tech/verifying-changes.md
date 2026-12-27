@@ -65,21 +65,21 @@ Take the shortest that covers the change. With `--until`, a run ends once that s
 skips the stage, so the stage before it is the last one that is tried. A run without a work plays both side by side, in
 the time of the slower one.
 
-| Change                                                           | Run                                                                                                                 |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Paseo's version, or an agent tool or agent hook that Refine uses | `rooms --until spec`                                                                                                |
-| Refine's suffix                                                  | `--until workTheMap`, without a work, because only both together show both endings                                  |
-| The suffix of Spec, Trim, Tickets or Implement                   | `rooms --until <the next stage>`                                                                                    |
-| Work the map                                                     | `calendar --until spec`                                                                                             |
-| PR, or how assumptions are recorded or posted                    | `rooms`, to its end                                                                                                 |
-| The child rules                                                  | `rooms --until pr`                                                                                                  |
-| How cut-off agents go on after a restart                         | `rooms` where the plugin continues them, `calendar` where Paseo does or a question round is open, both to their end |
-| A full proof                                                     | no work, so both side by side                                                                                       |
+| Change                                                     | Run                                                                                                                 |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Paseo's version, or an agent tool or hook that Refine uses | `rooms --until spec`                                                                                                |
+| Refine's suffix                                            | `--until workTheMap`, without a work, because only both together show both endings                                  |
+| The suffix of Spec, Trim, Tickets or Implement             | `rooms --until <the next stage>`                                                                                    |
+| Work the map                                               | `calendar --until spec`                                                                                             |
+| PR, or how assumptions are recorded or posted              | `rooms`, to its end                                                                                                 |
+| The child rules                                            | `rooms --until pr`                                                                                                  |
+| How cut-off agents go on after a restart                   | `rooms` where the plugin continues them, `calendar` where Paseo does or a question round is open, both to their end |
+| A full proof                                               | no work, so both side by side                                                                                       |
 
 - **When `rooms` was played, look for the finding first** that Refine ended the other way. The run proves these things
   only while it has no map.
 - **A skill's text** where a suffix relies on it counts as a change of that suffix.
-- **An agent tool or agent hook that Refine does not use**: until the stage after the first one that uses it.
+- **An agent tool or hook that Refine does not use**: until the stage after the first one that uses it.
 - **Trim** asks only when it finds something, so a run may show no question of it.
 - **The child rules** need Implement, the only stage that is sure to start child agents with `rooms`.
 - **If no assumption was posted**, also play the prepared run under

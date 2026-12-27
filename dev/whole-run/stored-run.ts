@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { answerSchema, countQuestions, questionSchema } from "../../shared/questions.ts";
 import { STAGE_IDS, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
+import type { Ending } from "./works.ts";
 
 // What the harness reads of the file in which the plugin keeps a run.
 
@@ -146,12 +147,10 @@ export const findRound = ({ agents }: StoredRun, roundId: string) =>
 export const findPr = ({ agents }: StoredRun) => agents.findLast(({ report }) => report?.pr)?.report?.pr;
 
 /** The last report of a briefing or a map, which only Refine hands on. */
-export function findSource({ agents }: StoredRun) {
+export function findEnding({ agents }: StoredRun): { kind: Ending; url?: string } | undefined {
   const report = agents.findLast((agent) => agent.report?.briefing ?? agent.report?.map)?.report;
   if (!report) return undefined;
-  return report.briefing === undefined
-    ? { ending: "map", url: report.map }
-    : { ending: "briefing", url: report.briefing };
+  return report.briefing === undefined ? { kind: "map", url: report.map } : { kind: "briefing", url: report.briefing };
 }
 
 export const isFinished = ({ agents }: StoredRun) =>

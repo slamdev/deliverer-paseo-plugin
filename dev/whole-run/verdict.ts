@@ -1,7 +1,7 @@
 import { isAnswered } from "../../shared/questions.ts";
 import { STAGE_NAMES } from "../../shared/stages.ts";
 import type { CodeLook, SavedEvidence } from "./saved-evidence.ts";
-import { agentsOf, findPr, findSource, isFinished, nameOfChild, type StoredRun } from "./stored-run.ts";
+import { agentsOf, findEnding, findPr, isFinished, nameOfChild, type StoredRun } from "./stored-run.ts";
 import { type Work, WORKS } from "./works.ts";
 
 export type Outcome = "passed" | "failed" | "not seen";
@@ -67,7 +67,7 @@ function issuesToClose(run: StoredRun): { of: string; url: string | undefined }[
   const reports = run.agents.flatMap(({ report }) => report ?? []);
   const tickets = reports.findLast((report) => report.tickets?.length)?.tickets ?? [{ reference: undefined }];
   return [
-    { of: "the briefing or map", url: findSource(run)?.url },
+    { of: "the briefing or map", url: findEnding(run)?.url },
     { of: "the spec", url: reports.findLast(({ spec }) => spec)?.spec },
     ...tickets.map(({ reference }) => ({ of: "a ticket", url: reference })),
   ];
@@ -329,10 +329,10 @@ const POINTS: { claim: string; judge: Judge }[] = [
 ];
 
 function findWrongEnding({ facts: { work }, storedRun }: SavedEvidence): string[] {
-  const source = storedRun && findSource(storedRun);
-  const wanted = WORKS[work].ending;
-  if (!source || source.ending === wanted) return [];
-  return [`${STAGE_NAMES.refine} ended in a ${source.ending}, but ${work} is made to end it in a ${wanted}`];
+  const ending = storedRun && findEnding(storedRun);
+  const wanted = WORKS[work];
+  if (!ending || ending.kind === wanted) return [];
+  return [`${STAGE_NAMES.refine} ended in a ${ending.kind}, but ${work} is made to end it in a ${wanted}`];
 }
 
 /** Says of each of the seven points what the evidence shows. Asks neither Paseo nor GitHub. */
