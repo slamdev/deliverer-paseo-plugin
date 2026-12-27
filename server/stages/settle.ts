@@ -1,7 +1,16 @@
 import { RUN } from "../../shared/first-prompt";
 import { handedOn } from "../run-store";
 import { codeInputs, codeOf, codeStartedWith, prOrBranch } from "./pr-or-branch";
-import { childAgents, POST_ASSUMPTIONS, RECORD_ASSUMPTIONS, REPORT, SKILLS, TRACKER_LATER, USER } from "./texts";
+import {
+  answerThread,
+  childAgents,
+  POST_ASSUMPTIONS,
+  RECORD_ASSUMPTIONS,
+  REPORT,
+  SKILLS,
+  TRACKER_LATER,
+  USER,
+} from "./texts";
 import type { Stage } from "./index";
 
 const WITHOUT_FORGE = `
@@ -101,9 +110,7 @@ Reply in the thread, then resolve it. The reply is one of these two:
 
 The reason is the user's, in their words, or yours where they gave none. If the user chose another option than you recommended, add a last line: \`Recommended was: <the label>\`.
 
-- **GitHub**: \`gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -F n=<n> -f query='query($owner:String!,$repo:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100,after:$endCursor){nodes{id isResolved comments(first:50){nodes{databaseId body}}} pageInfo{hasNextPage endCursor}}}}}'\` lists the threads. Reply to the first comment of one: \`gh api --method POST 'repos/{owner}/{repo}/pulls/<n>/comments/<databaseId>/replies' -F body=@<file>\`. Resolve it: \`gh api graphql -f id=<thread id> -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}'\`. \`unresolveReviewThread\` reopens it.
-- **On GitHub's PR itself** a comment has no thread. Post the verdict as a further comment, with the address of the first one as its second line. Then hide the first as resolved: \`gh api graphql -f id=<comment id> -f query='mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:RESOLVED}){minimizedComment{isMinimized}}}'\`. \`gh pr view <n> --json comments\` gives its id, and whether it is hidden. \`unminimizeComment\` shows it again.
-- **GitLab**: \`glab api --method POST 'projects/:fullpath/merge_requests/<iid>/discussions/<id>/notes' -F body=@<file>\`, then \`glab api --method PUT 'projects/:fullpath/merge_requests/<iid>/discussions/<id>?resolved=true'\`. \`resolved=false\` reopens it.
+${answerThread("verdict")}
 
 Leave every comment alone that doesn't begin with \`ASSUMPTION\`. Don't change the spec, because the threads are the record. Don't mark the PR ready, and don't add labels, files or documentation about this to the repository.
 

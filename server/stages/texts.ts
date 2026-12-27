@@ -111,6 +111,18 @@ Note each assumption as you make it, and don't stop to ask about it. Put it in t
 - **Before you commit**, open the file at that line and check that it is the code the assumption is about.
 - **Keep the commits**: merge branches without a squash, and don't rebase once a commit has recorded an assumption. The review refers to those commit hashes.`;
 
+// How to anchor a thread on the PR and post it.
+const POST_THREAD = `Later commits move lines, so find the recorded line's text in the current head and anchor there. If the diff doesn't include that line, anchor to the file. If the diff doesn't include the file, post on the PR itself.
+
+Write each body to a file in a \`mktemp -d\` directory and pass the file, so that the shell can't mangle quotes or backticks:
+- **GitHub**: \`gh api --method POST 'repos/{owner}/{repo}/pulls/<n>/comments' -F body=@<file> -f commit_id=<head sha> -f path=<path> -F line=<line> -f side=RIGHT\`. For a file anchor, replace \`line\` and \`side\` with \`-f subject_type=file\`. On the PR itself: \`gh pr comment <n> --body-file <file>\`.
+- **GitLab**: \`glab api --method POST 'projects/:fullpath/merge_requests/<iid>/discussions' -F body=@<file> -F 'position={...}'\`, with \`position_type\`, \`new_path\`, \`old_path\`, \`new_line\` and the three SHAs from \`merge_requests/<iid>/versions\`. An unchanged line also needs \`old_line\`. For a file anchor, use \`"position_type":"file"\` and no line numbers. On the PR itself, leave \`position\` out.
+
+If a post fails, check whether the comment landed before you retry.`;
+
+// As part of an item in a numbered list.
+const indented = (text: string) => text.replaceAll(/^(?=.)/gm, "   ");
+
 export const POST_ASSUMPTIONS = `1. **Collect them.** Read every commit message on this branch that isn't on the current target branch, in full, and collect the \`Assumptions:\` entries. If a later commit removed or reversed an assumption, skip it.
 2. **Read all existing comments on the PR**, every page, those on lines and files as well as those on the PR itself. Skip any assumption that is already posted.
 3. **Post each remaining one as its own resolvable thread**, with this body:
@@ -119,11 +131,13 @@ export const POST_ASSUMPTIONS = `1. **Collect them.** Read every commit message 
 
        <the entry, verbatim>
 
-   Later commits move lines, so find the recorded line's text in the current head and anchor there. If the diff doesn't include that line, anchor to the file. If the diff doesn't include the file, post on the PR itself.
-
-   Write each body to a file in a \`mktemp -d\` directory and pass the file, so that the shell can't mangle quotes or backticks:
-   - **GitHub**: \`gh api --method POST 'repos/{owner}/{repo}/pulls/<n>/comments' -F body=@<file> -f commit_id=<head sha> -f path=<path> -F line=<line> -f side=RIGHT\`. For a file anchor, replace \`line\` and \`side\` with \`-f subject_type=file\`. On the PR itself: \`gh pr comment <n> --body-file <file>\`.
-   - **GitLab**: \`glab api --method POST 'projects/:fullpath/merge_requests/<iid>/discussions' -F body=@<file> -F 'position={...}'\`, with \`position_type\`, \`new_path\`, \`old_path\`, \`new_line\` and the three SHAs from \`merge_requests/<iid>/versions\`. An unchanged line also needs \`old_line\`. For a file anchor, use \`"position_type":"file"\` and no line numbers. On the PR itself, leave \`position\` out.
-
-   If a post fails, check whether the comment landed before you retry.
+${indented(POST_THREAD)}
 4. **Read the comments back** and confirm that each assumption has exactly one.`;
+
+// How to list the threads on the PR, and how to answer, resolve and reopen one. `reply` is what the stage calls the
+// answer.
+export const answerThread = (
+  reply: string,
+) => `- **GitHub**: \`gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -F n=<n> -f query='query($owner:String!,$repo:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100,after:$endCursor){nodes{id isResolved comments(first:50){nodes{databaseId body}}} pageInfo{hasNextPage endCursor}}}}}'\` lists the threads. Reply to the first comment of one: \`gh api --method POST 'repos/{owner}/{repo}/pulls/<n>/comments/<databaseId>/replies' -F body=@<file>\`. Resolve it: \`gh api graphql -f id=<thread id> -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}'\`. \`unresolveReviewThread\` reopens it.
+- **On GitHub's PR itself** a comment has no thread. Post the ${reply} as a further comment, with the address of the first one as its second line. Then hide the first as resolved: \`gh api graphql -f id=<comment id> -f query='mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:RESOLVED}){minimizedComment{isMinimized}}}'\`. \`gh pr view <n> --json comments\` gives its id, and whether it is hidden. \`unminimizeComment\` shows it again.
+- **GitLab**: \`glab api --method POST 'projects/:fullpath/merge_requests/<iid>/discussions/<id>/notes' -F body=@<file>\`, then \`glab api --method PUT 'projects/:fullpath/merge_requests/<iid>/discussions/<id>?resolved=true'\`. \`resolved=false\` reopens it.`;
