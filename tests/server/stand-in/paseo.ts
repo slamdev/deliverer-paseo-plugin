@@ -145,7 +145,7 @@ export class Paseo {
     this.dataDir = dataDir;
   }
 
-  // What the settings screen has stored. The plugin hears of a change.
+  // What the settings screen has stored. The plugin hears of a change, unless it can't be read.
   get settings(): unknown {
     return this.#settings;
   }

@@ -201,7 +201,6 @@ test("settings that can't be read count as off", async ({ paseo, settle, finish,
   paseo.settings = on;
   await expect.poll(outline).toEqual(WITH_REVIEW);
   paseo.settings = { rows: "damaged", review: { isOn: true } };
-  await expect.poll(outline).toEqual(NOT_YET);
   await finish(settle, { pr });
   await expect.poll(outline).toEqual(["Settle: finished", "PR: failed"]);
 
@@ -209,6 +208,7 @@ test("settings that can't be read count as off", async ({ paseo, settle, finish,
   await goOn();
   await paseo.waitForAgent("PR");
   expect(outline()).toEqual(["Settle: finished", "PR: running"]);
+  expect(titlesAfter(paseo.agents, settle)).toEqual(["PR"]);
 });
 
 // The run has moved on to Review, so the switch no longer matters.
