@@ -17,14 +17,13 @@ import type {
 import type { input as ZodInput, output as ZodOutput, ZodType } from "zod";
 import contribute from "../../../index.server";
 import { only } from "../../only";
+import { human, own, system } from "./accounts";
 import type { Paseo } from "./paseo";
 
 type Api = PluginServerContext["paseo"];
 type Hook = (payload: unknown, context: unknown) => Promise<unknown>;
 const entry: PluginServerContribution = contribute;
 type Handler = (input: unknown, context: PluginSubscriptionContext) => unknown;
-
-const account: PluginAccount = { id: "account-1", service: false, label: "Human", permissions: [], metadata: {} };
 
 // What crosses the border between Paseo and the plugin's process is a copy.
 const wire = <Value>(value: Value): Value => JSON.parse(JSON.stringify(value)) as Value;
@@ -59,7 +58,7 @@ export class Plugin {
     return only<PluginServerContext>("server", {
       host: { id: "host-1", label: "Test host" },
       dataDir: this.#paseo.dataDir,
-      paseo: this.#revocable(this.#stopped.signal),
+      paseo: this.#revocable(this.#stopped.signal, own),
       notifications: only<PluginServerContext["notifications"]>("notifications", {
         send: async (input) => this.#paseo.notify(wire(input)),
       }),
@@ -96,14 +95,17 @@ export class Plugin {
     });
   }
 
-  #revocable(end: AbortSignal): Api {
-    const { proxy, revoke } = Proxy.revocable(this.#paseo.api, {});
+  // What is sent through it comes from `account`.
+  #revocable(end: AbortSignal, account: PluginAccount): Api {
+    const { proxy, revoke } = Proxy.revocable(this.#paseo.apiOf(account), {});
     end.addEventListener("abort", revoke, { once: true });
     return proxy;
   }
 
-  #hookContext() {
-    return { paseo: this.#revocable(this.#stopped.signal), signal: this.#stopped.signal, account, origin: {} };
+  // `account` is whoever caused what the hook tells of, and Paseo itself where nobody did.
+  #hookContext(account = system) {
+    const { signal } = this.#stopped;
+    return { paseo: this.#revocable(signal, own), signal, account, origin: {} };
   }
 
   // A hook that Paseo waits for, and that may change the request.
@@ -133,11 +135,12 @@ export class Plugin {
   // Paseo asks before it takes a message for an agent, whoever it is from.
   async admitMessage(
     request: Omit<PluginHookPayload<"agent.message.before">["request"], "agent"> & { agent: PluginHookAgent },
+    sender = human,
   ): Promise<void> {
     // It reaches the plugin's process on its own, after what came before.
     await new Promise(setImmediate);
     for (const hook of this.#hooks.get("agent.message.before") ?? []) {
-      const decision = await hook(wire({ request }), this.#hookContext());
+      const decision = await hook(wire({ request }), this.#hookContext(sender));
       if (decision) throw new Error("The stand-in for Paseo lets every message through");
     }
   }
@@ -154,9 +157,9 @@ export class Plugin {
 
   // An event that Paseo doesn't wait for: the next one can come before the plugin is done with this one. But each hook
   // for it waits for the one before.
-  emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>): void {
+  emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>, account?: PluginAccount): void {
     const call = async () => {
-      for (const hook of this.#hooks.get(name) ?? []) await hook(wire(payload), this.#hookContext());
+      for (const hook of this.#hooks.get(name) ?? []) await hook(wire(payload), this.#hookContext(account));
     };
     void call();
   }
@@ -172,7 +175,11 @@ export class Plugin {
     input: ZodInput<Input>,
   ): Promise<ZodOutput<Output>> {
     const answered = new AbortController();
-    const context: PluginHandlerContext = { paseo: this.#revocable(answered.signal), account, origin: {} };
+    const context: PluginHandlerContext = {
+      paseo: this.#revocable(answered.signal, human),
+      account: human,
+      origin: {},
+    };
     // It reaches the plugin's process on its own, after what came before.
     await new Promise(setImmediate);
     try {
@@ -195,8 +202,8 @@ export class Plugin {
     const closed = new AbortController();
     this.#stopped.signal.addEventListener("abort", () => closed.abort(), { once: true });
     const result = this.#handler(contract.name)(contract.input.parse(wire(input)), {
-      paseo: this.#revocable(closed.signal),
-      account,
+      paseo: this.#revocable(closed.signal, human),
+      account: human,
       origin: {},
       signal: closed.signal,
       push: async (event) => {

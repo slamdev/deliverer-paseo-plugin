@@ -73,6 +73,10 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **What an agent's state depends on**: `waitFor` says how many child agents and background commands it waits for after
   its turn. `hear` is a message that the human types in its chat, `archive` and `unarchive` what they do to it there.
   `isInTurn` says whether it works or was stopped.
+- **Whose message it is**: the hooks of a message, and of the turn that it starts, name the sender's account, as in Paseo.
+  The accounts are in `tests/server/stand-in/accounts.ts`. `hear` is the human's unless `from` names another one, such as
+  `pluginAccount("other")` for a message of another plugin. `startTurn` is Paseo's own news unless it is given an
+  account. `paseo.apiOf(human)` is the client that a plugin's client part sends with.
 - **`createChild`** on an agent plays Paseo's tool `create_agent`: it returns the child agent, or rejects with the text
   that the tool answers when the plugin refuses it. **`createWorkspace`** plays `create_workspace`: a real Git worktree
   on a new branch.
@@ -86,7 +90,8 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   `sendAnswerTakes`, `cannotStop`, `archiveTakes`, `tooManyNotifications`. `afterCancel` and `duringArchive` are functions that Paseo
   calls at that moment, for what comes in between or breaks off there.
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
-  none has to wait longer than that.
+  none has to wait longer than that. That of a usage limit, a turn that fails with the code `rate_limit`, waits two
+  minutes, which `pass` in `notifications.test.ts` lets go by on a fake clock.
 - **`fake` and `claude`** beside `test` are settings rows. `claude` names a provider that extends Claude, as a second
   account does, because Review doesn't start with any other type.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
@@ -197,6 +202,10 @@ need it: Paseo shows one only on the device that was used last, and drops those 
 a test that calls `reloadPlugin` or `restartPaseo`, and one whose Refine starts child agents, which have to match the
 Default row. A run with Review needs it too, because the switch is one of the shared settings: with `{ review: true }` as
 the second argument it is on, and the Review row is set to the fake Claude.
+
+**The second plugin**, in `tests/e2e/second-plugin`, stands for any other plugin that writes to the agents of a run. From
+inside its hook, it tells every agent whose turn failed to continue. `other-plugins.spec.ts` installs it in a Paseo of its
+own, because it would do so in every other test too.
 
 `runFakeAgent` starts the fake agent in a workspace, waits for the end of its turn and returns what it said. It throws
 when the turn failed. `startFakeAgent` returns the agent's id instead, and with `--no-wait` it doesn't wait. An agent

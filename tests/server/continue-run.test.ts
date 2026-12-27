@@ -1,5 +1,5 @@
 import { changeAnswerRpc, saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
-import { continueRunRpc, type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
+import { continueRunRpc, retryRpc, type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
 import { expect, fake, settings, test as base } from "./test";
@@ -20,6 +20,9 @@ const AGENTS_CONTINUE =
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 const textsOf = (agent: Agent) => agent.messages.map(({ text }) => text);
+
+const hitLimit = (agent: Agent) =>
+  agent.endTurn({ kind: "failed", error: { message: "You've hit your limit", code: "rate_limit" } });
 
 const test = base.extend<{
   refine: Agent;
@@ -95,6 +98,26 @@ test("Continue writes to everyone who waited for a child agent too, and those wa
   expect(states()).toEqual(["running", "running", "running", "finished"]);
 });
 
+test("Continue after a stop writes to a child agent at its usage limit and to everyone who waited for it", async ({
+  refine,
+  stop,
+  goOn,
+  states,
+}) => {
+  const child = await refine.createChild(explore);
+  const grandchild = await child.createChild({ ...explore, title: "Look" });
+  hitLimit(grandchild);
+  child.endTurn();
+  refine.endTurn();
+  await expect.poll(states).toEqual(["running", "running", "failed"]);
+  await stop();
+  expect(states()).toEqual(["stopped", "stopped", "stopped"]);
+  await goOn();
+  await expect.poll(() => textsOf(refine)).toEqual([`${STOPPED}\n\n${AGENTS_CONTINUE}`]);
+  expect([child, grandchild].map(textsOf)).toEqual([[STOPPED], [failedWith("You've hit your limit")]]);
+  expect(states()).toEqual(["running", "running", "running"]);
+});
+
 test("Continue writes to an agent that waited for a command", async ({ refine, stop, goOn }) => {
   refine.waitFor({ commands: 1 });
   refine.endTurn();
@@ -153,6 +176,124 @@ test("a failed run goes on without a stop, and each agent hears why its turn fai
   await expect.poll(() => textsOf(refine)).toEqual([`${failedWith("Please log in")}\n\n${AGENTS_CONTINUE}`]);
   expect(textsOf(child)).toEqual([failedWith("You've hit your limit")]);
   expect(states()).toEqual(["running", "running"]);
+});
+
+test("the Run tab is told as long as a child agent is stopped at a usage limit", async ({ refine, run }) => {
+  const isTold = () => run()?.childAtUsageLimit;
+  const child = await refine.createChild(explore);
+  const grandchild = await child.createChild({ ...explore, title: "Look" });
+  child.endTurn({ kind: "failed", error: { message: "You've hit your limit", code: "server_error" } });
+  await aWhile();
+  expect(run()).not.toHaveProperty("childAtUsageLimit");
+
+  hitLimit(grandchild);
+  await expect.poll(isTold).toBe(true);
+  await grandchild.hear("Continue");
+  expect(run()).not.toHaveProperty("childAtUsageLimit");
+  hitLimit(grandchild);
+  await expect.poll(isTold).toBe(true);
+  grandchild.archive();
+  await expect.poll(isTold).toBeUndefined();
+
+  await child.hear("Continue");
+  hitLimit(child);
+  await expect.poll(isTold).toBe(true);
+  await refine.callTool("deliverer_report", { briefing: `${forge}/1` });
+  expect(run()).not.toHaveProperty("childAtUsageLimit");
+});
+
+test("a child agent of a replaced agent has nothing to continue at its usage limit", async ({ paseo, refine, run }) => {
+  hitLimit(await refine.createChild(explore));
+  await expect.poll(() => run()?.childAtUsageLimit).toBe(true);
+  await paseo.plugin.call(retryRpc, { agentId: refine.id, withAnswers: false, corrections: [] });
+  await expect.poll(() => paseo.agents).toHaveLength(3);
+  expect(run()).not.toHaveProperty("childAtUsageLimit");
+});
+
+test("Continue brings back a child agent at its usage limit without a stop, and its parent hears nothing", async ({
+  refine,
+  goOn,
+  run,
+  states,
+}) => {
+  const child = await refine.createChild(explore);
+  const grandchild = await child.createChild({ ...explore, title: "Look" });
+  hitLimit(grandchild);
+  await expect.poll(states).toEqual(["running", "running", "failed"]);
+  await goOn();
+  await expect.poll(() => textsOf(grandchild)).toEqual([failedWith("You've hit your limit")]);
+  expect(states()).toEqual(["running", "running", "running"]);
+  expect(run()).not.toHaveProperty("childAtUsageLimit");
+  await aWhile();
+  expect([refine, child].map(textsOf)).toEqual([[], []]);
+});
+
+for (const [what, waits] of [
+  ["a child agent", { childAgents: 1 }],
+  ["a command", { commands: 1 }],
+] as const) {
+  test(`an agent at its usage limit that waits for ${what} has failed, and Continue brings it back`, async ({
+    refine,
+    goOn,
+    run,
+    states,
+  }) => {
+    const child = await refine.createChild(explore);
+    const grandchild = await child.createChild({ ...explore, title: "Look" });
+    child.waitFor(waits);
+    refine.waitFor({ childAgents: 1 });
+    hitLimit(child);
+    refine.endTurn();
+    await expect.poll(states).toEqual(["running", "failed", "running"]);
+    expect(run()?.childAtUsageLimit).toBe(true);
+    await goOn();
+    await expect.poll(() => textsOf(child)).toEqual([failedWith("You've hit your limit")]);
+    expect(states()).toEqual(["running", "running", "running"]);
+    expect(run()).not.toHaveProperty("childAtUsageLimit");
+    await aWhile();
+    expect([refine, grandchild].map(textsOf)).toEqual([[], []]);
+  });
+}
+
+test("a child agent that Continue could not reach is still stopped at its usage limit", async ({
+  paseo,
+  refine,
+  goOn,
+  run,
+}) => {
+  const child = await refine.createChild(explore);
+  hitLimit(child);
+  await expect.poll(() => run()?.childAtUsageLimit).toBe(true);
+  paseo.cannotSend = "Paseo is busy";
+  await goOn();
+  await aWhile();
+  expect(run()?.childAtUsageLimit).toBe(true);
+  paseo.cannotSend = undefined;
+  await goOn();
+  await expect.poll(() => textsOf(child)).toEqual([failedWith("You've hit your limit")]);
+});
+
+// It then begins its next turn by itself.
+test("a child agent that hits a usage limit with a message on its way isn't stopped there", async ({
+  paseo,
+  refine,
+  stop,
+  goOn,
+  run,
+  states,
+}) => {
+  const child = await refine.createChild(explore);
+  await stop();
+  await child.hear("What were you doing?");
+  let answer = () => {};
+  paseo.sendTakes = new Promise<void>((resolve) => (answer = resolve));
+  await goOn();
+  hitLimit(child);
+  await expect.poll(states).toEqual(["running", "failed"]);
+  expect(run()).not.toHaveProperty("childAtUsageLimit");
+  paseo.cannotSend = "Paseo is busy";
+  answer();
+  await expect.poll(() => run()?.childAtUsageLimit).toBe(true);
 });
 
 test("an agent that had failed before the stop hears why too", async ({ refine, stop, goOn }) => {

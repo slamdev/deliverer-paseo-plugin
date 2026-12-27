@@ -1,7 +1,14 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import type { PluginHookPayload, PluginHookRequests, PluginHooks, PluginServerContext } from "@getpaseo/plugin/server";
+import type {
+  PluginAccount,
+  PluginHookPayload,
+  PluginHookRequests,
+  PluginHooks,
+  PluginServerContext,
+} from "@getpaseo/plugin/server";
 import { vi } from "vitest";
+import { own } from "./accounts";
 import { type Agent, agentHandle, createAgent } from "./agents";
 import { only } from "../../only";
 import { Plugin } from "./plugin";
@@ -161,8 +168,8 @@ export class Paseo {
   }
 
   // Without the plugin, nobody hears of it.
-  emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>): void {
-    this.#plugin?.emit(name, payload);
+  emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>, account?: PluginAccount): void {
+    this.#plugin?.emit(name, payload, account);
   }
 
   async before<Name extends keyof PluginHookRequests>(
@@ -172,8 +179,8 @@ export class Paseo {
     return this.#plugin ? this.#plugin.before(name, request) : request;
   }
 
-  async admitMessage(request: Parameters<Plugin["admitMessage"]>[0]): Promise<void> {
-    await this.#plugin?.admitMessage(request);
+  async admitMessage(...message: Parameters<Plugin["admitMessage"]>): Promise<void> {
+    await this.#plugin?.admitMessage(...message);
   }
 
   // What the plugin's call waits for. The end of its process ends the call too, but not what Paseo does for it.
@@ -265,7 +272,7 @@ export class Paseo {
 
   readonly api: Api = only<Api>("paseo", {
     agents: only<Api["agents"]>("agents", {
-      ref: (agent) => agentHandle(this, typeof agent === "string" ? agent : agent.id),
+      ref: (agent) => agentHandle(this, typeof agent === "string" ? agent : agent.id, own),
       subscribe: (listener) => {
         this.#agentListeners.add(listener);
         return () => this.#agentListeners.delete(listener);
@@ -345,6 +352,15 @@ export class Paseo {
       get: async () => ({ requestId: "request-1", config: only<Config>("config", structuredClone(this.config)) }),
     }),
   });
+
+  // The same client for another account, which the messages sent through it come from.
+  apiOf(account: PluginAccount): Api {
+    const agents = only<Api["agents"]>("agents", {
+      ...this.api.agents,
+      ref: (agent) => agentHandle(this, typeof agent === "string" ? agent : agent.id, account),
+    });
+    return only<Api>("paseo", { ...this.api, agents });
+  }
 
   // Comes later than the hook that goes with it.
   tellOfAgent(agent: Agent): void {

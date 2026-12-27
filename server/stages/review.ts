@@ -65,7 +65,7 @@ If both commands are left out, report, and say so in your last message.
 
 1. **Fetch the target branch**: \`git fetch origin <target>\`. If \`git rev-parse origin/HEAD\` fails, run \`git remote set-head origin --auto\`.
 2. **Start both reviewers at once**, in this workspace, and end your turn. Go on when both are done.
-3. **Look whether each really reviewed.** It failed if its turn failed, if its last message is an error or a question, or if it compared with something other than the target. Start a fresh one in its place, once. If that fails too, ask the user whether to go on without it.
+3. **Look whether each really reviewed.** It failed if its turn failed for another reason than a usage limit, if its last message is an error or a question, or if it compared with something other than the target. Start a fresh one in its place, once. If that fails too, ask the user whether to go on without it.
 4. **Check every finding**, as described below.
 5. **Post them all**, before anything is fixed. Then answer and resolve those that need no fix.
 6. **Have the rest fixed**, push, and answer those.

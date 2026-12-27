@@ -283,3 +283,24 @@ test("Review reports a PR, or a branch that exists", async ({ paseo, settle, fin
     });
   }
 });
+
+test("Review keeps a reviewer that stopped at a usage limit, and waits for it", async ({
+  paseo,
+  settle,
+  finish,
+  outline,
+}) => {
+  paseo.settings = on;
+  await finish(settle, { pr });
+  const review = await paseo.waitForAgent("Review");
+  const reviewer = await review.createChild({
+    title: "Look for bugs",
+    provider: "claude-work/large",
+    settings: { modeId: "default" },
+  });
+  reviewer.endTurn({ kind: "failed", error: { message: "You've hit your limit", code: "rate_limit" } });
+  review.endTurn();
+  await aWhile();
+  expect(review.messages).toEqual([]);
+  expect(outline()).toEqual(["Settle: finished", "Review: running", "PR: not started"]);
+});

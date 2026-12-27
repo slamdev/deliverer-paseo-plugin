@@ -21,6 +21,19 @@ const hasFinished = (agent: StoredAgent) => agent.finished || isOver(agent);
 
 const isInTurn = ({ inTurn }: Pick<StoredAgent, "inTurn">, seen: Seen) => inTurn || seen.inTurn;
 
+export const hitUsageLimit = ({ lastTurn }: StoredAgent | StoredChild) => lastTurn?.code === "rate_limit";
+
+// Whether it has stopped at a usage limit and not gone on since. A message on its way begins its next turn.
+export const isAtUsageLimit = (agent: StoredAgent | StoredChild, seen: Seen) =>
+  hitUsageLimit(agent) && !agent.sending && !isInTurn(agent, seen) && !seen.isGone;
+
+// The child agents of a stage agent that are stopped at a usage limit, as long as the run needs them.
+export const childrenAtUsageLimit = (
+  { report, dismissed, children }: StoredAgent,
+  agents: Pick<PaseoAgents, "get">,
+): StoredChild[] =>
+  report || dismissed ? [] : children.filter((child) => isAtUsageLimit(child, agents.get(child.id)));
+
 function whyFailed(agent: StoredAgent, seen: Seen): Reason[] {
   if (agent.startFaults) return agent.startFaults;
   if (isInTurn(agent, seen)) return [];
@@ -40,18 +53,42 @@ function waitsForHuman(agent: StoredAgent, seen: Seen): boolean {
   return !seen.waitsForAgents && !seen.waitsForCommands && !needsReminder(agent, seen);
 }
 
-// What Paseo says about an agent, with the child agents that it will wait for again: Paseo doesn't count one whose turn
-// a restart cut off until that goes on.
-export function seenWithChildren(agents: Pick<PaseoAgents, "get">, agentId: string, children: StoredChild[]): Seen {
-  const seen = agents.get(agentId);
-  const waitsForAgents = children
+// Whether it waits for a child agent whose last turn ended at a usage limit, because that one is continued without it, or
+// for one that itself waits so. A failure or a cancelled turn of its own comes first. Counts until the next turn has
+// ended, because Paseo can say a moment late that it waits for that.
+const waitsForLimited = (
+  { id, lastTurn }: StoredAgent | StoredChild,
+  children: StoredChild[],
+  agents: Pick<PaseoAgents, "get">,
+): boolean =>
+  lastTurn?.kind === "completed" &&
+  children.some(
+    (child) =>
+      child.parentId === id &&
+      !agents.get(child.id).isGone &&
+      (hitUsageLimit(child) || waitsForLimited(child, children, agents)),
+  );
+
+// Whether it waits for a child agent that works, at any depth. Paseo doesn't count one whose turn a restart cut off until
+// that goes on.
+const waitsForWorking = (agentId: string, children: StoredChild[], agents: Pick<PaseoAgents, "get">): boolean =>
+  agents.get(agentId).waitsForAgents ||
+  children
     .filter(({ parentId, created }) => parentId === agentId && created)
-    .some((child) => {
-      const own = seenWithChildren(agents, child.id, children);
-      return !own.isGone && !own.inTurn && (child.inTurn || !child.lastTurn || own.waitsForAgents);
+    .some(({ id, inTurn, lastTurn }) => {
+      const seen = agents.get(id);
+      return !seen.isGone && !seen.inTurn && (inTurn || !lastTurn || waitsForWorking(id, children, agents));
     });
-  return { ...seen, waitsForAgents: seen.waitsForAgents || waitsForAgents };
-}
+
+// What Paseo says about an agent, with the child agents that it will wait for again.
+export const seenWithChildren = (
+  agents: Pick<PaseoAgents, "get">,
+  agent: StoredAgent | StoredChild,
+  children: StoredChild[],
+): Seen => ({
+  ...agents.get(agent.id),
+  waitsForAgents: waitsForWorking(agent.id, children, agents) || waitsForLimited(agent, children, agents),
+});
 
 // Whether it has stopped as if by a slip. An agent that only replied to the human has not.
 export function needsReminder(agent: StoredAgent, seen: Seen): boolean {
@@ -80,7 +117,7 @@ export function readState(
   agents: Pick<PaseoAgents, "get">,
 ): { state: AgentState; failure: Reason[] } {
   if (hasFinished(agent)) return { state: "finished", failure: [] };
-  const seen = seenWithChildren(agents, agent.id, agent.children);
+  const seen = seenWithChildren(agents, agent, agent.children);
   // The human can still talk to it.
   if (agent.dismissed) return { state: isInTurn(agent, seen) ? "running" : "stopped", failure: [] };
   const failure = whyFailed(agent, seen);
@@ -96,13 +133,15 @@ export const isWorking = (child: StoredChild, seen: Seen) =>
 
 // Whether a stop would cut something off. Of an archived agent, Paseo no longer says that it waits for its child agents.
 export function isAtWork(
-  { id, created, inTurn, lastTurn }: StoredAgent | StoredChild,
+  agent: StoredAgent | StoredChild,
   children: StoredChild[],
   agents: Pick<PaseoAgents, "get">,
 ): boolean {
+  const { id, created, inTurn, lastTurn } = agent;
   if (!created) return false;
   const seen = agents.get(id);
   if (inTurn || seen.inTurn || !lastTurn || seen.waitsForAgents || seen.waitsForCommands) return true;
+  if (waitsForLimited(agent, children, agents)) return true;
   return children.some((child) => child.parentId === id && isAtWork(child, children, agents));
 }
 
@@ -117,6 +156,8 @@ export function readChildState(run: StoredRun, stageAgent: StoredAgent, child: S
 export function readOwnState(child: StoredChild, seen: Seen): AgentState {
   if (seen.prompts.length > 0) return "waiting";
   if (child.cleared && !isInTurn(child, seen)) return "finished";
+  // Also while it waits, so that the run shows every agent that has to be continued.
+  if (isAtUsageLimit(child, seen)) return "failed";
   if (isInTurn(child, seen) || seen.waitsForAgents || seen.waitsForCommands || !child.lastTurn) return "running";
   if (child.lastTurn.kind === "failed") return "failed";
   // The human stopped it in its chat. Clearing it away ends its turn the same way.

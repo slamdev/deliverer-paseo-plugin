@@ -52,6 +52,9 @@ const storedSkillsSchema = z.discriminatedUnion("from", [tried.loose().extend({ 
 const lastTurnSchema = z.looseObject({
   kind: z.enum(["completed", "failed", "canceled"]),
   message: z.string().optional(),
+  // Paseo's code of the failure. A turn that failed without the plugin has none, because Paseo's client doesn't tell it.
+  // Nor has the failure that Continue stores for an agent that its message didn't reach.
+  code: z.string().optional(),
 });
 
 // Which turn begins, or began, with something of the human.
