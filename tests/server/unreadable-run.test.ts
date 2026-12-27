@@ -94,6 +94,19 @@ test.for(cases)("$name: the Run tab gets why, and the run's agents", async (unre
   ]);
 });
 
+test("the agents of an unreadable run read in the tools that would change it that these don't work", async ({
+  paseo,
+  workspaceId,
+}) => {
+  await start(paseo, workspaceId);
+  const refine = await paseo.waitForAgent("Refine");
+  await replaceFile(paseo, workspaceId, inNewerFormat);
+  expect(refine.tools).toEqual(["deliverer_ask", "deliverer_report"]);
+  for (const tool of refine.tools) {
+    expect(refine.describe(tool), tool).toBe("Not available at the moment: the plugin cannot read this run.");
+  }
+});
+
 test("neither its agents, the human nor Paseo can change an unreadable run", async ({ paseo, workspaceId }) => {
   await start(paseo, workspaceId);
   const refine = await paseo.waitForAgent("Refine");

@@ -296,6 +296,18 @@ test("a child agent that hits a usage limit with a message on its way isn't stop
   await expect.poll(() => run()?.childAtUsageLimit).toBe(true);
 });
 
+// Not every provider says why.
+test("an agent whose turn failed without a reason hears only that it failed", async ({ refine, goOn, states }) => {
+  refine.endTurn({ kind: "failed", error: { message: "" } });
+  await expect.poll(states).toEqual(["failed"]);
+  await goOn();
+  await expect
+    .poll(() => textsOf(refine))
+    .toEqual([
+      "Your last turn failed. The user has now continued this run. Carry on where you left off. A command that was cut off has to be started again.",
+    ]);
+});
+
 test("an agent that had failed before the stop hears why too", async ({ refine, stop, goOn }) => {
   refine.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
   await stop();

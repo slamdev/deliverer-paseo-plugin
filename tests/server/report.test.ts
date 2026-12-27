@@ -23,6 +23,12 @@ const test = base.extend<{ directory: string; refine: Agent }>({
 // Time for an agent that must not start.
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 50));
 
+test("the report tool is described word for word", async ({ refine }) => {
+  expect(refine.describe("deliverer_report")).toBe(
+    "Report what your stage has produced, once it is published and committed. The run moves on at that moment.",
+  );
+});
+
 test("Spec starts with the briefing once Refine has reported it and its turn has ended", async ({
   paseo,
   workspaceId,

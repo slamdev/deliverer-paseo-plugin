@@ -524,6 +524,23 @@ test("a restored run goes on without the agents whose workspaces are gone, and I
   expect(textsOf(next.agent)).toEqual([STOPPED]);
 });
 
+test("Implement hears of every branch when the workspaces of several agents are gone", async ({
+  paseo,
+  workspaceId,
+  play,
+}) => {
+  const own = paseo.workspace(workspaceId);
+  for (const branch of ["sign-up", "leave"]) {
+    write((await play.startChild(branch)).workspace.directory, `${branch}.txt`);
+  }
+  await paseo.archiveWorkspace(workspaceId, { force: true });
+  paseo.restoreWorkspace(own);
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  const branches =
+    "The workspaces of your agents are gone. Their work is on these branches: sign-up, leave. Start new agents from them.";
+  await expect.poll(() => textsOf(play.implement)).toEqual([`${STOPPED}\n\n${branches}`]);
+});
+
 test("an agent whose workspace is gone without any work of its own is to be replaced too", async ({
   paseo,
   workspaceId,

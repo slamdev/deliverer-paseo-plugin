@@ -28,9 +28,9 @@ test("Refine's first prompt is its skill and its handoff suffix, word for word",
   expect(prompt).toBe(readFileSync(path.join(import.meta.dirname, "prompts/refine.txt"), "utf8"));
 });
 
-// `$&` and its like mean something where text is replaced in a string.
+// `$&` and its like mean something where text is replaced in a string, and braces and `<` in a template.
 test("the typed work reaches the prompt as it was typed", async ({ paseo, workspaceId }) => {
-  const odd = "Costs $& or $1\n\n- `code` and ${more}\n\\n {work}";
+  const odd = "Costs $& or $1\n\n- `code` and ${more}\n\\n {work} {{work}} {{…}} <b>\n{{> run}}\nis bold";
   await paseo.plugin.call(startRunRpc, { workspaceId, work: odd });
   expect((await paseo.waitForAgent("Refine")).created.prompt).toContain(`\n\n${odd}\n\n## The user\n`);
 });
