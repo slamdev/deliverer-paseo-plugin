@@ -6,6 +6,7 @@ export const STAGE_NAMES = {
   trim: "Trim",
   tickets: "Tickets",
   implement: "Implement",
+  settle: "Settle",
   pr: "PR",
 } as const;
 

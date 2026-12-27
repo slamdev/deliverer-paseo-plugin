@@ -22,7 +22,7 @@ const refine: AgentView = {
 };
 
 function run(...agents: RunView["stages"][number]["agents"]): RunView {
-  const later = ["Spec", "Trim", "Tickets", "Implement", "PR"].map((name) => ({
+  const later = ["Spec", "Trim", "Tickets", "Implement", "Settle", "PR"].map((name) => ({
     name,
     state: "not started" as const,
     agents: [],
@@ -90,6 +90,7 @@ test("lists the stages that the server sends beside the chat of Refine's agent",
     "Trimnot started",
     "Ticketsnot started",
     "Implementnot started",
+    "Settlenot started",
     "PRnot started",
   ]);
   // Paseo's whole message box would offer to change the agent's model.
@@ -178,11 +179,11 @@ test("a finished run has a summary with links above its outline and chat, and no
   ]);
   expect(screen.queryByText(/Branch/)).toBeNull();
   expect(screen.getByRole("list", { name: "Run outline" })).toBeTruthy();
-  expect(screen.getByLabelText("Chat of agent-6")).toBeTruthy();
+  expect(screen.getByLabelText("Chat of agent-7")).toBeTruthy();
   expect(screen.getByPlaceholderText("Message PR")).toBeTruthy();
   // Only those that open a stage's chat.
   expect(screen.queryAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(
-    ["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"].map((name) => `${name}, finished`),
+    ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR"].map((name) => `${name}, finished`),
   );
 });
 

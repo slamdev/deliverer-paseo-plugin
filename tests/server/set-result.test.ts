@@ -85,8 +85,12 @@ test("each stage can be set by hand, and the next one starts with the result", a
   expect(implement.created.prompt).toContain(`- ${issue(3)}: The form: fields\n- ${issue(4)}: Unsubscribe\n\n`);
 
   expect(await set("implement", "pr", `${forge}/pull/5`)).toBeNull();
+  const settle = await paseo.waitForAgent("Settle");
+  expect(settle.created.prompt).toContain(`Implement handed on the draft PR ${forge}/pull/5.`);
+
+  expect(await set("settle", "pr", `${forge}/pull/6`)).toBeNull();
   const pr = await paseo.waitForAgent("PR");
-  expect(pr.created.prompt).toContain(`Implement handed on the draft PR ${forge}/pull/5.`);
+  expect(pr.created.prompt).toContain(`This run's code is in the draft PR ${forge}/pull/6.`);
 
   expect(await set("pr", "branch", "newsletter")).toBeNull();
   await expect
@@ -112,7 +116,15 @@ test("Refine can be set to a briefing, which leads to Spec without a map", async
   await start();
   expect(await set("refine", "briefing", issue(1))).toBeNull();
   await paseo.waitForAgent("Spec");
-  expect(run()?.stages.map(({ name }) => name)).toEqual(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"]);
+  expect(run()?.stages.map(({ name }) => name)).toEqual([
+    "Refine",
+    "Spec",
+    "Trim",
+    "Tickets",
+    "Implement",
+    "Settle",
+    "PR",
+  ]);
 });
 
 test("Refine can be set to a map, whose tickets a map agent looks for", async ({ paseo, start, set, run, stage }) => {
@@ -359,6 +371,13 @@ test("what an agent could not report is refused, and the agent works on", async 
   await paseo.waitForAgent("Implement");
   expect(await set("implement", "pr", "5")).toBe('"5" is not the full web address of a PR.');
   expect(await set("implement", "branch", "news")).toBe("news does not exist in this worktree.");
+  expect(await set("implement", "branch", "newsletter")).toBeNull();
+  await paseo.waitForAgent("Settle");
+  expect(await set("settle", "spec", issue(2))).toBe("This stage has no such result.");
+  expect(await set("settle", "pr", "5")).toBe('"5" is not the full web address of a PR.');
+  expect(await set("settle", "branch", "news")).toBe("news does not exist in this worktree.");
+  expect(await set("settle", "branch", "newsletter")).toBeNull();
+  expect((await paseo.waitForAgent("PR")).created.prompt).toContain("This run's code is on the branch `newsletter`.");
 });
 
 test("the form can list the files that are not committed", async ({ paseo, workspaceId, directory, start }) => {

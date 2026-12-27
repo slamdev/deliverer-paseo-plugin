@@ -46,11 +46,12 @@ const OPTIONAL_ROWS: { name: RowName; off: string; on?: string }[] = [
   { name: "trim", off: SAME_AS_DEFAULT },
   { name: "tickets", off: SAME_AS_DEFAULT },
   { name: "implement", off: SAME_AS_DEFAULT },
+  { name: "settle", off: SAME_AS_DEFAULT },
   { name: "pr", off: SAME_AS_DEFAULT },
   {
     name: "implementer",
-    off: "Same as Implement. Applies to every child agent under Implement.",
-    on: "Applies to every child agent under Implement.",
+    off: "Same as Implement. Applies to every child agent under Implement and Settle.",
+    on: "Applies to every child agent under Implement and Settle.",
   },
 ];
 

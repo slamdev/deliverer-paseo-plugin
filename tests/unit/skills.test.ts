@@ -12,6 +12,7 @@ const SKILLS = {
   "to-spec": "engineering",
   "to-tickets": "engineering",
   "implement-spec": "engineering",
+  implement: "engineering",
   pr: "engineering",
   grilling: "productivity",
   "domain-modeling": "engineering",
@@ -55,9 +56,12 @@ test("the server part has the tried skills with their commit and its date", () =
 
 // Quotation marks in a suffix that quote no skill: the block of child rules, and words of the briefing template.
 const OWN_WORDS = ["Rules for this agent", "submitted as text", "None"];
-// The spec's heading, the input of a tool, and the JSON in the command for a thread on GitLab.
+// The JSON in the command for a thread on GitLab.
+const GITLAB_THREAD = ["position_type", "file"];
+// For Implement also the spec's heading and the input of a tool.
 const OWN_WORDS_OF: Partial<Record<string, string[]>> = {
-  implement: ["Testing Decisions", "refs/heads/work", "position_type", "file"],
+  implement: ["Testing Decisions", "refs/heads/work", ...GITLAB_THREAD],
+  settle: GITLAB_THREAD,
 };
 
 // Every stage has reported all there is, and nothing that is filled in has quotation marks.
@@ -118,6 +122,15 @@ test("Spec's suffix quotes its skill", () => {
   ]);
 });
 
+test("Settle's suffix quotes its skill", () => {
+  expect(quotes(STAGES.settle).filter((quote) => !GITLAB_THREAD.includes(quote))).toEqual([
+    "Interview the user relentlessly until you reach a shared understanding.",
+    "Ask the whole frontier in one round",
+    "Do not act on it until the user confirms you have reached a shared understanding.",
+    "Rules for this agent",
+  ]);
+});
+
 // A linked file that links on to another one, with and without a leading "./" or an anchor.
 test("a skill brings every file it links to, and no other", () => {
   write(
@@ -133,7 +146,7 @@ test("a skill brings every file it links to, and no other", () => {
 });
 
 // Upstream renames, moves or deletes a skill.
-test("names a skill of the 12 that is missing", () => {
+test("names a skill of the 13 that is missing", () => {
   rmSync(path.join(madeUp, "engineering/to-spec"), { recursive: true });
   expect(readMadeUp().missing).toEqual(["engineering/to-spec/SKILL.md"]);
 });

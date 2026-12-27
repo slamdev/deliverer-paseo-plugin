@@ -21,6 +21,7 @@ const OWN_ROWS = [
   "trim",
   "tickets",
   "implement",
+  "settle",
   "pr",
   "implementer",
 ] as const satisfies (keyof Settings["rows"])[];
@@ -98,7 +99,7 @@ test("the row of every stage is checked", async ({ paseo }) => {
   const broken = { ...fake, model: "medium" };
   paseo.settings = settings({ default: fake, ...Object.fromEntries(OWN_ROWS.map((row) => [row, broken])) });
   expect(await titles(paseo)).toEqual(
-    ["Refine", "Map ticket", "Spec", "Trim", "Tickets", "Implement", "Implementer", "PR"].map(
+    ["Refine", "Map ticket", "Spec", "Trim", "Tickets", "Implement", "Implementer", "Settle", "PR"].map(
       (row) => `${row}: this model is no longer offered`,
     ),
   );

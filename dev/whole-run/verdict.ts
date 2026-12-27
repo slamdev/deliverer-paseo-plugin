@@ -1,5 +1,5 @@
 import { isAnswered } from "../../shared/questions.ts";
-import { STAGE_NAMES } from "../../shared/stages.ts";
+import { type StageId, STAGE_NAMES } from "../../shared/stages.ts";
 import type { CodeLook, SavedEvidence } from "./saved-evidence.ts";
 import { agentsOf, findEnding, findPr, isFinished, nameOfChild, type StoredRun } from "./stored-run.ts";
 import { type Work, WORKS } from "./works.ts";
@@ -45,6 +45,9 @@ const CONTINUED = [
   /^The user stopped this run and has now continued it\./,
   /^Your last turn failed.*The user has now continued this run\./s,
 ];
+
+// Repeats the plugin's own stages, whose imports Node can't load without a bundler.
+const WITH_IMPLEMENTERS: StageId[] = ["implement", "settle"];
 
 // What Claude Code calls its own ways to start a subagent.
 const OWN_SUBAGENT_TOOLS = ["Task", "Agent", "Workflow"];
@@ -182,7 +185,8 @@ const judgeCode: Judge = (evidence, { wrong, missing, right }) => {
   const stages = new Set(storedRun?.agents.map(({ stage }) => stage));
   if (!stages.has("implement")) missing.push("The start of Implement");
   for (const stage of stages) {
-    if (stage === "implement" || stage === "pr") continue;
+    // From Implement on, code may change.
+    if (stage === "implement" || stage === "settle" || stage === "pr") continue;
     if (!looks.some(({ ended }) => ended.at(-1) === stage))
       missing.push(`A look at the files after ${STAGE_NAMES[stage]}`);
   }
@@ -210,7 +214,7 @@ const judgeChildren: Judge = (evidence, { wrong, missing, right }) => {
     ofStage.map((child) => ({
       ...child,
       name: nameOfChild(child),
-      row: stage === "implement" ? facts.rows.implementer : facts.rows.default,
+      row: WITH_IMPLEMENTERS.includes(stage) ? facts.rows.implementer : facts.rows.default,
     })),
   );
   if (children.length === 0) missing.push("A child agent");

@@ -85,7 +85,9 @@ const script: Script = [
     prompt: `The spec is ${spec}. Its tickets are:\n\n- ${slice.reference}: ${slice.title}`,
     steps: [...implementer("Booking form", "booking"), ...implementer("Opening hours", "hours")],
   },
+  // It finds no assumption, and so asks nothing.
   { prompt: `Implement handed on the draft PR ${pr}.`, steps: [report({ pr })] },
+  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
   { prompt: "Take bookings for tables", steps: [ask("Is the deposit still unclear?")] },
 ];
 
@@ -120,6 +122,7 @@ test("a run goes from /deliver over its map to its summary", async ({ page, runT
     "Trim",
     "Tickets",
     "Implement",
+    "Settle",
     "PR",
   ]);
   for (const child of ["Booking form", "Opening hours"]) {

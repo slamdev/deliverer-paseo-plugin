@@ -199,6 +199,36 @@ test.each(
   expect(verdict.exitCode).toBe(1);
 });
 
+// The recorded runs are from before Settle. Here it runs in one, with an implementer on this model, and nobody looked at
+// the files after it.
+function addSettle(files: Files, model: string): void {
+  const { agents } = files["stored-run.json"];
+  const [prAgent, child] = [stageAgent(files, "pr"), childOf(files)];
+  const settle = structuredClone({ ...prAgent, id: "settle-1", stage: "settle" as const });
+  settle.children = [{ ...structuredClone(child), id: "settle-child-1", parentId: settle.id, title: "Overruled" }];
+  agents.splice(agents.indexOf(prAgent), 0, settle);
+  for (const [id, from, change] of [
+    [settle.id, prAgent.id, { Name: "Settle" }],
+    ["settle-child-1", child.id, { Name: "Overruled", ParentAgentId: settle.id, Model: model }],
+  ] as const) {
+    files.chats[id] = { items: [] };
+    files["agent-details.json"].push({ ...detailsOf(files, from), ...change, Id: id });
+    files["costs.json"].push({ ...structuredClone(sessionOf(files, from)), agentId: id });
+  }
+  sessionOf(files, "settle-child-1").models = [model];
+}
+
+for (const work of ["rooms", "calendar"] as const) {
+  test(`on ${work}, a child agent under Settle belongs to the Implementer row`, () => {
+    const { rows } = recorded(work)["facts.json"];
+    const right = judge(work, (files) => addSettle(files, rows.implementer.model!));
+    expect(right.points.slice(2, 4).map(({ outcome }) => outcome)).toEqual(["passed", "passed"]);
+    expect(right.exitCode).toBe(0);
+    const wrong = judge(work, (files) => addSettle(files, rows.default.model!));
+    expect(withOutcome(wrong, "failed")).toEqual([4]);
+  });
+}
+
 // What only the calendar run has: an open round at the restart, and a check that the PR agent waited for.
 test.each<[number, string, (files: Files) => unknown]>([
   [5, "the round is not open any more", (files) => (files["restart.json"].openRound!.after!.sent = true)],

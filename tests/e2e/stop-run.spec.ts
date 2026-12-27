@@ -19,7 +19,8 @@ const script: Script = [
     steps: [leave("continued"), { wait: "finish" }, { say: "The form is built" }],
   },
   { prompt: 'source-agent-title="Booking form" event="finished"', steps: [report({ branch: "work" })] },
-  { prompt: "Implement handed on ", steps: [{ wait: "never" }] },
+  { prompt: "Implement handed on ", steps: [report({ branch: "work" })] },
+  { prompt: "This run's code is ", steps: [{ wait: "never" }] },
   // Paseo wakes Implement with this once its child agent was stopped.
   { prompt: 'source-agent-title="Booking form"', steps: [{ wait: "go on" }, leave("woken")] },
   { prompt: "How far is the form?", steps: [{ say: "Half of it is there" }] },

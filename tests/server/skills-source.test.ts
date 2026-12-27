@@ -13,6 +13,7 @@ const SKILLS = {
     "to-spec",
     "to-tickets",
     "implement-spec",
+    "implement",
     "pr",
     "domain-modeling",
     "prototype",
@@ -128,11 +129,13 @@ test("a start names every skill and linked file that the directory lacks", async
   const own = ownSkills(paseo);
   own.remove("skills/engineering/wayfinder");
   own.remove("skills/productivity");
+  // Only a child agent of Settle asks for `implement`.
+  own.remove("skills/engineering/implement");
   own.write("engineering/tdd/SKILL.md", "See [good tests](tests.md)");
   expect(await start(paseo, workspaceId)).toEqual([
     {
       title: "Skills are missing",
-      detail: `The skills source, “${own.directory}”, lacks these files: skills/engineering/wayfinder/SKILL.md, skills/productivity/grilling/SKILL.md, skills/engineering/tdd/tests.md (linked from SKILL.md). Add them, or name another directory.`,
+      detail: `The skills source, “${own.directory}”, lacks these files: skills/engineering/wayfinder/SKILL.md, skills/engineering/implement/SKILL.md, skills/productivity/grilling/SKILL.md, skills/engineering/tdd/tests.md (linked from SKILL.md). Add them, or name another directory.`,
       inSettings: true,
     },
   ]);

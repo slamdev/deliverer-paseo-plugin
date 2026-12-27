@@ -12,6 +12,7 @@ export const RESULT_FIELDS = {
   trim: ["spec"],
   tickets: ["tickets"],
   implement: ["pr", "branch"],
+  settle: ["pr", "branch"],
   pr: ["pr", "branch"],
 } as const satisfies Record<StageId, readonly string[]>;
 

@@ -16,7 +16,15 @@ test("/deliver leads to Refine's chat in the Run tab", async ({ page, runTab, wo
 
   await expect(runTab.getByText("Refine started with")).toBeVisible();
   const outline = runTab.getByRole("list", { name: "Run outline" });
-  await expect(outline.getByRole("listitem")).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"]);
+  await expect(outline.getByRole("listitem")).toContainText([
+    "Refine",
+    "Spec",
+    "Trim",
+    "Tickets",
+    "Implement",
+    "Settle",
+    "PR",
+  ]);
   await expect(runTab.getByText(/Interview the user relentlessly/)).toBeVisible();
   await expect(runTab.getByText(/What time do you open\?/)).toBeVisible();
   await expect(runTab.getByText("You are one stage of an automatic run.")).toHaveCount(0);
