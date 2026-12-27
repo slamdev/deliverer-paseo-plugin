@@ -1,6 +1,6 @@
 import { allRunsSubscription, runSubscription, type RunView, startRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
-import { expect, fake, settings, test as base } from "./test";
+import { claude, expect, fake, settings, test as base } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter/issues";
@@ -85,14 +85,14 @@ test("a child under Review gets the Review row or the Implementer row, in whatev
   paseo,
   startStage,
 }) => {
-  paseo.settings = settings({ ...rows, review: { ...fake, mode: "default" } }, { isOn: true });
+  paseo.settings = settings({ ...rows, review: { ...claude, mode: "default" } }, { isOn: true });
   const review = await startStage("Review");
   paseo.workspaces.push({ id: "wks_2", directory: paseo.workspace("wks_1").directory });
-  const reviewer = { provider: "fake/large", settings: { modeId: "default" } };
+  const reviewer = { provider: "claude-work/large", settings: { modeId: "default" } };
   const refused =
-    'This agent was not created. A reviewer uses provider `fake/large` with settings `{"modeId":"default"}`. Every other agent here uses provider `fake/small` with settings `{"modeId":"auto"}`. Create it again with exactly these.';
+    'This agent was not created. A reviewer uses provider `claude-work/large` with settings `{"modeId":"default"}`. Every other agent here uses provider `fake/small` with settings `{"modeId":"auto"}`. Create it again with exactly these.';
   const wrong = [
-    { title: "Fix", provider: "fake/large", settings: { modeId: "auto" } },
+    { title: "Fix", provider: "claude-work/large", settings: { modeId: "auto" } },
     { title: "Fix", provider: "fake/small", settings: { modeId: "default" } },
   ];
   const parents = [

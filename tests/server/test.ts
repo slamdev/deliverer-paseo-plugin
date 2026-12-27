@@ -7,6 +7,8 @@ import type { Settings, SettingsRow } from "../../shared/settings";
 import { Paseo } from "./stand-in/paseo";
 
 export const fake: SettingsRow = { provider: "fake", model: "large", thinking: null, mode: "auto" };
+// Of Claude's type, which the stage Review needs.
+export const claude: SettingsRow = { ...fake, provider: "claude-work" };
 
 // Without `review`, as a version without Review has stored them.
 export function settings(rows: Partial<Settings["rows"]>, review?: Partial<Settings["review"]>): unknown {

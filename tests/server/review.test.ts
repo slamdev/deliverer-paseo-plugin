@@ -9,7 +9,7 @@ import {
   stopRunRpc,
 } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
-import { commit, expect, fake, git, settings, test as base } from "./test";
+import { claude, commit, expect, fake, git, settings, test as base } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const spec = ".scratch/newsletter/spec.md";
@@ -19,7 +19,7 @@ const pr = `${pulls}/9`;
 
 const rows = {
   default: fake,
-  review: { ...fake, mode: "default" },
+  review: { ...claude, mode: "default" },
   implementer: { ...fake, model: "small", thinking: "high", mode: "default" },
 };
 const on = settings(rows, { isOn: true });
@@ -86,7 +86,7 @@ test("with the switch on, Review starts with the draft PR that Settle reported, 
   await finish(settle, { pr });
   const review = await paseo.waitForAgent("Review");
   expect(review.created.prompt).toBe(promptOf("review"));
-  expect(review.created.config).toEqual({ provider: "fake/large", modeId: "default" });
+  expect(review.created.config).toEqual({ provider: "claude-work/large", modeId: "default" });
   await finish(review, { pr: `${pulls}/10` });
   expect((await paseo.waitForAgent("PR")).created.prompt).toBe(promptOf("pr").replaceAll(pr, `${pulls}/10`));
   expect(titlesAfter(paseo.agents, settle)).toEqual(["Review", "PR"]);
@@ -219,7 +219,7 @@ test("a Review that could not start is started by Continue once its row is right
   outline,
   goOn,
 }) => {
-  const broken = { ...rows, review: { ...fake, model: "medium" } };
+  const broken = { ...rows, review: { ...claude, model: "medium" } };
   paseo.settings = settings(broken, { isOn: true });
   await finish(settle, { pr });
   await expect.poll(outline).toEqual(["Settle: finished", "Review: failed", "PR: not started"]);
@@ -231,6 +231,40 @@ test("a Review that could not start is started by Continue once its row is right
   await goOn();
   await paseo.waitForAgent("Review");
   expect(titlesAfter(paseo.agents, settle)).toEqual(["Review"]);
+});
+
+// `/deliver` was fine, and the settings were changed since.
+test("a Review whose row is no longer Claude fails to start and says why, until the settings are right again", async ({
+  paseo,
+  workspaceId,
+  settle,
+  finish,
+  outline,
+  goOn,
+}) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const failure = () => events.at(-1)?.run?.stages.find(({ name }) => name === "Review")?.agents[0]?.failure;
+  const needsClaude = (row: string) => [
+    {
+      title: "Review needs Claude",
+      detail: `Its two commands exist only there, but the ${row} row is set to “Fake agent”. Choose Claude in the Review row.`,
+      inSettings: true,
+    },
+  ];
+  paseo.settings = settings({ ...rows, review: fake }, { isOn: true });
+  await finish(settle, { pr });
+  await expect.poll(failure).toEqual(needsClaude("Review"));
+  expect(outline()).toEqual(["Settle: finished", "Review: failed", "PR: not started"]);
+
+  paseo.settings = settings({ ...rows, review: null }, { isOn: true });
+  await goOn();
+  await expect.poll(failure).toEqual(needsClaude("Default"));
+  expect(titlesAfter(paseo.agents, settle)).toEqual([]);
+
+  paseo.settings = on;
+  await goOn();
+  expect((await paseo.waitForAgent("Review")).created.config).toMatchObject({ provider: "claude-work/large" });
+  await expect.poll(outline).toEqual(["Settle: finished", "Review: running", "PR: not started"]);
 });
 
 test("Review reports a PR, or a branch that exists", async ({ paseo, settle, finish }) => {

@@ -46,7 +46,7 @@ Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agen
 A reviewer is a subagent too, but three things from the section above are different for it:
 
 - **Its prompt is one of the two commands below and nothing else**: no task, no block "Rules for this agent", and nothing before or after the command.
-- **Its settings**: provider `fake/large` and settings `{"modeId":"default"}`.
+- **Its settings**: provider `claude-work/large` and settings `{"modeId":"default"}`.
 - **It may use subagents of its own kind.** The commands need them.
 
 The commands, with the PR's target branch in place of `<target>`:

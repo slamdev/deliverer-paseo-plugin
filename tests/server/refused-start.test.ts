@@ -3,7 +3,7 @@ import path from "node:path";
 import { type Reason, runSubscription, startRunRpc } from "../../shared/run";
 import type { Settings } from "../../shared/settings";
 import type { Paseo } from "./stand-in/paseo";
-import { expect, fake, git, settings, test } from "./test";
+import { claude, expect, fake, git, settings, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 
@@ -99,7 +99,11 @@ test.for([{ enabled: false }, { status: "error" as const }])(
 test("the row of every stage is checked", async ({ paseo }) => {
   const broken = { ...fake, model: "medium" };
   paseo.settings = settings(
-    { default: fake, ...Object.fromEntries(OWN_ROWS.map((row) => [row, broken])) },
+    {
+      default: fake,
+      ...Object.fromEntries(OWN_ROWS.map((row) => [row, broken])),
+      review: { ...claude, model: "medium" },
+    },
     { isOn: true },
   );
   expect(await titles(paseo)).toEqual(
@@ -117,6 +121,45 @@ test.for([{ isOn: false }, undefined])(
     expect(await start(paseo)).toEqual([]);
   },
 );
+
+// Its two commands exist nowhere else.
+test.for([
+  ["Default", { default: fake }],
+  ["Review", { default: claude, review: fake }],
+] as const)("while Review is on, its row has to be Claude, here the row %s", async ([name, rows], { paseo }) => {
+  paseo.settings = settings(rows, { isOn: true });
+  expect(await start(paseo)).toEqual([
+    {
+      title: "Review needs Claude",
+      detail: `Its two commands exist only there, but the ${name} row is set to “Fake agent”. Choose Claude in the Review row.`,
+      inSettings: true,
+    },
+  ]);
+
+  paseo.settings = settings(rows, { isOn: false });
+  expect(await start(paseo)).toEqual([]);
+});
+
+test.for([
+  ["a provider that extends Claude", { default: claude }],
+  ["a provider that extends Claude in its own row", { default: fake, review: claude }],
+  ["Claude itself", { default: fake, review: { ...claude, provider: "claude", model: "claude-opus-5-6" } }],
+] as const)("Review can start with %s", async ([, rows], { paseo }) => {
+  paseo.settings = settings(rows, { isOn: true });
+  expect(await start(paseo)).toEqual([]);
+});
+
+test("a Claude for Review that is not available is refused like any other row's provider", async ({ paseo }) => {
+  paseo.settings = settings({ default: fake, review: claude }, { isOn: true });
+  paseo.providers = paseo.providers.map((entry) => ({ ...entry, enabled: entry.provider !== claude.provider }));
+  expect(await start(paseo)).toEqual([
+    {
+      title: "Review: this provider is no longer offered",
+      detail: "The Review row is set to “Claude at work”. Choose another provider.",
+      inSettings: true,
+    },
+  ]);
+});
 
 test("a Default row that no stage falls back to is not checked", async ({ paseo }) => {
   const broken = { ...fake, model: "medium" };

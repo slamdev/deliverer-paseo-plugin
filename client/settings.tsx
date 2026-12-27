@@ -15,6 +15,7 @@ import {
   choose,
   type Field,
   type FieldState,
+  findWrongReviewRow,
   mayAskForPermission,
   offeredProviders,
   type Provider,
@@ -127,11 +128,15 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       theme,
       onChange: (row) => void change({ rows: { ...rows, [name]: row } }),
     });
-  const optionalRow = ({ name, off, on }: OptionalRow) => (
+  const wrong = findWrongReviewRow(rows, providers.data.entries);
+  const place = wrong?.name === "review" ? "this row" : `the ${ROW_LABELS.default} row`;
+  const needsClaude = wrong && `Review needs Claude, but ${place} is set to “${wrong.provider}”.`;
+  const optionalRow = ({ name, off, on }: OptionalRow, error?: string | null) => (
     <SettingsCard key={name} testID={`settings-row-${name}`}>
       <SettingsSwitch
         label={ROW_LABELS[name]}
         hint={rows[name] ? on : off}
+        error={error}
         value={rows[name] !== null}
         disabled={saving || rows.default === null}
         onValueChange={(isOn) => void change({ rows: { ...rows, [name]: isOn ? rowInEffect(rows, name) : null } })}
@@ -147,7 +152,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       <SettingsSection title={ROW_LABELS.default}>
         <SettingsCard testID="settings-row-default">{fieldsOf("default")}</SettingsCard>
       </SettingsSection>
-      <SettingsSection title="Stages and implementers">{OPTIONAL_ROWS.map(optionalRow)}</SettingsSection>
+      <SettingsSection title="Stages and implementers">{OPTIONAL_ROWS.map((row) => optionalRow(row))}</SettingsSection>
       <SettingsSection title="Review">
         <SettingsCard>
           <SettingsSwitch
@@ -167,7 +172,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
             />
           )}
         </SettingsCard>
-        {review.isOn && optionalRow(REVIEW_ROW)}
+        {review.isOn && optionalRow(REVIEW_ROW, needsClaude)}
       </SettingsSection>
       <SettingsSection title="Map">
         <SettingsCard testID="settings-row-cap">

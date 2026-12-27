@@ -1,4 +1,4 @@
-import type { SettingsRow } from "./settings";
+import { type RowName, rowNameInEffect, type Settings, type SettingsRow } from "./settings";
 
 export interface Choice {
   id: string;
@@ -57,7 +57,8 @@ function defaultThinking(model: Model | undefined): string | null {
 
 // By its type, so that a second account counts too. Paseo lets a provider extend only a built-in one, so one look is
 // enough.
-const isClaude = ({ provider, extends: base }: Provider) => provider === "claude" || base === "claude";
+const isClaude = ({ provider, extends: base }: Pick<Provider, "provider" | "extends">) =>
+  provider === "claude" || base === "claude";
 
 // Paseo marks only Bypass as unattended for Claude, which is unproven here. Auto never asked for permission where it
 // was tried.
@@ -136,4 +137,17 @@ export function mayAskForPermission(row: SettingsRow, providers: Provider[]): bo
   const provider = findProvider(providers, row.provider);
   const mode = provider?.modes?.find(({ id }) => id === row.mode);
   return provider !== undefined && mode !== undefined && !mode.isUnattended && !isClaudeAuto(provider, mode.id);
+}
+
+// The row that applies to Review and the name of its provider, if that is not Claude.
+export function findWrongReviewRow(
+  rows: Settings["rows"],
+  providers: Provider[],
+): { name: RowName; provider: string } | null {
+  const name = rowNameInEffect(rows, "review");
+  const id = rows[name]?.provider;
+  if (id === undefined) return null;
+  // One that is gone from Paseo's list has nothing but its ID.
+  const provider = providers.find((entry) => entry.provider === id) ?? { provider: id, label: id };
+  return isClaude(provider) ? null : { name, provider: provider.label ?? id };
 }

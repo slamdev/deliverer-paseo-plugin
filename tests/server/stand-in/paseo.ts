@@ -82,6 +82,16 @@ export class Paseo {
       ],
       modes,
     },
+    {
+      provider: "claude-work",
+      label: "Claude at work",
+      status: "ready",
+      enabled: true,
+      source: "custom",
+      extends: "claude",
+      models: [{ provider: "claude-work", id: "large", label: "Large" }],
+      modes,
+    },
     { provider: "plain", label: "Plain", status: "ready", enabled: true },
   ];
   // What the plugin waits for when it reads its settings.
