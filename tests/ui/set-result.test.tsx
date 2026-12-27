@@ -105,6 +105,15 @@ test.each<[Settable["stage"], string[]]>([
   expect(form().getByRole<HTMLInputElement>("textbox", { name: first }).value).toBe("one");
 });
 
+test("the form for Trim takes a spec and nothing else", async () => {
+  await openForm(only("trim"));
+  expect(form().queryByRole("radio")).toBeNull();
+  expect(form().getAllByRole("textbox")).toHaveLength(1);
+  type("Spec", `${forge}/2`);
+  await send();
+  expect(sent()).toMatchObject([{ stage: "trim", field: "spec", value: `${forge}/2` }]);
+});
+
 test("tickets are typed one per line", async () => {
   await openForm(only("tickets"));
   const lines = `${forge}/3 The form\n${forge}/4 The mail`;

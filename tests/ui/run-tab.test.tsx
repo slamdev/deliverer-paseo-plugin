@@ -22,7 +22,7 @@ const refine: AgentView = {
 };
 
 function run(...agents: RunView["stages"][number]["agents"]): RunView {
-  const later = ["Spec", "Tickets", "Implement", "PR"].map((name) => ({
+  const later = ["Spec", "Trim", "Tickets", "Implement", "PR"].map((name) => ({
     name,
     state: "not started" as const,
     agents: [],
@@ -80,7 +80,7 @@ test("shows that Refine is starting with the typed work, and then the run", asyn
   expect(screen.getByLabelText("Chat of agent-1")).toBeTruthy();
 });
 
-// All five stages from the start, so that the human sees what is still to come.
+// All stages from the start, so that the human sees what is still to come.
 test("lists every stage beside the chat of Refine's agent", async () => {
   server.send(runSubscription, { run: run(refine) });
   openRunTab();
@@ -88,6 +88,7 @@ test("lists every stage beside the chat of Refine's agent", async () => {
   expect(outline()).toEqual([
     expect.stringMatching(/^Refinerunning/),
     "Specnot started",
+    "Trimnot started",
     "Ticketsnot started",
     "Implementnot started",
     "PRnot started",
@@ -178,11 +179,11 @@ test("a finished run has a summary with links above its outline and chat, and no
   ]);
   expect(screen.queryByText(/Branch/)).toBeNull();
   expect(screen.getByRole("list", { name: "Run outline" })).toBeTruthy();
-  expect(screen.getByLabelText("Chat of agent-5")).toBeTruthy();
+  expect(screen.getByLabelText("Chat of agent-6")).toBeTruthy();
   expect(screen.getByPlaceholderText("Message PR")).toBeTruthy();
   // Only those that open a stage's chat.
   expect(screen.queryAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(
-    ["Refine", "Spec", "Tickets", "Implement", "PR"].map((name) => `${name}, finished`),
+    ["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"].map((name) => `${name}, finished`),
   );
 });
 

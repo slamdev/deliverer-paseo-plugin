@@ -15,12 +15,17 @@ async function start(paseo: Paseo, route: Route = "simple"): Promise<Reason[]> {
 
 const titles = async (paseo: Paseo, route?: Route) => (await start(paseo, route)).map(({ title }) => title);
 const folderOf = (paseo: Paseo) => paseo.workspace("wks_1").directory;
+const SIMPLE_ROUTE_ROWS = [
+  "refine",
+  "spec",
+  "trim",
+  "tickets",
+  "implement",
+  "pr",
+  "implementer",
+] as const satisfies (keyof Settings["rows"])[];
 const allRowsBut = (...left: (keyof Settings["rows"])[]) =>
-  Object.fromEntries(
-    (["refine", "spec", "tickets", "implement", "pr", "implementer"] as const)
-      .filter((name) => !left.includes(name))
-      .map((name) => [name, fake]),
-  );
+  Object.fromEntries(SIMPLE_ROUTE_ROWS.filter((name) => !left.includes(name)).map((name) => [name, fake]));
 
 // Every reason at once, so that the human doesn't run into them one after the other.
 test("a refused start names every reason, starts and stores nothing, and can be tried again", async ({
@@ -92,10 +97,9 @@ test.for([{ enabled: false }, { status: "error" as const }])(
 
 test("every row that the Simple route uses is checked", async ({ paseo }) => {
   const broken = { ...fake, model: "medium" };
-  const rows = { refine: broken, spec: broken, tickets: broken, implement: broken, pr: broken, implementer: broken };
-  paseo.settings = settings({ default: fake, ...rows });
+  paseo.settings = settings({ default: fake, ...Object.fromEntries(SIMPLE_ROUTE_ROWS.map((row) => [row, broken])) });
   expect(await titles(paseo)).toEqual(
-    ["Refine", "Spec", "Tickets", "Implement", "Implementer", "PR"].map(
+    ["Refine", "Spec", "Trim", "Tickets", "Implement", "Implementer", "PR"].map(
       (row) => `${row}: this model is no longer offered`,
     ),
   );

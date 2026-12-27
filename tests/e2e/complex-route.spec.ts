@@ -78,6 +78,8 @@ const script: Script = [
   { prompt: `Read the whole map ${map}`, steps: [ask("Is cancelling out of scope?")] },
   { prompt: "**Is cancelling out of scope?**", steps: [report({ complete: true })] },
   { prompt: `## Your input\n\n${map}`, steps: [publish(spec), report({ spec })] },
+  // It finds nothing to cut, and so asks nothing.
+  { prompt: `The spec to check is ${spec}.`, steps: [report({ spec })] },
   { prompt: `The spec is ${spec}. Read it`, steps: [publish(slice.reference), report({ tickets: [slice] })] },
   {
     prompt: `The spec is ${spec}. Its tickets are:\n\n- ${slice.reference}: ${slice.title}`,
@@ -106,7 +108,16 @@ test("a Complex run goes from /deliver over its map to its summary", async ({ pa
 
   // Nothing is asked from here on, and Paseo takes a while to tell Implement of each child agent.
   await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 40_000 });
-  await expect(outline).toContainText(["Chart", "Work the map", "Map agent", "Spec", "Tickets", "Implement", "PR"]);
+  await expect(outline).toContainText([
+    "Chart",
+    "Work the map",
+    "Map agent",
+    "Spec",
+    "Trim",
+    "Tickets",
+    "Implement",
+    "PR",
+  ]);
   for (const child of ["Booking form", "Opening hours"]) {
     await expect(outline.filter({ hasText: child })).toHaveText(`${child}finished`);
   }

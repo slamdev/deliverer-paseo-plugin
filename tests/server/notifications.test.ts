@@ -189,6 +189,7 @@ test("a finished run calls the human, and a stage before its end doesn't", async
   const reports = [
     { stage: "Refine", report: { briefing: "briefing.md" } },
     { stage: "Spec", report: { spec: "spec.md" } },
+    { stage: "Trim", report: { spec: "spec.md" } },
     { stage: "Tickets", report: { tickets: [{ reference: "ticket.md", title: "Visitors sign up" }] } },
     { stage: "Implement", report: { branch: "newsletter" } },
     { stage: "PR", report: { branch: "newsletter" } },

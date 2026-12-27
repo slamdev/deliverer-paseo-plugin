@@ -59,6 +59,7 @@ const test = base.extend<{
   // Reports, and ends the turn.
   finish: (agent: Agent, value: object) => Promise<void>;
   stop: () => Promise<void>;
+  trim: Agent;
   implement: Agent;
   shown: (stage: string) => StageView | undefined;
   leftovers: () => RunView["leftovers"];
@@ -86,9 +87,13 @@ const test = base.extend<{
       await paseo.plugin.call(stopRunRpc, { workspaceId });
       await expect.poll(() => paseo.agents.some(({ isInTurn }) => isInTurn)).toBe(false);
     }),
-  implement: async ({ paseo, refine, finish }, use) => {
+  trim: async ({ paseo, refine, finish }, use) => {
     await finish(refine, { briefing: `${forge}/1` });
     await finish(await paseo.waitForAgent("Spec"), { spec: `${forge}/2` });
+    await use(await paseo.waitForAgent("Trim"));
+  },
+  implement: async ({ paseo, trim, finish }, use) => {
+    await finish(trim, { spec: `${forge}/2` });
     const tickets = [{ reference: `${forge}/3`, title: "Visitors sign up" }];
     await finish(await paseo.waitForAgent("Tickets"), { tickets });
     await use(await paseo.waitForAgent("Implement"));
@@ -548,6 +553,15 @@ test("a corrected reference is checked like a report, and holds for all later st
   });
   // A finished run offers nothing.
   expect(shown("PR")?.agents[0]).not.toHaveProperty("retry");
+});
+
+test("Trim starts again from the spec, which can be corrected", async ({ trim, retry, freshAfter, shown }) => {
+  expect(shown("Trim")).toMatchObject({
+    agents: [{ retry: { references: [reference("spec", "Spec", `${forge}/2`)] } }],
+  });
+  expect(await retry(trim, { corrections: [{ id: "spec", value: `${forge}/5` }] })).toEqual({ refused: null });
+  const fresh = await freshAfter(trim);
+  expect(fresh.created.prompt).toBe(retried(trim.created.prompt?.replaceAll(`${forge}/2`, `${forge}/5`)));
 });
 
 test("PR gets the corrected pull request of Implement", async ({

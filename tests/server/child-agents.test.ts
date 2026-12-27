@@ -6,7 +6,7 @@ const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter/issues";
 
 // `startStage` plays the run up to a stage and gives its agent.
-const test = base.extend<{ startStage: (stage: "Refine" | "Implement") => Promise<Agent> }>({
+const test = base.extend<{ startStage: (stage: "Refine" | "Trim" | "Implement") => Promise<Agent> }>({
   startStage: async ({ paseo, workspaceId }, use) =>
     use(async (stage) => {
       await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
@@ -14,6 +14,7 @@ const test = base.extend<{ startStage: (stage: "Refine" | "Implement") => Promis
       if (stage === "Refine") return agent;
       const reports = [
         ["Spec", { briefing: `${forge}/1` }],
+        ["Trim", { spec: `${forge}/2` }],
         ["Tickets", { spec: `${forge}/2` }],
         ["Implement", { tickets: [{ reference: `${forge}/3`, title: "Visitors sign up" }] }],
       ] as const;
@@ -21,6 +22,7 @@ const test = base.extend<{ startStage: (stage: "Refine" | "Implement") => Promis
         await agent.callTool("deliverer_report", report);
         agent.endTurn();
         agent = await paseo.waitForAgent(next);
+        if (next === stage) break;
       }
       return agent;
     }),
@@ -74,14 +76,19 @@ test("every child under Implement gets the Implementer row, in whatever workspac
   await expect(grandchild.createChild({ title: "Look", provider: "fake/large" })).rejects.toThrow("not created");
 });
 
-test("a child of another stage gets that stage's own row", async ({ paseo, startStage }) => {
-  paseo.settings = settings({ ...rows, refine: { ...fake, mode: "default" } });
-  const refine = await startStage("Refine");
-  await expect(refine.createChild({ title: "Explore", ...implementer })).rejects.toThrow(
-    refusal("fake/large", '{"modeId":"default"}'),
-  );
-  await refine.createChild({ title: "Explore", provider: "fake/large", settings: { modeId: "default" } });
-});
+for (const [stage, row] of [
+  ["Refine", "refine"],
+  ["Trim", "trim"],
+] as const) {
+  test(`a child of ${stage} gets that stage's own row`, async ({ paseo, startStage }) => {
+    paseo.settings = settings({ ...rows, [row]: { ...fake, mode: "default" } });
+    const agent = await startStage(stage);
+    await expect(agent.createChild({ title: "Explore", ...implementer })).rejects.toThrow(
+      refusal("fake/large", '{"modeId":"default"}'),
+    );
+    await agent.createChild({ title: "Explore", provider: "fake/large", settings: { modeId: "default" } });
+  });
+}
 
 test('a field set to "Provider\'s choice" is not compared', async ({ paseo, startStage }) => {
   paseo.settings = settings({ default: { provider: "fake", model: null, thinking: null, mode: null } });
