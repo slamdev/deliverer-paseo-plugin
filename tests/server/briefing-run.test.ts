@@ -151,9 +151,7 @@ test("PR starts with the branch where there is no PR", async ({ paseo, workspace
   git(paseo.workspace(workspaceId).directory, "branch", "letters");
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const settle = await play(implement, { branch: "letters" }, "Settle");
-  expect((await play(settle, { branch: "newsletter" }, "PR")).created.prompt).toContain(
-    `This run's code is on the branch \`newsletter\`. The spec is ${spec}.`,
-  );
+  expect((await play(settle, { branch: "newsletter" }, "PR")).created.prompt).toBe(promptOf("pr-without-forge"));
 });
 
 // The three last stages hand on the same.
