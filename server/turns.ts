@@ -34,7 +34,7 @@ export function noteTurns(server: PluginServerContext, runs: RunStore, onEnd: (a
       delete current.notStopped;
       current.lastTurn = {
         kind: outcome.kind,
-        ...(outcome.kind === "failed" && { message: outcome.error.message }),
+        ...(outcome.kind === "failed" && { message: outcome.error.message, code: outcome.error.code }),
       };
     });
     onEnd(agent.id);
