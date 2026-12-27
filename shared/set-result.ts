@@ -10,6 +10,7 @@ export const RESULT_FIELDS = {
   chart: ["map", "briefing"],
   workTheMap: ["ticket", "complete"],
   spec: ["spec"],
+  trim: ["spec"],
   tickets: ["tickets"],
   implement: ["pr", "branch"],
   settle: ["pr", "branch"],

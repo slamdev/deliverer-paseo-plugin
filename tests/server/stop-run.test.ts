@@ -65,6 +65,7 @@ test("Stop run stops every agent, those of child agents in other workspaces incl
       { state: "not started" },
       { state: "not started" },
       { state: "not started" },
+      { state: "not started" },
     ],
   });
   expect(badge()).toMatchObject({ stage: "Refine", state: "stopped" });
@@ -254,7 +255,7 @@ test("a report from before the stop counts, but the next stage does not start", 
   await paseo.reloadPlugin();
   await aWhile();
   expect(paseo.agents).toEqual([refine]);
-  expect(run()?.stages).toMatchObject([{ state: "finished" }, { state: "not started" }, {}, {}, {}, {}]);
+  expect(run()?.stages).toMatchObject([{ state: "finished" }, { state: "not started" }, {}, {}, {}, {}, {}]);
   expect(badge()).toMatchObject({ stage: "Refine", state: "stopped" });
   await refine.hear("What did you publish?");
   expect(await refine.callTool("deliverer_report", { briefing })).toEqual({

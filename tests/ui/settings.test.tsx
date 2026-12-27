@@ -259,6 +259,7 @@ const optionalRows = [
   ["chart", "Chart"],
   ["mapTicket", "Map ticket"],
   ["spec", "Spec"],
+  ["trim", "Trim"],
   ["tickets", "Tickets"],
   ["implement", "Implement"],
   ["settle", "Settle"],

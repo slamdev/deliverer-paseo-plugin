@@ -16,6 +16,7 @@ import { settle } from "./settle";
 import { spec } from "./spec";
 import { ticketAgent } from "./ticket-agent";
 import { tickets } from "./tickets";
+import { trim } from "./trim";
 
 // A reference that a stage starts from. The human can correct it when they retry.
 export interface Input extends Reference {
@@ -54,6 +55,7 @@ export const STAGES = {
   ticketAgent,
   mapAgent,
   spec,
+  trim,
   tickets,
   implement,
   settle,

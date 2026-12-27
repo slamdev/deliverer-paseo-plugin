@@ -78,6 +78,8 @@ const script: Script = [
   { prompt: `Read the whole map ${map}`, steps: [ask("Is cancelling out of scope?")] },
   { prompt: "**Is cancelling out of scope?**", steps: [report({ complete: true })] },
   { prompt: `## Your input\n\n${map}`, steps: [publish(spec), report({ spec })] },
+  // It finds nothing to cut, and so asks nothing.
+  { prompt: `The spec to check is ${spec}.`, steps: [report({ spec })] },
   { prompt: `The spec is ${spec}. Read it`, steps: [publish(slice.reference), report({ tickets: [slice] })] },
   {
     prompt: `The spec is ${spec}. Its tickets are:\n\n- ${slice.reference}: ${slice.title}`,
@@ -113,6 +115,7 @@ test("a Complex run goes from /deliver over its map to its summary", async ({ pa
     "Work the map",
     "Map agent",
     "Spec",
+    "Trim",
     "Tickets",
     "Implement",
     "Settle",

@@ -63,7 +63,8 @@ is the last one that is tried.
 
 - **Paseo's version, or an agent tool or agent hook that Refine uses**: `simple --until spec`.
 - **A handoff suffix, or a skill's text where a suffix relies on it**: until the stage after the last one that changed.
-  - Refine, Spec, Tickets or Implement: `simple --until <the next stage>`
+  - Refine, Spec, Trim, Tickets or Implement: `simple --until <the next stage>`. Trim asks only when it finds something,
+    so such a run may show no question of it.
   - Chart: `complex --until workTheMap`
   - Work the map: `complex --until spec`
   - Settle: the prepared run under [Making an assumption occur](#making-an-assumption-occur), to its end, because a whole
@@ -139,10 +140,10 @@ nothing. A prepared run starts at Implement, from a spec with at least two gaps 
    `cli clone <repo> --protocol https --dir <folder>`, into an existing folder in the throwaway's home, so that `down`
    deletes it. `cli workspace create --isolation worktree --path <clone> --title <name> --new-branch <name>` makes the
    workspace.
-3. **Submit `/deliver simple <work>`, and use "Set result by hand" at once** for Refine, Spec and Tickets, each with its
-   issue. The run then goes on by itself, without the harness's limits on cost and time, so watch both. Watch with
-   commands of `dev/paseo.ts`, such as `cli permit ls`: an hour after the last one the throwaway stops, also in the
-   middle of a run.
+3. **Submit `/deliver simple <work>`, and use "Set result by hand" at once** for Refine, Spec, Trim and Tickets, each
+   with its issue. Trim takes that of the spec again. The run then goes on by itself, without the harness's limits on
+   cost and time, so watch both. Watch with commands of `dev/paseo.ts`, such as `cli permit ls`: an hour after the last
+   one the throwaway stops, also in the middle of a run.
 4. **Answer Settle's round in the Run tab**, where it has one question for each assumption: accept at least one, overrule at
    least one, and go against the recommendation at least once. If fewer than two assumptions were recorded, play the run
    again with other gaps.

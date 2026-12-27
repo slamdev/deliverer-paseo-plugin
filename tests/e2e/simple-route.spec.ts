@@ -44,10 +44,18 @@ const script: Script = [
   },
   { prompt: "**Test it at the booking form?**", steps: [publish(spec), report({ spec })] },
   {
+    prompt: "**Drop the waiting list?**",
+    steps: [
+      { shell: `echo "No waiting list" >> ${spec} && git commit --quiet --all --message "Drop the waiting list"` },
+      report({ spec }),
+    ],
+  },
+  {
     prompt: "**Are these two tickets right?**",
     steps: [publish(...tickets.map(({ reference }) => reference)), report({ tickets })],
   },
   { prompt: `## Your input\n\n${briefing}`, steps: [ask("Test it at the booking form?")] },
+  { prompt: `The spec to check is ${spec}.`, steps: [ask("Drop the waiting list?")] },
   { prompt: `The spec is ${spec}. Read it`, steps: [ask("Are these two tickets right?")] },
   {
     prompt: `The spec is ${spec}. Its tickets are:\n\n- ${tickets[0]?.reference}: ${tickets[0]?.title}`,
@@ -106,6 +114,9 @@ test("a Simple run goes from /deliver to its summary", async ({ page, runTab, wo
   await expect(runTab.getByText(briefing, { exact: true })).toBeVisible();
   await answerRound(runTab, "Test it at the booking form?");
 
+  await expect(runTab.getByText("Trim started with")).toBeVisible();
+  await answerRound(runTab, "Drop the waiting list?");
+
   await expect(runTab.getByText("Tickets started with")).toBeVisible();
 
   // The human looks up an earlier answer, and the tab is still there after the app was closed.
@@ -126,7 +137,7 @@ test("a Simple run goes from /deliver to its summary", async ({ page, runTab, wo
   await expect(runTab.getByText(/deliverer_skill/)).toBeVisible();
   await expect(runTab.getByText(/deliverer_(ask|report)/)).toHaveCount(0);
   await runTab.getByRole("button", { name: "Implement, running" }).click();
-  await expect(outline.nth(3)).toHaveText(/^Implementrunning/);
+  await expect(outline.nth(4)).toHaveText(/^Implementrunning/);
   goOn(workspace, "build");
 
   await expect(runTab.getByText("Settle started with")).toBeVisible({ timeout: 20_000 });
@@ -138,7 +149,7 @@ test("a Simple run goes from /deliver to its summary", async ({ page, runTab, wo
   // It reports only once its implementer is done.
   const overruled = outline.filter({ hasText: "Overruled" });
   await expect(overruled).toHaveText("Overruledrunning");
-  await expect(outline.nth(5)).toHaveText(/^Settlerunning/);
+  await expect(outline.nth(6)).toHaveText(/^Settlerunning/);
   await expect(outline.last()).toHaveText("PRnot started");
   goOn(workspace, "change it");
 
@@ -146,7 +157,7 @@ test("a Simple run goes from /deliver to its summary", async ({ page, runTab, wo
   await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 20_000 });
   await expect(runTab.getByText("PR started with")).toBeVisible();
   await expect(runTab.getByText("The PR has its body")).toBeVisible();
-  await expect(outline).toContainText(["Refine", "Spec", "Tickets", "Implement", "Settle", "PR"]);
+  await expect(outline).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR"]);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
   await expect(child).toHaveText("Booking formfinished");
   await expect(overruled).toHaveText("Overruledfinished");

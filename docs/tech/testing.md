@@ -101,8 +101,8 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   plugin's output: a copy of the output would agree with any mistake in it.
 
 What a run remembers shows in what it does after `reloadPlugin()`, so a test doesn't read its file. The exceptions are
-the tests of the file's format and of files that cannot be read, those that give a stage several agents by writing them
-into it, and the one that takes Settle's agent out of it.
+the tests of the file's format and of files that cannot be read, those that give a stage several agents by writing
+them into it, and those that take a stage's agent out of it, for a run from before that stage.
 
 ### What they do not prove
 
