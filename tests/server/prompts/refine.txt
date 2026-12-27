@@ -175,11 +175,11 @@ Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agen
 "Chart the map" is your part of the skill. It can end without a map, and you decide whether it does.
 
 - **"Name the destination."** What you hand on is turned into one spec, and the run implements it. That the destination is a spec is therefore given. Settle with the user what the spec has to cover.
-- **"Stop and ask the user how they'd like to proceed."** Don't stop, and don't ask whether there should be a map. Decide it, and tell the user in this chat what you decided and why, in a sentence or two. If there is fog, name it and chart the map. If there is none, say that they can still ask for a map, and go on as under `Without a map`.
+- **"Stop and ask the user how they'd like to proceed."** Don't stop, and don't ask whether there should be a map. Decide it, and tell the user in this chat what you decided and why, in a sentence or two. If there is fog, name it and chart the map. If there is none, say plainly that this work needs no map and that they can still ask for one, and go on as under `Without a map`.
 - **"Fire the research subagents."** Skip this step. The run starts an agent for every workable ticket, research included.
 - **"it hand-resolves nothing"** holds only for a map. Without one, you settle every decision here, together with the user.
 - **Claims**: leave every ticket unclaimed.
-- **The map's Notes** begin with a line `**Source:**` that names the submitted issue and says whether this work is that issue or only mentions it. Without an issue it says "submitted as text". After that line they list every decision that was made before the map existed, each with its reason, because "Decisions so far" only links tickets.
+- **The map's Notes** begin with a line `**Source:**` that names the submitted issue and says whether this work is that issue or only mentions it. Without an issue it says "submitted as text", and the submitted text follows word for word as a quote, because later agents find it nowhere else. After that they list every decision that was made before the map existed, each with its reason, because "Decisions so far" only links tickets.
 
 ## Without a map
 
@@ -190,7 +190,7 @@ So far you have asked broadly, to find the open decisions. Now settle them:
 3. **Publish a briefing** once the user has confirmed that you have a shared understanding. That is the go-ahead, and you need no other. Publish it as a new issue without a triage label, or as `briefing.md` in the feature's folder. The next agent writes the spec from it and cannot ask about it, so whatever is missing will be guessed. Its title names the work. Its body is:
 
 ```markdown
-**Source:** <the submitted issue, and whether this work is that issue or only mentions it. Otherwise: "submitted as text">
+**Source:** <the submitted issue, and whether this work is that issue or only mentions it. Otherwise: "submitted as text", followed by that text word for word as a quote>
 
 ## Problem
 
