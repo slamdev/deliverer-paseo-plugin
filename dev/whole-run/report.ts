@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { countQuestions, shownOptions } from "../../shared/questions.ts";
+import { answerText, countQuestions, shownOptions } from "../../shared/questions.ts";
 import { REMINDER } from "../../shared/reminder.ts";
 import { STAGE_NAMES } from "../../shared/stages.ts";
 import type { HumanAnswer } from "../made-up-human.ts";
@@ -9,7 +9,7 @@ import { totalOf } from "./cost.ts";
 import type { AgentCost, Facts } from "./evidence.ts";
 import type { AskedRound } from "./notes.ts";
 import type { Restart } from "./saved-evidence.ts";
-import { agentsOf, openRounds, parseStoredRun, type RunAgent, type StoredRun } from "./stored-run.ts";
+import { agentsOf, findRound, openRounds, parseStoredRun, type RunAgent, type StoredRun } from "./stored-run.ts";
 import type { Verdict } from "./verdict.ts";
 
 /** What the harness made of a run, in plain texts. */
@@ -166,7 +166,7 @@ function describeRounds(
     });
     return [
       `### Round ${number}: ${escape(agent)}`,
-      ...(open.some(({ round }) => round.id === id) ? ["**These answers did not reach the agent.**"] : []),
+      ...(run && findRound(run, id)?.sent !== true ? ["**These answers did not reach the agent.**"] : []),
       table(["Question", "Answer", "Line of the sheet"], rows),
       showQuestions(questions),
       ...showPicture(`round-${number}-asked`, `The first question of round ${number}`),
@@ -215,9 +215,17 @@ function describeRestart(
 ): string[] {
   if (!restart) return ["Paseo was not restarted."];
   const cutOff = agents.filter(({ id }) => restart.cutOff.includes(id)).map(({ name }) => escape(name));
+  const { openRound } = restart;
+  const asking = agents.find(({ id }) => id === openRound?.agentId);
+  const draft = openRound?.before.answers[0];
   return [
     `Paseo was restarted at ${restart.at}. In a turn just before: ${cutOff.join(", ") || "no agent"}. Point 5 of the \
 verdict says who was told to go on.`,
+    ...(asking && draft
+      ? [
+          `${escape(asking.name)} had an open question round, with this draft as its first answer: ${escape(answerText(draft))}`,
+        ]
+      : []),
     ...showPicture("restart-before", "The page before the restart"),
     ...showPicture("restart-after", "The same page some seconds after the restart, not reloaded"),
   ];

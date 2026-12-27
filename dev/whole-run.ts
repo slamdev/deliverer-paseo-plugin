@@ -4,10 +4,13 @@ import { reasonOf } from "../shared/reason-of.ts";
 import { type Route, ROUTES, type StageId } from "../shared/stages.ts";
 import { playRun } from "./whole-run/run.ts";
 
-const USAGE = `node dev/whole-run.ts simple [--until <stage>]
+const USAGE = `node dev/whole-run.ts simple|complex [--until <stage>]
 
-simple           the work and the answers under "Simple" in docs/tech/whole-run-sheet.md
---until <stage>  end the run once this stage has started: ${ROUTES.simple.slice(1).join(", ")}
+simple, complex  the route, with its work and answers in docs/tech/whole-run-sheet.md
+--until <stage>  end the run once this stage has started, or the next one if the run skips it:
+${Object.entries(ROUTES)
+  .map(([route, [, ...stages]]) => `                 ${route}: ${stages.join(", ")}`)
+  .join("\n")}
 
 It costs money, and lends your Claude and GitHub logins to the throwaway Paseo until it is deleted.`;
 
@@ -27,7 +30,6 @@ function readCommand(args: string[]): { route: Route; until?: StageId } {
       throw new Error(`The route "${route}" has no stage "${values.until}". It can end at: ${later.join(", ")}`);
     }
   }
-  if (route === "complex") throw new Error("The Complex route can't be played yet");
   return { route, until: values.until as StageId | undefined };
 }
 

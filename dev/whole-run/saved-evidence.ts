@@ -58,6 +58,8 @@ const pullRequestSchema = z.object({
   closingIssuesReferences: z.array(z.object({ url: z.string() })),
 });
 
+const roundStateSchema = z.object({ id: z.string(), sent: z.boolean(), answers: z.array(answerSchema) });
+
 const restartSchema = z.object({
   at: z.string(),
   // The agents that the stored run had in a turn just before.
@@ -67,8 +69,9 @@ const restartSchema = z.object({
     .object({
       agentId: z.string(),
       // The round in the stored run just before the restart, with the draft in its answers, and some seconds after.
-      before: z.object({ id: z.string(), sent: z.boolean(), answers: z.array(answerSchema) }),
-      after: z.object({ id: z.string(), sent: z.boolean(), answers: z.array(answerSchema) }),
+      // `null` if it was gone then.
+      before: roundStateSchema,
+      after: roundStateSchema.nullable(),
       // What the Run tab then showed as the answer to the first question. `null` if it didn't show the round.
       shown: answerSchema.nullable(),
     })

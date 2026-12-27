@@ -1,19 +1,22 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 import { type StageId, STAGE_NAMES } from "../../shared/stages.ts";
 import { followCode } from "./look-at-files.ts";
 import { answerRound, type CallCost, type HumanAnswer } from "../made-up-human.ts";
 import { totalOf } from "./cost.ts";
 import { followCheck } from "./look-at-pr.ts";
 import { type Notes, say } from "./notes.ts";
-import type { RunPage } from "./page.ts";
-import { followImplementers, followPage, restartPaseo } from "./restart.ts";
+import { asKept, type RunPage } from "./page.ts";
+import { followImplementers, followPage, followTicketAgents, restartPaseo } from "./restart.ts";
 import type { Sheet } from "./set-up.ts";
 import {
   agentsOf,
   findRound,
   findStarted,
   isFinished,
+  type OpenRound,
   openRounds,
+  roundsBesideWork,
   type RunAgent,
   type StoredRun,
 } from "./stored-run.ts";
@@ -56,8 +59,12 @@ export async function play(playing: Playing): Promise<void> {
   const states = new Map<string, string>();
   const lookAtCode = followCode(notes);
   const lookAtCheck = followCheck(page, notes);
-  // Missing if there is no restart any more.
-  let isTimeToRestart = until === undefined ? followImplementers() : undefined;
+  // The answers of each round that Claude was asked for, by the round's id.
+  const prepared = new Map<string, { answers: HumanAnswer[]; picture: string; isPictured: boolean }>();
+  const isTimeOnSimple = followImplementers();
+  const findTimeOnComplex = followTicketAgents();
+  let isRestartDue = until === undefined;
+  let severalOpen = "";
   let lookAtPage: ReturnType<typeof followPage> | undefined;
   let askedPaseoAt = 0;
   let countedAt = 0;
@@ -93,10 +100,18 @@ export async function play(playing: Playing): Promise<void> {
     say(`… ${atWork.length > 0 ? `still at work: ${atWork.join(", ")}` : "no agent is in a turn"}. Claude ${ago}`);
   }
 
-  async function answer({ name, round }: ReturnType<typeof openRounds>[number]): Promise<void> {
-    const { id, questions } = round;
+  function sayIfSeveral(open: OpenRound[]): void {
+    const names = open.map(({ name }) => name).join(", ");
+    if (names === severalOpen) return;
+    severalOpen = names;
+    if (open.length > 1) say(`${open.length} question rounds are open at once: ${names}`);
+  }
+
+  async function prepare({ name, round: { id, questions } }: OpenRound): Promise<void> {
     const calls: CallCost[] = [];
     const askedAt = Date.now();
+    // The report counts the rounds in this order too.
+    const picture = `round-${prepared.size + 1}`;
     let answers: HumanAnswer[] | undefined;
     try {
       const onCost = (cost: CallCost) => calls.push(cost);
@@ -104,28 +119,90 @@ export async function play(playing: Playing): Promise<void> {
     } finally {
       notes.round({ agent: name, id, questions, answers, calls, milliseconds: Date.now() - askedAt });
     }
+    say(`The answers to ${name}, for $${totalOf(calls).toFixed(3)}`);
     for (const [index, { pick, text, source }] of answers.entries()) {
       say(
         `  ${questions[index]?.title}: ${[pick.join(", "), text].filter(Boolean).join(" - ")}  (sheet: ${source.replaceAll(/\s+/g, " ")})`,
       );
     }
-    await page.answer(name, questions, answers, `round-${answered.length + 1}`);
-    await waitUntil(() => findRound(read(), id)?.sent === true, `The answers to ${name}`);
+    prepared.set(id, { answers, picture, isPictured: false });
     answered.push({ questions, answers });
-    say(`  Sent to ${name}. Asking Claude for them cost $${totalOf(calls).toFixed(3)}`);
+  }
+
+  // Types that many answers of a round, and waits until the stored run has them. Fails if they went anywhere else.
+  async function fillIn(open: OpenRound, count: number): Promise<void> {
+    const { id, questions } = open.round;
+    const own = prepared.get(id)!;
+    const answers = own.answers.slice(0, count);
+    await page.showRound(open, questions);
+    if (!own.isPictured) await page.tryPicture(`${own.picture}-asked`);
+    own.isPictured = true;
+    await page.fillIn(questions, answers);
+    const wanted = answers.map((one, index) => asKept(questions[index]!, one));
+    await waitUntil(
+      () => isDeepStrictEqual(findRound(read(), id)?.answers.slice(0, count), wanted),
+      `What was typed for ${open.name}`,
+    );
+  }
+
+  // Returns whether the round was still open to the end of it. An agent can ask anew while its questions are open.
+  async function whileOpen({ name, round: { id } }: OpenRound, act: () => Promise<void>): Promise<boolean> {
+    const isOpen = () => openRounds(read()).some(({ round }) => round.id === id);
+    try {
+      if (isOpen()) {
+        await act();
+        return true;
+      }
+    } catch (error) {
+      if (isOpen()) throw error;
+    }
+    say(`${name} has taken its questions back`);
+    return false;
+  }
+
+  async function answer(open: OpenRound): Promise<void> {
+    const { name, round } = open;
+    if (!prepared.has(round.id)) await prepare(open);
+    const isAnswered = await whileOpen(open, async () => {
+      await fillIn(open, round.questions.length);
+      await page.review();
+      await page.tryPicture(`${prepared.get(round.id)!.picture}-answered`);
+      await page.sendAnswers();
+      await waitUntil(() => findRound(read(), round.id)?.sent === true, `The answers to ${name}`);
+    });
+    if (isAnswered) say(`Sent to ${name}`);
+  }
+
+  // Returns whether Paseo was restarted.
+  async function restartIfTime(run: StoredRun): Promise<boolean> {
+    const restarting = { throwaway, page, read, notes };
+    if (run.route === "simple") {
+      if (!isTimeOnSimple(run)) return false;
+      await restartPaseo(restarting);
+      return true;
+    }
+    const open = findTimeOnComplex(run).find(({ round }) => prepared.has(round.id));
+    if (!open) return false;
+    const { name, round } = open;
+    if (!(await whileOpen(open, () => fillIn(open, 1)))) return false;
+    say(`Typed a draft for ${name}`);
+    // The other agent's turn can have ended by now.
+    if (!findTimeOnComplex(read()).some((one) => one.round.id === round.id)) return false;
+    await restartPaseo({ ...restarting, open });
+    return true;
   }
 
   const readPrompts = () => throwaway.cli<PermissionPrompt[]>("permit", "ls");
 
   async function allow({ id, agentId, name: tool, description }: PermissionPrompt, agents: RunAgent[]): Promise<void> {
-    const agent = agents.find((one) => one.id === agentId)?.name;
-    if (agent === undefined) throw new Error(`An agent outside the run asks for permission: ${tool}, ${description}`);
-    say(`${agent} asks for permission: ${tool}, ${description}`);
-    notes.prompt({ agent, tool, description });
+    const agent = agents.find((one) => one.id === agentId);
+    if (!agent) throw new Error(`An agent outside the run asks for permission: ${tool}, ${description}`);
+    say(`${agent.name} asks for permission: ${tool}, ${description}`);
+    notes.prompt({ agent: agent.name, tool, description });
     await page.allow(agent);
     await waitUntil(
       async () => !(await readPrompts()).some((prompt) => prompt.id === id),
-      `The permission for ${agent}`,
+      `The permission for ${agent.name}`,
     );
   }
 
@@ -161,9 +238,8 @@ export async function play(playing: Playing): Promise<void> {
       );
       return;
     }
-    if (isTimeToRestart?.(run)) {
-      isTimeToRestart = undefined;
-      await restartPaseo({ throwaway, page, read, notes });
+    if (isRestartDue && (await restartIfTime(run))) {
+      isRestartDue = false;
       lookAtPage = followPage(page, tell);
       continue;
     }
@@ -173,9 +249,16 @@ export async function play(playing: Playing): Promise<void> {
       checkLimits();
     }
 
-    const [open] = openRounds(run);
-    if (open) {
-      await answer(open);
+    const open = openRounds(run);
+    sayIfSeveral(open);
+    const held = isRestartDue ? roundsBesideWork(run).map(({ round }) => round.id) : [];
+    const answerable = open.find(({ round }) => !held.includes(round.id));
+    const unprepared = open.find(({ round }) => !prepared.has(round.id));
+    if (answerable) {
+      await answer(answerable);
+    } else if (unprepared) {
+      say(`Holding back the answers to ${unprepared.name}, because another ticket agent is in a turn`);
+      await prepare(unprepared);
     } else if (Date.now() - askedPaseoAt >= ASK_PASEO_MS) {
       askedPaseoAt = Date.now();
       const [prompt] = await readPrompts();

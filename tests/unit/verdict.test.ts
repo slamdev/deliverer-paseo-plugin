@@ -189,9 +189,10 @@ test.each(
 
 // What only the Complex run has: an open round at the restart, and a check that the PR agent waited for.
 test.each<[number, string, (files: Files) => unknown]>([
-  [5, "the round is not open any more", (files) => (files["restart.json"].openRound!.after.sent = true)],
-  [5, "another round is open", (files) => (files["restart.json"].openRound!.after.id = "another")],
-  [5, "the stored run lost the draft", (files) => (files["restart.json"].openRound!.after.answers[0]!.text = "")],
+  [5, "the round is not open any more", (files) => (files["restart.json"].openRound!.after!.sent = true)],
+  [5, "the round is gone", (files) => (files["restart.json"].openRound!.after = null)],
+  [5, "another round is open", (files) => (files["restart.json"].openRound!.after!.id = "another")],
+  [5, "the stored run lost the draft", (files) => (files["restart.json"].openRound!.after!.answers[0]!.text = "")],
   [5, "the Run tab doesn't show the round", (files) => (files["restart.json"].openRound!.shown = null)],
   [5, "the Run tab lost the draft", (files) => (files["restart.json"].openRound!.shown!.picks = [])],
   [6, "the PR is shown as finished during its check", (files) => (files["pr-readings.jsonl"][1]!.shownAs = "finished")],
@@ -292,7 +293,7 @@ test.each<[number, string, (files: Files) => unknown]>([
     "a draft answer",
     (files) => {
       const { before, after, shown } = files["restart.json"].openRound!;
-      for (const answer of [before.answers[0]!, after.answers[0]!, shown!])
+      for (const answer of [before.answers[0]!, after!.answers[0]!, shown!])
         Object.assign(answer, { picks: [], text: "" });
     },
   ],

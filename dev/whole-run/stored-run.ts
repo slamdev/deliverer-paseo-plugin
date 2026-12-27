@@ -68,6 +68,8 @@ export interface RunAgent {
   id: string;
   // What the Run tab calls it.
   name: string;
+  // What its button in the run outline can be called. The only agent of a stage has that of the stage.
+  buttons: string[];
   inTurn: boolean;
   // What it is doing, in a few words.
   state: string;
@@ -77,6 +79,8 @@ export interface RunAgent {
 
 const nameOf = ({ stage, ticket }: StageAgent) =>
   ticket?.title ?? (stage === "workTheMap" ? "Map agent" : STAGE_NAMES[stage]);
+
+const buttonsOf = (agent: StageAgent) => [...new Set([nameOf(agent), STAGE_NAMES[agent.stage]])];
 
 const openRound = ({ rounds }: StageAgent): StoredRound | undefined => {
   const last = rounds.at(-1);
@@ -101,10 +105,11 @@ export const agentsOf = ({ agents }: StoredRun): RunAgent[] =>
     const faults = startFaults?.map(({ title, detail }) => `${title}. ${detail}`).join(" ");
     const failure = faults === undefined ? failureOf(agent) : `it could not be started: ${faults}`;
     return [
-      { id, name: nameOf(agent), inTurn, state: stateOf(agent), failure },
+      { id, name: nameOf(agent), buttons: buttonsOf(agent), inTurn, state: stateOf(agent), failure },
       ...children.map((child) => ({
         id: child.id,
         name: child.title ?? "Child agent",
+        buttons: [child.title ?? "Child agent"],
         inTurn: child.inTurn,
         state: child.inTurn ? "works" : child.created ? "is in no turn" : "starts",
         failure: failureOf(child),
@@ -112,12 +117,28 @@ export const agentsOf = ({ agents }: StoredRun): RunAgent[] =>
     ];
   });
 
-/** The question rounds that wait for an answer, each with the agent that asks. */
-export const openRounds = ({ agents }: StoredRun) =>
+export interface OpenRound extends Pick<RunAgent, "name" | "buttons" | "inTurn"> {
+  agentId: string;
+  round: StoredRound;
+}
+
+const openRoundsOf = (agents: StageAgent[]): OpenRound[] =>
   agents.flatMap((agent) => {
+    const { id, inTurn } = agent;
     const round = openRound(agent);
-    return round ? [{ agentId: agent.id, name: nameOf(agent), round }] : [];
+    return round ? [{ agentId: id, name: nameOf(agent), buttons: buttonsOf(agent), inTurn, round }] : [];
   });
+
+/** The question rounds that wait for an answer, each with the agent that asks. */
+export const openRounds = ({ agents }: StoredRun) => openRoundsOf(agents);
+
+export const ticketAgents = ({ agents }: StoredRun) => agents.filter(({ ticket }) => ticket !== undefined);
+
+/** The open question rounds of ticket agents while another ticket agent is in a turn. */
+export function roundsBesideWork(run: StoredRun): OpenRound[] {
+  const agents = ticketAgents(run);
+  return openRoundsOf(agents).filter(({ agentId }) => agents.some(({ id, inTurn }) => inTurn && id !== agentId));
+}
 
 export const findRound = ({ agents }: StoredRun, roundId: string) =>
   agents.flatMap(({ rounds }) => rounds).find(({ id }) => id === roundId);

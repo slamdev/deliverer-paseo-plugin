@@ -1,23 +1,41 @@
 import path from "node:path";
 import { chromium, type Locator } from "@playwright/test";
-import { type Question, shownOptions } from "../../shared/questions.ts";
+import { type Answer, type Question, shownOptions } from "../../shared/questions.ts";
 import { reasonOf } from "../../shared/reason-of.ts";
 import type { HumanAnswer } from "../made-up-human.ts";
 import { openWorkspace } from "../open-workspace.ts";
 import { type Notes, say } from "./notes.ts";
+import type { RunAgent } from "./stored-run.ts";
 
 const PRESS_TIMEOUT_MS = 30_000;
 // A page shows what the stored run already has a moment later.
 const SHOWN_TIMEOUT_MS = 10_000;
 
+type Shown = Pick<RunAgent, "name" | "buttons">;
+
+/** An answer as the question sheet keeps it, with its picks in the order of the options. */
+export const asKept = (question: Question, { pick, text }: HumanAnswer): Answer => ({
+  picks: shownOptions(question)
+    .map(({ label }) => label)
+    .filter((label) => pick.includes(label)),
+  text: text.trim() === "" ? "" : text,
+});
+
 /** The Run tab in a browser. All that the human does in a run goes through here, and fails if it can't be pressed. */
 export interface RunPage {
   // Fails with the reasons if the start is refused.
   submit(command: string): Promise<void>;
-  // `agent` is the name of the one that asks, and `picture` how the screenshots of the round are called.
-  answer(agent: string, questions: Question[], answers: HumanAnswer[], picture: string): Promise<void>;
-  // Allows the permission prompt that an agent of this name shows.
-  allow(agent: string): Promise<void>;
+  // Opens the chat of the agent that asks these questions, unless it is shown already.
+  showRound(agent: Shown, questions: Question[]): Promise<void>;
+  // Answers the shown questions from the first one on, as many as there are answers. What is there already stays.
+  fillIn(questions: Question[], answers: HumanAnswer[]): Promise<void>;
+  // What the shown questions have as their first answer.
+  readFirstAnswer(questions: Question[]): Promise<Answer>;
+  // Goes from the last question to the review of the answers, and then sends them.
+  review(): Promise<void>;
+  sendAnswers(): Promise<void>;
+  // Allows the permission prompt that this agent shows.
+  allow(agent: Shown): Promise<void>;
   stopRun(): Promise<void>;
   // The names of the buttons in the run outline, each an agent with its state: "PR, running". None if it isn't shown.
   readOutline(): Promise<string[]>;
@@ -66,35 +84,59 @@ export async function openRunPage(
       () => false,
     );
 
-  // Opens the chat of an agent with this name in which `wanted` is, unless it is the one that the Run tab shows.
-  async function showChat(agent: string, wanted: Locator): Promise<void> {
+  // Opens the chat of this agent in which `wanted` is, unless it is the one that the Run tab shows.
+  async function showChat({ name, buttons }: Shown, wanted: Locator): Promise<void> {
     // The rest of the button's name says what the agent is doing.
-    const chats = outline.locator(`[aria-label^=${JSON.stringify(`${agent}, `)}]`);
-    if ((await isShown(chats.and(page.locator('[aria-current="true"]')).first())) && (await isShown(wanted))) return;
+    const chats = outline.locator(buttons.map((start) => `[aria-label^=${JSON.stringify(`${start}, `)}]`).join());
+    const current = page.locator('[aria-current="true"]');
+    await isShown(chats.first());
+    // Another agent can ask the same, so `wanted` alone doesn't tell whose chat it is.
+    if ((await chats.and(current).count()) > 0 && (await isShown(wanted))) return;
     // Several child agents can have the same name.
     for (const chat of await chats.all()) {
-      await press("open chat", `Opened the chat of "${agent}"`, () => chat.click());
-      if (await isShown(wanted)) return;
+      await press("open chat", `Opened the chat of "${name}"`, () => chat.click());
+      if ((await isShown(chat.and(current))) && (await isShown(wanted))) return;
     }
-    throw new Error(`The Run tab does not show what "${agent}" waits for`);
+    throw new Error(`The Run tab does not show what "${name}" waits for`);
   }
 
-  async function answerQuestion(question: Question, answer: HumanAnswer, at: string, next: string): Promise<void> {
+  const tabOfFirst = ([first]: Question[]) =>
+    runTab.getByRole("tab", { name: `Question 1: ${first?.title}`, exact: true });
+  const headingOf = (questions: Question[], index: number) =>
+    runTab.getByText(`${index + 1} of ${questions.length}: ${questions[index]?.title}`, { exact: true });
+
+  // The question sheet opens at the first question without an answer.
+  async function goToFirst(questions: Question[]): Promise<void> {
+    if (await headingOf(questions, 0).isVisible()) return;
+    await press("answer", "Went back to the first question", () => tabOfFirst(questions).click());
+    await headingOf(questions, 0).waitFor();
+  }
+
+  function fieldsOf(question: Question) {
     const { title, multiple } = question;
-    await runTab.getByText(`${at}: ${title}`, { exact: true }).waitFor();
-    const labels = shownOptions(question).map(({ label }) => label);
     const group = runTab.getByRole(multiple ? "group" : "radiogroup", { name: title, exact: true });
-    // A second press on an option takes it back.
-    for (const label of new Set(answer.pick)) {
+    return {
       // By its position, because its accessible name also holds its detail.
-      const option = group.getByRole(multiple ? "checkbox" : "radio").nth(labels.indexOf(label));
+      options: shownOptions(question).map(({ label }, index) => ({
+        label,
+        option: group.getByRole(multiple ? "checkbox" : "radio").nth(index),
+      })),
+      ownWords: runTab.getByRole("textbox", { name: `Own words: ${title}`, exact: true }),
+    };
+  }
+
+  async function answerQuestion(question: Question, answer: HumanAnswer): Promise<void> {
+    const { title } = question;
+    const { picks, text } = asKept(question, answer);
+    const { options, ownWords } = fieldsOf(question);
+    for (const { label, option } of options) {
+      // A second press on an option takes it back.
+      if (!picks.includes(label) || (await option.isChecked())) continue;
       await press("answer", `${title}: picked "${label}"`, () => option.click());
     }
-    if (answer.text.trim() !== "") {
-      const ownWords = runTab.getByRole("textbox", { name: `Own words: ${title}`, exact: true });
-      await press("answer", `${title}: wrote "${answer.text}"`, () => ownWords.fill(answer.text));
+    if (text !== "" && (await ownWords.inputValue()) !== text) {
+      await press("answer", `${title}: wrote "${text}"`, () => ownWords.fill(text));
     }
-    await press("answer", `${title}: pressed "${next}"`, () => button(next).click());
   }
 
   try {
@@ -120,24 +162,32 @@ export async function openRunPage(
         .waitFor({ timeout: 2 * PRESS_TIMEOUT_MS });
       if (await refused.isVisible()) throw new Error(`The start was refused:\n${await runTab.innerText()}`);
     },
-    async answer(agent, questions, answers, picture) {
-      const first = runTab.getByRole("tab", { name: `Question 1: ${questions[0]?.title}`, exact: true });
-      await showChat(agent, first);
-      await tryPicture(`${picture}-asked`);
-      for (const [index, question] of questions.entries()) {
-        const next = index === questions.length - 1 ? "Review" : "Next";
-        await answerQuestion(question, answers[index]!, `${index + 1} of ${questions.length}`, next);
+    showRound: (agent, questions) => showChat(agent, tabOfFirst(questions)),
+    async fillIn(questions, answers) {
+      await goToFirst(questions);
+      for (const [index, answer] of answers.entries()) {
+        const question = questions[index]!;
+        if (index > 0) await press("answer", 'Pressed "Next"', () => button("Next").click());
+        await headingOf(questions, index).waitFor();
+        await answerQuestion(question, answer);
       }
-      await press("answer", 'Pressed "Send answers"', async () => {
-        await button("Send answers").waitFor();
-        await tryPicture(`${picture}-answered`);
-        await button("Send answers").click();
-      });
     },
+    async readFirstAnswer(questions) {
+      await goToFirst(questions);
+      const { options, ownWords } = fieldsOf(questions[0]!);
+      const picks: string[] = [];
+      for (const { label, option } of options) if (await option.isChecked()) picks.push(label);
+      return { picks, text: await ownWords.inputValue() };
+    },
+    async review() {
+      await press("answer", 'Pressed "Review"', () => button("Review").click());
+      await button("Send answers").waitFor();
+    },
+    sendAnswers: () => press("answer", 'Pressed "Send answers"', () => button("Send answers").click()),
     async allow(agent) {
       const accept = runTab.getByTestId("permission-request-accept").first();
       await showChat(agent, accept);
-      await press("allow", `Allowed what "${agent}" asked permission for`, () => accept.click());
+      await press("allow", `Allowed what "${agent.name}" asked permission for`, () => accept.click());
     },
     async stopRun() {
       await press("stop", 'Pressed "Stop run"', async () => {

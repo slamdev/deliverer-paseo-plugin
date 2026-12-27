@@ -275,7 +275,8 @@ const judgeRestart: Judge = (evidence, { wrong, missing, right }) => {
   const [draft] = before.answers;
   if (!draft || !isAnswered(draft)) missing.push("A draft answer in the open round");
   const text = JSON.stringify;
-  if (after.id !== before.id || after.sent) wrong.push("The open round was gone from the stored run after the restart");
+  if (after?.id !== before.id || after.sent)
+    wrong.push("The open round was gone from the stored run after the restart");
   else if (text(after.answers) !== text(before.answers)) wrong.push("The stored run lost the draft of the open round");
   else right.push("The stored run had the open round again, with its answers so far");
   if (!shown) wrong.push("The Run tab did not show the open round after the restart");
