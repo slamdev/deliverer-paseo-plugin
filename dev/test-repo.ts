@@ -2,10 +2,15 @@
 import { execFileSync } from "node:child_process";
 
 // No option changes it, so that this can never clear another repository.
-const REPO = "slamdev/deliverer-paseo-plugin-test";
+export const REPO = "slamdev/deliverer-paseo-plugin-test";
 const HOST = "github.com";
 
 type Gh = (args: string[]) => string;
+
+export const runGh: Gh = (args) => execFileSync("gh", args, { encoding: "utf8" });
+
+export const readCommitOfMain = (gh: Gh) =>
+  gh(["api", "--hostname", HOST, `repos/${REPO}/git/ref/heads/main`, "--jq", ".object.sha"]).trim();
 
 export function clearTestRepo(gh: Gh) {
   const list = (args: string[]) => gh(args).split("\n").filter(Boolean);
@@ -35,6 +40,6 @@ if (import.meta.main) {
     console.error("node dev/test-repo.ts clear");
     process.exit(1);
   }
-  const { issues, prs, branches } = clearTestRepo((args) => execFileSync("gh", args, { encoding: "utf8" }));
+  const { issues, prs, branches } = clearTestRepo(runGh);
   console.log(`${REPO}: deleted ${issues} issues and ${branches} branches, closed ${prs} pull requests`);
 }

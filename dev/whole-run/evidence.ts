@@ -1,0 +1,59 @@
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { reasonOf } from "../../shared/reason-of.ts";
+import type { Route, StageId } from "../../shared/stages.ts";
+import type { Throwaway } from "./throwaway.ts";
+
+/** What the harness itself knows of a run, besides its notes. A field is missing if the run didn't get that far. */
+export interface Facts {
+  name: string;
+  route: Route;
+  until: StageId;
+  workspaceId?: string;
+  // The commit of `main` in the test repository.
+  mainBefore?: string;
+  // When the work was submitted, if the start was not refused.
+  submittedAt?: string;
+  endedAt?: string;
+  // Why the run ended early, if it did.
+  endedEarly?: string;
+}
+
+/** Saves what the throwaway's end would delete. Tries everything, and then fails with all that could not be saved. */
+export async function saveEvidence(throwaway: Throwaway, folder: string, facts: Facts): Promise<void> {
+  const faults: string[] = [];
+  async function save(what: string, act: () => unknown): Promise<void> {
+    try {
+      await act();
+    } catch (error) {
+      faults.push(`${what}: ${reasonOf(error)}`);
+    }
+  }
+  const write = (name: string, content: unknown) =>
+    writeFileSync(path.join(folder, name), `${JSON.stringify(content, null, 2)}\n`);
+
+  await save("facts", () => write("facts.json", facts));
+
+  const runFile = facts.workspaceId === undefined ? undefined : throwaway.runFile(facts.workspaceId);
+  // A start that was refused has left none.
+  if (runFile !== undefined && (facts.submittedAt !== undefined || existsSync(runFile))) {
+    await save("stored run", () => copyFileSync(runFile, path.join(folder, "stored-run.json")));
+  }
+
+  const chats = path.join(folder, "chats");
+  await save("agents", async () => {
+    const agents = await throwaway.cli<{ id: string; name: string }[]>("ls", "--global", "--all");
+    write("agents.json", agents);
+    mkdirSync(chats, { recursive: true });
+    for (const { id, name } of agents) {
+      await save(`chat of ${name}`, async () => write(`chats/${id}.json`, await throwaway.cli("logs", id)));
+    }
+  });
+
+  for (const log of ["keeper.log", "paseo/daemon.log"]) {
+    await save(log, () => copyFileSync(path.join(throwaway.folder, log), path.join(folder, path.basename(log))));
+  }
+  await save("plugin.log", async () => writeFileSync(path.join(folder, "plugin.log"), await throwaway.dev("logs")));
+
+  if (faults.length > 0) throw new Error(faults.join("\n"));
+}

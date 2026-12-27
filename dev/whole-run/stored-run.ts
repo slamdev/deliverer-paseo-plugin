@@ -1,0 +1,116 @@
+import { z } from "zod";
+import { answerSchema, countQuestions, questionSchema } from "../../shared/questions.ts";
+import { type Route, ROUTES, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
+
+// What the harness reads of the file in which the plugin keeps a run.
+
+// `shared/run.ts` has these two as well, but Node can't load it unbundled.
+const routeSchema = z.enum(Object.keys(ROUTES) as [Route, ...Route[]]);
+const stageIdSchema = z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]);
+
+const anyAgentShape = {
+  id: z.string(),
+  created: z.boolean(),
+  inTurn: z.boolean(),
+  lastTurn: z.object({ kind: z.enum(["completed", "failed", "canceled"]), message: z.string().optional() }).optional(),
+};
+
+const storedRunSchema = z.object({
+  route: routeSchema,
+  stopped: z.boolean().optional(),
+  agents: z.array(
+    z.object({
+      ...anyAgentShape,
+      stage: stageIdSchema,
+      ticket: z.object({ title: z.string() }).optional(),
+      startFaults: z.array(z.object({ title: z.string(), detail: z.string() })).optional(),
+      rounds: z.array(
+        z.object({
+          id: z.string(),
+          questions: z.array(questionSchema),
+          answers: z.array(answerSchema),
+          sent: z.boolean(),
+        }),
+      ),
+      finished: z.boolean(),
+      children: z.array(z.object({ ...anyAgentShape, title: z.string().nullable() })),
+    }),
+  ),
+});
+
+export type StoredRun = z.infer<typeof storedRunSchema>;
+type StageAgent = StoredRun["agents"][number];
+export type StoredRound = StageAgent["rounds"][number];
+
+export const parseStoredRun = (content: string): StoredRun => storedRunSchema.parse(JSON.parse(content));
+
+export interface RunAgent {
+  id: string;
+  // What the Run tab calls it.
+  name: string;
+  inTurn: boolean;
+  // What it is doing, in a few words.
+  state: string;
+  // Why it has failed, if it has.
+  failure?: string;
+}
+
+const nameOf = ({ stage, ticket }: StageAgent) =>
+  ticket?.title ?? (stage === "workTheMap" ? "Map agent" : STAGE_NAMES[stage]);
+
+const openRound = ({ rounds }: StageAgent): StoredRound | undefined => {
+  const last = rounds.at(-1);
+  return last?.sent ? undefined : last;
+};
+
+const failureOf = ({ inTurn, lastTurn }: Pick<StageAgent, "inTurn" | "lastTurn">) =>
+  !inTurn && lastTurn?.kind === "failed" ? `its last turn failed: ${lastTurn.message ?? "no reason given"}` : undefined;
+
+function stateOf(agent: StageAgent): string {
+  if (agent.finished) return "finished";
+  const round = openRound(agent);
+  if (round) return `asks ${countQuestions(round.questions.length)}`;
+  if (!agent.created) return "starts";
+  return agent.inTurn ? "works" : "is in no turn";
+}
+
+/** Every agent of the run, each stage agent before its child agents. */
+export const agentsOf = ({ agents }: StoredRun): RunAgent[] =>
+  agents.flatMap((agent) => {
+    const { id, inTurn, startFaults, children } = agent;
+    const faults = startFaults?.map(({ title, detail }) => `${title}. ${detail}`).join(" ");
+    const failure = faults === undefined ? failureOf(agent) : `it could not be started: ${faults}`;
+    return [
+      { id, name: nameOf(agent), inTurn, state: stateOf(agent), failure },
+      ...children.map((child) => ({
+        id: child.id,
+        name: child.title ?? "Child agent",
+        inTurn: child.inTurn,
+        state: child.inTurn ? "works" : child.created ? "is in no turn" : "starts",
+        failure: failureOf(child),
+      })),
+    ];
+  });
+
+/** The question rounds that wait for an answer, each with the agent that asks. */
+export const openRounds = ({ agents }: StoredRun) =>
+  agents.flatMap((agent) => {
+    const round = openRound(agent);
+    return round ? [{ agentId: agent.id, name: nameOf(agent), round }] : [];
+  });
+
+export const findRound = ({ agents }: StoredRun, roundId: string) =>
+  agents.flatMap(({ rounds }) => rounds).find(({ id }) => id === roundId);
+
+export const isFinished = ({ route, agents }: StoredRun) =>
+  agents.some(({ stage, finished }) => finished && stage === ROUTES[route].at(-1));
+
+/** The stage that has started, once it is this one. A run can skip a stage, so a later one counts too. */
+export function findStarted({ route, agents }: StoredRun, stage: StageId): string | undefined {
+  const stages: readonly StageId[] = ROUTES[route];
+  // Not before its first turn, which Stop run could otherwise miss.
+  const started = agents
+    .filter(({ stage: other }) => stages.indexOf(other) >= stages.indexOf(stage))
+    .find(({ inTurn, lastTurn }) => inTurn || lastTurn !== undefined);
+  return started && STAGE_NAMES[started.stage];
+}
