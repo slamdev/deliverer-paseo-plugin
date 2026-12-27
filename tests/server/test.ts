@@ -50,7 +50,8 @@ export const test = base.extend<{ paseo: Paseo; workspaceId: string }>({
     await paseo.startPlugin();
     await use(paseo);
     await paseo.stopPlugin();
-    rmSync(folder, { recursive: true });
+    // A Git command of the plugin can outlive it for a moment, and still write there.
+    rmSync(folder, { recursive: true, maxRetries: 10, retryDelay: 50 });
   },
   // A workspace on the branch `newsletter` of a Git repository.
   workspaceId: async ({ paseo }, use) => use(paseo.workspaces[0]?.id ?? ""),
