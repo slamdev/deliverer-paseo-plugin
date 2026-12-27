@@ -1,5 +1,5 @@
 import { isAnswered } from "../../shared/questions.ts";
-import { type StageId, STAGE_NAMES } from "../../shared/stages.ts";
+import { STAGE_IDS, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
 import type { CodeLook, SavedEvidence } from "./saved-evidence.ts";
 import { agentsOf, findEnding, findPr, isFinished, nameOfChild, type StoredRun } from "./stored-run.ts";
 import { type Work, WORKS } from "./works.ts";
@@ -47,7 +47,10 @@ const CONTINUED = [
 ];
 
 // Repeats the plugin's own stages, whose imports Node can't load without a bundler.
-const WITH_IMPLEMENTERS: StageId[] = ["implement", "settle"];
+const WITH_IMPLEMENTERS: StageId[] = ["implement", "settle", "review"];
+
+// How the prompt of a reviewer begins, which is one of Claude's two commands.
+const REVIEW_COMMAND = /^\/(code|security)-review(\s|$)/;
 
 // What Claude Code calls its own ways to start a subagent.
 const OWN_SUBAGENT_TOOLS = ["Task", "Agent", "Workflow"];
@@ -59,6 +62,13 @@ const wasSeenToItsEnd = ({ facts, storedRun }: SavedEvidence) =>
 
 const messagesTo = ({ chats }: SavedEvidence, agentId: string) =>
   chats.get(agentId)?.flatMap(({ type, text }) => (type === "user_message" && text !== undefined ? [text] : []));
+
+// `undefined` if the prompt of this child agent under Review was not saved.
+function isReviewer({ chats }: SavedEvidence, agentId: string): boolean | undefined {
+  const first = chats.get(agentId)?.find(({ type, agentMessage }) => type === "user_message" || agentMessage);
+  const prompt = first?.agentMessage?.text ?? first?.text;
+  return prompt === undefined ? undefined : REVIEW_COMMAND.test(prompt);
+}
 
 function judgeMain({ facts: { mainBefore, mainAfter } }: SavedEvidence, { wrong, missing, right }: Findings): void {
   if (mainBefore === undefined || mainAfter === undefined) missing.push("The commit of main, before and after");
@@ -186,7 +196,7 @@ const judgeCode: Judge = (evidence, { wrong, missing, right }) => {
   if (!stages.has("implement")) missing.push("The start of Implement");
   for (const stage of stages) {
     // From Implement on, code may change.
-    if (stage === "implement" || stage === "settle" || stage === "pr") continue;
+    if (STAGE_IDS.indexOf(stage) >= STAGE_IDS.indexOf("implement")) continue;
     if (!looks.some(({ ended }) => ended.at(-1) === stage))
       missing.push(`A look at the files after ${STAGE_NAMES[stage]}`);
   }
@@ -211,14 +221,19 @@ const judgeChildren: Judge = (evidence, { wrong, missing, right }) => {
   for (const { Id, Name } of agentDetails) if (!known.has(Id)) wrong.push(`"${Name}" is no agent of the run`);
 
   const children = storedRun.agents.flatMap(({ stage, children: ofStage }) =>
-    ofStage.map((child) => ({
-      ...child,
-      name: nameOfChild(child),
-      row: WITH_IMPLEMENTERS.includes(stage) ? facts.rows.implementer : facts.rows.default,
-    })),
+    ofStage.map((child) => {
+      const reviews = stage === "review" ? isReviewer(evidence, child.id) : false;
+      const row = WITH_IMPLEMENTERS.includes(stage) && !reviews ? facts.rows.implementer : facts.rows.default;
+      return { ...child, name: nameOfChild(child), reviews, row };
+    }),
   );
   if (children.length === 0) missing.push("A child agent");
-  for (const { id, name, parentId, row } of children) {
+  for (const { id, name, parentId, reviews, row } of children) {
+    // Then nobody knows which row it should have.
+    if (reviews === undefined) {
+      missing.push(`The prompt of "${name}"`);
+      continue;
+    }
     const seen = details.get(id);
     if (seen) {
       const wanted = `${row.provider}/${row.model} in ${row.mode}`;
@@ -232,18 +247,21 @@ const judgeChildren: Judge = (evidence, { wrong, missing, right }) => {
     }
   }
 
-  const rows = new Map(children.map(({ id, row }) => [id, row]));
+  const childOf = new Map(children.map((child) => [child.id, child]));
   for (const { id, name } of agents) {
+    const child = childOf.get(id);
+    if (child && child.reviews === undefined) continue;
     const chat = evidence.chats.get(id);
     if (!chat) missing.push(`The chat of ${name}`);
     const own = sessions.filter(({ agentId }) => agentId === id);
     const models = new Set(own.flatMap((session) => session.models));
     if (models.size === 0) missing.push(`The transcript of ${name}`);
     const usedTool = chat?.some((item) => OWN_SUBAGENT_TOOLS.includes(item.name ?? ""));
-    if (usedTool || own.some(({ fromSubagents }) => fromSubagents > 0)) {
+    // Both commands of a reviewer need them.
+    if (!child?.reviews && (usedTool || own.some(({ fromSubagents }) => fromSubagents > 0))) {
       wrong.push(`${name} used a subagent of Claude's own`);
     }
-    const { model } = rows.get(id) ?? facts.rows.default;
+    const { model } = child?.row ?? facts.rows.default;
     const others = [...models].filter((used) => used !== model);
     if (others.length > 0) wrong.push(`${name} worked with ${others.join(", ")}`);
   }

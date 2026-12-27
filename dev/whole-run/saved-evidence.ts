@@ -13,7 +13,8 @@ import { parseStoredRun, stageIdSchema, type StoredRun } from "./stored-run.ts";
 
 const pressSchema = z.object({ kind: z.string(), did: z.string() });
 
-// `paseo logs`. Only messages have a text, and only tool calls the rest.
+// `paseo logs`. Only messages have a text, and only tool calls the rest. What another agent wrote counts as a tool call,
+// so the prompt of a child agent does too.
 const chatSchema = z.object({
   items: z.array(
     z.object({
@@ -22,6 +23,7 @@ const chatSchema = z.object({
       name: z.string().optional(),
       status: z.string().optional(),
       error: z.unknown().optional(),
+      agentMessage: z.object({ text: z.string() }).optional(),
     }),
   ),
 });
