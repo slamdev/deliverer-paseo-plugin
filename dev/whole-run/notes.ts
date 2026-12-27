@@ -1,6 +1,6 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { CodeLook } from "./saved-evidence.ts";
+import type { CodeLook, PrReading, Restart } from "./saved-evidence.ts";
 import type { Question } from "../../shared/questions.ts";
 import type { CallCost, HumanAnswer } from "../made-up-human.ts";
 
@@ -24,6 +24,9 @@ export interface Notes {
   prompt(prompt: { agent: string; tool: string; description: string }): void;
   code(look: Omit<CodeLook, "at">): void;
   round(round: AskedRound): void;
+  // The one restart of the run.
+  restart(restart: Restart): void;
+  prReading(reading: Omit<PrReading, "at">): void;
 }
 
 export function openNotes(folder: string): Notes {
@@ -34,6 +37,8 @@ export function openNotes(folder: string): Notes {
     prompt: (prompt) => note("permission-prompts.jsonl", prompt),
     code: (look) => note("code-looks.jsonl", look),
     round: (round) => note("rounds.jsonl", round),
+    restart: (restart) => writeFileSync(path.join(folder, "restart.json"), `${JSON.stringify(restart, null, 2)}\n`),
+    prReading: (reading) => note("pr-readings.jsonl", reading),
   };
 }
 

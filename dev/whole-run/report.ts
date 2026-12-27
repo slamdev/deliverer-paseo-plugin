@@ -8,6 +8,7 @@ import type { NotCleared } from "./clearing.ts";
 import { totalOf } from "./cost.ts";
 import type { AgentCost, Facts } from "./evidence.ts";
 import type { AskedRound } from "./notes.ts";
+import type { Restart } from "./saved-evidence.ts";
 import { agentsOf, openRounds, parseStoredRun, type RunAgent, type StoredRun } from "./stored-run.ts";
 import type { Verdict } from "./verdict.ts";
 
@@ -80,6 +81,8 @@ export function writeReport(folder: string, facts: Facts, { verdict, findings, n
         ({ agent, tool, description }) => `Permission prompt of ${escape(agent)}: ${escape(`${tool}, ${description}`)}`,
       ),
     ]),
+    "## The restart",
+    ...describeRestart(readJson<Restart>("restart.json"), agents, showPicture),
     "## The end",
     showPicture("end", "The page at the end of the run")[0] ?? "There is no screenshot of it.",
     "## Evidence",
@@ -204,6 +207,21 @@ const listUncovered = (rounds: AskedRound[]) =>
         : [],
     ),
   );
+
+function describeRestart(
+  restart: Restart | undefined,
+  agents: RunAgent[],
+  showPicture: (name: string, says: string) => string[],
+): string[] {
+  if (!restart) return ["Paseo was not restarted."];
+  const cutOff = agents.filter(({ id }) => restart.cutOff.includes(id)).map(({ name }) => escape(name));
+  return [
+    `Paseo was restarted at ${restart.at}. In a turn just before: ${cutOff.join(", ") || "no agent"}. Point 5 of the \
+verdict says who was told to go on.`,
+    ...showPicture("restart-before", "The page before the restart"),
+    ...showPicture("restart-after", "The same page some seconds after the restart, not reloaded"),
+  ];
+}
 
 function describeCosts(run: StoredRun | undefined, agents: RunAgent[], costs: AgentCost[] | undefined): string {
   if (!costs) return "Not known.";

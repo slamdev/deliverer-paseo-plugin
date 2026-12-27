@@ -122,6 +122,9 @@ export const openRounds = ({ agents }: StoredRun) =>
 export const findRound = ({ agents }: StoredRun, roundId: string) =>
   agents.flatMap(({ rounds }) => rounds).find(({ id }) => id === roundId);
 
+/** The web address of the pull request that was reported last. */
+export const findPr = ({ agents }: StoredRun) => agents.findLast(({ report }) => report?.pr)?.report?.pr;
+
 export const isFinished = ({ route, agents }: StoredRun) =>
   agents.some(({ stage, finished }) => finished && stage === ROUTES[route].at(-1));
 

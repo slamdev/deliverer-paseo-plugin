@@ -19,8 +19,12 @@ export interface RunPage {
   // Allows the permission prompt that an agent of this name shows.
   allow(agent: string): Promise<void>;
   stopRun(): Promise<void>;
+  // The names of the buttons in the run outline, each an agent with its state: "PR, running". None if it isn't shown.
+  readOutline(): Promise<string[]>;
   // Saves what the page shows as `<name>.png`.
   takePicture(name: string): Promise<void>;
+  // The same for a run that goes on without the screenshot.
+  tryPicture(name: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -53,7 +57,6 @@ export async function openRunPage(
   const takePicture = async (name: string) => {
     await page.screenshot({ path: path.join(pictures, `${name}.png`) });
   };
-  // A run goes on without a screenshot of a round.
   const tryPicture = (name: string) =>
     takePicture(name).catch((error: unknown) => say(`No screenshot ${name}: ${reasonOf(error).split("\n")[0]}`));
 
@@ -142,7 +145,14 @@ export async function openRunPage(
         await runTab.getByRole("menuitem", { name: "Stop run", exact: true }).click();
       });
     },
+    readOutline: () =>
+      outline
+        .getByRole("button")
+        .evaluateAll((buttons) => buttons.map((one) => one.getAttribute("aria-label") ?? ""))
+        // A page that is lost ends a run only at the next press.
+        .catch(() => []),
     takePicture,
+    tryPicture,
     close: () => browser.close(),
   };
 }

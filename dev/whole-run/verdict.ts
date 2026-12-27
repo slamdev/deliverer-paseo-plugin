@@ -1,7 +1,7 @@
 import { isAnswered } from "../../shared/questions.ts";
 import { STAGE_NAMES } from "../../shared/stages.ts";
 import type { CodeLook, SavedEvidence } from "./saved-evidence.ts";
-import { agentsOf, isFinished, type StoredRun } from "./stored-run.ts";
+import { agentsOf, findPr, isFinished, type StoredRun } from "./stored-run.ts";
 
 export type Outcome = "passed" | "failed" | "not seen";
 
@@ -75,7 +75,7 @@ const judgePr: Judge = (evidence, found) => {
   judgeMain(evidence, found);
   const { wrong, missing, right } = found;
   const { storedRun, pullRequest } = evidence;
-  const reported = storedRun?.agents.findLast(({ report }) => report?.pr)?.report?.pr;
+  const reported = storedRun && findPr(storedRun);
   if (!storedRun || reported === undefined) {
     if (wasSeenToItsEnd(evidence)) wrong.push("The run ended without a PR");
     else missing.push("A reported PR");

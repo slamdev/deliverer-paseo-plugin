@@ -2,11 +2,13 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { reasonOf } from "../../shared/reason-of.ts";
 import type { Route, StageId } from "../../shared/stages.ts";
-import { readCommitOfMain, runGh } from "../test-repo.ts";
+import { readCommitOfMain, readPr, runGh } from "../test-repo.ts";
 import type { findMade } from "./clearing.ts";
 import type { SessionCost } from "./cost.ts";
 import { lookAtWorktrees } from "./look-at-files.ts";
+import type { PullRequest } from "./saved-evidence.ts";
 import { cloneOf, type Rows } from "./set-up.ts";
+import { findPr } from "./stored-run.ts";
 import type { Throwaway } from "./throwaway.ts";
 
 /** What the harness itself knows of a run, besides its notes. A field is missing if the run didn't get that far. */
@@ -66,6 +68,23 @@ export async function saveEvidence(throwaway: Throwaway, folder: string, facts: 
   if (runFile !== undefined && (facts.submittedAt !== undefined || existsSync(runFile))) {
     await save("stored run", () => copyFileSync(runFile, path.join(folder, "stored-run.json")));
   }
+
+  await save("pull request", () => {
+    const run = facts.workspaceId === undefined ? undefined : throwaway.readRun(facts.workspaceId);
+    const pr = run && findPr(run);
+    if (pr === undefined) return;
+    write(
+      "pull-request.json",
+      readPr<PullRequest>(runGh, pr, [
+        "url",
+        "headRefName",
+        "state",
+        "isDraft",
+        "statusCheckRollup",
+        "closingIssuesReferences",
+      ]),
+    );
+  });
 
   const chats = path.join(folder, "chats");
   await save("agents", async () => {

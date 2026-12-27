@@ -20,10 +20,11 @@ import { giveVerdict, type Verdict } from "./verdict.ts";
 
 const STOP_TIMEOUT_MS = 60_000;
 
-type End = (what: string, act: () => Promise<unknown> | undefined) => Promise<boolean>;
-
-/** Plays a run until this stage has started, and deletes its throwaway. Returns whether its verdict fails nothing. */
-export async function playRun(route: Route, until: StageId): Promise<boolean> {
+/**
+ * Plays a run until this stage has started, or to its end, and deletes its throwaway. Returns whether its verdict fails
+ * nothing.
+ */
+export async function playRun(route: Route, until?: StageId): Promise<boolean> {
   const sheet = readSheet(route);
   const startedAt = new Date().toISOString();
   // For the throwaway, the branch and the folder of the run alike.
@@ -41,7 +42,13 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
   mkdirSync(pictures);
   const notes = openNotes(evidence);
   const facts: Facts = { name, route, until, rows: ROWS, startedAt };
+  const findings: string[] = [];
   let page: RunPage | undefined;
+
+  const tell = (finding: string) => {
+    findings.push(finding);
+    say(finding);
+  };
 
   try {
     const workspaceId = await setUp(throwaway, name);
@@ -53,7 +60,7 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
     const submittedAt = new Date().toISOString();
     await page.submit(sheet.command);
     facts.submittedAt = submittedAt;
-    await play({ throwaway, workspaceId, page, submittedAt, sheet, until, notes });
+    await play({ throwaway, workspaceId, page, submittedAt, sheet, until, notes, tell });
   } catch (error) {
     facts.endedEarly = reasonOf(error);
     say(`The run ends early. ${facts.endedEarly}`);
@@ -61,7 +68,6 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
 
   facts.endedAt = new Date().toISOString();
 
-  const failed: string[] = [];
   // One that fails doesn't keep the next from being done.
   async function end(what: string, act: () => Promise<unknown> | undefined): Promise<boolean> {
     say(what);
@@ -69,7 +75,7 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
       await act();
       return true;
     } catch (error) {
-      failed.push(`${what} failed: ${reasonOf(error)}`);
+      findings.push(`${what} failed: ${reasonOf(error)}`);
       say(`${what} failed`);
       return false;
     }
@@ -78,21 +84,32 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
   await end("Taking the last screenshot", () => page?.takePicture("end"));
   const isSaved = await end("Saving the evidence", () => saveEvidence(throwaway, evidence, facts));
   await end("Closing the browser", () => page?.close());
-  const notCleared = await clear({ throwaway, evidence, facts, isSaved, end });
-  // Only now, because until Paseo is stopped a child agent can still be at work.
+  // Also after a finished or stopped run, where a child agent can still be at work.
+  const isStopped = await end("Stopping the throwaway's Paseo", () => throwaway.cli("daemon", "stop"));
   await end("Counting the costs", async () => saveCosts(throwaway, evidence));
-  // After the clearing, because it needs the costs. It reads only what is saved, so the clearing takes nothing from it.
+  const found: Made[] = [];
+  const isNoted = await end("Noting what the run made on GitHub", async () => {
+    const { workspaceId, branchesBefore } = facts;
+    const run = workspaceId === undefined ? undefined : throwaway.readRun(workspaceId);
+    // Then no agent has started.
+    if (!run || !branchesBefore) return;
+    const all = findMade(runGh, { run, clone: cloneOf(throwaway), name, startedAt, branchesBefore });
+    found.push(all.made);
+    saveMade(evidence, all);
+  });
   const verdicts: Verdict[] = [];
   await end("Giving the verdict", async () => verdicts.push(giveVerdict(readEvidence(evidence))));
+  const [made] = found;
+  const notCleared = made ? clear(made, { isStopped, isSaved: isSaved && isNoted }) : isNoted ? [] : undefined;
   const isDown = await end("Deleting the throwaway Paseo", () => throwaway.dev("down"));
 
   const [verdict] = verdicts;
   const isReported = await end("Writing the report", async () =>
-    writeReport(folder, facts, { verdict, findings: failed, notCleared }),
+    writeReport(folder, facts, { verdict, findings, notCleared }),
   );
 
   say(facts.endedEarly === undefined ? "The run reached its end" : `The run ended early. ${facts.endedEarly}`);
-  for (const fault of failed) say(fault);
+  for (const finding of findings) say(finding);
   for (const { address, why } of notCleared ?? []) say(`Stays on GitHub: ${address}. ${why}`);
   if (!isDown) say(`YOUR LOGINS ARE STILL LENT. Run: node dev/paseo.ts --instance ${name} down`);
   say(isReported ? `Report: ${path.join(folder, "report.md")}` : `Evidence: ${evidence}`);
@@ -120,34 +137,10 @@ async function stopRun(throwaway: Throwaway, workspaceId: string | undefined, pa
   }
 }
 
-interface Clearing {
-  throwaway: Throwaway;
-  // The folder of the evidence, and whether all of it could be saved.
-  evidence: string;
-  isSaved: boolean;
-  facts: Facts;
-  end: End;
-}
-
-/** Removes what the run made on GitHub, and returns what stays there, or `undefined` if that is not known. */
-async function clear({ throwaway, evidence, isSaved, facts, end }: Clearing): Promise<NotCleared[] | undefined> {
-  // Also after a finished or stopped run, where a child agent can still be at work.
-  const isStopped = await end("Stopping the throwaway's Paseo", () => throwaway.cli("daemon", "stop"));
-
-  let made: Made | undefined;
-  const isNoted = await end("Noting what the run made on GitHub", async () => {
-    const { name, startedAt, workspaceId, branchesBefore } = facts;
-    const run = workspaceId === undefined ? undefined : throwaway.readRun(workspaceId);
-    // Then no agent has started.
-    if (!run || !branchesBefore) return;
-    const found = findMade(runGh, { run, clone: cloneOf(throwaway), name, startedAt, branchesBefore });
-    made = found.made;
-    saveMade(evidence, found);
-  });
-
-  if (!made) return isNoted ? [] : undefined;
+/** Removes what the run made on GitHub, and returns what stays there. */
+function clear(made: Made, { isStopped, isSaved }: { isStopped: boolean; isSaved: boolean }): NotCleared[] {
   if (!isStopped) return leaveMade(made, "An agent of the run may still be at work");
-  if (!isSaved || !isNoted) return leaveMade(made, "The evidence could not be saved");
+  if (!isSaved) return leaveMade(made, "The evidence could not be saved");
   say(`Clearing ${REPO}`);
   const { cleared, left } = clearMade(runGh, made);
   for (const address of cleared) say(`  Cleared ${address}`);

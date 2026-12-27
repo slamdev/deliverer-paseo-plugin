@@ -1,12 +1,22 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { StageId } from "../../shared/stages.ts";
+import { type StageId, STAGE_NAMES } from "../../shared/stages.ts";
 import { followCode } from "./look-at-files.ts";
 import { answerRound, type CallCost, type HumanAnswer } from "../made-up-human.ts";
 import { totalOf } from "./cost.ts";
+import { followCheck } from "./look-at-pr.ts";
 import { type Notes, say } from "./notes.ts";
 import type { RunPage } from "./page.ts";
+import { followImplementers, followPage, restartPaseo } from "./restart.ts";
 import type { Sheet } from "./set-up.ts";
-import { agentsOf, findRound, findStarted, openRounds, type RunAgent, type StoredRun } from "./stored-run.ts";
+import {
+  agentsOf,
+  findRound,
+  findStarted,
+  isFinished,
+  openRounds,
+  type RunAgent,
+  type StoredRun,
+} from "./stored-run.ts";
 import type { Throwaway } from "./throwaway.ts";
 
 const LOOK_MS = 500;
@@ -25,8 +35,11 @@ interface Playing {
   page: RunPage;
   submittedAt: string;
   sheet: Sheet;
-  until: StageId;
+  // Missing if the run is to go to its end.
+  until: StageId | undefined;
   notes: Notes;
+  // Takes what the human should know of the run although nothing failed.
+  tell: (finding: string) => void;
 }
 
 interface PermissionPrompt {
@@ -36,12 +49,16 @@ interface PermissionPrompt {
   description: string;
 }
 
-/** Plays the human of a run that was submitted, until the stage has started. Fails if the run can't get there. */
+/** Plays the human of a run that was submitted, until the stage has started or to its end. Fails if it can't get there. */
 export async function play(playing: Playing): Promise<void> {
-  const { throwaway, workspaceId, page, submittedAt, sheet, until, notes } = playing;
+  const { throwaway, workspaceId, page, submittedAt, sheet, until, notes, tell } = playing;
   const answered: { questions: { title: string }[]; answers: HumanAnswer[] }[] = [];
   const states = new Map<string, string>();
   const lookAtCode = followCode(notes);
+  const lookAtCheck = followCheck(page, notes);
+  // Missing if there is no restart any more.
+  let isTimeToRestart = until === undefined ? followImplementers() : undefined;
+  let lookAtPage: ReturnType<typeof followPage> | undefined;
   let askedPaseoAt = 0;
   let countedAt = 0;
   let saidAt = Date.now();
@@ -129,10 +146,26 @@ export async function play(playing: Playing): Promise<void> {
 
     const failed = agents.find(({ failure }) => failure !== undefined);
     if (failed) throw new Error(`"${failed.name}" has failed: ${failed.failure}`);
-    const reached = findStarted(run, until);
+    const reached = until && findStarted(run, until);
     if (reached !== undefined) {
       say(`${reached} has started, so the run ends here`);
       return;
+    }
+    await lookAtCheck(run);
+    await lookAtPage?.(run);
+    if (isFinished(run)) {
+      // For the last screenshot, too.
+      const isShown = async () => (await page.readOutline()).includes(`${STAGE_NAMES.pr}, finished`);
+      await waitUntil(isShown, "The end of the run").catch(() =>
+        tell("The page did not show that PR has finished, although the stored run says so"),
+      );
+      return;
+    }
+    if (isTimeToRestart?.(run)) {
+      isTimeToRestart = undefined;
+      await restartPaseo({ throwaway, page, read, notes });
+      lookAtPage = followPage(page, tell);
+      continue;
     }
 
     if (Date.now() - countedAt >= COUNT_MS) {
