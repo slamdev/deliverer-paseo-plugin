@@ -270,7 +270,7 @@ test("a child agent that Continue could not reach is still stopped at its usage 
   expect(run()?.childAtUsageLimit).toBe(true);
   paseo.cannotSend = undefined;
   await goOn();
-  await expect.poll(() => child.messages).toHaveLength(1);
+  await expect.poll(() => textsOf(child)).toEqual([failedWith("You've hit your limit")]);
 });
 
 // It then begins its next turn by itself.

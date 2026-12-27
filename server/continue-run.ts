@@ -11,6 +11,7 @@ import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
   isLeftOut,
+  isStageAgent,
   openRound,
   type RunStore,
   type StoredAgent,
@@ -19,7 +20,7 @@ import {
   withChildren,
 } from "./run-store";
 import { findRowFaults } from "./start-checks";
-import { readOwnState, readState } from "./states";
+import { hitUsageLimit, readOwnState, readState } from "./states";
 import type { Stopping } from "./stop-run";
 
 // Paseo tells an agent two seconds later that a turn of its child agent has ended, also when that was stopped.
@@ -113,7 +114,8 @@ export function continueRuns(
     if (countStops(workspaceId) !== stopsBefore) return;
 
     const texts = new Map<string, string>();
-    const codes = new Map<string, string | undefined>();
+    // The last turns of the child agents that are stopped at a usage limit.
+    const limits = new Map<string, StoredChild["lastTurn"]>();
     const toSendAgain: string[] = [];
     const toStart: string[] = [];
     const toUnarchive: string[] = [];
@@ -123,7 +125,7 @@ export function continueRuns(
       // What a restart cut off comes first, and is enough if no turn has begun since.
       if (agent.sending) toSendAgain.push(agent.id);
       if (!agent.sending || agent.lastTurn) texts.set(agent.id, text);
-      codes.set(agent.id, agent.lastTurn?.code);
+      if (!isStageAgent(agent) && hitUsageLimit(agent)) limits.set(agent.id, agent.lastTurn);
       // It counts as running from now on.
       delete agent.lastTurn;
       delete agent.byHuman;
@@ -226,11 +228,15 @@ export function continueRuns(
     for (const id of toSendAgain) void messages.sendAgain(id);
     for (const [id, text] of texts) {
       messages.send(id, text).catch((error: unknown) => {
-        // So that the human sees it and can try again.
         const message = reasonOf(error);
         runs.changeAnyAgent(id, (agent) => {
-          // One that it didn't reach is still stopped at its usage limit, or at one that it has hit since.
-          agent.lastTurn = { kind: "failed", message, code: agent.lastTurn?.code ?? codes.get(id) };
+          if (!isStageAgent(agent)) {
+            // It is still stopped at its usage limit, or at one that it has hit since.
+            agent.lastTurn ??= limits.get(id);
+            if (hitUsageLimit(agent)) return;
+          }
+          // So that the human sees it and can try again.
+          agent.lastTurn = { kind: "failed", message };
         });
         // The run doesn't wait for the answer of one that has reported.
         moving.moveOn(id);
