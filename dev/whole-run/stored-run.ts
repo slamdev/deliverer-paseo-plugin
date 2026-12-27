@@ -15,6 +15,17 @@ const anyAgentShape = {
   lastTurn: z.object({ kind: z.enum(["completed", "failed", "canceled"]), message: z.string().optional() }).optional(),
 };
 
+const referenceSchema = z.object({ reference: z.string() });
+
+const reportSchema = z.object({
+  briefing: z.string().optional(),
+  map: z.string().optional(),
+  workable: z.array(referenceSchema).optional(),
+  spec: z.string().optional(),
+  tickets: z.array(referenceSchema).optional(),
+  pr: z.string().optional(),
+});
+
 const storedRunSchema = z.object({
   route: routeSchema,
   stopped: z.boolean().optional(),
@@ -22,7 +33,8 @@ const storedRunSchema = z.object({
     z.object({
       ...anyAgentShape,
       stage: stageIdSchema,
-      ticket: z.object({ title: z.string() }).optional(),
+      ticket: referenceSchema.extend({ title: z.string() }).optional(),
+      report: reportSchema.optional(),
       startFaults: z.array(z.object({ title: z.string(), detail: z.string() })).optional(),
       rounds: z.array(
         z.object({

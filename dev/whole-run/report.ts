@@ -4,17 +4,19 @@ import { countQuestions, shownOptions } from "../../shared/questions.ts";
 import { REMINDER } from "../../shared/reminder.ts";
 import { STAGE_NAMES } from "../../shared/stages.ts";
 import type { HumanAnswer } from "../made-up-human.ts";
+import type { NotCleared } from "./clearing.ts";
 import { totalOf } from "./cost.ts";
 import type { AgentCost, Facts } from "./evidence.ts";
 import type { AskedRound } from "./notes.ts";
 import { agentsOf, openRounds, parseStoredRun, type RunAgent, type StoredRun } from "./stored-run.ts";
 
-/** What the harness made of a run. Each is a list of plain texts, and missing if nothing looked for it. */
+/** What the harness made of a run, in plain texts. */
 interface Outcome {
+  // Missing if nothing looked for it.
   verdict?: string[];
   findings: string[];
-  // What the run made on GitHub and is still there.
-  notCleared?: string[];
+  // Missing if what the run made on GitHub could not be found out. Then all of it is still there.
+  notCleared?: NotCleared[];
 }
 
 interface Chat {
@@ -58,7 +60,10 @@ export function writeReport(folder: string, facts: Facts, { verdict, findings, n
     "## Findings",
     list(findings.map(escape)),
     "## Not cleared on GitHub",
-    list(notCleared?.map(escape), "Nothing was cleared. All that the run made there is still there."),
+    list(
+      notCleared?.map(({ address, why }) => escape(`${address}. ${why}`)),
+      "What the run made there could not be found out, so nothing was cleared. All of it is still there.",
+    ),
     "## Question rounds",
     ...describeRounds(run, rounds, showPicture),
     "## Questions without a line of the sheet",
