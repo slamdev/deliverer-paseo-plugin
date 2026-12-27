@@ -46,9 +46,6 @@ const CONTINUED = [
 // What Claude Code calls its own ways to start a subagent.
 const OWN_SUBAGENT_TOOLS = ["Task", "Agent", "Workflow"];
 
-// Claude Code names it as the model of messages that it wrote itself, such as after an interruption.
-const NO_MODEL = "<synthetic>";
-
 const branchOf = ({ facts, storedRun }: SavedEvidence) => storedRun?.branch ?? facts.name;
 
 const wasSeenToItsEnd = ({ facts, storedRun }: SavedEvidence) =>
@@ -193,7 +190,7 @@ const judgeCode: Judge = (evidence, { wrong, missing, right }) => {
 };
 
 const judgeChildren: Judge = (evidence, { wrong, missing, right }) => {
-  const { facts, storedRun, agentDetails = [], transcripts = [] } = evidence;
+  const { facts, storedRun, agentDetails = [], sessions = [] } = evidence;
   if (!storedRun) {
     missing.push("The stored run");
     return;
@@ -229,15 +226,18 @@ const judgeChildren: Judge = (evidence, { wrong, missing, right }) => {
   for (const { id, name } of agents) {
     const chat = evidence.chats.get(id);
     if (!chat) missing.push(`The chat of ${name}`);
-    const transcript = transcripts.find(({ agentId }) => agentId === id);
-    if (!transcript) missing.push(`The transcript of ${name}`);
+    const own = sessions.filter(({ agentId }) => agentId === id);
+    const models = new Set(own.flatMap((session) => session.models));
+    if (models.size === 0) missing.push(`The transcript of ${name}`);
     const usedTool = chat?.some((item) => OWN_SUBAGENT_TOOLS.includes(item.name ?? ""));
-    if (usedTool || (transcript && transcript.subagentLines > 0)) wrong.push(`${name} used a subagent of Claude's own`);
+    if (usedTool || own.some(({ fromSubagents }) => fromSubagents > 0)) {
+      wrong.push(`${name} used a subagent of Claude's own`);
+    }
     const { model } = rows.get(id) ?? facts.rows.default;
-    const others = transcript?.models.filter((used) => used !== model && used !== NO_MODEL) ?? [];
+    const others = [...models].filter((used) => used !== model);
     if (others.length > 0) wrong.push(`${name} worked with ${others.join(", ")}`);
   }
-  if (transcripts.some(({ agentId }) => agentId === null)) missing.push("Whose transcript each one is");
+  if (sessions.some(({ agentId }) => agentId === undefined)) missing.push("The agent of each transcript");
   right.push(`${counted(children.length, "child agent")} in the stored run`);
 };
 

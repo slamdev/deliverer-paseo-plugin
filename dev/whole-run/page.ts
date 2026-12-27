@@ -1,9 +1,10 @@
+import path from "node:path";
 import { chromium, type Locator } from "@playwright/test";
 import { type Question, shownOptions } from "../../shared/questions.ts";
 import { reasonOf } from "../../shared/reason-of.ts";
 import type { HumanAnswer } from "../made-up-human.ts";
 import { openWorkspace } from "../open-workspace.ts";
-import type { Notes } from "./notes.ts";
+import { type Notes, say } from "./notes.ts";
 
 const PRESS_TIMEOUT_MS = 30_000;
 // A page shows what the stored run already has a moment later.
@@ -13,11 +14,13 @@ const SHOWN_TIMEOUT_MS = 10_000;
 export interface RunPage {
   // Fails with the reasons if the start is refused.
   submit(command: string): Promise<void>;
-  // `agent` is the name of the one that asks.
-  answer(agent: string, questions: Question[], answers: HumanAnswer[]): Promise<void>;
+  // `agent` is the name of the one that asks, and `picture` how the screenshots of the round are called.
+  answer(agent: string, questions: Question[], answers: HumanAnswer[], picture: string): Promise<void>;
   // Allows the permission prompt that an agent of this name shows.
   allow(agent: string): Promise<void>;
   stopRun(): Promise<void>;
+  // Saves what the page shows as `<name>.png`.
+  takePicture(name: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -25,6 +28,7 @@ export async function openRunPage(
   url: string,
   workspace: { id: string; title: string },
   notes: Notes,
+  pictures: string,
 ): Promise<RunPage> {
   // Chrome refuses to start its own sandbox as root.
   const browser = await chromium.launch({ channel: "chrome", chromiumSandbox: process.getuid?.() !== 0 });
@@ -45,6 +49,13 @@ export async function openRunPage(
     }
     notes.press(kind, did);
   }
+
+  const takePicture = async (name: string) => {
+    await page.screenshot({ path: path.join(pictures, `${name}.png`) });
+  };
+  // A run goes on without a screenshot of a round.
+  const tryPicture = (name: string) =>
+    takePicture(name).catch((error: unknown) => say(`No screenshot ${name}: ${reasonOf(error).split("\n")[0]}`));
 
   const isShown = (wanted: Locator) =>
     wanted.waitFor({ timeout: SHOWN_TIMEOUT_MS }).then(
@@ -106,14 +117,19 @@ export async function openRunPage(
         .waitFor({ timeout: 2 * PRESS_TIMEOUT_MS });
       if (await refused.isVisible()) throw new Error(`The start was refused:\n${await runTab.innerText()}`);
     },
-    async answer(agent, questions, answers) {
+    async answer(agent, questions, answers, picture) {
       const first = runTab.getByRole("tab", { name: `Question 1: ${questions[0]?.title}`, exact: true });
       await showChat(agent, first);
+      await tryPicture(`${picture}-asked`);
       for (const [index, question] of questions.entries()) {
         const next = index === questions.length - 1 ? "Review" : "Next";
         await answerQuestion(question, answers[index]!, `${index + 1} of ${questions.length}`, next);
       }
-      await press("answer", 'Pressed "Send answers"', () => button("Send answers").click());
+      await press("answer", 'Pressed "Send answers"', async () => {
+        await button("Send answers").waitFor();
+        await tryPicture(`${picture}-answered`);
+        await button("Send answers").click();
+      });
     },
     async allow(agent) {
       const accept = runTab.getByTestId("permission-request-accept").first();
@@ -126,6 +142,7 @@ export async function openRunPage(
         await runTab.getByRole("menuitem", { name: "Stop run", exact: true }).click();
       });
     },
+    takePicture,
     close: () => browser.close(),
   };
 }

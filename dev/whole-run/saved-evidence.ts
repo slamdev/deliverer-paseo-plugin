@@ -83,14 +83,13 @@ const prReadingSchema = z.object({
   shownAs: z.string(),
 });
 
-// What a transcript of Claude's says of who worked. One for each agent, whichever sessions it had.
-const transcriptSchema = z.object({
-  // `null` for sessions that could not be matched with an agent.
-  agentId: z.string().nullable(),
-  // Every model that a message in it is from.
+// What a session of Claude used, as its transcript says.
+const sessionSchema = z.object({
+  // Missing if Paseo knows no agent for it.
+  agentId: z.string().optional(),
   models: z.array(z.string()),
-  // How many lines are from a subagent of Claude's own.
-  subagentLines: z.number(),
+  // How many messages are from subagents that Claude itself started.
+  fromSubagents: z.number(),
 });
 
 export type Press = z.infer<typeof pressSchema>;
@@ -100,7 +99,7 @@ export type Leftovers = z.infer<typeof leftoversSchema>;
 export type PullRequest = z.infer<typeof pullRequestSchema>;
 export type Restart = z.infer<typeof restartSchema>;
 export type PrReading = z.infer<typeof prReadingSchema>;
-export type Transcript = z.infer<typeof transcriptSchema>;
+export type Session = z.infer<typeof sessionSchema>;
 
 /** What is saved of a run. A field is missing if its file is: the run didn't get that far, or saving it failed. */
 export interface SavedEvidence {
@@ -122,8 +121,8 @@ export interface SavedEvidence {
   restart?: Restart;
   // pr-readings.jsonl
   prReadings?: PrReading[];
-  // transcripts.json
-  transcripts?: Transcript[];
+  // costs.json
+  sessions?: Session[];
 }
 
 /** Reads the evidence folder of a run. Fails if a file is there and is not what it should be. */
@@ -165,6 +164,6 @@ export function readEvidence(folder: string): SavedEvidence {
     pullRequest: read("pull-request.json", json(pullRequestSchema)),
     restart: read("restart.json", json(restartSchema)),
     prReadings: read("pr-readings.jsonl", lines(prReadingSchema)),
-    transcripts: read("transcripts.json", json(z.array(transcriptSchema))),
+    sessions: read("costs.json", json(z.array(sessionSchema))),
   };
 }

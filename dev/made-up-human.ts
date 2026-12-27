@@ -39,8 +39,13 @@ interface OpenRound {
   questions: Question[];
   // The rounds of the same run that were answered before, oldest first.
   earlier: AnsweredRound[];
-  // Called after each call to Claude with its price in dollars, also when no valid answer comes of it.
-  onCost: (dollars: number) => void;
+  // Called after each call to Claude, also when no valid answer comes of it.
+  onCost: (cost: CallCost) => void;
+}
+
+export interface CallCost {
+  dollars: number;
+  tokens: { input: number; output: number; cacheRead: number; cacheWritten: number };
 }
 
 const instructions = (sheet: string) => `You play the human in a trial of a software tool. Agents build something for \
@@ -121,6 +126,12 @@ export function checkAnswers(
 const resultSchema = z.object({
   is_error: z.boolean(),
   total_cost_usd: z.number(),
+  usage: z.object({
+    input_tokens: z.number(),
+    output_tokens: z.number(),
+    cache_read_input_tokens: z.number(),
+    cache_creation_input_tokens: z.number(),
+  }),
   result: z.string().optional(),
   structured_output: z.unknown(),
 });
@@ -140,7 +151,16 @@ async function askClaude(system: string, prompt: string, onCost: OpenRound["onCo
     } catch {
       throw new Error(`Claude did not answer as the made-up human: ${stderr.trim() || stdout.trim() || "no output"}`);
     }
-    onCost(result.total_cost_usd);
+    const { usage } = result;
+    onCost({
+      dollars: result.total_cost_usd,
+      tokens: {
+        input: usage.input_tokens,
+        output: usage.output_tokens,
+        cacheRead: usage.cache_read_input_tokens,
+        cacheWritten: usage.cache_creation_input_tokens,
+      },
+    });
     if (result.is_error) throw new Error(`Claude failed as the made-up human: ${result.result ?? stdout.trim()}`);
     return result.structured_output;
   } finally {

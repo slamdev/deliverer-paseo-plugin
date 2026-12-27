@@ -13,7 +13,7 @@ import {
   type PullRequest,
   readEvidence,
   type Restart,
-  type Transcript,
+  type Session,
 } from "../../dev/whole-run/saved-evidence.ts";
 import type { StoredRun } from "../../dev/whole-run/stored-run.ts";
 import { giveVerdict } from "../../dev/whole-run/verdict.ts";
@@ -30,7 +30,7 @@ interface Files {
   "pull-request.json": PullRequest;
   "restart.json": Restart;
   "pr-readings.jsonl": PrReading[];
-  "transcripts.json": Transcript[];
+  "costs.json": Session[];
 }
 
 // The two whole runs of 2026-12-26, trimmed. What was not saved then is written out from their recorded steps: the
@@ -81,7 +81,7 @@ const stageAgent = (files: Files, stage: string) =>
   files["stored-run.json"].agents.find((agent) => agent.stage === stage)!;
 const childOf = (files: Files) => stageAgent(files, "implement").children[0]!;
 const detailsOf = (files: Files, id: string) => files["agent-details.json"].find(({ Id }) => Id === id)!;
-const transcriptOf = (files: Files, id: string) => files["transcripts.json"].find(({ agentId }) => agentId === id)!;
+const sessionOf = (files: Files, id: string) => files["costs.json"].find(({ agentId }) => agentId === id)!;
 const tell = (files: Files, id: string, text: string) => files.chats[id]!.items.push({ type: "user_message", text });
 // The look at the files when Implement started.
 const lookAtImplement = (files: Files) => files["code-looks.jsonl"].find(({ implementStarted }) => implementStarted)!;
@@ -135,8 +135,8 @@ const changes: [number, string, (files: Files) => unknown][] = [
   ],
   [4, "a child agent is in another mode", (files) => (detailsOf(files, childOf(files).id).Mode = "default")],
   [4, "a child agent has another parent", (files) => (detailsOf(files, childOf(files).id).ParentAgentId = "3346f310")],
-  [4, "a child agent worked with another model", (files) => transcriptOf(files, childOf(files).id).models.push("opus")],
-  [4, "a subagent in a transcript", (files) => (transcriptOf(files, stageAgent(files, "spec").id).subagentLines = 3)],
+  [4, "a child agent worked with another model", (files) => sessionOf(files, childOf(files).id).models.push("opus")],
+  [4, "a subagent in a transcript", (files) => (sessionOf(files, stageAgent(files, "spec").id).fromSubagents = 3)],
   [
     4,
     "Claude's own subagent tool in a chat",
@@ -244,7 +244,7 @@ test.each<[keyof Files, number[]]>([
   ["pull-request.json", [1]],
   ["restart.json", [5]],
   ["pr-readings.jsonl", [6]],
-  ["transcripts.json", [4]],
+  ["costs.json", [4]],
 ])("without %s, points %j are not seen", (file, points) => {
   const verdict = judge("complex", (files) => delete (files as Partial<Files>)[file]);
   expect(withOutcome(verdict, "not seen")).toEqual(points);
@@ -273,11 +273,7 @@ test.each<[number, string, (files: Files) => unknown]>([
   [7, "the run's workspace", (files) => files["leftovers.json"].workspaces.pop()],
   [7, "the run's worktree", (files) => files["leftovers.json"].worktrees.pop()],
   [4, "the details of a child agent", (files) => files["agent-details.json"].splice(12, 1)],
-  [
-    4,
-    "whose transcript one is",
-    (files) => files["transcripts.json"].push({ agentId: null, models: [], subagentLines: 0 }),
-  ],
+  [4, "whose transcript one is", (files) => files["costs.json"].push({ models: [], fromSubagents: 0 })],
   [
     5,
     "an agent that was cut off",

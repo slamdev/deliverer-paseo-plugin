@@ -1,11 +1,9 @@
+import { REMINDER } from "../shared/reminder";
 import type { Start } from "./catch-up";
 import type { Messages } from "./messages";
 import type { PaseoAgents } from "./paseo-agents";
 import { findAgent, isStageAgent, type RunStore, type StoredAgent, type StoredChild } from "./run-store";
 import { needsReminder, seenWithChildren } from "./states";
-
-const REMINDER =
-  "Your turn ended without a question and without a report. If you need the user, ask with `deliverer_ask`. If this stage is finished, call `deliverer_report`. Otherwise carry on, or end your turn again if you are only waiting for a command that still runs.";
 
 export function remindAgents(runs: RunStore, agents: PaseoAgents, messages: Messages, start: Start): void {
   const needs = (agent: StoredAgent) => needsReminder(agent, seenWithChildren(agents, agent.id, agent.children));

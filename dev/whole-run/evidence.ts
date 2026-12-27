@@ -5,6 +5,7 @@ import type { Route, StageId } from "../../shared/stages.ts";
 import { readCommitOfMain, runGh } from "../test-repo.ts";
 import { lookAtWorktrees } from "./look-at-files.ts";
 import { cloneOf, type Rows } from "./set-up.ts";
+import type { SessionCost } from "./cost.ts";
 import type { Throwaway } from "./throwaway.ts";
 
 /** What the harness itself knows of a run, besides its notes. A field is missing if the run didn't get that far. */
@@ -24,6 +25,18 @@ export interface Facts {
   endedAt?: string;
   // Why the run ended early, if it did.
   endedEarly?: string;
+}
+
+/** What a session of Claude cost, with the agent of Paseo that it belongs to. */
+export type AgentCost = SessionCost & { agentId?: string };
+
+/** Saves what Claude's transcripts say of the costs. They are deleted with the throwaway. */
+export function saveCosts(throwaway: Throwaway, folder: string): void {
+  const costs = throwaway.readCosts();
+  // Without a session there may be no database yet either.
+  const agents = new Map(costs.length > 0 ? throwaway.readSessions().map((one) => [one.session, one.agentId]) : []);
+  const content: AgentCost[] = costs.map((cost) => ({ ...cost, agentId: agents.get(cost.session) }));
+  writeFileSync(path.join(folder, "costs.json"), `${JSON.stringify(content, null, 2)}\n`);
 }
 
 /** Saves what the throwaway's end would delete. Tries everything, and then fails with all that could not be saved. */

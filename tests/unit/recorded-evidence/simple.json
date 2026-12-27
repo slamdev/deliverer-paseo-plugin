@@ -635,76 +635,76 @@
       "shownAs": "finished"
     }
   ],
-  "transcripts.json": [
+  "costs.json": [
     {
       "agentId": "99aca8d2-e44c-449c-ab4d-9805ca73899f",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "bd48f916-19fb-4878-9f92-ada0e7c56c9e",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "94d5b9e5-2ad4-4ac1-97fb-ea4bfa7b0318",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "5bfc735e-5802-478c-a53e-0a5d95cbdbae",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "fdbffb4a-aa74-4b94-84ed-ac3e01bdcccb",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "52193782-0fe5-43ee-b546-afe96a4dc290",
-      "models": ["claude-sonnet-5-6", "<synthetic>"],
-      "subagentLines": 0
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
     },
     {
       "agentId": "206f59de-dd7c-4a81-8bcb-7256db550f3b",
-      "models": ["claude-sonnet-5-6", "<synthetic>"],
-      "subagentLines": 0
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
     },
     {
       "agentId": "0727c012-0447-4103-b0b0-4f6915f36217",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "7b7157ab-7960-4b53-bb2a-da6dc8e6844c",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "3e52c4bc-094c-46a3-9251-fd3a2a665fa0",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "557bd9d6-e3be-41cb-a365-6184d06198d3",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "d4ec45c5-006b-4253-9bd5-3a2a27229922",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "ee470d24-6875-4164-b408-fb32dd4f6eec",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     }
   ]
 }

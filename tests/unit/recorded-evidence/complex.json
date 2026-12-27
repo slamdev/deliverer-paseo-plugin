@@ -1170,96 +1170,96 @@
       "shownAs": "finished"
     }
   ],
-  "transcripts.json": [
+  "costs.json": [
     {
       "agentId": "8fcbfa56-d6ca-4e74-9572-b31cb7086d9c",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "5227bb5b-00db-47b4-a564-ff0c0fa0d31c",
-      "models": ["claude-opus-5-6", "<synthetic>"],
-      "subagentLines": 0
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
     },
     {
       "agentId": "284d186f-e7a4-4195-973e-78398e34de9d",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "fafa3c70-10b4-455a-a85e-2e54e5a5b064",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "a5b11be6-aa10-4559-a50c-c3c414ad1b62",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "3d5da291-2063-4178-84a2-845b9c2392fc",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "cdc55c93-2825-481e-8e93-ee0d95f403dc",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "ead7416a-1dac-4f05-a724-d1ba35050f12",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "fc455acf-fb3c-4949-992d-37e737618ef2",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "712d339e-4e28-4686-8bfd-fb209cc0c52f",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "4d2f802b-039b-4930-bdc5-65939a9d54f0",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "06e0e41c-ca99-4313-b219-7788b85fd8c4",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "a11a270e-5090-4dd8-8e76-c01baa4865e2",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "4e799a95-5cb7-421f-8134-8b144c81a1c7",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "df40422e-def6-41d2-9659-f14af5ae9951",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "9f22d4dc-15a6-4083-9c31-bc68fdebf001",
       "models": ["claude-sonnet-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     },
     {
       "agentId": "f39af8ea-83fe-42ce-8950-f22553412b70",
       "models": ["claude-opus-5-6"],
-      "subagentLines": 0
+      "fromSubagents": 0
     }
   ]
 }
