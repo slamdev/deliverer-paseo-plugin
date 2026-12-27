@@ -196,8 +196,8 @@ repository of the current folder. Only `reviewThreads` in GitHub's GraphQL API s
 
 ### Planting faults for Review
 
-A prepared run starts at Review, on code written by hand. A try went through three rounds in 23 minutes and $6.90, and PR
-took another 2 minutes and $0.50.
+A prepared run starts at Review, on code written by hand. Two tries went through three rounds each, in 23 minutes and
+$6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
 
 1. **Push a target branch that isn't `main`**, with a commit of its own and a security hole in a file that the PR will
    change. Then push the PR's branch, which starts from it, and open a draft PR into it. The PR's diff has at least one
