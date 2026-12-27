@@ -1,4 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { agentText } from "./agent-texts";
 import { adoptChildren } from "./child-agents";
 import type { Messages } from "./messages";
 import type { PaseoAgents, Seen } from "./paseo-agents";
@@ -18,9 +19,6 @@ import { endTurnUnheard } from "./stop-run";
 import { beginTurn } from "./turns";
 
 type AnyAgent = StoredAgent | StoredChild;
-
-const CARRY_ON =
-  "A restart of Paseo cut off your last turn. Carry on where you left off. A command that was cut off has to be started again.";
 
 // Paseo calls the plugin's hooks from a moment after the server entry has returned, and says nowhere from when. After a
 // restart it also needs a moment to know again what its agents wait for.
@@ -106,7 +104,7 @@ export async function catchUp(
 
   function carryOn(agentId: string, seen: Seen): void {
     messages
-      .send(agentId, CARRY_ON, { note: (agent) => endTurnUnheard(agent, seen) })
+      .send(agentId, agentText("messages/after-restart"), { note: (agent) => endTurnUnheard(agent, seen) })
       .catch((error: unknown) => console.error(`Could not continue agent ${agentId}:`, error));
   }
 

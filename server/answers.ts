@@ -3,14 +3,13 @@ import {
   type Answer,
   answerText,
   changeAnswerRpc,
-  changedHeading,
   isAnswered,
   type Question,
   saveAnswersRpc,
   sendAnswersRpc,
-  sentHeading,
 } from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
+import { agentText } from "./agent-texts";
 import type { Messages } from "./messages";
 import { openAnswer } from "./open-answers";
 import {
@@ -29,20 +28,23 @@ const NOT_SENT = { refused: "This answer can no longer be changed." };
 
 const whileStopped = (what: string) => ({ refused: `This run is stopped. ${what} once it is continued.` });
 
-const answered = ({ title }: Question, answer: Answer) => `**${title}**\n${answerText(answer)}`;
+const answered = ({ title }: Question, answer: Answer) => ({ question: title, answer: answerText(answer) });
 
 function answersMessage(number: number, { questions, answers }: StoredRound): string {
-  const parts = [sentHeading(number, answers.filter(isAnswered).length, questions.length)];
+  const given: ReturnType<typeof answered>[] = [];
   const missing: string[] = [];
   for (const [index, question] of questions.entries()) {
     const answer = answers[index];
-    if (answer && isAnswered(answer)) parts.push(answered(question, answer));
+    if (answer && isAnswered(answer)) given.push(answered(question, answer));
     else missing.push(`"${question.title}"`);
   }
-  if (missing.length > 0) {
-    parts.push(`Not answered yet: ${missing.join(", ")}. Do not assume an answer. Ask again in your next round.`);
-  }
-  return parts.join("\n\n");
+  return agentText("messages/answers", {
+    round: number,
+    given: given.length,
+    all: questions.length,
+    answered: given,
+    missing: missing.join(", "),
+  });
 }
 
 // Changes one round of an agent as part of a message about it.
@@ -93,11 +95,7 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore, messa
     const question = rounds[index]?.questions[at];
     const earlier = rounds[index]?.answers[at];
     if (!question || !earlier || !isAnswered(earlier)) return NOT_SENT;
-    const message = [
-      changedHeading(index + 1),
-      answered(question, answer),
-      "This replaces the earlier answer. Rework what followed from it, and ask again where that opens a decision.",
-    ].join("\n\n");
+    const message = agentText("messages/changed-answer", { round: index + 1, ...answered(question, answer) });
     const note = inRound(roundId, ({ answers }) => {
       answers[at] = answer;
     });

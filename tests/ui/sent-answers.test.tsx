@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
+import { agentText } from "../../server/agent-texts";
 import type { Answer, RoundView } from "../../shared/questions";
 import { type AgentView, runSubscription } from "../../shared/run";
 import { drawMessage, loadClientPart } from "./client-part";
@@ -210,4 +211,19 @@ test("leaves every other message to Paseo", () => {
   expect(drawMessage(client, correction)).toBeNull();
   expect(drawMessage(client, "Answers to round 2 (2 of 3) are missing")).toBeNull();
   expect(drawMessage(client, `What does this mean?\n\n${message}`)).toBeNull();
+});
+
+// Its wording changes in `agent-texts`, where nothing says what the client part looks for.
+test("recognises the answers as the agent text puts them, and no change", () => {
+  const client = loadClientPart();
+  const [question, answer] = ["How late a table can be cancelled", "The day before"];
+  const answers = agentText("messages/answers", {
+    round: 2,
+    given: 1,
+    all: 1,
+    answered: [{ question, answer }],
+    missing: null,
+  });
+  expect(drawMessage(client, answers)).not.toBeNull();
+  expect(drawMessage(client, agentText("messages/changed-answer", { round: 2, question, answer }))).toBeNull();
 });

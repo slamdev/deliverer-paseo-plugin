@@ -2,6 +2,7 @@ import { defineAgentTool, type PluginServerContext } from "@getpaseo/plugin/serv
 import { z } from "zod";
 import { reasonOf } from "../shared/reason-of";
 import type { Reason, UnreadableRun } from "../shared/run";
+import { agentText } from "./agent-texts";
 import { PARENT } from "./child-agents";
 import { listByLabels, type PaseoAgents } from "./paseo-agents";
 import { RUN_LABEL } from "./start-agents";
@@ -14,7 +15,7 @@ type ListedAgent = UnreadableRun["agents"][number];
 export const refusingTools = ["deliverer_ask", "deliverer_report"].map((name) =>
   defineAgentTool({
     name,
-    description: "Not available at the moment: the plugin cannot read this run.",
+    description: agentText("tools/unreadable-run"),
     input: z.looseObject({}),
     execute: () => ({
       isError: true,

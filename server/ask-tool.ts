@@ -3,14 +3,14 @@ import { isDeepStrictEqual } from "node:util";
 import { type AgentToolDefinition, defineAgentTool, type PluginServerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import { questionSchema } from "../shared/questions";
+import { agentText } from "./agent-texts";
 import { noLongerWaits } from "./dismiss";
 import { findAgent, openRound, type RunStore, type StoredAgent } from "./run-store";
 
 export function createAskTool(runs: RunStore): AgentToolDefinition {
   return defineAgentTool({
     name: "deliverer_ask",
-    description:
-      "Ask the user. This is the only way your questions reach them. Pass a whole round at once. The call returns immediately. Then end your turn: the answers arrive as your next message, perhaps hours later. A new call replaces the questions still open, and an empty list closes them.",
+    description: agentText("tools/ask"),
     input: z.object({ questions: z.array(questionSchema) }),
     execute({ questions }, { agent }) {
       let isStopped = false;
