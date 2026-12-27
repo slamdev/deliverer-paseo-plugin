@@ -3,6 +3,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { reasonOf } from "../shared/reason-of";
 import { continueRunRpc } from "../shared/run";
 import type { StageId } from "../shared/stages";
+import { agentText } from "./agent-texts";
 import type { Start } from "./catch-up";
 import type { Messages } from "./messages";
 import type { Moving } from "./move-on";
@@ -29,23 +30,23 @@ const NEWS_TAKES_MS = 2_500;
 // A call may take 30 seconds.
 const LONGEST_WAIT_MS = 20_000;
 
-const WAIT_FOR_AGENTS =
-  "Your agents were stopped with you and are continuing too. Wait for them instead of starting new ones.";
-
-function carryOn({ lastTurn }: StoredAgent | StoredChild): string {
-  // Most messages of providers end with a full stop of their own.
-  const why = lastTurn?.message?.trim().replace(/\.$/, "");
-  const what =
-    lastTurn?.kind === "failed"
-      ? `Your last turn failed${why ? `: ${why}` : ""}. The user has now continued this run.`
-      : "The user stopped this run and has now continued it.";
-  return `${what} Carry on where you left off. A command that was cut off has to be started again.`;
+// What an agent has to know of its child agents.
+interface OfItsAgents {
+  workspacesGone: boolean;
+  branches: string[];
+  agentsContinue: boolean;
 }
 
-const startAnew = (branches: string[]) =>
-  branches.length > 0
-    ? `The workspaces of your agents are gone. Their work is on these branches: ${branches.join(", ")}. Start new agents from them.`
-    : "The workspaces of your agents are gone, and no work of theirs is left outside this branch. Start new agents.";
+const NOTHING: OfItsAgents = { workspacesGone: false, branches: [], agentsContinue: false };
+
+const carryOn = ({ lastTurn }: StoredAgent | StoredChild, { branches, ...ofItsAgents }: OfItsAgents) =>
+  agentText("messages/after-continue", {
+    hasFailed: lastTurn?.kind === "failed",
+    // Most messages of providers end with a full stop of their own.
+    failure: lastTurn?.message?.trim().replace(/\.$/, "") ?? null,
+    branches: branches.join(", "),
+    ...ofItsAgents,
+  });
 
 interface Others extends Pick<Stopping, "countStops" | "whenNotBeingStopped"> {
   clear: (workspaceId: string) => Promise<void>;
@@ -140,7 +141,7 @@ export function continueRuns(
       // The agent that started a failed one archives it when it is done with it.
       const hasFailed = !report && !seen.isGone && readOwnState(child, seen) === "failed";
       if (!stoppedAtWork && !hasFailed) return;
-      write(child, carryOn(child));
+      write(child, carryOn(child, NOTHING));
       delete child.cleared;
       // It could not be cleared after an archive, and is in use again.
       const workspace = childWorkspaces.find((one) => one.id === where);
@@ -149,7 +150,7 @@ export function continueRuns(
     }
 
     // Tells of the workspaces that are gone once.
-    function whatOfItsAgents(run: StoredRun, { id, children, report }: StoredAgent): string[] {
+    function whatOfItsAgents(run: StoredRun, { id, children, report }: StoredAgent): OfItsAgents {
       const lost = children.filter(
         ({ cleared, stoppedAtWork, workspaceId: where }) =>
           cleared &&
@@ -162,8 +163,11 @@ export function continueRuns(
         .flatMap(({ unmerged = [] }) => unmerged);
       const isCutOff = lost.some(({ stoppedAtWork }) => stoppedAtWork);
       for (const child of lost) delete child.cleared;
-      if (isCutOff || branches.length > 0) return [startAnew([...new Set(branches)])];
-      return children.some((child) => child.parentId === id && isContinued(child.id)) ? [WAIT_FOR_AGENTS] : [];
+      if (isCutOff || branches.length > 0) {
+        return { workspacesGone: true, branches: [...new Set(branches)], agentsContinue: false };
+      }
+      const agentsContinue = children.some((child) => child.parentId === id && isContinued(child.id));
+      return { ...NOTHING, agentsContinue };
     }
 
     function continueAgent(run: StoredRun, agent: StoredAgent): void {
@@ -190,7 +194,7 @@ export function continueRuns(
         if (agent.lastTurn?.kind === "failed") delete agent.lastTurn;
         if (agents.get(id).isGone) toUnarchive.push(id);
       } else if ((stoppedAtWork && !notStopped) || hasFailed) {
-        write(agent, [carryOn(agent), ...whatOfItsAgents(run, agent)].join("\n\n"));
+        write(agent, carryOn(agent, whatOfItsAgents(run, agent)));
       }
     }
 

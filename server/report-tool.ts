@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { type AgentToolDefinition, type AgentToolResult, defineAgentTool } from "@getpaseo/plugin/server";
+import { agentText } from "./agent-texts";
 import { readBranches } from "./branches";
 import { noLongerWaits } from "./dismiss";
 import { currentBranch, git, uncommittedFiles, wasRenamed } from "./git";
@@ -117,8 +118,7 @@ export function createReportTool(
   const { fields, references } = findStage(agent).report;
   return defineAgentTool({
     name: "deliverer_report",
-    description:
-      "Report what your stage has produced, once it is published and committed. The run moves on at that moment.",
+    description: agentText("tools/report"),
     input: fields,
     async execute(report, { agent: { id, cwd } }) {
       const worktree = await lookAtWorktree(cwd, runs.findByAgent(id)?.branch, references(report));
