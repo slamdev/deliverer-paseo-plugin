@@ -6,7 +6,7 @@ import { findAgent, isStageAgent, type RunStore, type StoredAgent, type StoredCh
 import { needsReminder, seenWithChildren } from "./states";
 
 export function remindAgents(runs: RunStore, agents: PaseoAgents, messages: Messages, start: Start): void {
-  const needs = (agent: StoredAgent) => needsReminder(agent, seenWithChildren(agents, agent.id, agent.children));
+  const needs = (agent: StoredAgent) => needsReminder(agent, seenWithChildren(agents, agent, agent.children));
 
   async function remind(agentId: string): Promise<void> {
     // After a restart, Paseo needs a moment to know again what it waits for.

@@ -68,7 +68,7 @@ function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): Chil
         {
           id: child.id,
           name: nameOfChild(child),
-          state: readChildState(run, agent, child, seenWithChildren(seen, child.id, agent.children)),
+          state: readChildState(run, agent, child, seenWithChildren(seen, child, agent.children)),
           depth,
         },
         ...startedBy(child.id, depth + 1),
