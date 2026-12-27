@@ -4,9 +4,9 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import type { Route } from "../../shared/stages.ts";
 import { bundleSkills } from "../bundle-skills.ts";
+import { worktree } from "../state-folder.ts";
 import { say } from "./notes.ts";
 import { waitForLongLogin } from "./renew-login.ts";
-import { worktree } from "./throwaway.ts";
 import { joinEnds, type RunEnd } from "./verdict.ts";
 
 /**
