@@ -56,8 +56,10 @@ test("the server part has the tried skills with their commit and its date", () =
 
 // Quotation marks in a suffix that quote no skill: the block of child rules, and words of the briefing template.
 const OWN_WORDS = ["Rules for this agent", "submitted as text", "None"];
-// The spec's heading, and the input of a tool.
-const OWN_WORDS_OF: Partial<Record<string, string[]>> = { implement: ["Testing Decisions", "refs/heads/work"] };
+// The spec's heading, the input of a tool, and the JSON in the command for a thread on GitLab.
+const OWN_WORDS_OF: Partial<Record<string, string[]>> = {
+  implement: ["Testing Decisions", "refs/heads/work", "position_type", "file"],
+};
 
 // Every stage has reported all there is, and nothing that is filled in has quotation marks.
 const run: StoredRun = {

@@ -55,6 +55,8 @@ The skill covers only the PR's body. "PR" also means a GitLab merge request. The
 4. **Closing references**: keep those that are there, and make sure they cover the tickets, the spec, the briefing or map, and the submitted issue if this work is that issue. If the tracker doc has its own rule about closing issues, follow that and only mention them. If the target is not the default branch, say that the issues stay open after the merge.
 5. **Mark it ready for review**, at once unless the repository's own rules ask for more first, such as green checks. Then wait for that, and repair what is red.
 
+Comments on the PR that begin with \`ASSUMPTION\` are for a separate review after this run. Don't reply to them, resolve them, change code for them or wait for them. Mark the PR ready with those threads open, also where the repository wants threads resolved first.
+
 Change code only for a conflict or for a check you have to wait for, and commit and push that. If a repair would change what the spec asks for, or the forge refuses you, ask the user.
 
 Without a forge there is no PR: write the body as a message in this chat.

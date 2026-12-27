@@ -67,7 +67,8 @@ export const BRIEFING = `\`\`\`markdown
 <ADRs, glossary terms, code and prototypes that the next agent has to read, by path or address>
 \`\`\``;
 
-const childRules = (row: SettingsRow) => `\`\`\`markdown
+// `stageRules` stand inside the block, so that whoever copies the block copies them too.
+const childRules = (row: SettingsRow, stageRules?: string) => `\`\`\`markdown
 ## Rules for this agent
 
 - **Skills**: wherever your task or a skill says to call the Skill tool with a name, call the tool \`deliverer_skill\` with that name and follow what it returns. It also returns the files a skill links to.
@@ -75,10 +76,10 @@ const childRules = (row: SettingsRow) => `\`\`\`markdown
 - **Settings**: create every agent with provider \`${providerAndModel(row)}\` and settings \`${JSON.stringify(agentSettings(row))}\`, and never detached. With other settings it is refused, and the refusal names the right ones.
 - **Questions**: you do not talk to the user, also where a skill says to ask them or to confirm with them. When only they can decide something, end your turn with the question as your last message. The answer arrives as your next message.
 - **Branch**: stay on the branch you start on.
-- **Result**: your last message is all that the agent who started you gets.
+- **Result**: your last message is all that the agent who started you gets.${stageRules ? `\n\n${stageRules}` : ""}
 \`\`\``;
 
-export const childAgents = (row: SettingsRow) => `## Subagents
+export const childAgents = (row: SettingsRow, stageRules?: string) => `## Subagents
 
 Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agent. Create it with Paseo's \`create_agent\` tool, not with a subagent tool of your own. It works in this workspace unless a rule below says otherwise.
 
@@ -87,4 +88,4 @@ Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agen
 - **Waiting**: when only your agents have work left, end your turn. Paseo wakes you when one of them is done.
 - **Its questions** come to you as its last message. Answer from your input where that settles it. Otherwise ask the user, then send the answer on with \`send_agent_prompt\`.
 
-${childRules(row)}`;
+${childRules(row, stageRules)}`;
