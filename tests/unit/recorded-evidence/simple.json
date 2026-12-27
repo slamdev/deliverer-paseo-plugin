@@ -16,9 +16,11 @@
         "mode": "auto"
       }
     },
+    "startedAt": "2026-12-26T21:30:03Z",
     "workspaceId": "wks_2cd2c0c4b54087bd",
     "mainBefore": "0a7467f34ea85dc4408e4479b69b46f2b1081a81",
     "mainAfter": "0a7467f34ea85dc4408e4479b69b46f2b1081a81",
+    "branchesBefore": ["main"],
     "submittedAt": "2026-12-26T21:39:43.312Z"
   },
   "stored-run.json": {

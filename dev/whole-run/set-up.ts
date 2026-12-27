@@ -27,6 +27,8 @@ export function readSheet(route: Route): Sheet {
 
 // In the throwaway's home, so that `down` deletes it.
 const projectsOf = ({ folder }: Throwaway) => path.join(folder, "home/projects");
+
+/** The folder of the run's clone of the test repository. */
 export const cloneOf = (throwaway: Throwaway) => path.join(projectsOf(throwaway), path.basename(REPO));
 
 /** Starts the throwaway Paseo, and returns the id of a workspace on a branch of the test repository's clone. */

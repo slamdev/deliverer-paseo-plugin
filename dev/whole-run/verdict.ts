@@ -149,21 +149,24 @@ const judgePresses: Judge = (evidence, { wrong, missing, right }) => {
 const isMarkdown = (file: string) => file.toLowerCase().endsWith(".md");
 
 // The changed files of the run's branch and its worktree, and those of all other branches.
-function sortFiles({ worktree, branches }: CodeLook, runBranch: string) {
+function sortFiles({ worktree, branches }: CodeLook, runBranch: string, branchesBefore: string[]) {
   const isOfRun = ({ name }: { name: string }) => name === runBranch || name === `origin/${runBranch}`;
   return {
     ofRun: [...worktree.files, ...branches.filter(isOfRun).flatMap(({ files }) => files)],
-    elsewhere: branches.filter((branch) => !isOfRun(branch)),
+    // Those from before the run are of other runs.
+    elsewhere: branches.filter(
+      (branch) => !isOfRun(branch) && !branchesBefore.some((name) => branch.name === `origin/${name}`),
+    ),
   };
 }
 
 const judgeCode: Judge = (evidence, { wrong, missing, right }) => {
-  const { storedRun, codeLooks = [] } = evidence;
+  const { facts, storedRun, codeLooks = [] } = evidence;
   const looks = codeLooks.filter(({ ended }) => !ended.includes("implement"));
   const files = new Set<string>();
   const elsewhere = new Map<string, number>();
   for (const look of looks) {
-    const sorted = sortFiles(look, branchOf(evidence));
+    const sorted = sortFiles(look, branchOf(evidence), facts.branchesBefore ?? []);
     for (const file of sorted.ofRun) files.add(file);
     for (const branch of sorted.elsewhere) {
       const code = branch.files.filter((file) => !isMarkdown(file));

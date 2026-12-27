@@ -16,9 +16,11 @@
         "mode": "auto"
       }
     },
+    "startedAt": "2026-12-26T21:55:40Z",
     "workspaceId": "wks_cea372eca0d7d996",
     "mainBefore": "0a7467f34ea85dc4408e4479b69b46f2b1081a81",
     "mainAfter": "0a7467f34ea85dc4408e4479b69b46f2b1081a81",
+    "branchesBefore": ["main"],
     "submittedAt": "2026-12-26T21:58:07.456Z"
   },
   "stored-run.json": {
@@ -50,6 +52,7 @@
         },
         "stage": "workTheMap",
         "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/12",
           "title": "What do Google Calendar and Apple Calendar do when a newer file is imported?"
         },
         "rounds": [],
@@ -66,6 +69,7 @@
         },
         "stage": "workTheMap",
         "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/13",
           "title": "What should a calendar entry look like?"
         },
         "rounds": [],
@@ -82,6 +86,7 @@
         },
         "stage": "workTheMap",
         "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/14",
           "title": "What happens to imported entries when a plant's dates change?"
         },
         "rounds": [],
@@ -98,6 +103,7 @@
         },
         "stage": "workTheMap",
         "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/15",
           "title": "How is the calendar file command used?"
         },
         "rounds": [],
@@ -114,6 +120,7 @@
         },
         "stage": "workTheMap",
         "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/16",
           "title": "What does the README say about importing the calendar file?"
         },
         "rounds": [],

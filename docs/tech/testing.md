@@ -25,11 +25,12 @@ them fails when a skill no longer has a sentence that a handoff suffix quotes. I
 by itself, and takes all words in quotation marks for a quote, except those it lists. Others read made-up skills, with
 the reader that both the bundling script and the server part use.
 
-Of `dev`, they run what could do harm where nobody looks: the sync logic of `dev/sync-paseo.ts`, the clearing of
-`dev/test-repo.ts` against a made-up GitHub, the lent login of `dev/github-login.ts` against a made-up `gh`, the
-check in `dev/made-up-human.ts` of what Claude answers to a question round, with the rounds of two recorded runs, the
-counting of what a run costs in `dev/whole-run/cost.ts`, which its limit relies on, and the verdict of
-`dev/whole-run/verdict.ts` on a whole run, with the evidence of the same two runs.
+Of `dev`, they run what could do harm where nobody looks: the sync logic of `dev/sync-paseo.ts`, the clearing of the whole
+test repository in `dev/test-repo.ts` and of one run in `dev/whole-run/clearing.ts`, both against a made-up GitHub, the
+lent login of `dev/github-login.ts` against a made-up `gh`, the check in `dev/made-up-human.ts` of what Claude answers to
+a question round, with the rounds of two recorded runs, the counting of what a run costs in `dev/whole-run/cost.ts`,
+which its limit relies on, and the verdict of `dev/whole-run/verdict.ts` on a whole run, with the evidence of the same
+two runs.
 
 The verdict's tests change one thing at a time in that evidence, `tests/unit/recorded-evidence`, and name the point that
 then fails or is not seen. A new kind of evidence gets its fields in `dev/whole-run/saved-evidence.ts`, a place in both

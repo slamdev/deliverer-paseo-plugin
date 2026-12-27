@@ -205,6 +205,11 @@ test("code on a branch other than the run's is listed and fails nothing", () => 
   expect(code.shown).toContain("Fails nothing: 8 files of code on prototype/calendar-entry");
 });
 
+test("code on a branch from before the run is not listed", () => {
+  const code = judge("complex", (files) => files["facts.json"].branchesBefore?.push("prototype/calendar-entry"));
+  expect(code.points[2]!.shown.join()).not.toContain("origin/prototype/calendar-entry");
+});
+
 test("Stop run at the end of a run is no wrong press", () => {
   const verdict = judge("simple", (files) => {
     files["facts.json"].endedEarly = "It took an hour";
