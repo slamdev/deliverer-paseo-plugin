@@ -60,9 +60,18 @@ test("still folds the prompt when the run doesn't know the agent", async () => {
   expect(screen.getByRole("button", { name: "Show the full prompt" })).toBeTruthy();
 });
 
+// Nothing stands above its handoff suffix then.
+test("folds the first prompt of a stage without a skill", async () => {
+  server.send(runSubscription, { run: null });
+  const suffix = "# This run\n\nYou are one stage of an automatic run. A fresh agent does each stage.\n\n## Your task";
+  expect(showMessage(suffix)).toBe(true);
+  expect(await screen.findByText("This agent started with")).toBeTruthy();
+});
+
 // The transformer sees every message of every chat on the host.
 test("leaves every other message to Paseo", () => {
   expect(showMessage("Fix the login")).toBe(false);
   expect(showMessage("# This run\n\nWhy is it red?")).toBe(false);
   expect(showMessage("Carry on where you left off.\n\n---\n\nThe work")).toBe(false);
+  expect(showMessage("Why does it say this?\n\n# This run\n\nYou are one stage of an automatic run.")).toBe(false);
 });

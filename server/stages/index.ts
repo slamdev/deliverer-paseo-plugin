@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { RUN } from "../../shared/first-prompt";
+import { RUN, RUN_WITHOUT_SKILL } from "../../shared/first-prompt";
 import type { RowName, SettingsRow } from "../../shared/settings";
 import type { Skills } from "../../shared/skills";
 import { STAGE_IDS, type StageId } from "../../shared/stages";
@@ -31,8 +31,8 @@ export interface Stage {
   row: RowName;
   // The settings row of its child agents, where that is not the stage's own.
   childRow?: RowName;
-  // The skill whose text begins its agent's first prompt.
-  skill: string;
+  // The skill whose text begins its agent's first prompt. Without one, that is the handoff suffix alone.
+  skill?: string;
   // What the human sees as its input.
   startedWith(run: StoredRun, agent: StoredAgent): string;
   // The handoff suffix. `childRow` is what its child agents have to be created with.
@@ -86,9 +86,12 @@ export function firstPrompt(
   childRow: SettingsRow,
   agent: StoredAgent,
 ): string {
+  // Every suffix begins with one of these texts, and what a fresh agent has to know follows it.
+  const start = skill === undefined ? RUN_WITHOUT_SKILL : RUN;
+  const rest = suffix(run, childRow, agent).slice(start.length);
+  const whole = `${start}${retryText(run, agent)}${rest}`;
+  if (skill === undefined) return whole;
   const text = skills[skill]?.["SKILL.md"];
   if (text === undefined) throw new Error(`The skill ${skill} is missing`);
-  // Every suffix begins with this text, and what a fresh agent has to know follows it.
-  const rest = suffix(run, childRow, agent).slice(RUN.length);
-  return `${withoutFrontmatter(text)}\n\n---\n\n${RUN}${retryText(run, agent)}${rest}`;
+  return `${withoutFrontmatter(text)}\n\n---\n\n${whole}`;
 }
