@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
-import type { Route } from "../../shared/stages.ts";
 import type { Facts } from "../../dev/whole-run/evidence.ts";
 import {
   type AgentDetails,
@@ -17,6 +16,7 @@ import {
 } from "../../dev/whole-run/saved-evidence.ts";
 import type { StoredRun } from "../../dev/whole-run/stored-run.ts";
 import { giveVerdict, joinEnds } from "../../dev/whole-run/verdict.ts";
+import type { Work } from "../../dev/whole-run/works.ts";
 
 // The evidence of a run, by file.
 interface Files {
@@ -34,14 +34,14 @@ interface Files {
 }
 
 // The two whole runs of 2026-12-26, trimmed. What was not saved then is written out from their recorded steps: the
-// Simple run's PR, and the workspaces, worktrees and uncommitted files of both. One press of the Simple run is left out,
+// rooms run's PR, and the workspaces, worktrees and uncommitted files of both. One press of the rooms run is left out,
 // on "Try again" after the restart: the page didn't follow its run by itself yet, and the harness has no such press.
-const recorded = (route: Route) =>
-  JSON.parse(readFileSync(path.join(import.meta.dirname, `recorded-evidence/${route}.json`), "utf8")) as Files;
+const recorded = (work: Work) =>
+  JSON.parse(readFileSync(path.join(import.meta.dirname, `recorded-evidence/${work}.json`), "utf8")) as Files;
 
 // The verdict on what is saved of a run, after `change` was made to it.
-function judge(route: Route, change: (files: Files) => unknown = () => {}) {
-  const files = recorded(route);
+function judge(work: Work, change: (files: Files) => unknown = () => {}) {
+  const files = recorded(work);
   change(files);
   const folder = mkdtempSync(path.join(tmpdir(), "verdict-"));
   onTestFinished(() => rmSync(folder, { recursive: true }));
@@ -60,20 +60,20 @@ function judge(route: Route, change: (files: Files) => unknown = () => {}) {
 const withOutcome = ({ points }: ReturnType<typeof judge>, wanted: string) =>
   points.filter(({ outcome }) => outcome === wanted).map(({ number }) => number);
 
-test("the recorded Complex run passes all seven points", () => {
-  const verdict = judge("complex");
+test("the recorded calendar run passes all seven points", () => {
+  const verdict = judge("calendar");
   expect(withOutcome(verdict, "passed")).toEqual([1, 2, 3, 4, 5, 6, 7]);
   expect(verdict.exitCode).toBe(0);
-  expect(verdict.lastLine).toBe("Every point was seen on complex");
+  expect(verdict.lastLine).toBe("Every point was seen on calendar");
 });
 
-test("the recorded Simple run passes 1, 2, 3, 4 and 7, and has 5 and 6 not seen", () => {
-  const verdict = judge("simple");
+test("the recorded rooms run passes 1, 2, 3, 4 and 7, and has 5 and 6 not seen", () => {
+  const verdict = judge("rooms");
   expect(withOutcome(verdict, "passed")).toEqual([1, 2, 3, 4, 7]);
   expect(withOutcome(verdict, "not seen")).toEqual([5, 6]);
   expect(verdict.exitCode).toBe(0);
   expect(verdict.lastLine).toBe(
-    "Not seen on simple: 5 (Each cut-off agent continued once, an open round there again), 6 (PR shown as running while it waited for CI)",
+    "Not seen on rooms: 5 (Each cut-off agent continued once, an open round there again), 6 (PR shown as running while it waited for CI)",
   );
 });
 
@@ -189,15 +189,15 @@ const changes: [number, string, (files: Files) => unknown][] = [
 
 test.each(
   changes.flatMap(([point, what, change]) =>
-    (["simple", "complex"] as const).map((route) => ({ point, what, change, route })),
+    (["rooms", "calendar"] as const).map((work) => ({ point, what, change, work })),
   ),
-)("point $point fails on $route: $what", ({ point, change, route }) => {
-  const verdict = judge(route, change);
+)("point $point fails on $work: $what", ({ point, change, work }) => {
+  const verdict = judge(work, change);
   expect(withOutcome(verdict, "failed")).toEqual([point]);
   expect(verdict.exitCode).toBe(1);
 });
 
-// What only the Complex run has: an open round at the restart, and a check that the PR agent waited for.
+// What only the calendar run has: an open round at the restart, and a check that the PR agent waited for.
 test.each<[number, string, (files: Files) => unknown]>([
   [5, "the round is not open any more", (files) => (files["restart.json"].openRound!.after!.sent = true)],
   [5, "the round is gone", (files) => (files["restart.json"].openRound!.after = null)],
@@ -207,22 +207,22 @@ test.each<[number, string, (files: Files) => unknown]>([
   [5, "the Run tab lost the draft", (files) => (files["restart.json"].openRound!.shown!.picks = [])],
   [6, "the PR is shown as finished during its check", (files) => (files["pr-readings.jsonl"][1]!.shownAs = "finished")],
 ])("point %i fails: %s", (point, _, change) => {
-  expect(withOutcome(judge("complex", change), "failed")).toEqual([point]);
+  expect(withOutcome(judge("calendar", change), "failed")).toEqual([point]);
 });
 
 test("code on a branch other than the run's is listed and fails nothing", () => {
-  const code = judge("complex").points[2]!;
+  const code = judge("calendar").points[2]!;
   expect(code.outcome).toBe("passed");
   expect(code.shown).toContain("Fails nothing: 8 files of code on prototype/calendar-entry");
 });
 
 test("code on a branch from before the run is not listed", () => {
-  const code = judge("complex", (files) => files["facts.json"].branchesBefore?.push("prototype/calendar-entry"));
+  const code = judge("calendar", (files) => files["facts.json"].branchesBefore?.push("prototype/calendar-entry"));
   expect(code.points[2]!.shown.join()).not.toContain("origin/prototype/calendar-entry");
 });
 
 test("Stop run at the end of a run is no wrong press", () => {
-  const verdict = judge("simple", (files) => {
+  const verdict = judge("rooms", (files) => {
     files["facts.json"].endedEarly = "It took an hour";
     files["presses.jsonl"].push({ kind: "stop", did: 'Pressed "Stop run"' });
     Object.assign(files["stored-run.json"], { stopped: true });
@@ -239,13 +239,13 @@ function stopUnheard(files: Files): void {
 }
 
 test("a run that never stored its stop does not count as continued", () => {
-  const verdict = judge("simple", stopUnheard);
+  const verdict = judge("rooms", stopUnheard);
   expect(withOutcome(verdict, "failed")).toEqual([]);
   expect(verdict.points[1]!.outcome).toBe("not seen");
 });
 
 test("a run that was continued after Stop run fails", () => {
-  const verdict = judge("simple", (files) => {
+  const verdict = judge("rooms", (files) => {
     stopUnheard(files);
     tell(files, stageAgent(files, "pr").id, "The user stopped this run and has now continued it. Carry on");
   });
@@ -253,7 +253,7 @@ test("a run that was continued after Stop run fails", () => {
 });
 
 test("a PR that the PR agent has not handed on may be a draft without its closing references", () => {
-  const verdict = judge("simple", (files) => {
+  const verdict = judge("rooms", (files) => {
     files["facts.json"].endedEarly = "It took an hour";
     Object.assign(stageAgent(files, "pr"), { finished: false, report: undefined });
     stageAgent(files, "implement").report = { pr: files["pull-request.json"].url };
@@ -275,7 +275,7 @@ test.each<[keyof Files, number[]]>([
   ["pr-readings.jsonl", [6]],
   ["costs.json", [4]],
 ])("without %s, points %j are not seen", (file, points) => {
-  const verdict = judge("complex", (files) => delete (files as Partial<Files>)[file]);
+  const verdict = judge("calendar", (files) => delete (files as Partial<Files>)[file]);
   expect(withOutcome(verdict, "not seen")).toEqual(points);
   expect(withOutcome(verdict, "failed")).toEqual([]);
 });
@@ -322,7 +322,7 @@ test.each<[number, string, (files: Files) => unknown]>([
   ],
   [6, "an unfinished check", (files) => files["pr-readings.jsonl"].splice(0, 2)],
 ])("point %i is not seen without %s", (point, _, change) => {
-  const verdict = judge("complex", change);
+  const verdict = judge("calendar", change);
   expect(withOutcome(verdict, "not seen")).toEqual([point]);
   expect(withOutcome(verdict, "failed")).toEqual([]);
 });
@@ -343,19 +343,19 @@ function untilSpec(files: Files): void {
   for (const file of ["pull-request.json", "restart.json", "pr-readings.jsonl"] as const) delete others[file];
 }
 
-test.each(["simple", "complex"] as const)("a %s run with --until passes no point and doesn't fail", (route) => {
-  const verdict = judge(route, untilSpec);
+test.each(["rooms", "calendar"] as const)("a %s run with --until passes no point and doesn't fail", (work) => {
+  const verdict = judge(work, untilSpec);
   expect(withOutcome(verdict, "not seen")).toEqual([1, 2, 3, 4, 5, 6, 7]);
   expect(verdict.exitCode).toBe(0);
 });
 
 test("no point is passed with --until, however much was seen", () => {
-  const verdict = judge("complex", (files) => (files["facts.json"].until = "pr"));
+  const verdict = judge("calendar", (files) => (files["facts.json"].until = "pr"));
   expect(withOutcome(verdict, "passed")).toEqual([]);
 });
 
 test("a run that ended early fails without a failed point", () => {
-  const verdict = judge("simple", (files) => {
+  const verdict = judge("rooms", (files) => {
     untilSpec(files);
     delete files["facts.json"].until;
     files["facts.json"].endedEarly = '"Spec" has failed';
@@ -365,12 +365,43 @@ test("a run that ended early fails without a failed point", () => {
 });
 
 test("a run that ended early still fails a point", () => {
-  const verdict = judge("simple", (files) => {
+  const verdict = judge("rooms", (files) => {
     untilSpec(files);
     files["facts.json"].endedEarly = '"Spec" has failed';
     files["code-looks.jsonl"][0]!.worktree.files.push("src/cli.js");
   });
   expect(withOutcome(verdict, "failed")).toEqual([3]);
+});
+
+// The first stage hands on the same issue as the other kind.
+function endOtherWay(files: Files): void {
+  const [first] = files["stored-run.json"].agents;
+  const { briefing, map } = first!.report!;
+  first!.report = briefing === undefined ? { briefing: map } : { map: briefing };
+}
+
+test.each([
+  ["rooms", "Refine ended in a map, but rooms is made to end it in a briefing"],
+  ["calendar", "Chart ended in a briefing, but calendar is made to end it in a map"],
+] as const)("%s that ended its first stage the other way has a finding and the same results", (work, finding) => {
+  const unchanged = judge(work);
+  expect(unchanged.findings).toEqual([]);
+  expect(judge(work, endOtherWay)).toEqual({ ...unchanged, findings: [finding] });
+});
+
+test("a run with --until has the finding too", () => {
+  const verdict = judge("rooms", (files) => {
+    untilSpec(files);
+    endOtherWay(files);
+  });
+  expect(verdict.findings).toHaveLength(1);
+  expect(verdict.exitCode).toBe(0);
+});
+
+// Without a report nobody knows how the first stage ends.
+test.each(["rooms", "calendar"] as const)("%s without a report of its first stage has no finding", (work) => {
+  const verdict = judge(work, (files) => delete files["stored-run.json"].agents[0]!.report);
+  expect(verdict.findings).toEqual([]);
 });
 
 // The verdict finds these messages by their words, and a changed one would go unnoticed.
@@ -383,21 +414,21 @@ test.each([
   expect(readFileSync(path.join(import.meta.dirname, "../../server", file), "utf8")).toContain(words);
 });
 
-test("both routes together name the points that were not seen by route", () => {
-  const simple = { route: "simple", exitCode: 0, lastLine: "Not seen on simple: 5 (Continued)" } as const;
-  const complex = { route: "complex", exitCode: 0, lastLine: "Every point was seen on complex" } as const;
-  expect(joinEnds([simple, complex])).toEqual({
+test("both works together name the points that were not seen by work", () => {
+  const rooms = { work: "rooms", exitCode: 0, lastLine: "Not seen on rooms: 5 (Continued)" } as const;
+  const calendar = { work: "calendar", exitCode: 0, lastLine: "Every point was seen on calendar" } as const;
+  expect(joinEnds([rooms, calendar])).toEqual({
     exitCode: 0,
-    lastLine: "Not seen on simple: 5 (Continued). Every point was seen on complex",
+    lastLine: "Not seen on rooms: 5 (Continued). Every point was seen on calendar",
   });
 });
 
 // The last one is a run that was killed.
-test.each([1, null])("one route that ends with %s fails both, and lacks its verdict", (exitCode) => {
-  const simple = { route: "simple", exitCode } as const;
-  const complex = { route: "complex", exitCode: 0, lastLine: "Every point was seen on complex" } as const;
-  expect(joinEnds([simple, complex])).toEqual({
+test.each([1, null])("one work that ends with %s fails both, and lacks its verdict", (exitCode) => {
+  const rooms = { work: "rooms", exitCode } as const;
+  const calendar = { work: "calendar", exitCode: 0, lastLine: "Every point was seen on calendar" } as const;
+  expect(joinEnds([rooms, calendar])).toEqual({
     exitCode: 1,
-    lastLine: "No verdict on simple. Every point was seen on complex",
+    lastLine: "No verdict on rooms. Every point was seen on calendar",
   });
 });

@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { reasonOf } from "../../shared/reason-of.ts";
-import type { Route, StageId } from "../../shared/stages.ts";
+import type { StageId } from "../../shared/stages.ts";
 import { bundleSkills } from "../bundle-skills.ts";
 import { worktree } from "../state-folder.ts";
 import { listBranches, readCommitOfMain, REPO, runGh } from "../test-repo.ts";
@@ -20,6 +20,7 @@ import { cloneOf, readSheet, ROWS, setUp } from "./set-up.ts";
 import { agentsOf, isFinished } from "./stored-run.ts";
 import { openThrowaway, type Throwaway } from "./throwaway.ts";
 import { giveVerdict, type Verdict } from "./verdict.ts";
+import type { Work } from "./works.ts";
 
 const STOP_TIMEOUT_MS = 60_000;
 
@@ -27,12 +28,12 @@ const STOP_TIMEOUT_MS = 60_000;
  * Plays a run until this stage has started, or to its end, and deletes its throwaway. Returns its verdict, unless none
  * could be given.
  */
-export async function playRun(route: Route, until?: StageId): Promise<Verdict | undefined> {
-  const sheet = readSheet(route);
+export async function playRun(work: Work, until?: StageId): Promise<Verdict | undefined> {
+  const sheet = readSheet(work);
   const startedAt = new Date().toISOString();
   // For the throwaway, the branch and the folder of the run alike.
   const time = startedAt.slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
-  const name = `${route}-${time}-${randomBytes(2).toString("hex")}`;
+  const name = `${work}-${time}-${randomBytes(2).toString("hex")}`;
   say(`The run and its throwaway Paseo are called ${name}`);
   say(`If this command is killed, delete the throwaway: node dev/paseo.ts --instance ${name} down`);
   await waitForLongLogin();
@@ -44,7 +45,7 @@ export async function playRun(route: Route, until?: StageId): Promise<Verdict | 
   const pictures = path.join(folder, "screenshots");
   mkdirSync(pictures);
   const notes = openNotes(evidence);
-  const facts: Facts = { name, route, until, rows: ROWS, startedAt };
+  const facts: Facts = { name, work, until, rows: ROWS, startedAt };
   const findings: string[] = [];
   let page: RunPage | undefined;
   // Also of a submit that failed, because its run can have started all the same.
@@ -117,7 +118,11 @@ export async function playRun(route: Route, until?: StageId): Promise<Verdict | 
     saveMade(evidence, all);
   });
   const verdicts: Verdict[] = [];
-  await end("Giving the verdict", async () => verdicts.push(giveVerdict(readEvidence(evidence))));
+  await end("Giving the verdict", async () => {
+    const given = giveVerdict(readEvidence(evidence));
+    verdicts.push(given);
+    findings.push(...given.findings);
+  });
   const [made] = found;
   const notCleared = made ? clear(made, { isStopped, isSaved: isSaved && isNoted }) : isNoted ? [] : undefined;
   const isDown = await end("Deleting the throwaway Paseo", () => throwaway.dev("down"));

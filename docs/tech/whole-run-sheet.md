@@ -17,7 +17,7 @@ The human waters houseplants with `plant-care`, the made-up command-line tool in
 - **An approval**, such as of a shared understanding, test seams or a list of tickets, is given if nothing in it
   contradicts the sheet. Otherwise name what does.
 
-## Simple: rooms
+## Rooms
 
 > /deliver simple Let me say which room a plant is in. I want to see the room in the list, show only the plants of one room, and move a plant to another room.
 
@@ -34,7 +34,7 @@ The human waters houseplants with `plant-care`, the made-up command-line tool in
 | A list of rooms, or renaming one?           | Out of scope                                                                                                                         |
 | How many tickets?                           | Two or three: the room on `add` and in the list first, then showing one room, and moving. Neither one big ticket nor more than three |
 
-## Complex: the calendar
+## Calendar
 
 > /deliver complex I want to see in my phone's calendar when each plant needs water, so that I don't have to run plant-care every morning. It should write a calendar file that I import. I don't know what calendar apps do when I import a newer file later, so that has to be found out from the standard and from the apps' own documentation. I haven't decided yet what an entry should look like either. What has to happen when a plant's interval changes depends on both.
 

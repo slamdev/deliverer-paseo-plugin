@@ -147,6 +147,16 @@ export const findRound = ({ agents }: StoredRun, roundId: string) =>
 /** The web address of the pull request that was reported last. */
 export const findPr = ({ agents }: StoredRun) => agents.findLast(({ report }) => report?.pr)?.report?.pr;
 
+/** The last report of a briefing or a map, which only the first stage hands on, and that stage. */
+export function findSource({ agents }: StoredRun) {
+  const agent = agents.findLast(({ report }) => report?.briefing ?? report?.map);
+  if (!agent?.report) return undefined;
+  const { stage, report } = agent;
+  return report.briefing === undefined
+    ? { stage, ending: "map", url: report.map }
+    : { stage, ending: "briefing", url: report.briefing };
+}
+
 export const isFinished = ({ route, agents }: StoredRun) =>
   agents.some(({ stage, finished }) => finished && stage === ROUTES[route].at(-1));
 

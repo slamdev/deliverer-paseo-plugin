@@ -115,13 +115,13 @@ const between = (start: string, end: string) => duration(Date.parse(end) - Date.
 const callsOf = (rounds: AskedRound[]) => rounds.flatMap(({ calls }) => calls);
 
 function describeRun(facts: Facts, costs: AgentCost[] | undefined, rounds: AskedRound[] | undefined): string[] {
-  const { route, until, submittedAt, endedAt, endedEarly } = facts;
+  const { work, until, submittedAt, endedAt, endedEarly } = facts;
   const time =
     submittedAt === undefined || endedAt === undefined
       ? "The work was not submitted, or its start was refused"
       : `Submitted at ${submittedAt}, and ended after ${between(submittedAt, endedAt)}`;
   return [
-    `Route ${route}, ${until === undefined ? "to its end" : `until ${STAGE_NAMES[until]}`}`,
+    `The work ${work}, ${until === undefined ? "to its end" : `until ${STAGE_NAMES[until]}`}`,
     endedEarly === undefined ? "**Reached its end**" : `**Ended early**: ${escape(endedEarly)}`,
     time,
     `The agents cost ${sumUp(costs)}, and answering their questions ${sumUp(rounds && callsOf(rounds))}`,

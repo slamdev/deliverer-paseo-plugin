@@ -27,7 +27,7 @@ function line({ id, session = "refine", model = "claude-opus-5-6", at = "21:39:4
   return JSON.stringify({ type: "assistant", sessionId: session, timestamp, message: { id, model, usage } });
 }
 
-// Two agents of the recorded Simple run, with what Paseo said that each had cost.
+// Two agents of the recorded rooms run, with what Paseo said that each had cost.
 test.each([
   ["claude-opus-5-6", { input: 66, output: 13_953, cacheRead: 1_189_458, written1h: 56_414 }, 0.9689],
   ["claude-sonnet-5-6", { input: 12, output: 1_406, cacheRead: 176_415, written1h: 22_276 }, 0.121],

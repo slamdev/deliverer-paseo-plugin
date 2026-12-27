@@ -49,6 +49,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.html_url }}
           BODY: >-
-            CI cannot run Claude. Before you merge this, ask an agent to run `node dev/whole-run.ts simple --until spec` on
+            CI cannot run Claude. Before you merge this, ask an agent to run `node dev/whole-run.ts rooms --until spec` on
             this branch: a real Claude does the first stage of a run in a throwaway Paseo, and the agent writes the
             result here.
