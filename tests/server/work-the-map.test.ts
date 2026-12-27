@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import {
   allRunsSubscription,
   continueRunRpc,
@@ -10,14 +8,11 @@ import {
 } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
-import { commit, expect, fake, settings, test as base, write } from "./test";
+import { commit, expect, fake, settings, storedPrompt, suffixOf, test as base, write } from "./test";
 
 const ACCEPTED = { text: "Accepted. The run moves on without you. End your turn." };
 const work = "Visitors leave their address to get the newsletter";
 const folder = ".scratch/newsletter";
-
-// The files were made from the texts in the spec and the tried skills, not from the plugin's code.
-const promptOf = (agent: string) => readFileSync(path.join(import.meta.dirname, `prompts/${agent}.txt`), "utf8");
 
 const map = `${folder}/map.md`;
 const ticket = (file: string, title: string, type: string, rest: object = {}) => ({
@@ -74,7 +69,7 @@ test("Spec starts at once when Refine reports a briefing", async ({ paseo, refin
   expect(await report(refine, { briefing: `${folder}/briefing.md` })).toEqual(ACCEPTED);
   refine.endTurn();
   const spec = await paseo.waitForAgent("Spec");
-  expect(spec.created.prompt).toBe(promptOf("spec"));
+  expect(suffixOf(spec)).toBe(storedPrompt("spec"));
   expect(paseo.agents).toEqual([refine, spec]);
 });
 
@@ -85,7 +80,7 @@ test("Trim starts with the spec after a map too", async ({ paseo, workspaceId, r
   await finish(refine, { map, workable: [] });
   await finish(await paseo.waitForAgent("Map agent"), { complete: true });
   await finish(await paseo.waitForAgent("Spec"), { spec });
-  expect((await paseo.waitForAgent("Trim")).created.prompt).toBe(promptOf("trim"));
+  expect(suffixOf(await paseo.waitForAgent("Trim"))).toBe(storedPrompt("trim"));
 });
 
 // Time for an agent that must not start.
@@ -102,7 +97,7 @@ const parallel = (cap: number) => ({ rows: { default: fake }, parallelConversati
 
 const titles = (...tickets: { title: string }[]) => tickets.map(({ title }) => title);
 
-test("a workable ticket gets an agent of its own once Refine has finished", async ({
+test("a workable ticket gets an agent of its own, as in its stored prompt, once Refine has finished", async ({
   paseo,
   workspaceId,
   refine,
@@ -118,8 +113,8 @@ test("a workable ticket gets an agent of its own once Refine has finished", asyn
     background: true,
     labels: { "deliverer/run": workspaceId, "deliverer/stage": "workTheMap", "deliverer/ticket": law.reference },
     config: { provider: "fake/large", modeId: "auto" },
-    prompt: promptOf("ticket-agent"),
   });
+  await expect(suffixOf(agent)).toMatchFileSnapshot("prompts/ticket-agent.txt");
   const { reference, title, type } = law;
   await expect.poll(shown).toMatchObject({
     state: "running",
@@ -326,12 +321,6 @@ test("uncommitted files refuse no report on Work the map", async ({ paseo, works
   await finish(await paseo.waitForAgent(law.title), closed());
 });
 
-// What the agent reads when nothing was handed back.
-const promptWithoutTickets = promptOf("map-agent").replace(
-  /(Tickets that were handed back:)\n\n(- .*\n)+/,
-  "$1 none\n",
-);
-
 const mapAgents = ({ agents }: Paseo) => agents.filter(({ created }) => created.title === "Map agent");
 
 test("a map agent starts when Refine has reported no workable ticket", async ({
@@ -347,22 +336,28 @@ test("a map agent starts when Refine has reported no workable ticket", async ({
   expect(agent.created).toMatchObject({
     background: true,
     config: { provider: "fake/large", modeId: "auto" },
-    prompt: promptWithoutTickets,
   });
+  const handedBack = /(Tickets that were handed back:)\n\n(- .*\n)+/;
+  expect(suffixOf(agent)).toBe(storedPrompt("map-agent").replace(handedBack, "$1 none\n"));
   expect(agent.created.labels).toEqual({ "deliverer/run": workspaceId, "deliverer/stage": "workTheMap" });
   await expect.poll(shown).toMatchObject({ state: "running", agents: [{ name: "Map agent", startedWith: map }] });
   expect(await started(paseo)).toEqual(["Map agent"]);
 });
 
 // "Handed back" says why, so that the map agent can ask the human about it.
-test("a map agent hears which tickets were handed back, and why", async ({ paseo, working, finish, shown }) => {
+test("a map agent hears which tickets were handed back, and why, as in its stored prompt", async ({
+  paseo,
+  working,
+  finish,
+  shown,
+}) => {
   const [first, second, third] = await working(form, law, account);
   await finish(first!, { outcome: "handed back", reason: "Nobody can judge this yet", workable: [] });
   await finish(second!, closed());
   expect(mapAgents(paseo)).toEqual([]);
   await finish(third!, { outcome: "handed back", reason: "Only the user can sign the contract", workable: [] });
   const agent = await paseo.waitForAgent("Map agent");
-  expect(agent.created.prompt).toBe(promptOf("map-agent"));
+  await expect(suffixOf(agent)).toMatchFileSnapshot("prompts/map-agent.txt");
   await expect
     .poll(() => shown()?.agents.at(-1)?.startedWith)
     .toBe(`${map}\nHanded back: ${form.reference}: ${form.title}\nHanded back: ${account.reference}: ${account.title}`);
@@ -392,7 +387,7 @@ test("only a complete map starts Spec, and each round of tickets ends with a fre
 
   await finish(paseo.agents.at(-1)!, { complete: true });
   const spec = await paseo.waitForAgent("Spec");
-  expect(spec.created.prompt).toBe(promptOf("spec").replaceAll(`${folder}/briefing.md`, map));
+  expect(suffixOf(spec)).toBe(storedPrompt("spec").replaceAll(`${folder}/briefing.md`, map));
   expect(await started(paseo)).toHaveLength(6);
   expect(shown()?.state).toBe("finished");
 });
@@ -492,7 +487,7 @@ test("a map that Refine reports is worked ticket by ticket, and Spec follows onc
   for (const agent of agents) await finish(agent, closed());
   await finish(await paseo.waitForAgent("Map agent"), { complete: true });
   const spec = await paseo.waitForAgent("Spec");
-  expect(spec.created.prompt).toBe(promptOf("spec").replaceAll(`${folder}/briefing.md`, map));
+  expect(suffixOf(spec)).toBe(storedPrompt("spec").replaceAll(`${folder}/briefing.md`, map));
   expect(await started(paseo)).toEqual([law.title, wording.title, "Map agent", "Spec"]);
   expect(outline()).toEqual(withMap);
 });

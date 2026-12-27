@@ -7,10 +7,10 @@ import { drawMessage, loadClientPart } from "./client-part";
 import { noPaseo, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
-// The first prompts that the server tests expect of the server part.
-const promptOf = (stage: string) =>
+// What the server tests hold of the server part's first prompts: all but the skill.
+const storedPrompt = (stage: string) =>
   readFileSync(path.join(import.meta.dirname, `../server/prompts/${stage}.txt`), "utf8");
-const prompt = promptOf("refine");
+const prompt = `Wayfinding is about finding the way\n\n---\n\n${storedPrompt("refine")}`;
 const work = "Visitors leave their address to get the newsletter";
 
 let client: ReturnType<typeof loadClientPart>;
@@ -65,7 +65,7 @@ test("still folds the prompt when the run doesn't know the agent", async () => {
 // Nothing stands above its handoff suffix then.
 test("folds the first prompt of a stage without a skill", async () => {
   server.send(runSubscription, { run: null });
-  expect(showMessage(promptOf("review"))).toBe(true);
+  expect(showMessage(storedPrompt("review"))).toBe(true);
   expect(await screen.findByText("This agent started with")).toBeTruthy();
 });
 

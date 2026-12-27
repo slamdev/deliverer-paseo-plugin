@@ -14,6 +14,19 @@ word for word. Change it only on purpose.
 A change of wording needs a run with a real Claude:
 [which one](verifying-changes.md#which-run-a-change-needs) depends on the stage.
 
+## The stored prompts
+
+After a change in `stages/` or `shared/`, write the stored prompts in `tests/server/prompts` anew and commit them with it:
+
+```sh
+npx vitest run --project server -t "stored prompt" -u
+```
+
+They are the first prompts of made-up runs, without the skill's text. Never edit one by hand. What none of these runs
+meets, such as the text for Retry or one side of a condition, is in none of them, so an empty diff doesn't mean that no
+agent gets the change. Some tests also hold words of these files, above all of `run.md` and `retry.md`, and are changed by
+hand.
+
 ## The frontmatter
 
 It says what the text alone doesn't, and never reaches an agent:

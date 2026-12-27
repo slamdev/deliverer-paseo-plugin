@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { startRunRpc } from "../../shared/run";
-import { expect, fake, settings, test } from "./test";
+import { expect, fake, settings, suffixOf, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 
@@ -19,13 +17,11 @@ test("a run starts Refine as a fresh, hidden agent of its own", async ({ paseo, 
   expect(paseo.agents).toEqual([refine]);
 });
 
-// The file was made from the texts in the spec and the tried skill, not from the plugin's code.
-test("Refine's first prompt is its skill and its handoff suffix, word for word", async ({ paseo, workspaceId }) => {
+test("Refine starts with the typed work, as in its stored prompt", async ({ paseo, workspaceId }) => {
   paseo.settings = settings({ default: { provider: "fake", model: "small", thinking: "high", mode: "auto" } });
   await paseo.plugin.call(startRunRpc, { workspaceId, work });
 
-  const { prompt } = (await paseo.waitForAgent("Refine")).created;
-  expect(prompt).toBe(readFileSync(path.join(import.meta.dirname, "prompts/refine.txt"), "utf8"));
+  await expect(suffixOf(await paseo.waitForAgent("Refine"))).toMatchFileSnapshot("prompts/refine.txt");
 });
 
 // `$&` and its like mean something where text is replaced in a string, and braces and `<` in a template.

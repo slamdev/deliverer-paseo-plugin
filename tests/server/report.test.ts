@@ -1,9 +1,9 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { changeAnswerRpc, sendAnswersRpc, saveAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
-import { commit, expect, git, test as base, write } from "./test";
+import { commit, expect, git, suffixOf, test as base, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const briefing = ".scratch/newsletter/briefing.md";
@@ -29,7 +29,7 @@ test("the report tool is described word for word", async ({ refine }) => {
   );
 });
 
-test("Spec starts with the briefing once Refine has reported it and its turn has ended", async ({
+test("Spec starts with the briefing, as in its stored prompt, once Refine has reported it and its turn has ended", async ({
   paseo,
   workspaceId,
   refine,
@@ -45,8 +45,7 @@ test("Spec starts with the briefing once Refine has reported it and its turn has
     background: true,
     labels: { "deliverer/run": workspaceId, "deliverer/stage": "spec" },
   });
-  // The file was made from the texts in the spec and the tried skill, not from the plugin's code.
-  expect(spec.created.prompt).toBe(readFileSync(path.join(import.meta.dirname, "prompts/spec.txt"), "utf8"));
+  await expect(suffixOf(spec)).toMatchFileSnapshot("prompts/spec.txt");
 
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   await expect

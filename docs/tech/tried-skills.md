@@ -45,8 +45,8 @@ list in `shared/skills.ts` and whatever relies on the old name. Links inside cod
 
 Dependabot raises the submodule to the newest commit of upstream's `main`, in a pull request of its own. The check shows
 only that no file is missing, and that every sentence which a handoff suffix in `agent-texts/stages` quotes is still in
-its skill. Whether the new text still fits the suffixes takes a reader, because each suffix overrules what it quotes. So
-before the human merges, an agent compares the two:
+its skill. Any other changed sentence fails nothing. Whether the new text still fits the suffixes takes a reader, because
+each suffix overrules what it quotes. So before the human merges, an agent compares the two:
 
 1. **Get the change**: `gh pr checkout <number>`, `npm run bundle-skills`, then
    `git diff --submodule=diff origin/main...HEAD -- vendor/skills`. Only the 13 skills and the files they link to count.

@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test as base } from "vitest";
+import { test as base, expect } from "vitest";
+import { triedSkills, withoutFrontmatter } from "../../server/skills";
 import type { Settings, SettingsRow } from "../../shared/settings";
+import type { Agent } from "./stand-in/agents";
 import { Paseo } from "./stand-in/paseo";
 
 export const fake: SettingsRow = { provider: "fake", model: "large", thinking: null, mode: "auto" };
@@ -60,4 +62,20 @@ export const test = base.extend<{ paseo: Paseo; workspaceId: string }>({
   workspaceId: async ({ paseo }, use) => use(paseo.workspaces[0]?.id ?? ""),
 });
 
-export { expect } from "vitest";
+export { expect };
+
+// All that a stored prompt holds of an agent's first prompt. Which skill stands before it is up to a unit test.
+export function suffixOf({ created: { prompt = "" } }: Agent): string {
+  const start = prompt.indexOf("# This run\n\nYou are one stage of an automatic run.");
+  // Otherwise `-u` would store the wrong part.
+  expect(start, "where the handoff suffix begins").not.toBe(-1);
+  const skills = Object.values(triedSkills.skills).map((files) => withoutFrontmatter(files["SKILL.md"] ?? ""));
+  const mayPrecede = ["", ...skills.map((text) => `${text}\n\n---\n\n`)];
+  expect(mayPrecede.includes(prompt.slice(0, start)), "only a whole skill precedes the handoff suffix").toBe(true);
+  return prompt.slice(start);
+}
+
+// For the tests that compare with a stored prompt and don't write it.
+export function storedPrompt(name: string): string {
+  return readFileSync(path.join(import.meta.dirname, `prompts/${name}.txt`), "utf8");
+}
