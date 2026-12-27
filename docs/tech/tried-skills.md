@@ -9,7 +9,9 @@ files beside its code, so `dev/bundle-skills.ts` turns the 13 skills a run uses,
 
 `npm ci`, and nothing else. `npm run check`, CI and the throwaway Paseo fetch the submodule and write the file
 themselves, in a new worktree too. The first time needs the network. Run `npm run bundle-skills` before a type check or a
-unit test on its own in a worktree where none of them has run yet.
+unit test on its own in a worktree where none of them has run yet. The type check also needs
+`npm run bundle-agent-texts`, which packs `agent-texts` the same way, without the network. Tests pack that folder
+themselves.
 
 An installation from Git runs the same script through `build` in `paseo-plugin.json`. Paseo skips that step for a plugin
 loaded from a worktree.

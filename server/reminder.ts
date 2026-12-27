@@ -1,4 +1,4 @@
-import { REMINDER } from "../shared/reminder";
+import { agentText } from "./agent-texts";
 import type { Start } from "./catch-up";
 import type { Messages } from "./messages";
 import type { PaseoAgents } from "./paseo-agents";
@@ -19,7 +19,7 @@ export function remindAgents(runs: RunStore, agents: PaseoAgents, messages: Mess
     const note = (reminded: StoredAgent | StoredChild) => {
       if (isStageAgent(reminded)) reminded.reminded = true;
     };
-    await messages.send(agentId, REMINDER, { note });
+    await messages.send(agentId, agentText("messages/reminder"), { note });
   }
 
   const check = (agentId: string) => {

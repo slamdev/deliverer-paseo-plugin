@@ -3,5 +3,8 @@
   "requirements": {
     "paseo": ">=0.22.5-nightly.20261225.1"
   },
-  "build": [["node", "dev/bundle-skills.ts"]]
+  "build": [
+    ["node", "dev/bundle-skills.ts"],
+    ["node", "dev/bundle-agent-texts.ts"]
+  ]
 }

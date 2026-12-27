@@ -25,6 +25,10 @@ them fails when a skill no longer has a sentence that a handoff suffix quotes. I
 by itself, and takes all words in quotation marks for a quote, except those it lists. A stage without a skill may quote
 nothing. Others read made-up skills, with the reader that both the bundling script and the server part use.
 
+What an agent is told is proven by the server tests, which run on the files in `agent-texts` as they are at the start of the
+test run. A unit test of `fillIn` in `server/agent-texts.ts`, which fills in such a text, brings made-up templates, and
+covers the errors that the server part never brings about.
+
 Of `dev`, they run what could do harm where nobody looks: the sync logic of `dev/sync-paseo.ts`, the clearing of the whole
 test repository in `dev/test-repo.ts` and of one run in `dev/whole-run/clearing.ts`, both against a made-up GitHub, the
 lent login of `dev/github-login.ts` against a made-up `gh`, the check in `dev/made-up-human.ts` of what Claude answers to

@@ -7,4 +7,5 @@ node_modules/
 /test-results/
 /.playwright-cli/
 /server/skills.generated.json*
+/server/agent-texts.generated.json*
 /shared/tried-commit.generated.json*

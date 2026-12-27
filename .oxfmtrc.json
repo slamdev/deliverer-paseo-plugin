@@ -1,5 +1,5 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 120,
-  "ignorePatterns": ["vendor/skills/**"]
+  "ignorePatterns": ["vendor/skills/**", "server/mustache/mustache.mjs"]
 }
