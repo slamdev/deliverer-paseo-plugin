@@ -3,7 +3,7 @@ import path from "node:path";
 import { vi } from "vitest";
 import { allRunsSubscription, continueRunRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
-import type { Workspace } from "./stand-in/paseo";
+import type { Paseo, Workspace } from "./stand-in/paseo";
 import { commit, expect, git, test as base, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
@@ -73,6 +73,13 @@ const test = base.extend<{ play: Play }>({
 const text = "Written by an agent\n";
 // Longer than anything here takes, for what must not happen.
 const aMoment = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+async function startPr(paseo: Paseo): Promise<Agent> {
+  const settle = await paseo.waitForAgent("Settle");
+  await settle.callTool("deliverer_report", { pr });
+  settle.endTurn();
+  return paseo.waitForAgent("PR");
+}
 
 test("the stage's report clears a workspace, and deletes its branch once that is merged", async ({ paseo, play }) => {
   const { agent, workspace } = await play.startChild("sign-up");
@@ -604,10 +611,7 @@ test("an agent that is archived with the run's workspace doesn't go on running i
   play,
 }) => {
   await play.report();
-  const settle = await paseo.waitForAgent("Settle");
-  await settle.callTool("deliverer_report", { pr });
-  settle.endTurn();
-  const prAgent = await paseo.waitForAgent("PR");
+  const prAgent = await startPr(paseo);
   await prAgent.callTool("deliverer_report", { pr });
   prAgent.endTurn();
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
@@ -980,10 +984,7 @@ test("a child agent in the run's own workspace has finished once it is archived 
 }) => {
   await play.implement.createChild({ title: "Look", provider: "fake/large" });
   await play.report();
-  const settle = await paseo.waitForAgent("Settle");
-  await settle.callTool("deliverer_report", { pr });
-  settle.endTurn();
-  const prAgent = await paseo.waitForAgent("PR");
+  const prAgent = await startPr(paseo);
   await prAgent.callTool("deliverer_report", { pr });
   prAgent.endTurn();
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });

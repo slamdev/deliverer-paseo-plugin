@@ -43,7 +43,7 @@ const CONTINUED = [
   /^Your last turn failed.*The user has now continued this run\./s,
 ];
 
-// The stages whose child agents get the Implementer row.
+// Repeats the plugin's own stages, whose imports Node can't load without a bundler.
 const WITH_IMPLEMENTERS: StageId[] = ["implement", "settle"];
 
 // What Claude Code calls its own ways to start a subagent.
