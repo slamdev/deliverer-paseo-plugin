@@ -118,8 +118,8 @@ A run that ends by itself, also by a failure, clears what it made and names what
 nothing:
 
 1. **Its agents go on working with both logins.** Run `node dev/paseo.ts --instance <name> down` at once, in the same
-   worktree. The name is in the first lines of the output, and `pgrep -af 'dev/paseo.ts --instance'` lists the name and
-   the worktree of every throwaway that runs. After a kill with both routes there are two.
+   worktree. The name is in the first lines of the output, and is that of the newest folder in `whole-runs`. After a kill
+   with both routes there are two.
 2. **Its issues, branches and pull request stay in the test repository.** A later run still works, but its agents can
    find them and ask about them. Remove them by hand, or all at once as below.
 

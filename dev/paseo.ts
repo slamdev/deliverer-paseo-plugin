@@ -152,6 +152,7 @@ function paseo(args: string[]) {
 }
 
 function passThrough(command: string, args: string[], cwd: string): number {
+  requireRunning();
   return spawnSync(bin(command), args, { env: isolatedEnv(), cwd, stdio: "inherit" }).status ?? 1;
 }
 
@@ -370,18 +371,20 @@ function closeBrowser(env: NodeJS.ProcessEnv): void {
 function keep(): void {
   const daemon = spawn(bin("paseo"), ["daemon", "run"], { cwd: stateFolder, detached: true, stdio: "inherit" });
   let stopping = false;
+  let killTimer: NodeJS.Timeout | undefined;
   const stop = (reason: string) => {
     if (stopping) return;
     stopping = true;
     console.log(`keeper: stopping, ${reason}`);
     closeBrowser(process.env);
     daemon.kill("SIGTERM");
-    setTimeout(() => {
+    killTimer = setTimeout(() => {
       if (daemon.pid !== undefined) process.kill(-daemon.pid, "SIGKILL");
     }, STOP_TIMEOUT_MS);
   };
   daemon.on("exit", (code) => {
     console.log(`keeper: daemon exited with ${code}`);
+    clearTimeout(killTimer);
     if (!stopping) closeBrowser(process.env);
     void removeStateOfDeletedWorktree().then(() => process.exit());
   });
@@ -394,8 +397,8 @@ function keep(): void {
   }, 2_000);
 }
 
-// With the worktree, playwright-cli is gone too, so Chrome ends only when it misses its socket, about a second after that
-// is deleted. Until then it writes its profile again.
+// With the worktree, playwright-cli is gone too, so Chrome ends only when it misses its socket, about a second after the
+// state is deleted. Until then it writes its profile again.
 async function removeStateOfDeletedWorktree(): Promise<void> {
   const deadline = Date.now() + 5_000;
   while (!existsSync(worktree) && Date.now() < deadline) {
@@ -461,15 +464,12 @@ async function main(command: string | undefined, args: string[]): Promise<void> 
       return restart(requireRunning(), values.resume);
     }
     case "logs":
-      requireRunning();
       process.exitCode = passThrough("paseo", ["plugin", "logs", pluginId()], process.cwd());
       return;
     case "browser":
-      requireRunning();
       process.exitCode = passThrough("playwright-cli", args, shots);
       return;
     case "cli":
-      requireRunning();
       process.exitCode = passThrough("paseo", args, process.cwd());
       return;
     case "share":

@@ -4,6 +4,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { reasonOf } from "../../shared/reason-of.ts";
 import type { Route, StageId } from "../../shared/stages.ts";
+import { bundleSkills } from "../bundle-skills.ts";
 import { worktree } from "../state-folder.ts";
 import { listBranches, readCommitOfMain, REPO, runGh } from "../test-repo.ts";
 import { clearMade, findMade, leaveMade, type Made, type NotCleared } from "./clearing.ts";
@@ -69,6 +70,8 @@ export async function playRun(route: Route, until?: StageId): Promise<Verdict | 
 
   let worktreeBefore: WorktreeNote | undefined;
   await end("Noting the state of the plugin's worktree", async () => {
+    // The throwaway does this too when it starts, and it can bring the tried skills to another commit.
+    bundleSkills();
     worktreeBefore = await noteWorktree(worktree);
   });
 

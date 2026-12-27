@@ -36,8 +36,9 @@ The verdict's tests change one thing at a time in that evidence, `tests/unit/rec
 then fails or is not seen. A new kind of evidence gets its fields in `dev/whole-run/saved-evidence.ts`, a place in both
 recordings, and a test that its absence never gives "passed".
 
-The fake agent has end-to-end tests, because a mistake in it would look like one of the plugin. The rest of `dev` gets
-no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`, and so proves it. A
+The fake agent has end-to-end tests, because a mistake in it would look like one of the plugin. So has the place of a
+throwaway's temporary and home folders, because an agent's command that reaches the plugin's worktree from there goes
+unnoticed. The rest of `dev` gets no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`, and so proves it. A
 change to what no run uses, such as `share` or the stop after an idle hour, is tried by hand and reported in the pull
 request. The rest of the whole-run harness, such as its presses, its restart and its calls to Claude, is proven only by a
 real run up to the stage that the change touches. No test starts the harness.

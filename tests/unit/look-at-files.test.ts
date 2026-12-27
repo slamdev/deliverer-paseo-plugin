@@ -12,7 +12,8 @@ const write = (name: string, text: string) => writeFileSync(path.join(folder, na
 
 function commitAll(): void {
   git("add", ".");
-  git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--message", "Work");
+  const identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+  git(...identity, "commit", "--quiet", "--allow-empty", "--message", "Work");
 }
 
 beforeEach(() => {
@@ -67,6 +68,7 @@ test("a file that is no longer uncommitted is named", async () => {
   expect(change).toBe("draft.md, notes.md");
 });
 
+// An agent that commits in the plugin's repository.
 test("a new commit is named with its files", async () => {
   const change = await changeDuring(() => {
     write("package.json", '{ "dependencies": {} }');
@@ -75,19 +77,8 @@ test("a new commit is named with its files", async () => {
   expect(change).toBe(`package.json. It is now at commit ${git("rev-parse", "HEAD")}`);
 });
 
+// Only the commit gives this one away.
 test("a new commit without files is named", async () => {
-  const change = await changeDuring(() =>
-    git(
-      "-c",
-      "user.name=Test",
-      "-c",
-      "user.email=test@example.com",
-      "commit",
-      "--quiet",
-      "--allow-empty",
-      "-m",
-      "None",
-    ),
-  );
+  const change = await changeDuring(commitAll);
   expect(change).toBe(`no file. It is now at commit ${git("rev-parse", "HEAD")}`);
 });
