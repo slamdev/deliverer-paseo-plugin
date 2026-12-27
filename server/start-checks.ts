@@ -3,7 +3,7 @@ import { type Field, type Provider, readRow } from "../shared/choices";
 import { reasonOf } from "../shared/reason-of";
 import type { Reason } from "../shared/run";
 import { ROW_LABELS, type RowName, rowNameInEffect, type SettingsRow } from "../shared/settings";
-import { type Route, ROUTES, type StageId } from "../shared/stages";
+import { STAGE_IDS, type StageId } from "../shared/stages";
 import { currentBranch, defaultBranches, git } from "./git";
 import type { StoredSettings } from "./parts";
 import { rowNamesOf } from "./stages";
@@ -151,7 +151,6 @@ async function branchReasons(paseo: Paseo, workspaceId: string): Promise<Reason[
 export async function findReasons(
   paseo: Paseo,
   workspaceId: string,
-  route: Route,
   settings: StoredSettings,
   skillReasons: Reason[],
 ): Promise<Reason[]> {
@@ -161,7 +160,7 @@ export async function findReasons(
     paseo.config.get(),
     branchReasons(paseo, workspaceId),
   ]);
-  const used = usedRows(settings, ROUTES[route]);
+  const used = usedRows(settings, STAGE_IDS);
   const usedProviders = new Set([...used.values()].flatMap((row) => row?.provider ?? []));
   return [
     ...defaultRowReasons(settings),

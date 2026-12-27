@@ -14,7 +14,7 @@ const script: Script = [
 
 test("a stage's result that the human sets starts the next stage", async ({ page, runTab, workspace }) => {
   writeScript(workspace, script);
-  await deliver(page, "simple Take bookings for tables");
+  await deliver(page, "Take bookings for tables");
   await expect(runTab.getByText("Settle this: Do visitors pay a deposit?")).toBeVisible();
   writeFileSync(path.join(workspace.path, "notes.txt"), "Ask the cook");
 
@@ -23,6 +23,7 @@ test("a stage's result that the human sets starts the next stage", async ({ page
   // Paseo shows it above the whole app.
   const form = page.getByRole("dialog");
   await expect(form.getByText("notes.txt")).toBeVisible();
+  await form.getByRole("radio", { name: "Briefing" }).click();
   const field = form.getByRole("textbox", { name: "Briefing" });
   await field.fill("briefing.md");
   await form.getByRole("button", { name: "Set result" }).click();

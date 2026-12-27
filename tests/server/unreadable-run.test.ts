@@ -9,8 +9,7 @@ const report = { briefing: "https://github.com/slamdev/newsletter/issues/7" };
 const question = { title: "By mail?", body: "Decide this", recommended: "Yes" };
 const REFUSED = "Not stored: the plugin cannot read this run at the moment. End your turn.";
 
-const start = (paseo: Paseo, workspaceId: string) =>
-  paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+const start = (paseo: Paseo, workspaceId: string) => paseo.plugin.call(startRunRpc, { workspaceId, work });
 
 const fileOf = (paseo: Paseo, workspaceId: string) => path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
 
@@ -47,9 +46,9 @@ const cases: { name: string; edit: (text: string) => string; title: string; deta
   },
   {
     name: "a file with something missing",
-    edit: (text: string) => text.replace('"route": "simple",', ""),
+    edit: (text: string) => text.replace(/"work": .*,/, ""),
     title: "The file of this run is damaged",
-    detail: /^route: Invalid.*wks_1\.json, put it back/s,
+    detail: /^work: Invalid.*wks_1\.json, put it back/s,
   },
   {
     name: "a file with something else in it",

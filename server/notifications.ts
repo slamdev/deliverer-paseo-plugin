@@ -40,7 +40,7 @@ function callsOf(run: StoredRun, agent: StoredAgent, agents: PaseoAgents): Call[
     calls.push({ key: "failed", title: `${name} failed`, why });
   }
   if (state === "waiting" && calls.length === 0) calls.push({ key: "reply", title: `${name} needs your reply` });
-  if (endsRun(run, agent)) calls.push({ key: "finished", title: "PR ready" });
+  if (endsRun(agent)) calls.push({ key: "finished", title: "PR ready" });
   return calls;
 }
 
@@ -54,7 +54,7 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
     const agent = findAgent(run, agentId);
     // What they were told before a stop still applies after it, and calls them once.
     // The end of the run is news on their other devices also when they set its last result by hand.
-    if (!run || !agent || (isHalted(run, agent) && !endsRun(run, agent))) return undefined;
+    if (!run || !agent || (isHalted(run, agent) && !endsRun(agent))) return undefined;
     const calls = callsOf(run, agent, agents);
     const { told = [] } = agent;
     return { run, agent, calls, told, untold: calls.filter(({ key }) => !told.includes(key)) };

@@ -20,7 +20,7 @@ async function finish(agent: Agent, value: object): Promise<void> {
 }
 
 async function startTickets(paseo: Paseo, workspaceId: string): Promise<Agent> {
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   await finish(await paseo.waitForAgent("Refine"), { briefing: `${forge}/issues/1` });
   await finish(await paseo.waitForAgent("Spec"), { spec });
   await finish(await paseo.waitForAgent("Trim"), { spec });
@@ -34,14 +34,14 @@ async function startImplement(paseo: Paseo, workspaceId: string): Promise<Agent>
 
 // A reload is also what an update of the plugin is to a run.
 test("a run is there again after a reload of the plugin", async ({ paseo, workspaceId }) => {
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   await expect.poll(() => events.at(-1)?.run?.stages[0]?.agents[0]?.created).toBe(true);
   const before = events.at(-1);
 
   await paseo.reloadPlugin();
   expect(paseo.plugin.watch(runSubscription, { workspaceId }).events).toEqual([before]);
-  const again = await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  const again = await paseo.plugin.call(startRunRpc, { workspaceId, work });
   expect(again.reasons).toMatchObject([{ title: "This workspace already has a run" }]);
   expect(paseo.agents).toHaveLength(1);
 });
@@ -56,7 +56,7 @@ function forget(stage: StageId, paseo: Paseo, workspaceId: string): void {
 
 // The plugin is updated from a version without Trim.
 test("a run that has not left Spec gets Trim next", async ({ paseo, workspaceId }) => {
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   await finish(await paseo.waitForAgent("Refine"), { briefing: `${forge}/issues/1` });
   const specAgent = await paseo.waitForAgent("Spec");
   await paseo.reloadPlugin();
@@ -132,7 +132,7 @@ test("a run that was past Implement before Settle existed goes on to its end wit
 });
 
 test("a run is one file with a format number", async ({ paseo, workspaceId }) => {
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const refine = await paseo.waitForAgent("Refine");
   const { id, directory } = refine.createWorkspace("sign-up");
   const child = await refine.createChild({ title: "Sign up", provider: "fake/large", workspaceId: id });
@@ -148,7 +148,6 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
   expect(JSON.parse(readFileSync(path.join(folder, files[0] ?? ""), "utf8"))).toEqual({
     format: 1,
     workspaceId,
-    route: "simple",
     work,
     agents: [
       {
@@ -190,7 +189,7 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
 
 // Going back to an older version must not lose what the newer one stored, where the older one can do without it.
 test("a field of a newer version survives a change by this one", async ({ paseo, workspaceId }) => {
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const refine = await paseo.waitForAgent("Refine");
   const question = { title: "Where it shows", body: "On every page?", recommended: "Only at the end" };
   await refine.callTool("deliverer_report", { briefing: "https://github.com/slamdev/newsletter/issues/7" });

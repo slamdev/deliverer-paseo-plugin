@@ -71,11 +71,16 @@ async function openForm(settable: Settable, more?: Partial<RunView>) {
   await press(screen.getByRole("menuitem", { name: "Set result by hand" }));
 }
 
+// Refine can also have a map.
+const chooseBriefing = () => press(form().getByRole("radio", { name: "Briefing" }));
+
 const only = (stage: Settable["stage"], working: string[] = []): Settable => ({ stage, working, tickets: [] });
 
 test("the form takes the result of the stage, and sending it is the confirmation", async () => {
   await openForm(only("refine"));
   expect(screen.getByRole("dialog", { name: "Set the result of Refine" })).toBeTruthy();
+  expect(canSend()).toBe(false);
+  await chooseBriefing();
   expect(canSend()).toBe(false);
   type("Briefing", `${forge}/1`);
   await send();
@@ -84,7 +89,7 @@ test("the form takes the result of the stage, and sending it is the confirmation
 });
 
 test.each<[Settable["stage"], string[]]>([
-  ["chart", ["Map", "Briefing"]],
+  ["refine", ["Map", "Briefing"]],
   ["implement", ["PR", "Branch, without a forge"]],
   ["settle", ["PR", "Branch, without a forge"]],
   ["pr", ["PR", "Branch, without a forge"]],
@@ -175,6 +180,7 @@ test("the form names who is stopped and what is not committed, and says that a s
     "This run is stopped. It goes on with this, and so do all its other agents.",
     "These files are not committed. They stay as they are.docs/briefing.mdnotes.txt",
   ]);
+  await chooseBriefing();
   type("Briefing", "docs/briefing.md");
   expect(canSend()).toBe(true);
 });
@@ -187,6 +193,7 @@ test("the form says when it can't tell which files are not committed, and still 
   await openForm(only("refine"));
   await form().findByText("Paseo is not reachable");
   expect(notes()).toEqual(["It could not be checked which files are not committed.Paseo is not reachable"]);
+  await chooseBriefing();
   type("Briefing", "docs/briefing.md");
   await send();
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -229,6 +236,7 @@ test("a result that doesn't reach the server is kept, and can't be sent twice me
 // The server refuses a result for a stage that is over.
 test("the form stays with its stage when the run moves on", async () => {
   await openForm(only("refine", ["Refine"]));
+  await chooseBriefing();
   type("Briefing", "docs/briefing.md");
   tell(only("spec", ["Spec"]));
   expect(screen.getByRole("dialog", { name: "Set the result of Refine" })).toBeTruthy();
@@ -250,6 +258,7 @@ test("on a phone, the form opens from the outline", async () => {
   await press(screen.getByRole("button", { name: "Back to the run" }));
   await press(screen.getByRole("button", { name: "Run controls" }));
   await press(screen.getByRole("menuitem", { name: "Set result by hand" }));
+  await chooseBriefing();
   expect(form().getByRole("textbox", { name: "Briefing" })).toBeTruthy();
 });
 
@@ -262,7 +271,12 @@ test("a stage and a ticket that were set by hand are marked, also one that never
   const [window, ahead, guest] = onMap.tickets.map(({ title }) => title) as [string, string, string];
   tell(only("workTheMap"), {
     stages: [
-      { name: "Chart", state: "finished", setByHand: true, agents: [agent("Chart", "finished", { setByHand: true })] },
+      {
+        name: "Refine",
+        state: "finished",
+        setByHand: true,
+        agents: [agent("Refine", "finished", { setByHand: true })],
+      },
       {
         name: "Work the map",
         state: "running",
@@ -276,7 +290,7 @@ test("a stage and a ticket that were set by hand are marked, also one that never
   });
   await openRunTab();
   expect(lines()).toEqual([
-    "Chartset by hand0123456 · 2026-12-24",
+    "Refineset by hand0123456 · 2026-12-24",
     "Work the maprunning0123456 · 2026-12-24",
     `${window}research · running`,
     `${ahead}grilling · set by hand`,

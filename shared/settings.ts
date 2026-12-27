@@ -20,7 +20,6 @@ export const settingsDocument = defineSettings({
       .object({
         default: rowOrOff,
         refine: rowOrOff,
-        chart: rowOrOff,
         mapTicket: rowOrOff,
         spec: rowOrOff,
         trim: rowOrOff,
@@ -44,7 +43,6 @@ export type RowName = keyof Settings["rows"];
 export const ROW_LABELS: Record<RowName, string> = {
   default: "Default",
   refine: "Refine",
-  chart: "Chart",
   mapTicket: "Map ticket",
   spec: "Spec",
   trim: "Trim",

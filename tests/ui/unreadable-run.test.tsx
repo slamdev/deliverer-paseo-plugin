@@ -110,7 +110,7 @@ test("keeps the work of a /deliver that was refused there", async () => {
   tell(unreadable);
   const title = "This workspace already has a run";
   const refuse = async () => ({ reasons: [{ title, detail: "", inSettings: false }] });
-  submit(client.commands.get("deliver"), "simple Something else", workspaceId, refuse as never);
+  submit(client.commands.get("deliver"), "Something else", workspaceId, refuse as never);
   openRunTab();
   expect(await screen.findByText("Something else")).toBeTruthy();
   expect(await screen.findByText("This run cannot be read")).toBeTruthy();

@@ -1,7 +1,7 @@
 # The tried skills
 
 The plugin ships one commit of `mattpocock/skills`, as the Git submodule `vendor/skills`. The server part cannot read
-files beside its code, so `dev/bundle-skills.ts` turns the 14 skills a run uses, and every file they link to, into
+files beside its code, so `dev/bundle-skills.ts` turns the 13 skills a run uses, and every file they link to, into
 `server/skills.generated.json`. That file is bundled with the code, and Git ignores it. The commit alone also goes to
 `shared/tried-commit.generated.json`, for the settings screen.
 
@@ -47,12 +47,12 @@ skill. Whether the new text still fits the suffixes takes a reader, because each
 before the human merges, an agent compares the two:
 
 1. **Get the change**: `gh pr checkout <number>`, `npm run bundle-skills`, then
-   `git diff --submodule=diff origin/main...HEAD -- vendor/skills`. Only the 14 skills and the files they link to count.
+   `git diff --submodule=diff origin/main...HEAD -- vendor/skills`. Only the 13 skills and the files they link to count.
 2. **Read the changed text against every handoff suffix and the child rules**, also those of other stages: several stages
    use the same skill. A clash is a sentence that a suffix quotes and that is gone or reworded, a new instruction that
    a suffix contradicts or does not cover, or a renamed skill or file.
 3. **Write a comment on the pull request**: for each changed skill, what changed in meaning, and what clashes, quoting
-   both sides. When nothing changed in the 14 skills, or nothing clashes, it says that.
+   both sides. When nothing changed in the 13 skills, or nothing clashes, it says that.
 
 A clash is repaired in a pull request of your own, from `main`, which raises the submodule and changes the suffix
 together: a commit pushed to Dependabot's is lost when it replaces that. It needs a run with a real Claude,

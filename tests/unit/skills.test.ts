@@ -8,7 +8,6 @@ import { type Stage, STAGES } from "../../server/stages";
 import { readSkills } from "../../shared/skills";
 
 const SKILLS = {
-  "grill-with-docs": "engineering",
   wayfinder: "engineering",
   "to-spec": "engineering",
   "to-tickets": "engineering",
@@ -69,7 +68,6 @@ const OWN_WORDS_OF: Partial<Record<string, string[]>> = {
 const run: StoredRun = {
   format: 1,
   workspaceId: "wks_1",
-  route: "simple",
   work: "Visitors book a table",
   branch: "work",
   agents: [
@@ -148,7 +146,7 @@ test("a skill brings every file it links to, and no other", () => {
 });
 
 // Upstream renames, moves or deletes a skill.
-test("names a skill of the 14 that is missing", () => {
+test("names a skill of the 13 that is missing", () => {
   rmSync(path.join(madeUp, "engineering/to-spec"), { recursive: true });
   expect(readMadeUp().missing).toEqual(["engineering/to-spec/SKILL.md"]);
 });

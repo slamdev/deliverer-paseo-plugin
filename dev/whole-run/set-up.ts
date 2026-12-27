@@ -1,10 +1,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { Route } from "../../shared/stages.ts";
 import { worktree } from "../state-folder.ts";
 import { REPO } from "../test-repo.ts";
 import { say } from "./notes.ts";
 import type { Throwaway } from "./throwaway.ts";
+import type { Work } from "./works.ts";
 
 const row = (model: string) => ({ provider: "claude", model, thinking: null, mode: "auto" });
 export const ROWS = { default: row("claude-opus-5-6"), implementer: row("claude-sonnet-5-6") };
@@ -14,15 +14,15 @@ export type Rows = typeof ROWS;
 export interface Sheet {
   // All of it, for the made-up human.
   text: string;
-  // The command that submits the work of the route, word for word.
+  // The command that submits the work, word for word.
   command: string;
 }
 
-export function readSheet(route: Route): Sheet {
+export function readSheet(work: Work): Sheet {
   const file = path.join(worktree, "docs/tech/whole-run-sheet.md");
   const text = readFileSync(file, "utf8");
-  const command = new RegExp(`^> (/deliver ${route} .+)$`, "m").exec(text)?.[1];
-  if (command === undefined) throw new Error(`${file} has no work for the route "${route}"`);
+  const command = new RegExp(`^## ${work}\n\n> (/deliver .+)$`, "im").exec(text)?.[1];
+  if (command === undefined) throw new Error(`${file} has no work "${work}"`);
   return { text, command };
 }
 

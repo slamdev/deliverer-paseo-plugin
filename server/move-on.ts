@@ -24,7 +24,7 @@ export function moveRunsOn(parts: Parts): Moving["moveOn"] {
     const run = runs.findByAgent(agentId);
     const agent = findAgent(run, agentId);
     if (!run || !agent || !isOver(agent)) return;
-    const stage = stageAfter(run.route, agent);
+    const stage = stageAfter(agent);
     // The report counts, and what follows from it waits until the run is continued.
     if (stage && run.stopped) return;
     const stored = await settings.read();
@@ -43,7 +43,7 @@ export function moveRunsOn(parts: Parts): Moving["moveOn"] {
       queueTickets(current, ended);
       if (next) current.agents.push(next);
       // The human's stop came too late.
-      if (endsRun(current, ended)) delete current.stopped;
+      if (endsRun(ended)) delete current.stopped;
       started = true;
     });
     if (started) void clear(run.workspaceId);

@@ -1,7 +1,7 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { Loading } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
-import { ROUTES, STAGE_NAMES } from "../shared/stages";
+import { STAGE_NAMES } from "../shared/stages";
 import { USAGE, useStart } from "./deliver";
 import { Button, Page, useStyles } from "./look";
 import { HasRunNotice, RefusedStart } from "./refused-start";
@@ -20,8 +20,7 @@ export function RunTab({ theme, layout, workspaceId, tab, openSettings, openRun 
   const look = { theme, layout };
   const styles = useStyles(look);
   const start = useStart(workspaceId);
-  // A start without a route waits for the human too.
-  const refused = start && (start.route === null || start.reasons !== null) ? start : null;
+  const refused = start && start.reasons !== null ? start : null;
   const { run, unreadable, error, tryAgain } = useRun(workspaceId);
 
   function content() {
@@ -56,7 +55,7 @@ export function RunTab({ theme, layout, workspaceId, tab, openSettings, openRun 
         </>
       );
     }
-    if (start?.route) return <Starting look={look} name={STAGE_NAMES[ROUTES[start.route][0]]} work={start.work} />;
+    if (start) return <Starting look={look} name={STAGE_NAMES.refine} work={start.work} />;
     if (run === undefined) return <Loading />;
     return (
       <Page look={look} title="No run here yet">

@@ -9,7 +9,7 @@ const firstLine = "Visitors leave their address to get the newsletter";
 // The agent of a run's first stage in its first turn, and the titles of what called the human so far.
 const test = base.extend<{ refine: Agent; titles: () => string[] }>({
   refine: async ({ paseo, workspaceId }, use) => {
-    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    await paseo.plugin.call(startRunRpc, { workspaceId, work });
     await use(await paseo.waitForAgent("Refine"));
   },
   titles: async ({ paseo }, use) => use(() => paseo.notifications.map(({ title }) => title)),

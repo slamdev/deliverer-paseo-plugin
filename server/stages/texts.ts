@@ -40,7 +40,7 @@ export const LAST_STAGE_REPORT = `Call the tool \`deliverer_report\` once. The r
 export const REPORT = `${LAST_STAGE_REPORT} Tell the user that the next stage has already started and does not know of the change.`;
 
 export const BRIEFING = `\`\`\`markdown
-**Source:** <the submitted issue, and whether this work is that issue or only mentions it. Otherwise: "submitted as text">
+**Source:** <the submitted issue, and whether this work is that issue or only mentions it. Otherwise: "submitted as text", followed by that text word for word as a quote>
 
 ## Problem
 

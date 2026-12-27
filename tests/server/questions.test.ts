@@ -31,7 +31,7 @@ const test = base.extend<{
   sentRounds: () => RoundView[] | undefined;
 }>({
   refine: async ({ paseo, workspaceId }, use) => {
-    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work: "Visitors book a table" });
+    await paseo.plugin.call(startRunRpc, { workspaceId, work: "Visitors book a table" });
     await use(await paseo.waitForAgent("Refine"));
   },
   openRound: async ({ paseo, workspaceId }, use) => use(() => firstAgent(paseo, workspaceId)?.round),

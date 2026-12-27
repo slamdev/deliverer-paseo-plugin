@@ -41,7 +41,6 @@ const FIELDS: [Field, string][] = [
 const SAME_AS_DEFAULT = "Same as Default";
 const OPTIONAL_ROWS: { name: RowName; off: string; on?: string }[] = [
   { name: "refine", off: SAME_AS_DEFAULT },
-  { name: "chart", off: SAME_AS_DEFAULT },
   { name: "mapTicket", off: SAME_AS_DEFAULT },
   { name: "spec", off: SAME_AS_DEFAULT },
   { name: "trim", off: SAME_AS_DEFAULT },

@@ -30,11 +30,11 @@ test repository in `dev/test-repo.ts` and of one run in `dev/whole-run/clearing.
 lent login of `dev/github-login.ts` against a made-up `gh`, the check in `dev/made-up-human.ts` of what Claude answers to
 a question round, with the rounds of two recorded runs, the counting of what a run costs in `dev/whole-run/cost.ts`,
 which its limit relies on, what `dev/whole-run/look-at-files.ts` finds changed in the plugin's worktree, and the verdict of
-`dev/whole-run/verdict.ts` on a whole run, with the evidence of the same two runs, and on two routes side by side.
+`dev/whole-run/verdict.ts` on a whole run, with the evidence of the same two runs, and on both works side by side.
 
 The verdict's tests change one thing at a time in that evidence, `tests/unit/recorded-evidence`, and name the point that
-then fails or is not seen. A new kind of evidence gets its fields in `dev/whole-run/saved-evidence.ts`, a place in both
-recordings, and a test that its absence never gives "passed".
+then fails or is not seen, or the finding that then appears. A new kind of evidence gets its fields in
+`dev/whole-run/saved-evidence.ts`, a place in both recordings, and a test that its absence never gives "passed".
 
 The fake agent has end-to-end tests, because a mistake in it would look like one of the plugin. So has the place of a
 throwaway's temporary and home folders, because an agent's command that reaches the plugin's worktree from there goes
@@ -57,7 +57,7 @@ and the Default row set, `workspaceId` a workspace on a Git branch:
 
 ```ts
 test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work: "Visitors book a table" });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work: "Visitors book a table" });
   const refine = await paseo.waitForAgent("Refine");
   expect(await refine.callTool("deliverer_skill", { name: "tdd" })).toMatchObject({ text: expect.any(String) });
 });
@@ -161,9 +161,10 @@ import in this one file.
 ## End-to-end tests
 
 They prove in a real Paseo, in headless Chrome, that a connection between the plugin and Paseo works. Each connection
-gets one, and its variations go into faster tests. Besides, two tests play the whole routes, from `/deliver` to the
-finished run's summary, with question rounds and child agents: `simple-route.spec.ts` and `complex-route.spec.ts`. A
-change of the stages goes into them. What the agents and the human do in both is in `play-run.ts`.
+gets one, and its variations go into faster tests. Besides, two tests play whole runs, from `/deliver` to the finished
+run's summary, with question rounds and child agents. In `briefing-run.spec.ts` Refine ends in a briefing, and in
+`map-run.spec.ts` in a map. A change of the stages goes into them. What the agents and the human do in both is in
+`play-run.ts`.
 
 A run starts one throwaway Paseo for all its tests, the instance `e2e`, and deletes it at the end, also when a test
 fails. It leaves an agent's own throwaway in the same worktree alone. Two runs at once in one worktree stop each other.

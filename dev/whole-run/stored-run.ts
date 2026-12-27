@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { answerSchema, countQuestions, questionSchema } from "../../shared/questions.ts";
-import { type Route, ROUTES, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
+import { STAGE_IDS, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
+import type { Ending } from "./works.ts";
 
 // What the harness reads of the file in which the plugin keeps a run.
 
-// `shared/run.ts` has these two as well, but Node can't load it unbundled.
-const routeSchema = z.enum(Object.keys(ROUTES) as [Route, ...Route[]]);
-export const stageIdSchema = z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]);
+// `shared/run.ts` has this one as well, but Node can't load it unbundled.
+export const stageIdSchema = z.enum(STAGE_IDS);
 
 const anyAgentShape = {
   id: z.string(),
@@ -28,7 +28,6 @@ const reportSchema = z.object({
 });
 
 const storedRunSchema = z.object({
-  route: routeSchema,
   stopped: z.boolean().optional(),
   // The run's branch and the folder of its worktree, from the first report on.
   branch: z.string().optional(),
@@ -147,14 +146,20 @@ export const findRound = ({ agents }: StoredRun, roundId: string) =>
 /** The web address of the pull request that was reported last. */
 export const findPr = ({ agents }: StoredRun) => agents.findLast(({ report }) => report?.pr)?.report?.pr;
 
-export const isFinished = ({ route, agents }: StoredRun) =>
-  agents.some(({ stage, finished }) => finished && stage === ROUTES[route].at(-1));
+/** The last report of a briefing or a map, which only Refine hands on. */
+export function findEnding({ agents }: StoredRun): { kind: Ending; url?: string } | undefined {
+  const report = agents.findLast((agent) => agent.report?.briefing ?? agent.report?.map)?.report;
+  if (!report) return undefined;
+  return report.briefing === undefined ? { kind: "map", url: report.map } : { kind: "briefing", url: report.briefing };
+}
+
+export const isFinished = ({ agents }: StoredRun) =>
+  agents.some(({ stage, finished }) => finished && stage === STAGE_IDS.at(-1));
 
 /** The stages that have ended. Work the map has once another stage has started, because its tickets end one by one. */
-export const endedStages = ({ route, agents }: StoredRun): StageId[] => {
-  const stages: readonly StageId[] = ROUTES[route];
-  const latest = Math.max(...agents.map(({ stage }) => stages.indexOf(stage)));
-  return stages.filter((stage, index) => {
+export const endedStages = ({ agents }: StoredRun): StageId[] => {
+  const latest = Math.max(...agents.map(({ stage }) => STAGE_IDS.indexOf(stage)));
+  return STAGE_IDS.filter((stage, index) => {
     const ofStage = agents.filter((agent) => agent.stage === stage);
     return (
       ofStage.length > 0 && (index < latest || (stage !== "workTheMap" && ofStage.some(({ finished }) => finished)))
@@ -163,11 +168,10 @@ export const endedStages = ({ route, agents }: StoredRun): StageId[] => {
 };
 
 /** The stage that has started, once it is this one. A run can skip a stage, so a later one counts too. */
-export function findStarted({ route, agents }: StoredRun, stage: StageId): string | undefined {
-  const stages: readonly StageId[] = ROUTES[route];
+export function findStarted({ agents }: StoredRun, stage: StageId): string | undefined {
   // Not before its first turn, which Stop run could otherwise miss.
   const started = agents
-    .filter(({ stage: other }) => stages.indexOf(other) >= stages.indexOf(stage))
+    .filter(({ stage: other }) => STAGE_IDS.indexOf(other) >= STAGE_IDS.indexOf(stage))
     .find(({ inTurn, lastTurn }) => inTurn || lastTurn !== undefined);
   return started && STAGE_NAMES[started.stage];
 }

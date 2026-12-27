@@ -256,7 +256,6 @@ const onCodex = { provider: "codex", model: "gpt", thinking: null, mode: "full-a
 
 const optionalRows = [
   ["refine", "Refine"],
-  ["chart", "Chart"],
   ["mapTicket", "Map ticket"],
   ["spec", "Spec"],
   ["trim", "Trim"],
@@ -329,13 +328,25 @@ test("a row that is on no longer follows the Default row", async () => {
 });
 
 test("a row can be switched off again", async () => {
-  const saved = store({ rows: { default: onClaude, chart: onCodex } });
+  const saved = store({ rows: { default: onClaude, refine: onCodex } });
   renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
-  await shows("chart", { Provider: "Codex" });
+  await shows("refine", { Provider: "Codex" });
 
-  await turn("chart");
-  expect(await (await row("chart")).findByText("Same as Default")).toBeTruthy();
-  expect(saved.values.rows.chart).toBeNull();
+  await turn("refine");
+  expect(await (await row("refine")).findByText("Same as Default")).toBeTruthy();
+  expect(saved.values.rows.refine).toBeNull();
+});
+
+// The row of a stage that is gone.
+test("settings that were stored with a row Chart can still be read and saved", async () => {
+  const saved = store({ rows: { default: onClaude, chart: onCodex, spec: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
+  await shows("spec", { Provider: "Claude" });
+  expect(screen.queryByText("Chart")).toBeNull();
+  await choose("spec", "Model", "Haiku");
+  await shows("spec", { Model: "Haiku" });
+  const spec = { ...onClaude, model: "claude-haiku", thinking: "off" };
+  expect(saved.values.rows).toEqual({ ...store().values.rows, default: onClaude, spec });
 });
 
 // There is nothing to copy yet, and a row is never partly set.

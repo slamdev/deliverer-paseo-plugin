@@ -2,11 +2,10 @@ import type { z } from "zod";
 import { RUN } from "../../shared/first-prompt";
 import type { RowName, SettingsRow } from "../../shared/settings";
 import type { Skills } from "../../shared/skills";
-import { type Route, ROUTES, type StageId } from "../../shared/stages";
+import { STAGE_IDS, type StageId } from "../../shared/stages";
 import type { Reference } from "../references";
 import type { Report, StoredAgent, StoredRun } from "../run-store";
 import { withoutFrontmatter } from "../skills";
-import { chart } from "./chart";
 import { implement } from "./implement";
 import { mapAgent } from "./map-agent";
 import { pr } from "./pr";
@@ -51,7 +50,6 @@ export interface Stage {
 // Work the map has two, one for each kind of its agents.
 export const STAGES = {
   refine,
-  chart,
   ticketAgent,
   mapAgent,
   spec,
@@ -73,13 +71,12 @@ export function rowNamesOf(stage: StageId): { agent: RowName; children: RowName 
   return { agent: row, children: childRow };
 }
 
-// The stage whose agent starts when this one has finished. None after the last stage of the route, and none before and on
-// Work the map, whose agents start round by round, until the map is complete.
-export function stageAfter(route: Route, { stage, report }: StoredAgent): StageId | undefined {
+// The stage whose agent starts when this one has finished. None after the last stage, and none before and on Work
+// the map, whose agents start round by round, until the map is complete.
+export function stageAfter({ stage, report }: StoredAgent): StageId | undefined {
   if (report?.map !== undefined || (stage === "workTheMap" && !report?.complete)) return undefined;
-  const stages: readonly StageId[] = ROUTES[route];
   // Without a map, there is none to work.
-  return stages.slice(stages.indexOf(stage) + 1).find((id) => id !== "workTheMap");
+  return STAGE_IDS.slice(STAGE_IDS.indexOf(stage) + 1).find((id) => id !== "workTheMap");
 }
 
 export function firstPrompt(

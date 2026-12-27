@@ -13,7 +13,7 @@ const ACCEPTED = { text: "Accepted. The run moves on without you. End your turn.
 const test = base.extend<{ directory: string; refine: Agent }>({
   directory: async ({ paseo, workspaceId }, use) => use(paseo.workspace(workspaceId).directory),
   refine: async ({ paseo, workspaceId, directory }, use) => {
-    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    await paseo.plugin.call(startRunRpc, { workspaceId, work });
     const refine = await paseo.waitForAgent("Refine");
     commit(directory, briefing);
     await use(refine);
@@ -158,7 +158,7 @@ test("a turn without a report starts nothing", async ({ paseo, refine }) => {
 });
 
 test("each stage's agent reports its own fields only", async ({ paseo, refine }) => {
-  expect(refine.describeInput("deliverer_report")).toEqual(["briefing"]);
+  expect(refine.describeInput("deliverer_report")).toEqual(["map", "workable", "briefing"]);
   expect(await refine.callTool("deliverer_report", { spec: briefing })).toMatchObject({ isError: true });
   await report(refine, briefing);
   refine.endTurn();

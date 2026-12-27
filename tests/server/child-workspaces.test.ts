@@ -33,7 +33,7 @@ const NO_BRANCH = "No branch is checked out in it, so its commits belong to none
 
 const test = base.extend<{ play: Play }>({
   play: async ({ paseo, workspaceId }, use) => {
-    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    await paseo.plugin.call(startRunRpc, { workspaceId, work });
     let implement = await paseo.waitForAgent("Refine");
     const reports = [
       ["Spec", { briefing: `${forge}/issues/1` }],
@@ -551,8 +551,7 @@ test("a workspace that Paseo failed to archive is not cleared under an agent tha
 test("a run is refused in a child workspace, with the run it belongs to", async ({ paseo, workspaceId, play }) => {
   paseo.workspace(workspaceId).name = "Newsletter";
   const { workspace } = await play.startChild("sign-up");
-  const start = async () =>
-    (await paseo.plugin.call(startRunRpc, { workspaceId: workspace.id, route: "simple", work })).reasons;
+  const start = async () => (await paseo.plugin.call(startRunRpc, { workspaceId: workspace.id, work })).reasons;
   const refusal = {
     title: "This workspace belongs to the run “Newsletter”",
     detail: "Its child agents work here. New work needs a new workspace.",

@@ -1,7 +1,7 @@
 {
   "facts.json": {
     "name": "rooms",
-    "route": "simple",
+    "work": "rooms",
     "rows": {
       "default": {
         "provider": "claude",
@@ -24,7 +24,6 @@
     "submittedAt": "2026-12-26T21:39:43.312Z"
   },
   "stored-run.json": {
-    "route": "simple",
     "branch": "rooms",
     "root": "<worktree>/.paseo-dev/default/paseo/worktrees/1vjopfr9/rooms",
     "agents": [
@@ -213,7 +212,7 @@
     {
       "at": "2026-12-26T21:39:43.312Z",
       "kind": "submit",
-      "did": "getByRole(textbox).fill(\"/deliver simple <work>\"); press Enter"
+      "did": "getByRole(textbox).fill(\"/deliver <work>\"); press Enter"
     },
     {
       "at": "2026-12-26T21:40:27.854Z",

@@ -45,7 +45,7 @@ for (const [who, resume, text] of [
 ] as const) {
   test(`a run goes on after a restart of Paseo, continued by ${who}`, async ({ page, runTab, workspace, instance }) => {
     writeScript(workspace, script);
-    await deliver(page, "simple Visitors book a table");
+    await deliver(page, "Visitors book a table");
     const outline = runTab.getByRole("list", { name: "Run outline" });
     const child = outline.getByRole("button", { name: /^Look at the menu,/ });
     await expect(child).toHaveAccessibleName("Look at the menu, running");
@@ -102,7 +102,7 @@ for (const [what, interrupt] of [
       { prompt: "A restart of Paseo cut off your last turn.", steps: [ask(...titles)] },
       { prompt: "Visitors book a table", steps: [{ say: "I read" }, { wait: "ask" }, ask(...titles)] },
     ]);
-    await deliver(page, "simple Visitors book a table");
+    await deliver(page, "Visitors book a table");
     const row = page.getByRole("button", { name: workspace.title, exact: true });
     await expect(row.getByText("Refine", { exact: true })).toBeVisible();
     await expect(runTab.getByText("I read")).toBeVisible();

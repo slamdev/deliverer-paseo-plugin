@@ -1,5 +1,5 @@
 import { type AgentState, agentStates, type Reason, type StageState } from "../shared/run";
-import { ROUTES, type StageId } from "../shared/stages";
+import { STAGE_IDS, type StageId } from "../shared/stages";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
   isHalted,
@@ -124,10 +124,9 @@ export function readOwnState(child: StoredChild, seen: Seen): AgentState {
 }
 
 // Whether this agent has finished the last stage, and with it the whole run.
-export const endsRun = ({ route }: StoredRun, { stage, finished }: StoredAgent) =>
-  finished && stage === ROUTES[route].at(-1);
+export const endsRun = ({ stage, finished }: StoredAgent) => finished && stage === STAGE_IDS.at(-1);
 
-export const isFinished = (run: StoredRun) => run.agents.some((agent) => endsRun(run, agent));
+export const isFinished = (run: StoredRun) => run.agents.some(endsRun);
 
 export function stageState(run: StoredRun, stage: StageId, agents: Pick<PaseoAgents, "get">): StageState {
   const states = run.agents

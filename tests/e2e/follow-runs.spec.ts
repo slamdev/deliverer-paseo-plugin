@@ -44,7 +44,7 @@ test("the badge, a notification and the header button lead to a run", async ({ p
   await expect(row).not.toContainText("Refine");
   await expect(headerButton).toHaveCount(0);
 
-  await deliver(page, "simple Visitors book a table");
+  await deliver(page, "Visitors book a table");
   await expect(runTab.getByText("Refine started with")).toBeVisible();
   await expect(row.getByText("Refine", { exact: true })).toBeVisible();
   await expect(headerButton).toBeVisible();

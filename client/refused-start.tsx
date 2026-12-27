@@ -3,14 +3,8 @@ import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
 import { reasonOf } from "../shared/reason-of";
 import { startRunRpc } from "../shared/run";
-import { type Route, ROUTE_NAMES } from "../shared/stages";
-import { begin, forgetStart, type Start, USAGE } from "./deliver";
+import { begin, forgetStart, type Start } from "./deliver";
 import { Button, type Look, Page, Reasons, useStyles, Work } from "./look";
-
-const ROUTE_DETAILS: Record<Route, string> = {
-  simple: "One conversation settles it, then spec, tickets and implementation.",
-  complex: "Many unknowns: it is charted as a map first, and worked ticket by ticket.",
-};
 
 interface Props {
   look: Look;
@@ -21,32 +15,13 @@ interface Props {
 }
 
 export function RefusedStart({ look, workspaceId, start, openSettings, openRun }: Props) {
-  const styles = useStyles(look);
   const startRun = useRpc(startRunRpc);
-  const { route, work, reasons } = start;
-  if (route === null) {
-    return (
-      <Page look={look} title="Which way should this go?">
-        <Work look={look} work={work} />
-        <Text style={styles.muted}>Next time, name it: {USAGE}</Text>
-        {(Object.keys(ROUTE_NAMES) as Route[]).map((name) => (
-          <View key={name} style={{ gap: 4 }}>
-            <Button
-              look={look}
-              label={`Start as ${ROUTE_NAMES[name]}`}
-              onPress={() => begin(startRun, workspaceId, name, work)}
-            />
-            <Text style={styles.detail}>{ROUTE_DETAILS[name]}</Text>
-          </View>
-        ))}
-      </Page>
-    );
-  }
+  const { work, reasons } = start;
   return (
     <Page look={look} title="The run did not start">
       <Work look={look} work={work} />
       <Reasons look={look} reasons={reasons ?? []} openSettings={openSettings} openRun={openRun} />
-      <Button look={look} label="Start again" main onPress={() => begin(startRun, workspaceId, route, work)} />
+      <Button look={look} label="Start again" main onPress={() => begin(startRun, workspaceId, work)} />
     </Page>
   );
 }

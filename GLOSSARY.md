@@ -8,12 +8,8 @@ Paseo plugin that runs the Matt Pocock skills flow as one run per workspace.
 One pass of the skills flow for one piece of work, bound to one workspace.
 _Avoid_: Job, pipeline, session
 
-**Route**:
-The way a run gets to its spec: Simple starts with Refine, Complex with Chart and Work the map.
-_Avoid_: Flow, mode, track
-
 **Stage**:
-One step of a run: Refine, Chart, Work the map, Spec, Trim, Tickets, Implement, Settle or PR.
+One step of a run: Refine, Work the map, Spec, Trim, Tickets, Implement, Settle or PR.
 _Avoid_: Phase, step
 
 **Trim**:
@@ -101,7 +97,7 @@ The fixed text a stage agent copies into the prompt of every child agent it star
 _Avoid_: Child suffix, subagent prompt
 
 **Briefing**:
-What Refine hands on, and Chart when it finds no fog: the problem and every decision, for a Spec agent that saw none of the conversation.
+What Refine hands on when it charts no map: the problem and every decision, for a Spec agent that saw none of the conversation.
 _Avoid_: Summary, brief, PRD
 
 **Assumption**:

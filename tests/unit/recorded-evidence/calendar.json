@@ -1,7 +1,7 @@
 {
   "facts.json": {
     "name": "calendar",
-    "route": "complex",
+    "work": "calendar",
     "rows": {
       "default": {
         "provider": "claude",
@@ -24,7 +24,6 @@
     "submittedAt": "2026-12-26T21:58:07.456Z"
   },
   "stored-run.json": {
-    "route": "complex",
     "branch": "calendar",
     "root": "<worktree>/.paseo-dev/default/paseo/worktrees/3r0o0s5m/calendar",
     "agents": [
@@ -35,7 +34,7 @@
         "lastTurn": {
           "kind": "completed"
         },
-        "stage": "chart",
+        "stage": "refine",
         "rounds": [],
         "finished": true,
         "report": {
@@ -289,17 +288,17 @@
     {
       "at": "2026-12-26T21:58:07.456Z",
       "kind": "submit",
-      "did": "getByRole(textbox).fill(\"/deliver complex <work>\"); press Enter"
+      "did": "getByRole(textbox).fill(\"/deliver <work>\"); press Enter"
     },
     {
       "at": "2026-12-26T21:58:38.287Z",
       "kind": "answer",
-      "did": "round 1 (Chart)"
+      "did": "round 1 (Refine)"
     },
     {
       "at": "2026-12-26T21:59:02.533Z",
       "kind": "answer",
-      "did": "round 2 (Chart)"
+      "did": "round 2 (Refine)"
     },
     {
       "at": "2026-12-26T22:01:52.220Z",
@@ -661,7 +660,7 @@
   "agent-details.json": [
     {
       "Id": "8fcbfa56-d6ca-4e74-9572-b31cb7086d9c",
-      "Name": "Chart",
+      "Name": "Refine",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
@@ -807,7 +806,7 @@
   "code-looks.jsonl": [
     {
       "at": "2026-12-26T21:59:39Z",
-      "ended": ["chart"],
+      "ended": ["refine"],
       "implementStarted": false,
       "worktree": {
         "branch": "calendar",
@@ -817,7 +816,7 @@
     },
     {
       "at": "2026-12-26T22:08:02Z",
-      "ended": ["chart", "workTheMap"],
+      "ended": ["refine", "workTheMap"],
       "implementStarted": false,
       "worktree": {
         "branch": "calendar",
@@ -862,7 +861,7 @@
     },
     {
       "at": "2026-12-26T22:09:18Z",
-      "ended": ["chart", "workTheMap", "spec"],
+      "ended": ["refine", "workTheMap", "spec"],
       "implementStarted": false,
       "worktree": {
         "branch": "calendar",
@@ -907,7 +906,7 @@
     },
     {
       "at": "2026-12-26T22:10:04Z",
-      "ended": ["chart", "workTheMap", "spec", "tickets"],
+      "ended": ["refine", "workTheMap", "spec", "tickets"],
       "implementStarted": true,
       "worktree": {
         "branch": "calendar",
@@ -952,7 +951,7 @@
     },
     {
       "at": "2026-12-26T22:15:08Z",
-      "ended": ["chart", "workTheMap", "spec", "tickets", "implement"],
+      "ended": ["refine", "workTheMap", "spec", "tickets", "implement"],
       "implementStarted": true,
       "worktree": {
         "branch": "calendar",
@@ -1001,7 +1000,7 @@
     },
     {
       "at": "2026-12-26T22:16:38Z",
-      "ended": ["chart", "workTheMap", "spec", "tickets", "implement", "pr"],
+      "ended": ["refine", "workTheMap", "spec", "tickets", "implement", "pr"],
       "implementStarted": true,
       "worktree": {
         "branch": "calendar",
