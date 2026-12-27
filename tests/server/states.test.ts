@@ -232,6 +232,86 @@ test("an agent whose child agents still work is running and gets no reminder", a
   await expect.poll(() => heard(refine)).toEqual([REMINDER]);
 });
 
+const explore = { title: "Explore", provider: "fake/large" };
+const hitLimit = (agent: Agent) => agent.endTurn({ kind: "failed", error: { message: limit, code: "rate_limit" } });
+
+// What the Run tab shows of a stage's only agent, and then of its child agents.
+function statesIn(shown: StageView | undefined): (string | undefined)[] {
+  const [agent] = shown?.agents ?? [];
+  return [agent?.state, ...(agent?.children.map(({ state }) => state) ?? [])];
+}
+
+// Paseo counts none that has stopped, so it says that the parent waits for nothing.
+test("a parent waits for its child agent at a usage limit, without a reminder", async ({ refine, stage }) => {
+  const child = await refine.createChild(explore);
+  hitLimit(child);
+  // Paseo tells it of the failure.
+  refine.startTurn();
+  refine.endTurn();
+  await expect.poll(() => statesIn(stage("Refine"))).toEqual(["running", "failed"]);
+  await aWhile();
+  expect(stage("Refine")?.state).toBe("running");
+  expect(refine.messages).toEqual([]);
+
+  // Paseo counts it again a moment after its next turn has begun.
+  await child.hear("Continue");
+  await aWhile();
+  expect(refine.messages).toEqual([]);
+
+  // Nobody continues an archived one.
+  hitLimit(child);
+  child.archive();
+  await expect.poll(() => heard(refine)).toEqual([REMINDER]);
+});
+
+test("a parent whose child agent failed for another reason is reminded", async ({ refine }) => {
+  const child = await refine.createChild(explore);
+  child.endTurn({ kind: "failed", error: { message: "Overloaded", code: "server_error" } });
+  refine.endTurn();
+  await expect.poll(() => heard(refine)).toEqual([REMINDER]);
+});
+
+const comesFirst: [string, string, (agent: Agent) => unknown][] = [
+  [
+    "an open question round",
+    "waiting",
+    async (agent) => {
+      await agent.callTool("deliverer_ask", { questions: [question] });
+      agent.endTurn();
+    },
+  ],
+  [
+    "a permission prompt",
+    "waiting",
+    async (agent) => {
+      agent.endTurn();
+      await agent.askPermission({ kind: "tool", name: "Bash" });
+    },
+  ],
+  ["a failure", "failed", (agent) => agent.endTurn({ kind: "failed", error: { message: "Overloaded" } })],
+  ["a cancelled turn", "waiting", (agent) => agent.endTurn({ kind: "canceled", reason: "Interrupted" })],
+];
+
+for (const [what, state, happen] of comesFirst) {
+  test(`${what} of a parent comes before its child agent at a usage limit`, async ({ refine, stage }) => {
+    hitLimit(await refine.createChild(explore));
+    await happen(refine);
+    await expect.poll(() => statesIn(stage("Refine"))).toEqual([state, "failed"]);
+    await aWhile();
+    expect(stage("Refine")?.state).toBe(state);
+  });
+}
+
+// A child agent has no question rounds.
+for (const [what, state, happen] of comesFirst.slice(1)) {
+  test(`${what} of a child agent comes before its own one at a usage limit`, async ({ refine, stage }) => {
+    const child = await refine.createChild(explore);
+    hitLimit(await child.createChild({ ...explore, title: "Look" }));
+    await happen(child);
+    await expect.poll(() => statesIn(stage("Refine")).slice(1)).toEqual([state, "failed"]);
+  });
+}
+
 test("an agent that waits for a background command is reminded once, and then runs", async ({ refine, stage }) => {
   refine.waitFor({ commands: 1 });
   refine.endTurn();

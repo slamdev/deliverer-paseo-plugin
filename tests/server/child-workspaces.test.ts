@@ -443,6 +443,28 @@ test("archiving the run's workspace warns of the agents elsewhere that it will s
   expect(paseo.workspaces).toHaveLength(3);
 });
 
+// They have stopped, so archiving cuts nothing off.
+test("a child agent at a usage limit is not in that warning, nor the one that waits for it", async ({
+  paseo,
+  workspaceId,
+  play,
+}) => {
+  const { agent } = await play.startChild("sign-up");
+  const { agent: other } = await play.startChild("leave");
+  const reviewer = await agent.createChild({ title: "Review", provider: "fake/large" });
+  reviewer.endTurn({ kind: "failed", error: { message: "You've hit your limit", code: "rate_limit" } });
+  agent.endTurn();
+  const running = async () => {
+    const { warnings = [] } = await paseo.archiveWorkspace(workspaceId);
+    return warnings.filter(({ code }) => code === "children.running").map(({ message }) => message);
+  };
+  await expect
+    .poll(running)
+    .toEqual(["1 implementer of this run is still working in a workspace of its own and will be stopped."]);
+  other.endTurn();
+  await expect.poll(running).toEqual([]);
+});
+
 test("a child agent under Settle is an implementer in that warning too", async ({ paseo, workspaceId, play }) => {
   await play.startChild("sign-up");
   await play.report();

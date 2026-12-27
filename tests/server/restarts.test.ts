@@ -123,6 +123,29 @@ test("an agent whose child agent was cut off goes on waiting for it", async ({ p
   expect(paseo.notifications).toEqual([]);
 });
 
+for (const how of ["reload of the plugin", "restart of Paseo"]) {
+  test(`parents wait for a child agent at a usage limit at every depth, also after a ${how}`, async ({
+    paseo,
+    refine,
+    states,
+  }) => {
+    const again = () => (how === "restart of Paseo" ? paseo.restart() : paseo.reloadPlugin());
+    const child = await refine.createChild(explore);
+    const grandchild = await child.createChild({ ...explore, title: "Look" });
+    grandchild.endTurn({ kind: "failed", error: { message: "You've hit your limit", code: "rate_limit" } });
+    child.endTurn();
+    refine.endTurn();
+    await aWhile();
+    expect(states()).toEqual(["running", "running", "failed"]);
+    await again();
+    expect(states()).toEqual(["running", "running", "failed"]);
+    await aWhile();
+    expect(states()).toEqual(["running", "running", "failed"]);
+    expect(heard(refine, child, grandchild)).toEqual([[], [], []]);
+    expect(paseo.notifications).toEqual([]);
+  });
+}
+
 test("an agent that waited for a background command is reminded, also if it was before", async ({
   paseo,
   refine,

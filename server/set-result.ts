@@ -42,9 +42,7 @@ function namesOfWorking(run: StoredRun, agent: StoredAgent, agents: PaseoAgents)
   return [
     ...(isWorking(readState(run, agent, agents).state) ? [nameOf(agent)] : []),
     ...agent.children
-      .filter((child) =>
-        isWorking(readChildState(run, agent, child, seenWithChildren(agents, child.id, agent.children))),
-      )
+      .filter((child) => isWorking(readChildState(run, agent, child, seenWithChildren(agents, child, agent.children))))
       .map(nameOfChild),
   ];
 }
