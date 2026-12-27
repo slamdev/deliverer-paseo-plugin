@@ -96,6 +96,10 @@ _Avoid_: Child suffix, subagent prompt
 What Refine hands on, and Chart when it finds no fog: the problem and every decision, for a Spec agent that saw none of the conversation.
 _Avoid_: Summary, brief, PRD
 
+**Assumption**:
+A choice an agent made alone where its input left it open, and where another reasonable choice would change behaviour the spec cares about. One that the spec lists is settled for the agents that build it.
+_Avoid_: Fork, guess, gap, open question
+
 **Waiting for the human**:
 The state of an agent, stage or run that goes on only once the human answers or writes. An agent that waits for its child agents or a command is running instead.
 _Avoid_: Blocked, paused, idle, needs input
