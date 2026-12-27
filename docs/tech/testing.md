@@ -26,7 +26,7 @@ stage by itself, and takes all words in quotation marks for a quote, except thos
 quote nothing. Others read made-up skills, with the reader that both the bundling script and the server part use.
 
 What an agent is told is proven by the server tests, which run on the files in `agent-texts` as they are at the start of the
-test run. A unit test of `fillIn` in `server/agent-texts.ts`, which fills in such a text, brings made-up templates, and
+test run. A unit test of `fillIn` in `server/agent-texts.ts`, which fills in such a text, brings made-up texts, and
 covers the errors that the server part never brings about.
 
 Of `dev`, they run what could do harm where nobody looks: the sync logic of `dev/sync-paseo.ts`, the clearing of the whole

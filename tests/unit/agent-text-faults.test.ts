@@ -8,7 +8,6 @@ test("the folder agent-texts has no fault", () => {
   expect(faultsOf(files)).toEqual([]);
 });
 
-// What an included block uses is described only there: `branch` in `shared/git`, `skill` in `shared/run`.
 test("a folder has no fault with a condition, a list with fields, and a shared block that includes another one", () => {
   const files = {
     "stages/implement": `---
@@ -20,7 +19,6 @@ values:
   tickets: The tickets to build
   title: Title of a ticket
   isLast: Whether it is the last ticket
-  branches: The branches to merge
 ---
 
 {{> run}}
@@ -35,8 +33,6 @@ There is no spec.
 {{#tickets}}
 - {{title}}{{#isLast}}, the last one{{/isLast}}
 {{/tickets}}
-
-The branches are{{#branches}} {{.}}{{/branches}}.
 `,
     "shared/run": `---
 sent: At the beginning of every handoff suffix

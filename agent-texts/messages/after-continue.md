@@ -1,7 +1,7 @@
 ---
 sent: To a stage agent or a child agent that was stopped with its run or had failed, once the run is continued
 values:
-  hasFailed: Whether its last turn failed. Otherwise the agent was stopped
+  hasFailed: Whether its last turn failed. Otherwise the agent was stopped with its run, or archived
   failure: Why its last turn failed, in the provider's words, without a full stop at the end
   workspacesGone: Whether child workspaces that its child agents still needed, or whose work is not in the run's branch, no longer exist
   branches: The branches with work of child agents that is not in the run's branch, separated by commas

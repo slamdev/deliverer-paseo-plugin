@@ -16,8 +16,7 @@ function namesIn(tokens: ReturnType<typeof mustache.parse>): { includes: string[
   const values: string[] = [];
   for (const token of tokens) {
     if (token[0] === ">") includes.push(token[1]);
-    // `.` is the list item itself, which the description of the list covers.
-    if ((token[0] === "name" || token[0] === "&") && token[1] !== ".") values.push(token[1]);
+    if (token[0] === "name" || token[0] === "&") values.push(token[1]);
     if (token[0] === "#" || token[0] === "^") {
       const inside = namesIn(token[4]);
       includes.push(...inside.includes);

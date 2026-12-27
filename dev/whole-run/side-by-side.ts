@@ -2,7 +2,6 @@ import { type ChildProcess, fork } from "node:child_process";
 import { once } from "node:events";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import { bundleAgentTexts } from "../bundle-agent-texts.ts";
 import { bundleSkills } from "../bundle-skills.ts";
 import { worktree } from "../state-folder.ts";
 import { say } from "./notes.ts";
@@ -18,7 +17,6 @@ export async function playSideBySide(works: Work[], options: string[]): Promise<
   // Both would do these at the same time: renew the one login, and fetch the skills into the one worktree.
   await waitForLongLogin();
   bundleSkills();
-  bundleAgentTexts();
 
   const ends = await Promise.all(works.map((work) => playApart(work, options)));
   for (const { work, exitCode } of ends)

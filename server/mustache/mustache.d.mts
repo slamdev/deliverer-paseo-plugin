@@ -1,4 +1,8 @@
-// By hand, for the few parts that are used here. Beside the copy, so that TypeScript finds it.
+// `mustache.mjs` is the ES module of the npm package `mustache` 4.2.0, unchanged. It is a copy, because an installation
+// from Git has no `node_modules`, and is in `server`, because Paseo's compiler refuses a module outside `client`,
+// `server` and `shared`. Leave it as it is, so that it can be compared with the package and replaced as a whole.
+//
+// These types are written by hand, for the few parts that are used. TypeScript finds them only beside the copy.
 
 declare class Context {
   constructor(view: unknown, parent?: Context);

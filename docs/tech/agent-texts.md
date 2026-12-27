@@ -8,6 +8,9 @@ and gives its `values`. What the shared blocks need for every stage, such as the
 **The wording is all in the file.** The code passes data and flags. Where two agents need different words, a condition
 chooses between them.
 
+**Don't smooth a sentence in passing.** The wording is settled, because a handoff suffix overrules sentences of its skill
+word for word. Change it only on purpose.
+
 A change of wording needs a run with a real Claude:
 [which one](verifying-changes.md#which-run-a-change-needs) depends on the stage.
 
@@ -46,7 +49,6 @@ don't fit. Put a description with ` #` in it in quotation marks: YAML silently d
 - **`{{spec}}`** is a value. It goes in literally, without escaping.
 - **`{{#spec}}…{{/spec}}`** is for when there is one, and **`{{^spec}}…{{/spec}}`** for when there is none.
 - **`{{#tickets}}…{{/tickets}}`** with a list repeats for each item, whose fields are names inside it, such as `{{title}}`.
-  `{{.}}` is an item without fields, and needs no description of its own.
 - **`{{> plan}}`** includes `shared/plan.md`. It stands on a line of its own, and its indentation goes to every line of the
   block. In the middle of a line, the block's last line break would come along. So a text that goes on in the same line
   is one shared block, with a condition.

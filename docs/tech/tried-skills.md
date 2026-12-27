@@ -50,10 +50,11 @@ before the human merges, an agent compares the two:
 
 1. **Get the change**: `gh pr checkout <number>`, `npm run bundle-skills`, then
    `git diff --submodule=diff origin/main...HEAD -- vendor/skills`. Only the 13 skills and the files they link to count.
-2. **Read the changed text against every handoff suffix in `agent-texts/stages` and the child rules in
-   `agent-texts/shared/child-agents.md`**, also those of other stages: several stages use the same skill. A clash is a
-   sentence that a suffix quotes and that is gone or reworded, a new instruction that a suffix contradicts or does not
-   cover, or a renamed skill or file.
+2. **Read the changed text against every handoff suffix in `agent-texts/stages` and every block in
+   `agent-texts/shared`**, also those of other stages: several stages use the same skill. The blocks overrule skills too,
+   such as the child rules in `child-agents.md`, `user.md` and `tracker.md`. A clash is a sentence that a suffix quotes
+   and that is gone or reworded, a new instruction that a suffix contradicts or does not cover, or a renamed skill or
+   file.
 3. **Write a comment on the pull request**: for each changed skill, what changed in meaning, and what clashes, quoting
    both sides. When nothing changed in the 13 skills, or nothing clashes, it says that.
 

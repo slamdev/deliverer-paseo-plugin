@@ -33,7 +33,6 @@ test.each([
 test("undefined in a list item is an error", () => {
   const tickets = [{ title: undefined as never }];
   expect(() => fill("{{#tickets}}\n- {{title}}\n{{/tickets}}\n", { title: "Tables", tickets })).toThrow("“title”");
-  expect(() => fill("{{#names}}\n- {{.}}\n{{/names}}\n", { names: [undefined as never] })).toThrow("“.”");
 });
 
 test.each([null, false])("%s says that something is missing on purpose", (spec) => {
@@ -78,7 +77,6 @@ test("a list repeats its lines for each item, which also knows the values around
   const tickets = [{ title: "Tables" }, { title: "Chairs" }];
   expect(fill(text, { spec: "spec.md", tickets })).toBe("- Tables of spec.md\n- Chairs of spec.md\nGo on.");
   expect(fill(text, { spec: "spec.md", tickets: [] })).toBe("No ticket.\nGo on.");
-  expect(fill("{{#branches}}`{{.}}` {{/branches}}\n", { branches: ["a&b", "c"] })).toBe("`a&b` `c` ");
 });
 
 test("a condition in a shared block chooses between wordings", () => {
