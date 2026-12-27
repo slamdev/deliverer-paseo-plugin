@@ -29,7 +29,7 @@ const test = base.extend<{
   states: () => (string | undefined)[];
 }>({
   refine: async ({ paseo, workspaceId }, use) => {
-    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    await paseo.plugin.call(startRunRpc, { workspaceId, work });
     await use(await paseo.waitForAgent("Refine"));
   },
   // Until every agent has stopped.
@@ -568,15 +568,15 @@ test("a ticket agent that the stop cut off after its report goes on only with an
   stop,
   goOn,
 }) => {
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "complex", work });
-  const chart = await paseo.waitForAgent("Chart");
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const refine = await paseo.waitForAgent("Refine");
   const tickets = ["What does the law ask?", "Which pages are there?", "Who writes the mails?"].map((title, index) => ({
     reference: `${forge}/${index + 2}`,
     title,
     type: "research",
   }));
-  await chart.callTool("deliverer_report", { map: `${forge}/1`, workable: tickets });
-  chart.endTurn();
+  await refine.callTool("deliverer_report", { map: `${forge}/1`, workable: tickets });
+  refine.endTurn();
   const agents = await Promise.all(tickets.map(({ title }) => paseo.waitForAgent(title)));
   for (const agent of agents.slice(0, 2)) {
     await agent.callTool("deliverer_report", { outcome: "closed", workable: [] });
@@ -618,7 +618,7 @@ test("an agent that could not be started starts with today's settings", async ({
 
 test("an agent that Paseo could not start is started now", async ({ paseo, workspaceId, goOn, states }) => {
   paseo.cannotStart = "spawn fake-agent ENOENT";
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   await expect.poll(states).toEqual(["failed"]);
   paseo.cannotStart = undefined;
   await goOn();

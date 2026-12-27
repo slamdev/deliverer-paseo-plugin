@@ -3,7 +3,7 @@ import path from "node:path";
 import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import { continueRunRpc, type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import { type ResultField, setResultRpc, uncommittedFilesRpc } from "../../shared/set-result";
-import type { Route, StageId } from "../../shared/stages";
+import type { StageId } from "../../shared/stages";
 import type { Agent } from "./stand-in/agents";
 import { commit, expect, fake, git, settings, test as base, write } from "./test";
 
@@ -26,7 +26,8 @@ type SetResult = (stage: StageId, field: ResultField, value?: string) => Promise
 
 const test = base.extend<{
   directory: string;
-  start: (route: Route, first: string) => Promise<Agent>;
+  // Resolves to Refine's agent.
+  start: () => Promise<Agent>;
   // Resolves to why it was refused.
   set: SetResult;
   run: () => RunView | null | undefined;
@@ -34,9 +35,9 @@ const test = base.extend<{
 }>({
   directory: async ({ paseo, workspaceId }, use) => use(paseo.workspace(workspaceId).directory),
   start: async ({ paseo, workspaceId }, use) =>
-    use(async (route, first) => {
-      await paseo.plugin.call(startRunRpc, { workspaceId, route, work });
-      return paseo.waitForAgent(first);
+    use(async () => {
+      await paseo.plugin.call(startRunRpc, { workspaceId, work });
+      return paseo.waitForAgent("Refine");
     }),
   set: async ({ paseo, workspaceId }, use) =>
     use(async (stage, field, value = "") => {
@@ -52,7 +53,7 @@ const test = base.extend<{
   stage: async ({ run }, use) => use((name) => run()?.stages.find((stage) => stage.name === name)),
 });
 
-test("each stage of a Simple run can be set by hand, and the next one starts with the result", async ({
+test("each stage can be set by hand, and the next one starts with the result", async ({
   paseo,
   directory,
   start,
@@ -61,7 +62,7 @@ test("each stage of a Simple run can be set by hand, and the next one starts wit
   stage,
 }) => {
   commit(directory, "docs/spec.md", "docs/trimmed.md");
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   expect(run()?.settable).toEqual({ stage: "refine", working: ["Refine"], tickets: [] });
   expect(await set("refine", "briefing", ` ${issue(1)}\n`)).toBeNull();
   const spec = await paseo.waitForAgent("Spec");
@@ -107,30 +108,15 @@ test("each stage of a Simple run can be set by hand, and the next one starts wit
   await expect.poll(() => paseo.notifications.map(({ title }) => title)).toEqual(["PR ready"]);
 });
 
-test("Chart can be set to a briefing, which leads to Spec", async ({ paseo, start, set, stage }) => {
-  await start("complex", "Chart");
-  expect(await set("chart", "briefing", issue(1))).toBeNull();
-  await paseo.waitForAgent("Spec");
-  expect(stage("Work the map")).toMatchObject({ state: "not started" });
-});
-
-test("Chart needs no workable tickets, because a map agent looks for them", async ({ paseo, start, set, stage }) => {
-  await start("complex", "Chart");
-  expect(await set("chart", "map", issue(1))).toBeNull();
-  const mapAgent = await paseo.waitForAgent("Map agent");
-  expect(mapAgent.created.prompt).toContain(`Read the whole map ${issue(1)}`);
-  expect(stage("Chart")).toMatchObject({ state: "finished", setByHand: true });
-});
-
 test("Refine can be set to a briefing, which leads to Spec without a map", async ({ paseo, start, set, run }) => {
-  await start("simple", "Refine");
+  await start();
   expect(await set("refine", "briefing", issue(1))).toBeNull();
   await paseo.waitForAgent("Spec");
   expect(run()?.stages.map(({ name }) => name)).toEqual(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"]);
 });
 
 test("Refine can be set to a map, whose tickets a map agent looks for", async ({ paseo, start, set, run, stage }) => {
-  await start("simple", "Refine");
+  await start();
   expect(await set("refine", "map", issue(1))).toBeNull();
   const mapAgent = await paseo.waitForAgent("Map agent");
   expect(mapAgent.created.prompt).toContain(`Read the whole map ${issue(1)}`);
@@ -149,9 +135,9 @@ const rhythm = ticket(4, "How often is there a mail?", "grilling");
 const law = ticket(5, "What does the law ask?", "research");
 
 // The agents of these tickets, of which two at most need the human at the same time.
-async function workTheMap(chart: Agent, tickets: object[]): Promise<void> {
-  await chart.callTool("deliverer_report", { map: issue(1), workable: tickets });
-  chart.endTurn();
+async function workTheMap(refine: Agent, tickets: object[]): Promise<void> {
+  await refine.callTool("deliverer_report", { map: issue(1), workable: tickets });
+  refine.endTurn();
 }
 
 test("closing one ticket of the map stops only its agent, and the next ticket takes its place", async ({
@@ -161,7 +147,7 @@ test("closing one ticket of the map stops only its agent, and the next ticket ta
   run,
   stage,
 }) => {
-  await workTheMap(await start("complex", "Chart"), [wording, form, rhythm]);
+  await workTheMap(await start(), [wording, form, rhythm]);
   const agent = await paseo.waitForAgent(wording.title);
   const other = await paseo.waitForAgent(form.title);
   await agent.createChild({ title: "Explore", provider: "fake/large" });
@@ -198,7 +184,7 @@ test("a ticket that waits for its start can be closed too, and never gets an age
   set,
   stage,
 }) => {
-  await workTheMap(await start("complex", "Chart"), [wording, form, rhythm]);
+  await workTheMap(await start(), [wording, form, rhythm]);
   const working = [await paseo.waitForAgent(wording.title), await paseo.waitForAgent(form.title)];
   expect(await set("workTheMap", "ticket", rhythm.reference)).toBeNull();
   await expect
@@ -211,7 +197,7 @@ test("a ticket that waits for its start can be closed too, and never gets an age
   }
   await paseo.waitForAgent("Map agent");
   await aWhile();
-  expect(paseo.agents.map(({ created }) => created.title)).toEqual(["Chart", wording.title, form.title, "Map agent"]);
+  expect(paseo.agents.map(({ created }) => created.title)).toEqual(["Refine", wording.title, form.title, "Map agent"]);
 });
 
 test("a ticket that was closed by hand doesn't start again when the agent that named it before ends its turn", async ({
@@ -221,7 +207,7 @@ test("a ticket that was closed by hand doesn't start again when the agent that n
   stage,
 }) => {
   paseo.settings = { rows: { default: fake }, parallelConversations: 1 };
-  await workTheMap(await start("complex", "Chart"), [wording, law, rhythm]);
+  await workTheMap(await start(), [wording, law, rhythm]);
   const agent = await paseo.waitForAgent(wording.title);
   const other = await paseo.waitForAgent(law.title);
   await agent.callTool("deliverer_report", { outcome: "closed", workable: [rhythm, form] });
@@ -246,7 +232,7 @@ test("the whole map can be complete by hand while its tickets are worked and wai
   run,
   stage,
 }) => {
-  await workTheMap(await start("complex", "Chart"), [wording, form, rhythm, law]);
+  await workTheMap(await start(), [wording, form, rhythm, law]);
   const working = await Promise.all([wording, form, law].map(({ title }) => paseo.waitForAgent(title)));
   expect(await set("workTheMap", "complete")).toBeNull();
   const spec = await paseo.waitForAgent("Spec");
@@ -277,7 +263,7 @@ test("a ticket agent that has reported but is still in its turn is named and sto
   run,
   stage,
 }) => {
-  await workTheMap(await start("complex", "Chart"), [wording, law]);
+  await workTheMap(await start(), [wording, law]);
   const agent = await paseo.waitForAgent(wording.title);
   const other = await paseo.waitForAgent(law.title);
   const child = await agent.createChild({ title: "Explore", provider: "fake/large" });
@@ -309,7 +295,7 @@ test("no ticket starts once the map is complete, however late the agent that rep
   run,
   stage,
 }) => {
-  await workTheMap(await start("complex", "Chart"), [wording]);
+  await workTheMap(await start(), [wording]);
   const agent = await paseo.waitForAgent(wording.title);
   await agent.callTool("deliverer_report", { outcome: "closed", workable: [form] });
   paseo.cannotStop = "The agent did not answer";
@@ -324,7 +310,7 @@ test("no ticket starts once the map is complete, however late the agent that rep
 });
 
 test("the map can be complete by hand instead of by its map agent", async ({ paseo, start, set, stage }) => {
-  await workTheMap(await start("complex", "Chart"), []);
+  await workTheMap(await start(), []);
   const mapAgent = await paseo.waitForAgent("Map agent");
   expect(await set("workTheMap", "complete")).toBeNull();
   await paseo.waitForAgent("Spec");
@@ -336,7 +322,7 @@ const FORM = "is not the full web address of an issue or the path of a file from
 
 test("what an agent could not report is refused, and the agent works on", async ({ paseo, directory, start, set }) => {
   write(directory, "docs/briefing.md");
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   expect(await set("refine", "briefing", "  ")).toBe("Enter the result first.");
   expect(await set("refine", "briefing", "#12")).toBe(`"#12" ${FORM}`);
   expect(await set("refine", "briefing", "docs/brief.md")).toBe("docs/brief.md does not exist in this worktree.");
@@ -376,7 +362,7 @@ test("what an agent could not report is refused, and the agent works on", async 
 });
 
 test("the form can list the files that are not committed", async ({ paseo, workspaceId, directory, start }) => {
-  await start("simple", "Refine");
+  await start();
   const files = async () => (await paseo.plugin.call(uncommittedFilesRpc, { workspaceId })).files;
   expect(await files()).toEqual([]);
   write(directory, "docs/briefing.md");
@@ -391,7 +377,7 @@ test("the form hears why Git can't list the files, and the stage can still be se
   start,
   set,
 }) => {
-  await start("simple", "Refine");
+  await start();
   writeFileSync(path.join(directory, ".git/index"), "damaged");
   expect(await paseo.plugin.call(uncommittedFilesRpc, { workspaceId })).toEqual({
     files: [],
@@ -410,7 +396,7 @@ test("a stage that waits for answers can be set, which closes its questions", as
   run,
   stage,
 }) => {
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   await refine.callTool("deliverer_ask", { questions: [question] });
   refine.endTurn();
   const roundId = stage("Refine")?.agents[0]?.round?.id ?? "";
@@ -432,7 +418,7 @@ test("a stage that waits for answers can be set, which closes its questions", as
 });
 
 test("an agent that is stopped for good reports, asks and starts nothing more", async ({ paseo, start, set }) => {
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
   expect(await set("refine", "briefing", issue(1))).toBeNull();
   const spec = await paseo.waitForAgent("Spec");
@@ -457,7 +443,7 @@ test("the child workspaces of the stage are cleared, and unmerged work stays on 
   set,
   run,
 }) => {
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   const workspace = refine.createWorkspace("explore");
   const child = await refine.createChild({ title: "Explore", provider: "fake/large", workspaceId: workspace.id });
   write(workspace.directory, "notes.txt");
@@ -472,7 +458,7 @@ test.for<{ how: string; bring: (agent: Agent) => void }>([
   { how: "failed", bring: (agent) => agent.endTurn({ kind: "failed", error: { message: "You've hit your limit" } }) },
   { how: "was archived", bring: (agent) => agent.archive() },
 ])("a stage whose agent $how can be set", async ({ bring }, { paseo, start, set, stage }) => {
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   bring(refine);
   await expect.poll(() => stage("Refine")?.state).not.toBe("running");
   expect(await set("refine", "briefing", issue(1))).toBeNull();
@@ -482,7 +468,7 @@ test.for<{ how: string; bring: (agent: Agent) => void }>([
 
 // The settings name a model that the provider has withdrawn.
 test("a stage that could not start can be set, and its agent never starts", async ({ paseo, start, set, stage }) => {
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   paseo.settings = settings({ default: fake, spec: { ...fake, model: "gone" } });
   await refine.callTool("deliverer_report", { briefing: issue(1) });
   refine.endTurn();
@@ -497,7 +483,7 @@ test("a stage that could not start can be set, and its agent never starts", asyn
 });
 
 test("in a stopped run, the stage is set and the run goes on", async ({ paseo, workspaceId, start, set, run }) => {
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   await paseo.plugin.call(stopRunRpc, { workspaceId });
   await expect.poll(() => refine.isInTurn).toBe(false);
   expect(run()?.settable).toEqual({ stage: "refine", working: [], tickets: [] });
@@ -516,7 +502,7 @@ test("in a stopped run, closing one ticket continues the agents of the others", 
   set,
   run,
 }) => {
-  await workTheMap(await start("complex", "Chart"), [wording, form]);
+  await workTheMap(await start(), [wording, form]);
   const agent = await paseo.waitForAgent(wording.title);
   const other = await paseo.waitForAgent(form.title);
   await paseo.plugin.call(stopRunRpc, { workspaceId });
@@ -534,7 +520,7 @@ test("an agent whose stage was set by hand is not continued, also when the stop 
   start,
   set,
 }) => {
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   expect(await set("refine", "briefing", issue(1))).toBeNull();
   const spec = await paseo.waitForAgent("Spec");
   await refine.hear("What did you find?");
@@ -553,7 +539,7 @@ test("a stage that has reported can't be set, also while the run is stopped", as
   set,
   run,
 }) => {
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   await refine.callTool("deliverer_report", { briefing: issue(1) });
   expect(run()).not.toHaveProperty("settable");
   await paseo.plugin.call(stopRunRpc, { workspaceId });
@@ -565,7 +551,7 @@ test("a stage that has reported can't be set, also while the run is stopped", as
 });
 
 test("a result that is set on two devices at once counts once", async ({ paseo, start, set }) => {
-  await start("simple", "Refine");
+  await start();
   const refused = await Promise.all([set("refine", "briefing", issue(1)), set("refine", "briefing", issue(2))]);
   expect(refused.filter((why) => why === null)).toHaveLength(1);
   await paseo.waitForAgent("Spec");
@@ -574,7 +560,7 @@ test("a result that is set on two devices at once counts once", async ({ paseo, 
 });
 
 test("an agent that can't be stopped doesn't hold up the run", async ({ paseo, start, set, stage }) => {
-  const refine = await start("simple", "Refine");
+  const refine = await start();
   paseo.cannotStop = "The agent did not answer";
   expect(await set("refine", "briefing", issue(1))).toBeNull();
   await paseo.waitForAgent("Spec");

@@ -15,7 +15,7 @@ test("the Run tab gets the whole run at first and after every change", async ({ 
   const early = paseo.plugin.watch(runSubscription, { workspaceId });
   expect(early.events).toEqual([{ run: null }]);
 
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const { id } = await paseo.waitForAgent("Refine");
   const refine = {
     name: "Refine",
@@ -48,7 +48,7 @@ test("the Run tab gets the whole run at first and after every change", async ({ 
 // A provider can take seconds to open an agent, and until then there is no chat to show.
 test("the Run tab hears when Paseo has created the agent", async ({ paseo, workspaceId }) => {
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const created = () => events.at(-1)?.run?.stages[0]?.agents[0]?.created;
   expect(created()).toBe(false);
   await expect.poll(created).toBe(true);
@@ -56,7 +56,7 @@ test("the Run tab hears when Paseo has created the agent", async ({ paseo, works
 
 test("a workspace hears nothing of another one's run", async ({ paseo, workspaceId }) => {
   const other = paseo.plugin.watch(runSubscription, { workspaceId: "wks_2" });
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   await paseo.waitForAgent("Refine");
   expect(other.events).toEqual([{ run: null }]);
 });
@@ -65,7 +65,7 @@ test("a workspace hears nothing of another one's run", async ({ paseo, workspace
 test("an agent that started counts as started, also when the call for it failed", async ({ paseo, workspaceId }) => {
   paseo.answerLost = "Timed out";
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   await paseo.waitForAgent("Refine");
   // Time for an error that must not come.
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -76,7 +76,7 @@ test("an agent that started counts as started, also when the call for it failed"
 test("a workspace gets one run only", async ({ paseo, workspaceId }) => {
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   const start = async (text: string) => {
-    const { reasons } = await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work: text });
+    const { reasons } = await paseo.plugin.call(startRunRpc, { workspaceId, work: text });
     return { text, titles: reasons.map(({ title }) => title) };
   };
   const starts = await Promise.all([start(work), start("Something else")]);
@@ -98,7 +98,7 @@ test("the workspace list gets where every run stands, whenever that changes", as
   const stands = async (standing: object) =>
     expect.poll(() => events.at(-1)).toEqual({ runs: [{ workspaceId, stage: "Refine", questions: 0, ...standing }] });
 
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const refine = await paseo.waitForAgent("Refine");
   await stands({ state: "running" });
   await refine.callTool("deliverer_ask", { questions: [question, question] });

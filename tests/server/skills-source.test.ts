@@ -41,7 +41,7 @@ function ownSkills(paseo: Paseo) {
 }
 
 async function start(paseo: Paseo, workspaceId: string): Promise<Reason[]> {
-  const { reasons } = await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work: "Book a table" });
+  const { reasons } = await paseo.plugin.call(startRunRpc, { workspaceId, work: "Book a table" });
   return reasons;
 }
 

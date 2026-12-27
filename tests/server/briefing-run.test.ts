@@ -38,7 +38,7 @@ const test = base.extend<{
       trim: { ...fake, model: "small", thinking: "high" },
       implementer: { ...fake, model: "small", thinking: "high", mode: "default" },
     });
-    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    await paseo.plugin.call(startRunRpc, { workspaceId, work });
     const refine = await paseo.waitForAgent("Refine");
     commit(paseo.workspace(workspaceId).directory, briefing, spec, ...tickets.map(({ reference }) => reference));
     await use(await play(await play(refine, { briefing }, "Spec"), { spec }, "Trim"));

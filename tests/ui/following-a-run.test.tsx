@@ -98,13 +98,13 @@ const lines = () =>
 test("lists the agents of a stage under it only when there are several", async () => {
   const older = { ...triedSkills, commit: "f".repeat(40) };
   tell(
-    stage("Chart", "finished"),
+    stage("Refine", "finished"),
     map("waiting", agent(provider, "running", { skills: older }), agent(worth, "waiting", { round: round(2) })),
     later("Spec"),
   );
   await openRunTab();
   expect(lines()).toEqual([
-    "Chartfinished0123456 · 2026-12-24",
+    "Refinefinished0123456 · 2026-12-24",
     // It names both skills, because an update came between its agents.
     "Work the map2 questionsfffffff · 2026-12-24, 0123456 · 2026-12-24",
     `${provider}running`,
@@ -113,7 +113,7 @@ test("lists the agents of a stage under it only when there are several", async (
   ]);
   const buttons = outline().getAllByRole("button");
   expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
-    "Chart, finished",
+    "Refine, finished",
     `${provider}, running`,
     `${worth}, 2 questions`,
   ]);
@@ -187,9 +187,9 @@ test("stays with the agent that the human opened, and names the others that need
 // The stage's button leads to the first one, so only the second has a line of its own.
 test("names on an earlier stage the active one and every other agent that needs the human", async () => {
   const asks = agent(worth, "waiting", { round: round(1) });
-  tell(stage("Chart", "finished"), map("waiting", agent(provider, "running"), asks, agent(page, "waiting")));
+  tell(stage("Refine", "finished"), map("waiting", agent(provider, "running"), asks, agent(page, "waiting")));
   await openRunTab();
-  pressLine("Chart");
+  pressLine("Refine");
   expect(stripLines()).toEqual(["Work the map: 1 questionOpen", `${page}: waits for youOpen`]);
 
   press(strip().getByRole("button", { name: "Open Work the map" }));
@@ -338,7 +338,7 @@ test("a phone opens on the chat, and the outline takes turns with it", async () 
 });
 
 test("a phone opens on the outline when the active stage has several agents", async () => {
-  tell(stage("Chart", "finished"), map("waiting", agent(provider, "running"), agent(worth, "waiting")));
+  tell(stage("Refine", "finished"), map("waiting", agent(provider, "running"), agent(worth, "waiting")));
   await openRunTab(phone);
   expect(outlineIsShown()).toBe(true);
   expect(shownChat()).toBeUndefined();
@@ -372,12 +372,12 @@ test("a phone names the stage of the child agent that it shows", async () => {
 // A phone closes the app in the background, and Paseo closes a tab that is out of sight.
 test("a tab that opens again shows the chat that the human had opened", async () => {
   const kept = {};
-  tell(stage("Chart", "finished"), map("waiting", agent(provider, "running"), agent(worth, "waiting")));
+  tell(stage("Refine", "finished"), map("waiting", agent(provider, "running"), agent(worth, "waiting")));
   await openRunTab({ ...phone, kept });
-  pressLine("Chart");
+  pressLine("Refine");
   cleanup();
 
   await openRunTab({ ...phone, kept });
-  expect(shownChat()).toBe("Chat of Chart");
+  expect(shownChat()).toBe("Chat of Refine");
   expect(stripLines()).toEqual(["Work the map: waits for youOpen"]);
 });

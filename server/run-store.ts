@@ -3,7 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
-import { type Reason, reasonSchema, routeSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
+import { type Reason, reasonSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 
 // Every object here is loose, so that a field which only a newer version of the plugin knows survives when this one
@@ -149,7 +149,6 @@ export const FORMAT = 1;
 const storedRunSchema = z.looseObject({
   format: z.literal(FORMAT),
   workspaceId: z.string(),
-  route: routeSchema,
   work: z.string(),
   // The human's own, where the settings named a directory at the start. They serve every stage.
   skills: ownSkillsSchema.optional(),

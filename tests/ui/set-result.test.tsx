@@ -90,7 +90,6 @@ test("the form takes the result of the stage, and sending it is the confirmation
 
 test.each<[Settable["stage"], string[]]>([
   ["refine", ["Map", "Briefing"]],
-  ["chart", ["Map", "Briefing"]],
   ["implement", ["PR", "Branch, without a forge"]],
   ["pr", ["PR", "Branch, without a forge"]],
 ])("the form for %s asks which of two results it is", async (stage, choices) => {
@@ -271,7 +270,12 @@ test("a stage and a ticket that were set by hand are marked, also one that never
   const [window, ahead, guest] = onMap.tickets.map(({ title }) => title) as [string, string, string];
   tell(only("workTheMap"), {
     stages: [
-      { name: "Chart", state: "finished", setByHand: true, agents: [agent("Chart", "finished", { setByHand: true })] },
+      {
+        name: "Refine",
+        state: "finished",
+        setByHand: true,
+        agents: [agent("Refine", "finished", { setByHand: true })],
+      },
       {
         name: "Work the map",
         state: "running",
@@ -285,7 +289,7 @@ test("a stage and a ticket that were set by hand are marked, also one that never
   });
   await openRunTab();
   expect(lines()).toEqual([
-    "Chartset by hand0123456 · 2026-12-24",
+    "Refineset by hand0123456 · 2026-12-24",
     "Work the maprunning0123456 · 2026-12-24",
     `${window}research · running`,
     `${ahead}grilling · set by hand`,

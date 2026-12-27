@@ -382,7 +382,7 @@ function endOtherWay(files: Files): void {
 
 test.each([
   ["rooms", "Refine ended in a map, but rooms is made to end it in a briefing"],
-  ["calendar", "Chart ended in a briefing, but calendar is made to end it in a map"],
+  ["calendar", "Refine ended in a briefing, but calendar is made to end it in a map"],
 ] as const)("%s that ended its first stage the other way has a finding and the same results", (work, finding) => {
   const unchanged = judge(work);
   expect(unchanged.findings).toEqual([]);

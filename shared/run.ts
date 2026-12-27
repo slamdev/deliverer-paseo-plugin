@@ -1,11 +1,9 @@
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { roundSchema } from "./questions";
-import { type Route, ROUTES, type StageId, STAGE_NAMES } from "./stages";
+import { STAGE_IDS } from "./stages";
 
-export const routeSchema = z.enum(Object.keys(ROUTES) as [Route, ...Route[]]);
-
-export const stageIdSchema = z.enum(Object.keys(STAGE_NAMES) as [StageId, ...StageId[]]);
+export const stageIdSchema = z.enum(STAGE_IDS);
 
 export const reasonSchema = z.object({
   title: z.string(),
@@ -126,7 +124,7 @@ const settableSchema = z.object({
 // A run as the client part shows it, worked out by the server part.
 const runSchema = z.object({
   work: z.string(),
-  // The stages of the route, in order. Work the map only once a run that began with Refine has a map.
+  // In order. Work the map only once there is a map.
   stages: z.array(stageSchema),
   // Only if there are any.
   leftovers: leftoversSchema.optional(),
@@ -150,7 +148,7 @@ export type StageState = StageView["state"];
 
 export const startRunRpc = defineRpc({
   name: "run.start",
-  input: z.object({ workspaceId: z.string(), route: routeSchema, work: z.string().min(1) }),
+  input: z.object({ workspaceId: z.string(), work: z.string().min(1) }),
   // Every reason why nothing was started, or none after a start. Not an error, because Paseo wraps the message of one in
   // details of the call.
   output: z.object({ reasons: z.array(reasonSchema) }),

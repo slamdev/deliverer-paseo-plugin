@@ -3,14 +3,11 @@ import { useSyncExternalStore } from "react";
 import type { z } from "zod";
 import { reasonOf } from "../shared/reason-of";
 import { type Reason, startRunRpc } from "../shared/run";
-import { type Route, ROUTES } from "../shared/stages";
 
-export const USAGE = "/deliver simple <work> or /deliver complex <work>";
+export const USAGE = "/deliver <work>";
 
 // A start that this device has asked for, and that is no run yet or didn't become one.
 export interface Start {
-  // `null` as long as the human has named none that exists.
-  route: Route | null;
   work: string;
   // Why it was refused. `null` until the server part has answered.
   reasons: Reason[] | null;
@@ -41,14 +38,14 @@ export function forgetStart(workspaceId: string): void {
   setStart(workspaceId, undefined);
 }
 
-export function begin(startRun: StartRun, workspaceId: string, route: Route, work: string): void {
-  const start: Start = { route, work, reasons: null };
+export function begin(startRun: StartRun, workspaceId: string, work: string): void {
+  const start: Start = { work, reasons: null };
   setStart(workspaceId, start);
   // Unless a later command has taken its place.
   const refuse = (reasons: Reason[]) => {
     if (starts.get(workspaceId) === start) setStart(workspaceId, { ...start, reasons });
   };
-  startRun({ workspaceId, route, work }).then(
+  startRun({ workspaceId, work }).then(
     // A start that worked stays until the tab has the run, which can come after this answer.
     ({ reasons }) => reasons.length > 0 && refuse(reasons),
     (error: unknown) => {
@@ -58,25 +55,18 @@ export function begin(startRun: StartRun, workspaceId: string, route: Route, wor
   );
 }
 
-const isRoute = (word: string): word is Route => Object.hasOwn(ROUTES, word);
-
 export function addDeliverCommand(client: PluginClientContext): void {
   client.addSlashCommand({
     name: "deliver",
     description: "Run this work from a first conversation to a pull request",
-    argumentHint: "simple|complex <work>",
+    argumentHint: "<work>",
     context: "workspace",
     onSubmit({ args, workspace, workspaceLayout, rpc }) {
-      const typed = args.trim();
-      const [, word = "", rest = ""] = /^(\S*)\s*([^]*)$/.exec(typed) ?? [];
-      const route = word.toLowerCase();
-      // Another first word belongs to the work.
-      const work = isRoute(route) ? rest : typed;
+      const work = args.trim();
       // Paseo has emptied the message box by now and shows an error as a toast, so only a command without a text may end
       // in one.
       if (!work) throw new Error(`Say what to deliver: ${USAGE}`);
-      if (isRoute(route)) begin((input) => rpc(startRunRpc, input), workspace.id, route, work);
-      else setStart(workspace.id, { route: null, work, reasons: null });
+      begin((input) => rpc(startRunRpc, input), workspace.id, work);
       workspaceLayout.open({ panelId: "run" });
     },
   });

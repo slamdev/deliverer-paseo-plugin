@@ -64,7 +64,7 @@ test("Stop run stops a stage and its child agent, which then only answer the hum
   workspace,
 }) => {
   writeScript(workspace, script);
-  await deliver(page, "simple Take bookings for tables");
+  await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("list", { name: "Run outline" });
   const implement = outline.getByRole("button", { name: /^Implement,/ });

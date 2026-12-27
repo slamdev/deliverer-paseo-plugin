@@ -2,20 +2,19 @@ import { rmSync } from "node:fs";
 import path from "node:path";
 import { type Reason, runSubscription, startRunRpc } from "../../shared/run";
 import type { Settings } from "../../shared/settings";
-import type { Route } from "../../shared/stages";
 import type { Paseo } from "./stand-in/paseo";
 import { expect, fake, git, settings, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 
-async function start(paseo: Paseo, route: Route = "simple"): Promise<Reason[]> {
-  const { reasons } = await paseo.plugin.call(startRunRpc, { workspaceId: "wks_1", route, work });
+async function start(paseo: Paseo): Promise<Reason[]> {
+  const { reasons } = await paseo.plugin.call(startRunRpc, { workspaceId: "wks_1", work });
   return reasons;
 }
 
-const titles = async (paseo: Paseo, route?: Route) => (await start(paseo, route)).map(({ title }) => title);
+const titles = async (paseo: Paseo) => (await start(paseo)).map(({ title }) => title);
 const folderOf = (paseo: Paseo) => paseo.workspace("wks_1").directory;
-const SIMPLE_ROUTE_ROWS = [
+const OWN_ROWS = [
   "refine",
   "mapTicket",
   "spec",
@@ -25,8 +24,6 @@ const SIMPLE_ROUTE_ROWS = [
   "pr",
   "implementer",
 ] as const satisfies (keyof Settings["rows"])[];
-const allRowsBut = (...left: (keyof Settings["rows"])[]) =>
-  Object.fromEntries(SIMPLE_ROUTE_ROWS.filter((name) => !left.includes(name)).map((name) => [name, fake]));
 
 // Every reason at once, so that the human doesn't run into them one after the other.
 test("a refused start names every reason, starts and stores nothing, and can be tried again", async ({
@@ -96,10 +93,10 @@ test.for([{ enabled: false }, { status: "error" as const }])(
   },
 );
 
-// Map ticket too, because Refine can end in a map.
-test("every row that the Simple route uses is checked", async ({ paseo }) => {
+// Map ticket too, because any run can get a map.
+test("the row of every stage is checked", async ({ paseo }) => {
   const broken = { ...fake, model: "medium" };
-  paseo.settings = settings({ default: fake, ...Object.fromEntries(SIMPLE_ROUTE_ROWS.map((row) => [row, broken])) });
+  paseo.settings = settings({ default: fake, ...Object.fromEntries(OWN_ROWS.map((row) => [row, broken])) });
   expect(await titles(paseo)).toEqual(
     ["Refine", "Map ticket", "Spec", "Trim", "Tickets", "Implement", "Implementer", "PR"].map(
       (row) => `${row}: this model is no longer offered`,
@@ -107,18 +104,13 @@ test("every row that the Simple route uses is checked", async ({ paseo }) => {
   );
 });
 
-test("every row that the Complex route uses is checked", async ({ paseo }) => {
+test("a Default row that no stage falls back to is not checked", async ({ paseo }) => {
   const broken = { ...fake, model: "medium" };
-  paseo.settings = settings({ default: fake, refine: broken, chart: broken, mapTicket: broken, implementer: broken });
-  expect(await titles(paseo, "complex")).toEqual(
-    ["Chart", "Map ticket", "Implementer"].map((row) => `${row}: this model is no longer offered`),
-  );
-});
-
-// Chart belongs to the Complex route, and here no stage falls back to the Default row.
-test("a row that the Simple route doesn't use is not checked", async ({ paseo }) => {
-  const broken = { ...fake, model: "medium" };
-  paseo.settings = settings({ default: broken, ...allRowsBut("implementer"), chart: broken });
+  paseo.settings = settings({
+    default: broken,
+    ...Object.fromEntries(OWN_ROWS.map((row) => [row, fake])),
+    implementer: null,
+  });
   expect(await start(paseo)).toEqual([]);
 });
 
@@ -141,8 +133,8 @@ test("Paseo's tools for child agents have to be on", async ({ paseo }) => {
   ]);
 });
 
-// Only the file of Paseo's configuration has these. No row of this route uses Claude.
-test("Paseo's tools have to be on for each provider that the route uses", async ({ paseo }) => {
+// Only the file of Paseo's configuration has these. No row here uses Claude.
+test("Paseo's tools have to be on for each provider that a row uses", async ({ paseo }) => {
   paseo.config.providers = { fake: { paseoTools: { enabled: false } }, claude: { paseoTools: { enabled: false } } };
   expect(await start(paseo)).toEqual([
     {

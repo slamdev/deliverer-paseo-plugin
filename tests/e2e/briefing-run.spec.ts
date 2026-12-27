@@ -65,9 +65,9 @@ const script: Script = [
 ];
 
 // The human types the command and from then on only answers questions.
-test("a Simple run goes from /deliver to its summary", async ({ page, runTab, workspace }) => {
+test("a run without a map goes from /deliver over its briefing to its summary", async ({ page, runTab, workspace }) => {
   writeScript(workspace, script);
-  await deliver(page, "simple Take bookings for tables");
+  await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
   const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"];

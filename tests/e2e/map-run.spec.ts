@@ -89,12 +89,16 @@ const script: Script = [
   { prompt: "Take bookings for tables", steps: [ask("Is the deposit still unclear?")] },
 ];
 
-test("a Complex run goes from /deliver over its map to its summary", async ({ page, runTab, workspace }) => {
+test("a run goes from /deliver over its map to its summary", async ({ page, runTab, workspace }) => {
   writeScript(workspace, script);
-  await deliver(page, "complex Take bookings for tables");
-  await answerRound(runTab, "Is the deposit still unclear?");
+  await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
+  await expect(runTab.getByText("Settle this: Is the deposit still unclear?")).toBeVisible();
+  await expect(outline).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"]);
+  await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
+  await answerRound(runTab, "Is the deposit still unclear?");
+
   await expect(runTab.getByText(`${deposit.reference}: ${deposit.title}`)).toBeVisible();
   await expect(outline.filter({ hasText: law.title })).toHaveText(`${law.title}research · running`);
   await answerRound(runTab, "Ten francs each?");
@@ -109,7 +113,7 @@ test("a Complex run goes from /deliver over its map to its summary", async ({ pa
   // Nothing is asked from here on, and Paseo takes a while to tell Implement of each child agent.
   await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 40_000 });
   await expect(outline).toContainText([
-    "Chart",
+    "Refine",
     "Work the map",
     "Map agent",
     "Spec",

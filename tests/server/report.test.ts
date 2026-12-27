@@ -13,7 +13,7 @@ const ACCEPTED = { text: "Accepted. The run moves on without you. End your turn.
 const test = base.extend<{ directory: string; refine: Agent }>({
   directory: async ({ paseo, workspaceId }, use) => use(paseo.workspace(workspaceId).directory),
   refine: async ({ paseo, workspaceId, directory }, use) => {
-    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    await paseo.plugin.call(startRunRpc, { workspaceId, work });
     const refine = await paseo.waitForAgent("Refine");
     commit(directory, briefing);
     await use(refine);

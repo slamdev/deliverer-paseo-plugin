@@ -9,7 +9,7 @@ const forge = "https://github.com/slamdev/newsletter/issues";
 const test = base.extend<{ startStage: (stage: "Refine" | "Trim" | "Implement") => Promise<Agent> }>({
   startStage: async ({ paseo, workspaceId }, use) =>
     use(async (stage) => {
-      await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+      await paseo.plugin.call(startRunRpc, { workspaceId, work });
       let agent = await paseo.waitForAgent("Refine");
       if (stage === "Refine") return agent;
       const reports = [

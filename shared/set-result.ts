@@ -7,7 +7,6 @@ import type { StageId } from "./stages";
 // its reference, or that nothing of the map is left to work.
 export const RESULT_FIELDS = {
   refine: ["map", "briefing"],
-  chart: ["map", "briefing"],
   workTheMap: ["ticket", "complete"],
   spec: ["spec"],
   trim: ["spec"],

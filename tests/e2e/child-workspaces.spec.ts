@@ -55,7 +55,7 @@ test("a child workspace leads to its run, and is cleared without losing work", a
   ]);
   const row = (name: string) => page.getByRole("button", { name, exact: true });
   const badge = `Part of ${workspace.title}`;
-  await deliver(page, "simple Visitors book a table");
+  await deliver(page, "Visitors book a table");
   const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
   await expect(outline.filter({ hasText: "Form" })).toContainText("finished");
   await expect(outline.filter({ hasText: "List" })).toContainText("running");
@@ -68,7 +68,7 @@ test("a child workspace leads to its run, and is cleared without losing work", a
 
   await row("kitchen-list").click();
   await expect(runTab).toBeHidden();
-  await deliver(page, "simple Print the list");
+  await deliver(page, "Print the list");
   await expect(runTab.getByText(`This workspace belongs to the run “${workspace.title}”`)).toBeVisible();
   await runTab.getByRole("button", { name: "Open the run" }).click();
   await expect(outline.first()).toContainText("Refine");

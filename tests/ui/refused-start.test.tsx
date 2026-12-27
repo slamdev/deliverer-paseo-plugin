@@ -75,7 +75,7 @@ const press = (name: string) => act(async () => fireEvent.click(screen.getByRole
 
 test("shows every reason with its way to repair it, and the typed work", async () => {
   server.send(runSubscription, { run: null });
-  deliver(`simple ${work}`, refusedFor(noModel, onDefaultBranch));
+  deliver(work, refusedFor(noModel, onDefaultBranch));
   openRunTab(refusedFor());
   expect(await screen.findByText("The run did not start")).toBeTruthy();
   for (const { title, detail } of [noModel, onDefaultBranch]) {
@@ -93,13 +93,13 @@ test("shows every reason with its way to repair it, and the typed work", async (
 // The first press finds a reason left, the second none.
 test("starts again with the same work, and checks everything anew", async () => {
   server.send(runSubscription, { run: null });
-  deliver(`simple ${work}`, refusedFor(noModel, onDefaultBranch));
+  deliver(work, refusedFor(noModel, onDefaultBranch));
   const again = refusedFor(onDefaultBranch);
   openRunTab(again);
   await screen.findByText(noModel.title);
 
   await press("Start again");
-  expect(again).toHaveBeenCalledExactlyOnceWith("run.start", { workspaceId, route: "simple", work });
+  expect(again).toHaveBeenCalledExactlyOnceWith("run.start", { workspaceId, work });
   expect(screen.queryByText(noModel.title)).toBeNull();
   expect(screen.getByText(onDefaultBranch.title)).toBeTruthy();
 
@@ -113,7 +113,7 @@ test("starts again with the same work, and checks everything anew", async () => 
 
 test("says why the call for a run failed, and can try again", async () => {
   server.send(runSubscription, { run: null });
-  deliver(`simple ${work}`, () => Promise.reject(new Error("The plugin stopped")));
+  deliver(work, () => Promise.reject(new Error("The plugin stopped")));
   openRunTab(refusedFor());
   expect(await screen.findByText("The plugin stopped")).toBeTruthy();
   expect(screen.getByText(work)).toBeTruthy();
@@ -121,47 +121,33 @@ test("says why the call for a run failed, and can try again", async () => {
   expect(screen.getByText("Starting Refine…")).toBeTruthy();
 });
 
-// What isn't a route is taken for the beginning of the work.
+// Every word is the work, also one that could name a kind of run.
 test.each([
   [work, work],
-  [`quick ${work}`, `quick ${work}`],
-])("offers both routes where the command names none that it knows: %s", async (args, typed) => {
+  [` ${work}\n`, work],
+  [`simple ${work}`, `simple ${work}`],
+  [`Complex ${work}`, `Complex ${work}`],
+  ["simple", "simple"],
+])('starts a run at once with all that follows the command: "%s"', async (args, typed) => {
   const start = refusedFor();
   expect(deliver(args, start)).toHaveBeenCalledExactlyOnceWith({ panelId: "run" });
-  server.send(runSubscription, { run: null });
+  const rpc = expect.objectContaining({ name: "run.start" });
+  expect(start).toHaveBeenCalledExactlyOnceWith(rpc, { workspaceId, work: typed });
   openRunTab(start);
-  expect(await screen.findByText("Which way should this go?")).toBeTruthy();
-  expect(screen.getByText(typed)).toBeTruthy();
-  expect(screen.getByText(/\/deliver simple <work> or \/deliver complex <work>/)).toBeTruthy();
-  expect(start).not.toHaveBeenCalled();
-
-  await press("Start as Simple");
-  expect(start).toHaveBeenCalledExactlyOnceWith("run.start", { workspaceId, route: "simple", work: typed });
   expect(screen.getByText("Starting Refine…")).toBeTruthy();
-});
-
-test("starts the Complex route from its button", async () => {
-  const start = refusedFor();
-  deliver(work, start);
-  server.send(runSubscription, { run: null });
-  openRunTab(start);
-  await screen.findByText("Which way should this go?");
-  await press("Start as Complex");
-  expect(start).toHaveBeenCalledExactlyOnceWith("run.start", { workspaceId, route: "complex", work });
-  expect(screen.getByText("Starting Chart…")).toBeTruthy();
+  expect(screen.getByText(typed)).toBeTruthy();
 });
 
 // Paseo shows the error as a toast. There is no text to lose.
-test.each(["", " ", "simple", "Complex "])('a command without work only gives a hint: "%s"', (args) => {
+test.each(["", " "])('a command without work only gives a hint: "%s"', (args) => {
   const start = refusedFor();
-  expect(() => deliver(args, start)).toThrow("Say what to deliver: /deliver simple <work> or /deliver complex <work>");
+  expect(() => deliver(args, start)).toThrow("Say what to deliver: /deliver <work>");
   expect(start).not.toHaveBeenCalled();
 });
 
-// The tab leads to the run that is there, whatever the new command said.
-test.each([`simple ${work}`, work])("keeps the typed work above the run that is there: %s", async (args) => {
+test("keeps the typed work above the run that is there", async () => {
   server.send(runSubscription, { run });
-  deliver(args, refusedFor(hasRun));
+  deliver(work, refusedFor(hasRun));
   openRunTab(refusedFor());
   expect(await screen.findByLabelText("Chat of agent-1")).toBeTruthy();
   expect(await screen.findByText("This workspace already has a run. New work needs a new workspace.")).toBeTruthy();
@@ -179,7 +165,7 @@ test.each([`simple ${work}`, work])("keeps the typed work above the run that is 
 
 test("says when the typed work could not be copied", async () => {
   server.send(runSubscription, { run });
-  deliver(`simple ${work}`, refusedFor(hasRun));
+  deliver(work, refusedFor(hasRun));
   openRunTab(refusedFor());
   await screen.findByText(work);
   copyText.mockRejectedValueOnce(new Error("Copying is not allowed here"));
@@ -191,7 +177,7 @@ test("says when the typed work could not be copied", async () => {
 test("in a child workspace, leads to the run that it belongs to", async () => {
   server.send(runSubscription, { run: null });
   const title = "This workspace belongs to the run “Newsletter”";
-  deliver(`simple ${work}`, refusedFor({ title, detail: "", inSettings: false, run: "workspace-1" }, onDefaultBranch));
+  deliver(work, refusedFor({ title, detail: "", inSettings: false, run: "workspace-1" }, onDefaultBranch));
   openRunTab(refusedFor());
   expect(await screen.findByText(title)).toBeTruthy();
   await press("Open the run");

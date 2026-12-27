@@ -18,7 +18,7 @@ const SKILLS = [
 ];
 
 async function startRefine(paseo: Paseo, workspaceId: string) {
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work: "Send a newsletter" });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work: "Send a newsletter" });
   return paseo.waitForAgent("Refine");
 }
 

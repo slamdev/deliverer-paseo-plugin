@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { Step } from "../../dev/fake-script";
 import { expect } from "./test";
 
-// Steps of an agent of a run, and what the human does. Both routes are played with them.
+// Steps of an agent of a run, and what the human does. The briefing run and the map run are played with them.
 
 // The answers are recognised by the question's title, which their message repeats.
 export const ask = (...titles: string[]): Step => ({

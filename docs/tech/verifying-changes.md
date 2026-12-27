@@ -16,7 +16,7 @@ stands in for the **live Paseo**, where the human's agents work. `node dev/paseo
    `logs` holds the server part's output.
 5. **To try what an agent does, switch on the fake agent with `up --with fake`**, on a running Paseo too. The agents of a
    run follow a script file, which `testing.md` describes. Then choose the fake agent for the Default row in the
-   plugin's settings, and type `/deliver simple <work>` in a new agent's message box. The workspace must not be on
+   plugin's settings, and type `/deliver <work>` in a new agent's message box. The workspace must not be on
    `main` or `master`.
 6. **To try what a restart of Paseo does, `restart`.** It keeps the address and all data, so an open page connects again
    by itself, and the Run tab and the badges go on from there. It cuts off every turn that runs. The plugin then
@@ -53,32 +53,38 @@ its own, as the human of [the sheet](whole-run-sheet.md), and gives a verdict:
 node dev/whole-run.ts [rooms|calendar] [--until <stage>]
 ```
 
-`rooms` and `calendar` are the two works on the sheet. Rooms is small enough to go straight to a briefing, and the
-calendar needs a map. The harness submits the one as `/deliver simple` and the other as `/deliver complex`.
+`rooms` and `calendar` are the two works on the sheet. Rooms is small enough for Refine to end in a briefing, and the
+calendar needs a map.
 
 It is started by hand alone, never by CI or `npm run check`: it needs two logins that reach far beyond this repository,
 and costs money.
 
 ### Which run a change needs
 
-Take the shortest that covers the change. With `--until`, a run ends once that stage has started, so the stage before it
-is the last one that is tried.
+Take the shortest that covers the change. With `--until`, a run ends once that stage has started, or the next one if it
+skips the stage, so the stage before it is the last one that is tried. A run without a work plays both side by side, in
+the time of the slower one.
 
-- **Paseo's version, or an agent tool or agent hook that Refine uses**: `rooms --until spec`.
-- **A handoff suffix, or a skill's text where a suffix relies on it**: until the stage after the last one that changed.
-  - Refine, Spec, Trim, Tickets or Implement: `rooms --until <the next stage>`. Trim asks only when it finds something,
-    so such a run may show no question of it.
-  - Chart: `calendar --until workTheMap`
-  - Work the map: `calendar --until spec`
-  - PR: `rooms`, to its end
-- **An agent tool or agent hook that Refine does not use**: the same, counted from the first stage that uses it.
-- **The child rules**: `rooms --until pr`. With this work only Implement is sure to start child agents.
-- **How assumptions are recorded or posted**: `rooms`, to its end. If it posts no thread, also the prepared run under
+| Change                                                           | Run                                                                                                                 |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Paseo's version, or an agent tool or agent hook that Refine uses | `rooms --until spec`                                                                                                |
+| Refine's suffix                                                  | `--until workTheMap`, without a work, because only both together show both endings                                  |
+| The suffix of Spec, Trim, Tickets or Implement                   | `rooms --until <the next stage>`                                                                                    |
+| Work the map                                                     | `calendar --until spec`                                                                                             |
+| PR, or how assumptions are recorded or posted                    | `rooms`, to its end                                                                                                 |
+| The child rules                                                  | `rooms --until pr`                                                                                                  |
+| How cut-off agents go on after a restart                         | `rooms` where the plugin continues them, `calendar` where Paseo does or a question round is open, both to their end |
+| A full proof                                                     | no work, so both side by side                                                                                       |
+
+- **When `rooms` was played, look for the finding first** that Refine ended the other way. The run proves these things
+  only while it has no map.
+- **A skill's text** where a suffix relies on it counts as a change of that suffix.
+- **An agent tool or agent hook that Refine does not use**: until the stage after the first one that uses it.
+- **Trim** asks only when it finds something, so a run may show no question of it.
+- **The child rules** need Implement, the only stage that is sure to start child agents with `rooms`.
+- **If no assumption was posted**, also play the prepared run under
   [Making an assumption occur](#making-an-assumption-occur).
-- **How cut-off agents go on after a restart**: `rooms` where the plugin continues them, `calendar` where Paseo does or a
-  question round is open. Both to their end, because a run with `--until` has no restart.
-- **Both works, or a ticket that asks for a full proof**: no work. Then both run side by side, in the time of the
-  slower one.
+- **A run with `--until` has no restart.**
 
 Tries took 2 minutes and $0.60 for `rooms --until spec`, 11 minutes and $6 for `calendar --until spec`, 12 minutes and
 $4.60 for a whole run of `rooms`, and 20 minutes and $8.50 for one of `calendar`. Each run is stopped at $15 for its
@@ -119,7 +125,7 @@ be green before the PR agent looks (point 6). Whether the built feature is right
 **The restart** comes once in a run to its end, at the first of two moments: a question round of one ticket agent is open
 while another one works, or two implementers work.
 
-**A first stage that ended the other way** than its work is made for, `rooms` in a map or `calendar` in a briefing, is a
+**A Refine that ended the other way** than its work is made for, `rooms` in a map or `calendar` in a briefing, is a
 finding in the report. It fails nothing, but such a run doesn't prove what its work was chosen for.
 
 ### When it was killed
@@ -146,7 +152,7 @@ Implement, from a spec with a gap on purpose. A try took 9 minutes and $3.
    `cli clone <repo> --protocol https --dir <folder>`, into an existing folder in the throwaway's home, so that `down`
    deletes it. `cli workspace create --isolation worktree --path <clone> --title <name> --new-branch <name>` makes the
    workspace.
-3. **Submit `/deliver simple <work>`, and use "Set result by hand" at once** for Refine, Spec, Trim and Tickets, each
+3. **Submit `/deliver <work>`, and use "Set result by hand" at once** for Refine, Spec, Trim and Tickets, each
    with its issue. Trim takes that of the spec again. The run then goes on by itself, without the harness's limits on
    cost and time, so watch both. Watch with commands of `dev/paseo.ts`, such as `cli permit ls`: an hour after the last
    one the throwaway stops, also in the middle of a run.

@@ -8,7 +8,7 @@ import {
   runSubscription,
   type Summary,
 } from "../shared/run";
-import { ROUTES, type StageId, STAGE_NAMES } from "../shared/stages";
+import { STAGE_IDS, type StageId, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import { canBeReplaced } from "./retry-run";
 import {
@@ -44,7 +44,7 @@ function toRounds({ stopped }: StoredRun, agent: StoredAgent): { round: RoundVie
 }
 
 function toSummary(run: StoredRun): Summary | null {
-  const last = run.agents.find((agent) => endsRun(run, agent));
+  const last = run.agents.find(endsRun);
   if (!last) return null;
   const { pr, branch } = reportOf(run, last.stage);
   if (run.root === undefined) throw new Error("No agent of this run has reported where its paths start");
@@ -101,14 +101,13 @@ const toRetry = (run: StoredRun, agent: StoredAgent): AgentView["retry"] => ({
 const endsStage = (agent: StoredAgent, stage: StageId) =>
   agent.stage === stage && agent.setByHand && (stage !== "workTheMap" || agent.report?.complete === true);
 
-// Refine decides whether there is a map to work. On the Complex route one is expected from the start.
-const isShown = (run: StoredRun, stage: StageId) =>
-  stage !== "workTheMap" || run.route === "complex" || findHandedOn(run, "map") !== undefined;
+// Refine decides whether there is a map to work.
+const isShown = (run: StoredRun, stage: StageId) => stage !== "workTheMap" || findHandedOn(run, "map") !== undefined;
 
 function toView(run: StoredRun, seen: PaseoAgents): RunView {
   const leftovers = toLeftovers(run);
   const settable = toSettable(run, seen);
-  const shown = ROUTES[run.route].filter((stage) => isShown(run, stage));
+  const shown = STAGE_IDS.filter((stage) => isShown(run, stage));
   return {
     work: run.work,
     stages: shown.map((stage) => {

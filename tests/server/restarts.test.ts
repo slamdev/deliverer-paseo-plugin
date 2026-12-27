@@ -21,7 +21,7 @@ const heard = (...agents: Agent[]) => agents.map(({ messages }) => messages.map(
 // The agent of a run's first stage in its first turn, and what the Run tab shows.
 const test = base.extend<{ refine: Agent; run: () => RunView | null | undefined; states: () => unknown[] }>({
   refine: async ({ paseo, workspaceId }, use) => {
-    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    await paseo.plugin.call(startRunRpc, { workspaceId, work });
     await use(await paseo.waitForAgent("Refine"));
   },
   run: async ({ paseo, workspaceId }, use) =>

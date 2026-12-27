@@ -64,7 +64,6 @@ const OWN_WORDS_OF: Partial<Record<string, string[]>> = {
 const run: StoredRun = {
   format: 1,
   workspaceId: "wks_1",
-  route: "simple",
   work: "Visitors book a table",
   branch: "work",
   agents: [

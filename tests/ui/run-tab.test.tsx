@@ -59,13 +59,12 @@ const deliver = (args: string, rpc: (...call: unknown[]) => Promise<unknown>) =>
 // The command opens the tab before the server has answered, and the run then takes its place.
 test("shows that Refine is starting with the typed work, and then the run", async () => {
   const start = vi.fn(async () => ({ reasons: [] }));
-  expect(deliver(`simple ${work}\n\n- also on phones`, start)).toHaveBeenCalledWith({ panelId: "run" });
+  expect(deliver(`${work}\n\n- also on phones`, start)).toHaveBeenCalledWith({ panelId: "run" });
   openRunTab();
   expect(screen.getByText("Starting Refine…")).toBeTruthy();
   expect(screen.getByText(/also on phones/)).toBeTruthy();
   expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: "run.start" }), {
     workspaceId,
-    route: "simple",
     work: `${work}\n\n- also on phones`,
   });
   server.send(runSubscription, { run: null });
@@ -231,7 +230,7 @@ test("the summary of a finished run names what was left, and the outline doesn't
   expect(screen.queryByText("Left by child agents")).toBeNull();
 });
 
-// A Complex run began with a map, and has no briefing.
+// Refine ended in it, so there is no briefing.
 test("the summary links the map where there was one", async () => {
   server.send(runSubscription, { run: finished({ map: `${forge}/issues/1`, spec: `${forge}/issues/9` }) });
   openRunTab();
@@ -251,7 +250,7 @@ test("shows that it is loading, and then how to start a run", async () => {
 
   server.send(runSubscription, { run: null });
   expect(screen.getByText("No run here yet")).toBeTruthy();
-  expect(screen.getByText(/\/deliver simple <work>/)).toBeTruthy();
+  expect(screen.getByText(/: \/deliver <work>$/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Open the settings" }));
   expect(client.openSettings).toHaveBeenCalledExactlyOnceWith("settings");
 });

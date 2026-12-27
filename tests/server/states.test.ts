@@ -17,7 +17,7 @@ type StageView = RunView["stages"][number];
 // The agent of a run's first stage in its first turn, and what the Run tab shows of a stage.
 const test = base.extend<{ refine: Agent; stage: (name: string) => StageView | undefined }>({
   refine: async ({ paseo, workspaceId }, use) => {
-    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    await paseo.plugin.call(startRunRpc, { workspaceId, work });
     await use(await paseo.waitForAgent("Refine"));
   },
   stage: async ({ paseo, workspaceId }, use) => {
@@ -99,7 +99,7 @@ test("an agent that was archived after its report has finished", async ({ paseo,
 
 test("an agent that Paseo could not start has failed", async ({ paseo, workspaceId, stage }) => {
   paseo.cannotStart = "spawn fake-agent ENOENT";
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const failure = [{ title: "Its start failed", detail: "spawn fake-agent ENOENT", inSettings: false }];
   await expect.poll(() => stage("Refine")).toMatchObject({ state: "failed", agents: [{ created: false, failure }] });
 });

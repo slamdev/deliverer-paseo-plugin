@@ -332,7 +332,7 @@ function findWrongEnding({ facts: { work }, storedRun }: SavedEvidence): string[
   const source = storedRun && findSource(storedRun);
   const wanted = WORKS[work].ending;
   if (!source || source.ending === wanted) return [];
-  return [`${STAGE_NAMES[source.stage]} ended in a ${source.ending}, but ${work} is made to end it in a ${wanted}`];
+  return [`${STAGE_NAMES.refine} ended in a ${source.ending}, but ${work} is made to end it in a ${wanted}`];
 }
 
 /** Says of each of the seven points what the evidence shows. Asks neither Paseo nor GitHub. */

@@ -21,7 +21,7 @@ const test = base.extend<{
   badge: () => object | undefined;
 }>({
   refine: async ({ paseo, workspaceId }, use) => {
-    await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+    await paseo.plugin.call(startRunRpc, { workspaceId, work });
     await use(await paseo.waitForAgent("Refine"));
   },
   stop: async ({ paseo, workspaceId }, use) =>
@@ -222,7 +222,7 @@ test("an agent that cannot be stopped is named until its turn ends", async ({ pa
 test("an agent that was being started is stopped as soon as it runs", async ({ paseo, workspaceId, stop }) => {
   let start = () => {};
   paseo.createTakes = new Promise((resolve) => (start = resolve));
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
   await stop();
   start();
   const refine = await paseo.waitForAgent("Refine");

@@ -20,7 +20,7 @@ test("a failed stage is retried with the answers and a corrected reference, and 
     { prompt: "## Your input\n\ndocs/old.md", steps: [ask(seam)] },
     { prompt: "Take bookings", steps: [publish("docs/old.md", "docs/new.md"), report({ briefing: "docs/old.md" })] },
   ]);
-  await deliver(page, "simple Take bookings for tables");
+  await deliver(page, "Take bookings for tables");
   const outline = runTab.getByRole("list", { name: "Run outline" });
   await answerRound(runTab, seam);
   await expect(outline.getByRole("button", { name: "Spec, failed" })).toBeVisible();

@@ -12,7 +12,7 @@ test("a start that was refused on the default branch works on another one", asyn
     execFileSync("git", ["-C", workspace.path, "checkout", "-b", name], { stdio: "ignore" });
   newBranch("main");
 
-  await deliver(page, "simple Visitors book a table");
+  await deliver(page, "Visitors book a table");
   await expect(runTab.getByText("The run did not start")).toBeVisible();
   await expect(runTab.getByText("This workspace is on the default branch")).toBeVisible();
   await expect(runTab.getByText("Visitors book a table", { exact: true })).toBeVisible();

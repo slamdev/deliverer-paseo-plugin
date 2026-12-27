@@ -57,7 +57,7 @@ and the Default row set, `workspaceId` a workspace on a Git branch:
 
 ```ts
 test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
-  await paseo.plugin.call(startRunRpc, { workspaceId, route: "simple", work: "Visitors book a table" });
+  await paseo.plugin.call(startRunRpc, { workspaceId, work: "Visitors book a table" });
   const refine = await paseo.waitForAgent("Refine");
   expect(await refine.callTool("deliverer_skill", { name: "tdd" })).toMatchObject({ text: expect.any(String) });
 });
@@ -161,9 +161,10 @@ import in this one file.
 ## End-to-end tests
 
 They prove in a real Paseo, in headless Chrome, that a connection between the plugin and Paseo works. Each connection
-gets one, and its variations go into faster tests. Besides, two tests play the whole routes, from `/deliver` to the
-finished run's summary, with question rounds and child agents: `simple-route.spec.ts` and `complex-route.spec.ts`. A
-change of the stages goes into them. What the agents and the human do in both is in `play-run.ts`.
+gets one, and its variations go into faster tests. Besides, two tests play whole runs, from `/deliver` to the finished
+run's summary, with question rounds and child agents. In `briefing-run.spec.ts` Refine ends in a briefing, and in
+`map-run.spec.ts` in a map. A change of the stages goes into them. What the agents and the human do in both is in
+`play-run.ts`.
 
 A run starts one throwaway Paseo for all its tests, the instance `e2e`, and deletes it at the end, also when a test
 fails. It leaves an agent's own throwaway in the same worktree alone. Two runs at once in one worktree stop each other.

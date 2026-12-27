@@ -29,7 +29,7 @@ test("a question round is answered in the Run tab, and the agent goes on with th
     },
   ]);
 
-  await deliver(page, "simple Visitors book a table");
+  await deliver(page, "Visitors book a table");
 
   await expect(runTab.getByText("1 of 2: How late a table can be cancelled")).toBeVisible();
   await expect(runTab.getByText("The kitchen buys fresh food in the morning.")).toBeVisible();
