@@ -21,9 +21,18 @@ const hasFinished = (agent: StoredAgent) => agent.finished || isOver(agent);
 
 const isInTurn = ({ inTurn }: Pick<StoredAgent, "inTurn">, seen: Seen) => inTurn || seen.inTurn;
 
-// Whether it has stopped at a usage limit and not gone on since.
+export const hitUsageLimit = ({ lastTurn }: StoredAgent | StoredChild) => lastTurn?.code === "rate_limit";
+
+// Whether it has stopped at a usage limit and not gone on since. A message on its way begins its next turn.
 export const isAtUsageLimit = (agent: StoredAgent | StoredChild, seen: Seen) =>
-  agent.lastTurn?.code === "rate_limit" && !isInTurn(agent, seen) && !seen.isGone;
+  hitUsageLimit(agent) && !agent.sending && !isInTurn(agent, seen) && !seen.isGone;
+
+// The child agents of a stage agent that are stopped at a usage limit, as long as the run needs them.
+export const childrenAtUsageLimit = (
+  { report, dismissed, children }: StoredAgent,
+  agents: Pick<PaseoAgents, "get">,
+): StoredChild[] =>
+  report || dismissed ? [] : children.filter((child) => isAtUsageLimit(child, agents.get(child.id)));
 
 function whyFailed(agent: StoredAgent, seen: Seen): Reason[] {
   if (agent.startFaults) return agent.startFaults;

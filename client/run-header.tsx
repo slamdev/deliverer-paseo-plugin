@@ -21,7 +21,7 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
   const [stageToSet, setStageToSet] = useState<StageId | null>(null);
 
   const controls: { label: string; icon: string; act: () => void | Promise<unknown> }[] = [];
-  if (run.stopped || run.stages.some(({ state }) => state === "failed")) {
+  if (run.stopped || run.childAtUsageLimit || run.stages.some(({ state }) => state === "failed")) {
     controls.push({ label: "Continue", icon: "Play", act: () => continueRun({ workspaceId }) });
   }
   if (!run.stopped && !run.summary) {

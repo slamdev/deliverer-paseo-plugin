@@ -11,8 +11,9 @@ import {
   type RunStore,
   type StoredAgent,
   type StoredRun,
+  withChildren,
 } from "./run-store";
-import { endsRun, isAtUsageLimit, promptsOf, readState } from "./states";
+import { childrenAtUsageLimit, endsRun, hitUsageLimit, isAtUsageLimit, promptsOf, readState } from "./states";
 
 // When a background command ends, Paseo says that the agent waits for nothing, and begins its next turn within the same
 // millisecond.
@@ -30,11 +31,12 @@ interface Call {
   key: string;
   title: string;
   why?: string;
-  // Whether it is only made once the agent was stopped at its usage limit for a while.
+  // Whether it isn't made yet, because the usage limit that it is about may soon be over.
   waits?: boolean;
 }
 
-function callsOf(run: StoredRun, agent: StoredAgent, agents: PaseoAgents): Call[] {
+// `lasting` holds the ids of the agents that have been stopped at a usage limit for a while, the longest first.
+function callsOf(run: StoredRun, agent: StoredAgent, agents: PaseoAgents, lasting: string[]): Call[] {
   const name = nameOf(agent);
   const calls: Call[] = [];
   const round = openRound(agent);
@@ -43,10 +45,18 @@ function callsOf(run: StoredRun, agent: StoredAgent, agents: PaseoAgents): Call[
   const { state, failure } = readState(run, agent, agents);
   if (state === "failed") {
     const why = failure.map(({ title, detail }) => (detail ? `${title}: ${detail}` : title)).join("\n");
-    const waits = isAtUsageLimit(agent, agents.get(agent.id));
+    // Also while a message on its way is about to end the stop.
+    const waits = hitUsageLimit(agent) && !agents.get(agent.id).isGone && !lasting.includes(agent.id);
     calls.push({ key: "failed", title: `${name} failed`, why, waits });
   }
   if (state === "waiting" && calls.length === 0) calls.push({ key: "reply", title: `${name} needs your reply` });
+  const limited = childrenAtUsageLimit(agent, agents);
+  if (limited.length > 0) {
+    const first = lasting.flatMap((id) => limited.find((child) => child.id === id) ?? [])[0];
+    const title = `${name}: an agent hit a usage limit`;
+    // Once told it stays so while the stage agent has failed, because the child agent was stopped all the time.
+    calls.push({ key: "usage limit", title, why: first?.lastTurn?.message, waits: !first || state === "failed" });
+  }
   if (endsRun(agent)) calls.push({ key: "finished", title: "PR ready" });
   return calls;
 }
@@ -55,7 +65,7 @@ function callsOf(run: StoredRun, agent: StoredAgent, agents: PaseoAgents): Call[
 export function notifyHuman(server: PluginServerContext, runs: RunStore, agents: PaseoAgents): () => void {
   // The agents that are looked at again soon.
   const held = new Map<string, NodeJS.Timeout>();
-  // The agents that are stopped at a usage limit, each from when the plugin learned of it.
+  // The agents and child agents that are stopped at a usage limit, in the order in which the plugin learned of it.
   const limits = new Map<string, { timer: NodeJS.Timeout; isOver: boolean }>();
 
   function find(agentId: string) {
@@ -64,10 +74,10 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
     // What they were told before a stop still applies after it, and calls them once.
     // The end of the run is news on their other devices also when they set its last result by hand.
     if (!run || !agent || (isHalted(run, agent) && !endsRun(agent))) return undefined;
-    const calls = callsOf(run, agent, agents);
+    const lasting = [...limits].filter(([, { isOver }]) => isOver).map(([id]) => id);
+    const calls = callsOf(run, agent, agents, lasting);
     const { told = [] } = agent;
-    const isDue = ({ key, waits }: Call) => !told.includes(key) && (!waits || limits.get(agentId)?.isOver);
-    return { run, agent, calls, told, due: calls.filter(isDue) };
+    return { run, agent, calls, told, due: calls.filter(({ key, waits }) => !waits && !told.includes(key)) };
   }
 
   // Returns whether it reached Paseo.
@@ -119,7 +129,7 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
   }
 
   // Each failure at a usage limit gets its own time, so what ends one ends its timer.
-  function followLimit(agentId: string, isStopped: boolean): void {
+  function followLimit(stageAgentId: string, agentId: string, isStopped: boolean): void {
     const known = limits.get(agentId);
     if (isStopped === (known !== undefined)) return;
     clearTimeout(known?.timer);
@@ -127,7 +137,7 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
     if (!isStopped) return;
     const onOver = () => {
       limit.isOver = true;
-      check(agentId);
+      check(stageAgentId);
     };
     const limit = { timer: setTimeout(onOver, LIMIT_MS), isOver: false };
     limits.set(agentId, limit);
@@ -135,7 +145,10 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
 
   function check(agentId: string): void {
     const found = find(agentId);
-    followLimit(agentId, found?.calls.some(({ waits }) => waits) ?? false);
+    const agent = findAgent(runs.findByAgent(agentId), agentId);
+    for (const one of agent ? withChildren(agent) : []) {
+      followLimit(agentId, one.id, found !== undefined && isAtUsageLimit(one, agents.get(one.id)));
+    }
     if (!found) return;
     const { calls, told, due } = found;
     const current = told.filter((key) => calls.some((call) => call.key === key));

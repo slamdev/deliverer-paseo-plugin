@@ -130,6 +130,8 @@ const runSchema = z.object({
   leftovers: leftoversSchema.optional(),
   // Only while the run is stopped: the names of the agents that go on although they were to stop.
   stopped: z.object({ notStopped: z.array(z.string()) }).optional(),
+  // Only while a child agent that the run still needs is stopped at a usage limit.
+  childAtUsageLimit: z.boolean().optional(),
   // Missing while there is nothing to set.
   settable: settableSchema.optional(),
   // Only once the run is finished.

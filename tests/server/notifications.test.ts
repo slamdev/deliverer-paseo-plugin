@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { continueRunRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
+import { continueRunRpc, retryRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import { commit, expect, fake, settings, test as base } from "./test";
 
@@ -297,6 +297,163 @@ timed("a usage limit that the plugin didn't hear of calls the human at once", as
   expect(paseo.notifications).toMatchObject([
     { title: "Refine failed", body: `${firstLine}\nIts last turn failed: ${limit}` },
   ]);
+});
+
+timed(
+  "a usage limit with a message of the plugin on its way calls nobody",
+  async ({ paseo, workspaceId, refine, titles, pass }) => {
+    await paseo.plugin.call(stopRunRpc, { workspaceId });
+    await expect.poll(() => refine.isInTurn).toBe(false);
+    await refine.hear("What were you doing?");
+    let arrive = () => {};
+    paseo.sendTakes = new Promise<void>((resolve) => (arrive = resolve));
+    await paseo.plugin.call(continueRunRpc, { workspaceId });
+    hitLimit(refine);
+    await pass(10);
+    arrive();
+    await expect.poll(() => refine.messages).toHaveLength(1);
+    refine.startTurn();
+    await pass(600);
+    expect(titles()).toEqual([]);
+  },
+);
+
+const explore = { title: "Explore", provider: "fake/large" };
+
+// Word for word from the spec, with the name of the stage agent.
+const childLimit = "Refine: an agent hit a usage limit";
+
+timed(
+  "child agents at a usage limit call the human once, as their stage's",
+  async ({ paseo, workspaceId, refine, pass }) => {
+    const child = await refine.createChild(explore);
+    const other = await refine.createChild({ ...explore, title: "Count" });
+    const grandchild = await other.createChild({ ...explore, title: "Look" });
+    grandchild.endTurn({ kind: "failed", error: { message: "Too many requests", code: "rate_limit" } });
+    await pass(20);
+    hitLimit(child);
+    await pass(98);
+    expect(paseo.notifications).toEqual([]);
+    await pass(4);
+    const call = {
+      title: childLimit,
+      body: `${firstLine}\nToo many requests`,
+      open: { type: "workspace", workspaceId },
+      data: { workspaceId },
+    };
+    expect(paseo.notifications).toEqual([call]);
+    await pass(600);
+    expect(paseo.notifications).toEqual([call]);
+  },
+);
+
+timed("child agents that go on within two minutes call nobody", async ({ refine, titles, pass }) => {
+  const child = await refine.createChild(explore);
+  const grandchild = await child.createChild({ ...explore, title: "Look" });
+  hitLimit(grandchild);
+  hitLimit(child);
+  await pass(100);
+  await grandchild.hear("Continue");
+  await child.hear("Continue");
+  await pass(600);
+  expect(titles()).toEqual([]);
+});
+
+const failures: [string, (agent: Agent) => void][] = [
+  ["another reason", (agent) => agent.endTurn({ kind: "failed", error: { message: "Overloaded" } })],
+  ["a usage limit too", hitLimit],
+];
+
+for (const [why, fail] of failures) {
+  timed(`while the stage agent has failed for ${why}, only that calls the human`, async ({ refine, titles, pass }) => {
+    const child = await refine.createChild(explore);
+    hitLimit(child);
+    await pass(1);
+    fail(refine);
+    await pass(600);
+    expect(titles()).toEqual(["Refine failed"]);
+
+    await refine.hear("Continue");
+    await pass(1);
+    expect(titles()).toEqual(["Refine failed", childLimit]);
+    fail(refine);
+    await pass(600);
+    expect(titles()).toEqual(["Refine failed", childLimit, "Refine failed"]);
+    // The child agent was stopped all the time.
+    await refine.hear("Continue");
+    await pass(600);
+    expect(titles()).toHaveLength(3);
+  });
+}
+
+timed(
+  "a new usage limit calls the human again only once no child agent was stopped at one",
+  async ({ refine, titles, pass }) => {
+    const child = await refine.createChild(explore);
+    const other = await refine.createChild({ ...explore, title: "Count" });
+    hitLimit(child);
+    await pass(122);
+    expect(titles()).toEqual([childLimit]);
+    hitLimit(other);
+    await pass(1);
+    await child.hear("Continue");
+    await pass(1);
+    hitLimit(child);
+    await pass(600);
+    expect(titles()).toEqual([childLimit]);
+
+    await child.hear("Continue");
+    await other.hear("Continue");
+    hitLimit(other);
+    await pass(118);
+    expect(titles()).toEqual([childLimit]);
+    await pass(4);
+    expect(titles()).toEqual([childLimit, childLimit]);
+  },
+);
+
+for (const how of ["reload of the plugin", "restart of Paseo"]) {
+  timed(`a ${how} starts the two minutes of a child agent anew too`, async ({ paseo, refine, titles, pass }) => {
+    const again = () => (how === "restart of Paseo" ? paseo.restart() : paseo.reloadPlugin());
+    const child = await refine.createChild(explore);
+    hitLimit(child);
+    await pass(100);
+    await again();
+    await pass(118);
+    expect(titles()).toEqual([]);
+    await pass(4);
+    expect(titles()).toEqual([childLimit]);
+    await paseo.reloadPlugin();
+    await pass(600);
+    expect(titles()).toEqual([childLimit]);
+  });
+}
+
+timed(
+  "a usage limit of a stage agent's child agents calls nobody once it has reported",
+  async ({ paseo, refine, titles, pass }) => {
+    const child = await refine.createChild(explore);
+    hitLimit(child);
+    await refine.callTool("deliverer_report", { briefing: "https://github.com/slamdev/newsletter/issues/7" });
+    await pass(600);
+    expect(titles()).toEqual([]);
+    refine.endTurn();
+    await paseo.waitForAgent("Spec");
+    await child.hear("Continue");
+    hitLimit(child);
+    await pass(600);
+    expect(titles()).toEqual([]);
+  },
+);
+
+timed("a usage limit of a replaced agent's child agents calls nobody", async ({ paseo, refine, titles, pass }) => {
+  hitLimit(await refine.createChild(explore));
+  await pass(30);
+  const retry = { agentId: refine.id, withAnswers: false, corrections: [] };
+  expect(await paseo.plugin.call(retryRpc, retry)).toEqual({ refused: null });
+  await expect.poll(() => paseo.agents).toHaveLength(3);
+  await pass(600);
+  expect(titles()).toEqual([]);
 });
 
 // Paseo archives the agents first, and has more to do before it says that the workspace is archived.

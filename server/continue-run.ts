@@ -113,6 +113,7 @@ export function continueRuns(
     if (countStops(workspaceId) !== stopsBefore) return;
 
     const texts = new Map<string, string>();
+    const codes = new Map<string, string | undefined>();
     const toSendAgain: string[] = [];
     const toStart: string[] = [];
     const toUnarchive: string[] = [];
@@ -122,6 +123,7 @@ export function continueRuns(
       // What a restart cut off comes first, and is enough if no turn has begun since.
       if (agent.sending) toSendAgain.push(agent.id);
       if (!agent.sending || agent.lastTurn) texts.set(agent.id, text);
+      codes.set(agent.id, agent.lastTurn?.code);
       // It counts as running from now on.
       delete agent.lastTurn;
       delete agent.byHuman;
@@ -227,7 +229,8 @@ export function continueRuns(
         // So that the human sees it and can try again.
         const message = reasonOf(error);
         runs.changeAnyAgent(id, (agent) => {
-          agent.lastTurn = { kind: "failed", message };
+          // One that it didn't reach is still stopped at its usage limit, or at one that it has hit since.
+          agent.lastTurn = { kind: "failed", message, code: agent.lastTurn?.code ?? codes.get(id) };
         });
         // The run doesn't wait for the answer of one that has reported.
         moving.moveOn(id);

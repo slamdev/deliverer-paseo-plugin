@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-function tell(state: AgentView["state"], more: Partial<RunView> = {}): void {
+function tell(state: AgentView["state"], more: Partial<RunView> = {}, children: AgentView["children"] = []): void {
   const refine: AgentView = {
     id: "agent-1",
     name: "Refine",
@@ -28,7 +28,7 @@ function tell(state: AgentView["state"], more: Partial<RunView> = {}): void {
     created: true,
     round: null,
     sentRounds: [],
-    children: [],
+    children,
   };
   const stages = [{ name: "Refine", state, agents: [refine] }];
   act(() => server.send(runSubscription, { run: { work, stages, summary: null, ...more } }));
@@ -86,6 +86,8 @@ test("a stopped run says so above the chat, where the human can write, and offer
 const canContinue: [AgentView["state"], Partial<RunView>][] = [
   ["stopped", { stopped: { notStopped: [] } }],
   ["failed", {}],
+  // The server part says this of a child agent.
+  ["running", { childAtUsageLimit: true }],
 ];
 
 test.each(canContinue)(
@@ -103,6 +105,15 @@ test.each(["running", "waiting"] as const)("a run that is %s has nothing to cont
   tell(state);
   await openRunTab();
   await press(controls()!);
+  expect(screen.queryByRole("menuitem", { name: "Continue" })).toBeNull();
+});
+
+test("a child agent that failed for another reason than a usage limit offers no Continue", async () => {
+  tell("running", {}, [{ id: "agent-2", name: "Explore", state: "failed", depth: 1 }]);
+  await openRunTab();
+  expect(screen.getByRole("button", { name: "Explore, failed" })).toBeTruthy();
+  await press(controls()!);
+  expect(screen.getByRole("menuitem", { name: "Stop run" })).toBeTruthy();
   expect(screen.queryByRole("menuitem", { name: "Continue" })).toBeNull();
 });
 
