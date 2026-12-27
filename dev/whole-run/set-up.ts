@@ -1,9 +1,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Route } from "../../shared/stages.ts";
+import { worktree } from "../state-folder.ts";
 import { REPO } from "../test-repo.ts";
 import { say } from "./notes.ts";
-import { type Throwaway, worktree } from "./throwaway.ts";
+import type { Throwaway } from "./throwaway.ts";
 
 const row = (model: string) => ({ provider: "claude", model, thinking: null, mode: "auto" });
 export const ROWS = { default: row("claude-opus-5-6"), implementer: row("claude-sonnet-5-6") };

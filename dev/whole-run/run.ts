@@ -4,9 +4,12 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { reasonOf } from "../../shared/reason-of.ts";
 import type { Route, StageId } from "../../shared/stages.ts";
+import { bundleSkills } from "../bundle-skills.ts";
+import { worktree } from "../state-folder.ts";
 import { listBranches, readCommitOfMain, REPO, runGh } from "../test-repo.ts";
 import { clearMade, findMade, leaveMade, type Made, type NotCleared } from "./clearing.ts";
 import { type Facts, saveCosts, saveEvidence, saveMade } from "./evidence.ts";
+import { findChange, noteWorktree, type WorktreeNote } from "./look-at-files.ts";
 import { openNotes, say } from "./notes.ts";
 import { openRunPage, type RunPage } from "./page.ts";
 import { play } from "./play.ts";
@@ -15,7 +18,7 @@ import { writeReport } from "./report.ts";
 import { readEvidence } from "./saved-evidence.ts";
 import { cloneOf, readSheet, ROWS, setUp } from "./set-up.ts";
 import { agentsOf, isFinished } from "./stored-run.ts";
-import { openThrowaway, type Throwaway, worktree } from "./throwaway.ts";
+import { openThrowaway, type Throwaway } from "./throwaway.ts";
 import { giveVerdict, type Verdict } from "./verdict.ts";
 
 const STOP_TIMEOUT_MS = 60_000;
@@ -52,6 +55,26 @@ export async function playRun(route: Route, until?: StageId): Promise<Verdict | 
     say(finding);
   };
 
+  // One that fails doesn't keep the next from being done.
+  async function end(what: string, act: () => Promise<unknown> | undefined): Promise<boolean> {
+    say(what);
+    try {
+      await act();
+      return true;
+    } catch (error) {
+      findings.push(`${what} failed: ${reasonOf(error)}`);
+      say(`${what} failed`);
+      return false;
+    }
+  }
+
+  let worktreeBefore: WorktreeNote | undefined;
+  await end("Noting the state of the plugin's worktree", async () => {
+    // The throwaway does this too when it starts, and it can bring the tried skills to another commit.
+    bundleSkills();
+    worktreeBefore = await noteWorktree(worktree);
+  });
+
   try {
     const workspaceId = await setUp(throwaway, name);
     facts.workspaceId = workspaceId;
@@ -70,24 +93,18 @@ export async function playRun(route: Route, until?: StageId): Promise<Verdict | 
 
   facts.endedAt = new Date().toISOString();
 
-  // One that fails doesn't keep the next from being done.
-  async function end(what: string, act: () => Promise<unknown> | undefined): Promise<boolean> {
-    say(what);
-    try {
-      await act();
-      return true;
-    } catch (error) {
-      findings.push(`${what} failed: ${reasonOf(error)}`);
-      say(`${what} failed`);
-      return false;
-    }
-  }
   await end("Stopping the run", () => stopRun(throwaway, facts.workspaceId, page));
   await end("Taking the last screenshot", () => page?.takePicture("end"));
   const isSaved = await end("Saving the evidence", () => saveEvidence(throwaway, evidence, facts));
   await end("Closing the browser", () => page?.close());
   // Also after a finished or stopped run, where a child agent can still be at work.
   const isStopped = await end("Stopping the throwaway's Paseo", () => throwaway.cli("daemon", "stop"));
+  await end("Looking for changes in the plugin's worktree", async () => {
+    // Then it is a finding already that the state before the run is not known.
+    if (worktreeBefore === undefined) return;
+    const change = await findChange(worktree, worktreeBefore);
+    if (change !== undefined) findings.push(`The plugin's worktree changed during the run: ${change}`);
+  });
   await end("Counting the costs", async () => saveCosts(throwaway, evidence));
   const found: Made[] = [];
   const isNoted = await end("Noting what the run made on GitHub", async () => {

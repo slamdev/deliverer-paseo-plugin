@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { promisify } from "node:util";
 import { reasonOf } from "../../shared/reason-of.ts";
 import { type Notes, say } from "./notes.ts";
@@ -76,4 +77,42 @@ export async function lookAtWorktrees(clone: string): Promise<Leftovers["worktre
       return { ...one, uncommitted };
     }),
   );
+}
+
+/** A worktree at one moment. */
+export interface WorktreeNote {
+  commit: string;
+  // The content of each uncommitted file, because a file can change again without a change of its status.
+  uncommitted: Map<string, string | null>;
+}
+
+export async function noteWorktree(folder: string): Promise<WorktreeNote> {
+  const commit = (await git(folder, "rev-parse", "HEAD")).trim();
+  const files = await uncommittedIn(folder);
+  return { commit, uncommitted: new Map(files.map((file) => [file, contentOf(path.join(folder, file))])) };
+}
+
+function contentOf(file: string): string | null {
+  try {
+    return readFileSync(file, "base64");
+  } catch {
+    // It is deleted, or a submodule.
+    return null;
+  }
+}
+
+/** Says what is different in the worktree since this note, or `undefined` if nothing is. */
+export async function findChange(folder: string, before: WorktreeNote): Promise<string | undefined> {
+  const now = await noteWorktree(folder);
+  const isMoved = now.commit !== before.commit;
+  const committed = isMoved
+    ? listed(await git(folder, "diff", "--name-only", "--no-renames", "-z", before.commit, now.commit))
+    : [];
+  const uncommitted = [...before.uncommitted.keys(), ...now.uncommitted.keys()].filter(
+    (file) => before.uncommitted.get(file) !== now.uncommitted.get(file),
+  );
+  const files = [...new Set([...committed, ...uncommitted])].toSorted();
+  if (files.length === 0 && !isMoved) return undefined;
+  const named = files.join(", ") || "no file";
+  return isMoved ? `${named}. It is now at commit ${now.commit}` : named;
 }
