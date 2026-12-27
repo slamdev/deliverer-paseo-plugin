@@ -129,18 +129,23 @@ Implement, from a spec with a gap on purpose. A try took 9 minutes and $3.
    spec leaves open one behaviour that it clearly cares about, and neither it nor a ticket says so. One that worked:
    `snooze <name> <days>` puts off a plant's next watering, and nothing says from which day an overdue plant counts.
 2. **Start a throwaway** with `up --with claude --github`, and give the plugin's settings the models and the mode of
-   `ROWS` in `dev/whole-run/set-up.ts`. Then `cli clone` the test repository, and `cli workspace create` a worktree of it
-   on a new branch.
+   `ROWS` in `dev/whole-run/set-up.ts`. Then clone the test repository with
+   `cli clone <repo> --protocol https --dir <folder>`, into an existing folder in the throwaway's home, so that `down`
+   deletes it. `cli workspace create --isolation worktree --path <clone> --title <name> --new-branch <name>` makes the
+   workspace.
 3. **Submit `/deliver simple <work>`, and use "Set result by hand" at once** for Refine, Spec and Tickets, each with its
-   issue. The run then goes on by itself. Nothing stops it at a cost or a time, so keep an eye on both.
+   issue. The run then goes on by itself, without the harness's limits on cost and time, so watch both. Watch with
+   commands of `dev/paseo.ts`, such as `cli permit ls`: an hour after the last one the throwaway stops, also in the
+   middle of a run.
 4. **Save Implement's last message** with `cli logs <agent>`, because it says how many assumptions were posted. Then run
    `down`.
 5. **Clear by hand what this run made**: its issues, its branches and its pull request, which can only be closed.
 
 **The threads can be read from the closed pull request**, also from one that the harness has cleared. Compare them with
-the commit messages, which `gh pr view <n> --json commits` gives. `gh api --paginate repos/<repo>/pulls/<n>/comments`
-gives the threads on lines and files, and `gh pr view <n> --comments` what is on the pull request itself. Only
-`reviewThreads` in GitHub's GraphQL API says whether a thread is resolved.
+the commit messages, which `gh pr view <n> --repo <repo> --json commits` gives.
+`gh api --paginate repos/<repo>/pulls/<n>/comments` gives the threads on lines and files, and
+`gh pr view <n> --repo <repo> --comments` what is on the pull request itself. Without `--repo`, `gh` looks in the
+repository of the current folder. Only `reviewThreads` in GitHub's GraphQL API says whether a thread is resolved.
 
 ### The test repository
 
