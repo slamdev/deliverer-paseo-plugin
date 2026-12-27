@@ -30,7 +30,7 @@ test repository in `dev/test-repo.ts` and of one run in `dev/whole-run/clearing.
 lent login of `dev/github-login.ts` against a made-up `gh`, the check in `dev/made-up-human.ts` of what Claude answers to
 a question round, with the rounds of two recorded runs, the counting of what a run costs in `dev/whole-run/cost.ts`,
 which its limit relies on, and the verdict of `dev/whole-run/verdict.ts` on a whole run, with the evidence of the same
-two runs.
+two runs, and on two routes side by side.
 
 The verdict's tests change one thing at a time in that evidence, `tests/unit/recorded-evidence`, and name the point that
 then fails or is not seen. A new kind of evidence gets its fields in `dev/whole-run/saved-evidence.ts`, a place in both
@@ -39,7 +39,8 @@ recordings, and a test that its absence never gives "passed".
 The fake agent has end-to-end tests, because a mistake in it would look like one of the plugin. The rest of `dev` gets
 no tests of its own. Every end-to-end run starts and deletes its Paseo through `dev/paseo.ts`, and so proves it. A
 change to what no run uses, such as `share` or the stop after an idle hour, is tried by hand and reported in the pull
-request.
+request. The rest of the whole-run harness, such as its presses, its restart and its calls to Claude, is proven only by a
+real run up to the stage that the change touches. No test starts the harness.
 
 ## Server tests
 
@@ -286,7 +287,7 @@ restart of Paseo, but not other agents. Results of Paseo's own tools have fields
 - **Claude.** The plugin's hook and tool run as they would for Claude, but Paseo hands Claude its tools another way, in
   its own process instead of over HTTP. Nor does the fake agent show whether a model understands the tool's description
   and decides to call it, or whether Claude asks for permission first. It has no question tool of its own that the plugin
-  could decline. The first-stage check in `verifying-changes.md` shows what Claude does.
+  could decline. A run with a real Claude, as in `verifying-changes.md`, shows what it does.
 - **Installing and updating.** The plugin runs from the worktree, not from a release.
 - **Errors nobody looks at.** The loading test covers both parts of the plugin while they load. What goes wrong later
   fails a test only where it changes what that test checks.

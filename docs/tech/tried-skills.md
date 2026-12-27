@@ -55,6 +55,6 @@ before the human merges, an agent compares the two:
    both sides. When nothing changed in the 13 skills, or nothing clashes, it says that.
 
 A clash is repaired in a pull request of your own, from `main`, which raises the submodule and changes the suffix
-together: a commit pushed to Dependabot's is lost when it replaces that. It needs a try with a real Claude, as "The
-first-stage check" in `verifying-changes.md` says. The pull request may stay open for any length of time, because the
-shipped skills go on working.
+together: a commit pushed to Dependabot's is lost when it replaces that. It needs a run with a real Claude,
+up to the stage that `verifying-changes.md` names for this change. The pull request may stay open for any length of
+time, because the shipped skills go on working.

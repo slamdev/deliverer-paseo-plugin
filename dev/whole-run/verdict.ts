@@ -1,5 +1,5 @@
 import { isAnswered } from "../../shared/questions.ts";
-import { STAGE_NAMES } from "../../shared/stages.ts";
+import { type Route, STAGE_NAMES } from "../../shared/stages.ts";
 import type { CodeLook, SavedEvidence } from "./saved-evidence.ts";
 import { agentsOf, findPr, isFinished, type StoredRun } from "./stored-run.ts";
 
@@ -350,3 +350,17 @@ export function giveVerdict(evidence: SavedEvidence): Verdict {
         : `Not seen on ${facts.route}: ${unseen.map(({ number, claim }) => `${number} (${claim})`).join(", ")}`,
   };
 }
+
+export interface RunEnd {
+  route: Route;
+  // Of the run's own process, and `null` if that was killed.
+  exitCode: number | null;
+  // Missing if the run gave no verdict.
+  lastLine?: string;
+}
+
+/** The end of several runs together. One that fails is enough to fail them. */
+export const joinEnds = (ends: RunEnd[]): Pick<Verdict, "exitCode" | "lastLine"> => ({
+  exitCode: ends.every(({ exitCode }) => exitCode === 0) ? 0 : 1,
+  lastLine: ends.map(({ route, lastLine = `No verdict on ${route}` }) => lastLine).join(". "),
+});

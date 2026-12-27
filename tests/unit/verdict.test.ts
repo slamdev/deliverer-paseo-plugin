@@ -16,7 +16,7 @@ import {
   type Session,
 } from "../../dev/whole-run/saved-evidence.ts";
 import type { StoredRun } from "../../dev/whole-run/stored-run.ts";
-import { giveVerdict } from "../../dev/whole-run/verdict.ts";
+import { giveVerdict, joinEnds } from "../../dev/whole-run/verdict.ts";
 
 // The evidence of a run, by file.
 interface Files {
@@ -358,4 +358,23 @@ test.each([
   ["catch-up.ts", "A restart of Paseo cut off your last turn."],
 ])("%s still writes: %s", (file, words) => {
   expect(readFileSync(path.join(import.meta.dirname, "../../server", file), "utf8")).toContain(words);
+});
+
+test("both routes together name the points that were not seen by route", () => {
+  const simple = { route: "simple", exitCode: 0, lastLine: "Not seen on simple: 5 (Continued)" } as const;
+  const complex = { route: "complex", exitCode: 0, lastLine: "Every point was seen on complex" } as const;
+  expect(joinEnds([simple, complex])).toEqual({
+    exitCode: 0,
+    lastLine: "Not seen on simple: 5 (Continued). Every point was seen on complex",
+  });
+});
+
+// The last one is a run that was killed.
+test.each([1, null])("one route that ends with %s fails both, and lacks its verdict", (exitCode) => {
+  const simple = { route: "simple", exitCode } as const;
+  const complex = { route: "complex", exitCode: 0, lastLine: "Every point was seen on complex" } as const;
+  expect(joinEnds([simple, complex])).toEqual({
+    exitCode: 1,
+    lastLine: "No verdict on simple. Every point was seen on complex",
+  });
 });

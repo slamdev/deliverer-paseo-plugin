@@ -29,8 +29,7 @@ What surprises:
   live Paseo. `cli` drops them, so reach the throwaway through `cli` alone.
 - **It has a home folder of its own**, without your logins, Git identity or settings. All agent providers are
   off, except those switched on with `up --with`, which stay on until `down`. Two logins can be lent to it, each only
-  through its switch: Claude's, as "The first-stage check" describes, and GitHub's, as "A whole run with a real Claude"
-  does.
+  through its switch, as "The two lent logins" describes.
 - **"The file of this run is damaged" in the Run tab**: a throwaway can still hold a run from before a change of the
   stored form. `down` and `up` start without it.
 - **`browser` runs in the screenshot folder** that `up` prints. The file names it prints, and relative ones you pass,
@@ -42,88 +41,66 @@ What surprises:
 - **A second one in the same worktree**, such as a test run's, takes `--instance <name>` before the command. Each has
   its own state, so neither reuses or stops the other.
 
-## The first-stage check
+## A run with a real Claude
 
-A real Claude does the first stage of a run in a made-up project that keeps its issues as files. A pull request that
-changes an agent tool, an agent hook or the Paseo version needs it. Paseo hands Claude its tools another way than the
-fake agent, and only a model shows whether the tools and the handoff suffix are understood. CI never runs it, because it
-needs a login and costs about five minutes of a small model.
+Only a real Claude shows whether the tools and the handoff suffixes are understood, and Paseo hands Claude its tools
+another way than the fake agent. The **whole-run harness** plays such a run from `/deliver` on in a throwaway Paseo of
+its own, as the human of [the sheet](whole-run-sheet.md), and gives a verdict:
 
-1. **`up --with claude`**.
-2. **Make the project**, on a branch that is not the default one, with a tracker doc and a cheap model in the Default
-   row:
+```sh
+node dev/whole-run.ts [simple|complex] [--until <stage>]
+```
 
-   ```sh
-   project="$PWD/.paseo-dev/default/home/projects/plant-care" && mkdir -p "$project/docs/agents"
-   cp vendor/skills/skills/engineering/setup-matt-pocock-skills/issue-tracker-local.md \
-     "$project/docs/agents/issue-tracker.md"
-   echo 'Issues are Markdown files, as `docs/agents/issue-tracker.md` describes.' > "$project/CLAUDE.md"
-   echo '`plant-care add <name> <days>`, `water <name>`, `list` and `due` say which plants need water.' \
-     > "$project/README.md"
-   git init --initial-branch rooms "$project"
-   git -C "$project" config user.name "Throwaway Paseo"
-   git -C "$project" config user.email throwaway@example.com
-   git -C "$project" add . && git -C "$project" commit --message "Start"
-   node dev/paseo.ts cli workspace create --isolation local --path "$project" --title "Plants"
+It is started by hand alone, never by CI or `npm run check`: it needs two logins that reach far beyond this repository,
+and costs money.
 
-   settings=.paseo-dev/default/paseo/plugin-settings/deliverer && mkdir -p "$settings"
-   row='{"provider":"claude","model":"claude-haiku-5-5","thinking":null,"mode":"auto"}'
-   echo "{\"version\":1,\"values\":{\"rows\":{\"default\":$row}}}" > "$settings/settings.json"
-   ```
+### Which run a change needs
 
-3. **Submit the Simple work** from [the sheet](whole-run-sheet.md) in a new agent's message box, and answer Refine's
-   questions in the Run tab from there. Approve the briefing.
-4. **It has passed when Spec starts by itself**: the Run tab moves on to Spec's chat, whose card names the briefing. The
-   briefing is committed and holds your answers, and nothing but plans was written.
-5. **`down`**, straight after that: until then the throwaway can use the login, and Spec goes on working.
+Take the shortest that covers the change. With `--until`, a run ends once that stage has started, so the stage before it
+is the last one that is tried.
 
-Report in the pull request: whether it passed, how many question rounds there were, every permission prompt, refused
-report and question outside the question sheet, the permission mode, the model, and the versions of Paseo and Claude
-Code. If the change is to a tool or a hook that this stage does not use, also have an agent use that, and show the
-result.
+- **Paseo's version, or an agent tool or agent hook that Refine uses**: `simple --until spec`.
+- **A handoff suffix, or a skill's text where a suffix relies on it**: until the stage after the last one that changed.
+  - Refine, Spec, Tickets or Implement: `simple --until <the next stage>`
+  - Chart: `complex --until workTheMap`
+  - Work the map: `complex --until spec`
+  - PR: `simple`, to its end
+- **An agent tool or agent hook that Refine does not use**: the same, counted from the first stage that uses it.
+- **The child rules**: `simple --until pr`. On this route only Implement is sure to start child agents.
+- **How cut-off agents go on after a restart**: `simple` where the plugin continues them, `complex` where Paseo does or a
+  question round is open. Both to their end, because a run with `--until` has no restart.
+- **Both routes, or a ticket that asks for a full proof**: no route. Then both run side by side, in the time of the
+  slower one.
 
-A change to a handoff suffix, or to a skill's text where a suffix relies on it, needs the same for every stage whose text
-changed, each until the next stage starts.
+Tries took 2 minutes and $0.60 for `simple --until spec`, 11 minutes and $6 for `complex --until spec`, 12 minutes and
+$4.60 for a whole Simple run, and 20 minutes and $8.50 for a whole Complex run. Each run is stopped at $15 for its
+agents, or an hour after its submit.
 
-What surprises:
+### Playing it
 
-- **It uses the login this machine already has**, that of the user who runs it. `dev/claude-agent.ts` reads it each time
-  Claude starts, and passes on the access token alone, in the environment of that one process. It is written nowhere.
-- **Never copy the login file or point `CLAUDE_CONFIG_DIR` at the real folder.** A refresh token works once, so a copy
-  that renews itself signs out every other Claude on the machine. The real folder would bring the human's instructions,
-  hooks and MCP servers in, and keep the transcript after `down`.
-- **"The Claude login needs renewing"**: the access token lasts hours, and the throwaway cannot renew it. Any Claude
-  agent of the live Paseo does so when it next works.
-- **`cli ls` leaves out the agents of a run**, because they are hidden. `--background` shows them, `cli logs <agent>`
-  what one did, and why it is in the status `error`.
-- **A permission prompt** shows in the chat. `cli permit ls --json` names its tool too. In "Always Ask" there is one
-  before every call, also of the plugin's own tools, and in Auto there was none.
-- **This Claude reads no `CLAUDE.md`**, not even this repository's, and has no claude.ai connectors. "Bypass" is listed
-  but not available, because Claude Code refuses it to root.
-- **The login is only looked for in `~/.claude/.credentials.json`**, where Claude Code keeps it on Linux.
+1. **Start it in the background**, after `npm ci`. It can take over two hours, because it first waits until the Claude
+   login lasts for a whole run.
+2. **Leave the worktree as it is until it ends.** The throwaway runs the plugin from there, and the restart in the middle
+   loads it again.
+3. **Look through the report that it names at the end.** It is posted nowhere, and the raw evidence beside it stays on
+   this machine. Both hold whatever the agents printed, so take out tokens, machine names and home paths.
+4. **Put the verdict into the pull request**, with the command, the version of Claude Code, which the report lacks, and
+   every permission prompt, refused report and finding. A point that was **not seen** is not proven, and is named there
+   as such.
 
-## A whole run with a real Claude
+The exit code fails for a failed point or a run that did not reach its end. "Not seen" fails nothing: with `--until` no
+point is ever passed, on a Simple run no round is open at the restart (point 5), and the pull request's check can be green
+before the PR agent looks (point 6). Whether the built feature is right is not judged.
 
-A run needs more than the first-stage check: a GitHub login, a repository it may fill with issues and pull requests, and
-someone who answers. All three are ready. A whole run costs dollars and up to an hour, so it is started only where a
-ticket asks for one, and stopped and reported at $15 or after one hour.
+### When it was killed
 
-1. **`node dev/test-repo.ts clear`** removes what the last run left.
-2. **`up --with claude --github`**. The second switch lends the throwaway your GitHub login. It works on a running Paseo
-   too.
-3. **Clone the test repository into the throwaway's home**, so that `down` deletes it, and give the run a workspace on a
-   branch of its own:
+A run that ends by itself, also by a failure, clears what it made and names what it could not. A killed one clears
+nothing:
 
-   ```sh
-   projects="$PWD/.paseo-dev/default/home/projects" && mkdir -p "$projects"
-   node dev/paseo.ts cli clone slamdev/deliverer-paseo-plugin-test --protocol https --dir "$projects"
-   node dev/paseo.ts cli workspace create --isolation worktree --path "$projects/deliverer-paseo-plugin-test" \
-     --title "Rooms" --new-branch rooms
-   ```
-
-4. **Play the human** from [the sheet](whole-run-sheet.md): it holds the work to submit for each route, and the answers.
-5. **`down`**, straight after the run. The issues and the pull request stay on GitHub for the human to read, until the
-   next run clears them. Never merge the pull request.
+1. **Its agents go on working with both logins.** Run `node dev/paseo.ts --instance <name> down` at once. The name is in
+   the first lines of the output and in `.paseo-dev`. After a kill with both routes there are two.
+2. **Its issues, branches and pull request stay in the test repository.** A later run still works, but its agents can
+   find them and ask about them. Remove them by hand, or all at once as below.
 
 ### The test repository
 
@@ -132,23 +109,44 @@ It holds `plant-care`, a small made-up command-line tool, with a tracker doc for
 Its `CLAUDE.md` asks for green checks before a pull request is marked ready, and its check takes about a minute, most of
 it a `sleep`, so that an agent really has to wait.
 
-`node dev/test-repo.ts clear` deletes every issue and every branch but `main`, and closes the open pull requests, which
-GitHub cannot delete. It has no option for another repository. Two whole runs cannot share the repository: the clearing
-before the second would take the issues of the first.
+Any number of runs can use it at the same time, also from other worktrees. Each clears only its own things.
+
+**`node dev/test-repo.ts clear` is for when no run is going**, on any machine: it takes the issues and branches of every
+run. `pgrep -af dev/whole-run.ts` lists the runs on this one. It deletes every issue and every branch but `main`, and
+closes the open pull requests, which GitHub cannot delete. It has no option for another repository.
 
 ### What surprises
 
-- **The GitHub login reaches all your repositories**, not only the test repository. Claude's commands can use it and
-  could print it, so submit only the work on the sheet, and run `down` straight after.
-- **`gh` in the throwaway is `dev/github-login.ts`**. It reads your login each time and passes the access token alone to
-  the real `gh`, in the environment of that one process. Git asks this `gh` for the token too. It is written nowhere.
+- **`cli ls` leaves out the agents of a run**, because they are hidden. `--background` shows them, `cli logs <agent>`
+  what one did, and why it is in the status `error`.
+- **A permission prompt is unusual.** The harness runs every agent in Auto, where there was none so far. In "Always Ask"
+  there is one before every call, also of the plugin's own tools. "Bypass" is listed but not available, because Claude
+  Code refuses it to root.
+- **This Claude reads no `CLAUDE.md`**, not even the test repository's, and has no claude.ai connectors. An agent of a run
+  meets that file when it looks up the tracker doc there.
+- **Commits are by "Throwaway Paseo"**, a made-up Git identity that comes with the GitHub login. Issues and pull requests
+  are by you.
+
+### The two lent logins
+
+The harness lends them to its own throwaway and takes them back with `down`. The same switches, `up --with claude` and
+`up --github`, work on any throwaway. There, submit only made-up work and run `down` straight after: the GitHub login
+reaches all your repositories, and Claude's commands can use it and could print it.
+
+- **Claude's** is that of the user who runs it. `dev/claude-agent.ts` reads it each time Claude starts, and passes on the
+  access token alone, in the environment of that one process. It is written nowhere. It is only looked for in
+  `~/.claude/.credentials.json`, where Claude Code keeps it on Linux.
+- **Never copy the login file or point `CLAUDE_CONFIG_DIR` at the real folder.** A refresh token works once, so a copy
+  that renews itself signs out every other Claude on the machine. The real folder would bring the human's instructions,
+  hooks and MCP servers in, and keep the transcript after `down`.
+- **"The Claude login needs renewing"**: the access token lasts hours, and the throwaway cannot renew it. Any Claude
+  agent of the live Paseo does so when it next works.
+- **GitHub's** goes through `dev/github-login.ts`, which is `gh` in the throwaway. It reads your login each time and
+  passes the access token alone to the real `gh`, in the environment of that one process. Git asks this `gh` for the
+  token too. It is written nowhere.
 - **"HTTP 401" or "Bad credentials"**: the access token lasts hours, and the throwaway never renews it, because a renewal
   that is killed halfway signs you out everywhere. Any `gh` command outside the throwaway renews it, and the next command
   inside picks it up.
-- **Commits are by "Throwaway Paseo"**, a made-up Git identity that comes with the switch. Issues and pull requests are
-  by you.
-- **Claude does not load the test repository's `CLAUDE.md` by itself**, as in the first-stage check. An agent of a run
-  meets it when it looks up the tracker doc there.
 
 ## Sharing it with the human
 
@@ -193,7 +191,7 @@ Without one, the pull request description says "no visible change".
 - **Two views per changed state**: wide in light, and phone width in dark. All four combinations when colours or the
   theme change.
 - **A "before"** only when something existing is restyled or visually repaired.
-- **None on a Paseo update pull request**, also not from its first-stage check.
+- **None on a Paseo update pull request**, also not from its run with a real Claude.
 - **Made-up content only**, and from a throwaway Paseo. The machine's name shows on the New workspace screen, in Settings
   and in the card that opens when the mouse rests on a workspace: keep it out of the picture. At phone width it is also
   in a workspace's header, unless the name of the project's folder is long enough to push it out.

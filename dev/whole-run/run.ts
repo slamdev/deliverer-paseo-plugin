@@ -21,10 +21,10 @@ import { giveVerdict, type Verdict } from "./verdict.ts";
 const STOP_TIMEOUT_MS = 60_000;
 
 /**
- * Plays a run until this stage has started, or to its end, and deletes its throwaway. Returns whether its verdict fails
- * nothing.
+ * Plays a run until this stage has started, or to its end, and deletes its throwaway. Returns its verdict, unless none
+ * could be given.
  */
-export async function playRun(route: Route, until?: StageId): Promise<boolean> {
+export async function playRun(route: Route, until?: StageId): Promise<Verdict | undefined> {
   const sheet = readSheet(route);
   const startedAt = new Date().toISOString();
   // For the throwaway, the branch and the folder of the run alike.
@@ -113,13 +113,13 @@ export async function playRun(route: Route, until?: StageId): Promise<boolean> {
   for (const { address, why } of notCleared ?? []) say(`Stays on GitHub: ${address}. ${why}`);
   if (!isDown) say(`YOUR LOGINS ARE STILL LENT. Run: node dev/paseo.ts --instance ${name} down`);
   say(isReported ? `Report: ${path.join(folder, "report.md")}` : `Evidence: ${evidence}`);
-  if (!verdict) return false;
+  if (!verdict) return undefined;
   for (const { number, claim, outcome, shown } of verdict.points) {
     say(`${number} ${outcome}: ${claim}`);
     for (const what of shown) say(`    ${what}`);
   }
   say(verdict.lastLine);
-  return verdict.exitCode === 0;
+  return verdict;
 }
 
 async function stopRun(throwaway: Throwaway, workspaceId: string | undefined, page: RunPage | undefined) {

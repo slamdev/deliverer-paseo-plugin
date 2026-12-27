@@ -13,7 +13,8 @@ There is no upper limit, because it would switch the plugin off at a Paseo updat
   Leave them.
 - **No `check` status and a failed `sync-paseo` run**: the sync itself stopped, for example because GitHub did not serve
   Paseo's lockfile. Run it again. If it stops again, repair it as below.
-- **A green check does not cover Claude.** The comment there asks for the first-stage check, which CI cannot run.
+- **A green check does not cover Claude.** The comment there asks for `node dev/whole-run.ts simple --until spec`, which
+  never runs in CI. `verifying-changes.md` says what to report of it.
 
 ## Repairing a failing update
 
@@ -26,7 +27,7 @@ behind. That is allowed for any length of time: other work goes on and is releas
    already.
 3. **Write that version into `package.json` for every `@getpaseo` package, then run `npm run sync-paseo`, then
    `npm ci`.** Installing first fails when the new Paseo needs another Zod version.
-4. **Repair, and follow the normal rules**, first-stage check included.
+4. **Repair, and follow the normal rules**, `node dev/whole-run.ts simple --until spec` included.
 5. **Finish it even if another Paseo appears meanwhile.** Dependabot's next pull request brings that one. Once yours is
    merged, close Dependabot's older pull request if it is still open.
 
@@ -35,7 +36,8 @@ leave that open.
 
 If Dependabot opens no pull request for a Paseo release, its log on GitHub says why. The same steps raise it by hand.
 
-A failing "everything else" pull request is repaired the same way, without the sync and the first-stage check.
+A failing "everything else" pull request is repaired the same way, without the sync and the run with a
+real Claude.
 
 ## The ignore list
 
