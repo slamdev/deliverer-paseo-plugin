@@ -21,6 +21,10 @@ const hasFinished = (agent: StoredAgent) => agent.finished || isOver(agent);
 
 const isInTurn = ({ inTurn }: Pick<StoredAgent, "inTurn">, seen: Seen) => inTurn || seen.inTurn;
 
+// Whether it has stopped at a usage limit and not gone on since.
+export const isAtUsageLimit = (agent: StoredAgent | StoredChild, seen: Seen) =>
+  agent.lastTurn?.code === "rate_limit" && !isInTurn(agent, seen) && !seen.isGone;
+
 function whyFailed(agent: StoredAgent, seen: Seen): Reason[] {
   if (agent.startFaults) return agent.startFaults;
   if (isInTurn(agent, seen)) return [];

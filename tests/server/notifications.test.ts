@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { startRunRpc } from "../../shared/run";
+import { continueRunRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import { commit, expect, fake, settings, test as base } from "./test";
 
@@ -132,14 +132,171 @@ test("the end of a child agent's turn calls nobody", async ({ refine, titles }) 
   expect(titles()).toEqual([]);
 });
 
+// The provider's words alone make no usage limit.
 test("each failed turn calls the human with the reason", async ({ paseo, refine }) => {
-  const limit = "You've hit your limit · resets 3pm";
   const failed = { title: "Refine failed", body: `${firstLine}\nIts last turn failed: ${limit}` };
   refine.endTurn({ kind: "failed", error: { message: limit } });
   await expect.poll(() => paseo.notifications).toMatchObject([failed]);
   await refine.hear("continue");
   refine.endTurn({ kind: "failed", error: { message: limit } });
   await expect.poll(() => paseo.notifications).toMatchObject([failed, failed]);
+});
+
+const limit = "You've hit your limit · resets 3pm";
+
+const hitLimit = (agent: Agent) => agent.endTurn({ kind: "failed", error: { message: limit, code: "rate_limit" } });
+
+// Lets this much time go by, besides the time that the test itself takes.
+const timed = test.extend<{ pass: (seconds: number) => Promise<void> }>({
+  // Once the run has started, so that its own timers are real ones.
+  pass: async ({ refine }, use) => {
+    expect(refine.isInTurn).toBe(true);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+      await use(async (seconds) => {
+        // Paseo tells of an agent a moment after the hook.
+        await new Promise(setImmediate);
+        await vi.advanceTimersByTimeAsync(seconds * 1000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+});
+
+timed("a usage limit that lasts calls the human once, after two minutes", async ({ paseo, refine, pass }) => {
+  hitLimit(refine);
+  await pass(118);
+  expect(paseo.notifications).toEqual([]);
+  await pass(4);
+  expect(paseo.notifications).toMatchObject([
+    { title: "Refine failed", body: `${firstLine}\nIts last turn failed: ${limit}` },
+  ]);
+  await pass(600);
+  expect(paseo.notifications).toHaveLength(1);
+});
+
+// Another plugin moves the agent to an account with room, twice.
+timed("a usage limit that is over within two minutes calls nobody", async ({ refine, titles, pass }) => {
+  hitLimit(refine);
+  await pass(100);
+  await refine.hear("Continue");
+  await pass(10);
+  hitLimit(refine);
+  await pass(100);
+  expect(titles()).toEqual([]);
+  await refine.hear("Continue");
+  await pass(600);
+  expect(titles()).toEqual([]);
+});
+
+timed("a usage limit that comes back gets two minutes of its own", async ({ refine, titles, pass }) => {
+  hitLimit(refine);
+  await pass(100);
+  await refine.hear("Continue");
+  hitLimit(refine);
+  await pass(118);
+  expect(titles()).toEqual([]);
+  await pass(4);
+  expect(titles()).toEqual(["Refine failed"]);
+  await refine.hear("Continue");
+  hitLimit(refine);
+  await pass(118);
+  expect(titles()).toHaveLength(1);
+  await pass(4);
+  expect(titles()).toEqual(["Refine failed", "Refine failed"]);
+});
+
+timed("the Run tab shows a usage limit at once", async ({ paseo, workspaceId, refine, titles, pass }) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  hitLimit(refine);
+  await pass(1);
+  expect(events.at(-1)?.run?.stages[0]).toMatchObject({
+    state: "failed",
+    agents: [{ state: "failed", failure: [{ title: "Its last turn failed", detail: limit }] }],
+  });
+  expect(titles()).toEqual([]);
+});
+
+timed("another failure soon after a usage limit calls the human at once", async ({ paseo, refine, pass }) => {
+  hitLimit(refine);
+  await pass(30);
+  await refine.hear("Continue");
+  refine.endTurn({ kind: "failed", error: { message: "Overloaded", code: "server_error" } });
+  await pass(1);
+  expect(paseo.notifications).toMatchObject([
+    { title: "Refine failed", body: `${firstLine}\nIts last turn failed: Overloaded` },
+  ]);
+  await pass(600);
+  expect(paseo.notifications).toHaveLength(1);
+});
+
+timed("an agent that is archived at its usage limit calls the human at once", async ({ paseo, refine, pass }) => {
+  hitLimit(refine);
+  await pass(30);
+  refine.archive();
+  await pass(1);
+  expect(paseo.notifications).toMatchObject([
+    { title: "Refine failed", body: expect.stringContaining("This agent was archived") },
+  ]);
+});
+
+timed("what the human can answer calls them at once during a usage limit", async ({ refine, titles, pass }) => {
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
+  await ask(refine, "By mail?");
+  hitLimit(refine);
+  await pass(1);
+  expect(titles()).toEqual(["Refine · 1 question"]);
+  await pass(30);
+  await child.askPermission({ kind: "tool", name: "Bash" });
+  await pass(1);
+  expect(titles()).toEqual(["Refine · 1 question", "Refine needs a permission"]);
+  await pass(84);
+  expect(titles()).toHaveLength(2);
+  await pass(6);
+  expect(titles()).toEqual(["Refine · 1 question", "Refine needs a permission", "Refine failed"]);
+});
+
+for (const how of ["reload of the plugin", "restart of Paseo"]) {
+  timed(`a ${how} starts the two minutes anew, and repeats no call`, async ({ paseo, refine, titles, pass }) => {
+    const again = () => (how === "restart of Paseo" ? paseo.restart() : paseo.reloadPlugin());
+    hitLimit(refine);
+    await pass(100);
+    await again();
+    await pass(118);
+    expect(titles()).toEqual([]);
+    await pass(4);
+    expect(titles()).toEqual(["Refine failed"]);
+    await again();
+    await pass(600);
+    expect(titles()).toEqual(["Refine failed"]);
+  });
+}
+
+timed("a run that is stopped at a usage limit calls nobody", async ({ paseo, workspaceId, refine, titles, pass }) => {
+  hitLimit(refine);
+  await pass(60);
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await pass(600);
+  expect(titles()).toEqual([]);
+
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => refine.messages).toHaveLength(1);
+  refine.startTurn();
+  hitLimit(refine);
+  await pass(118);
+  expect(titles()).toEqual([]);
+  await pass(4);
+  expect(titles()).toEqual(["Refine failed"]);
+});
+
+// Paseo then tells only the provider's message.
+timed("a usage limit that the plugin didn't hear of calls the human at once", async ({ paseo, refine, pass }) => {
+  await paseo.reloadPlugin(() => hitLimit(refine));
+  await pass(2);
+  expect(paseo.notifications).toMatchObject([
+    { title: "Refine failed", body: `${firstLine}\nIts last turn failed: ${limit}` },
+  ]);
 });
 
 // Paseo archives the agents first, and has more to do before it says that the workspace is archived.
