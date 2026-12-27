@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { StageId } from "../../shared/stages.ts";
-import { answerRound, type HumanAnswer } from "../made-up-human.ts";
+import { answerRound, type CallCost, type HumanAnswer } from "../made-up-human.ts";
+import { totalOf } from "./cost.ts";
 import { type Notes, say } from "./notes.ts";
 import type { RunPage } from "./page.ts";
 import type { Sheet } from "./set-up.ts";
@@ -10,13 +11,18 @@ import type { Throwaway } from "./throwaway.ts";
 const LOOK_MS = 500;
 // Asking Paseo for permission prompts is also what keeps the throwaway from stopping itself after an idle hour.
 const ASK_PASEO_MS = 5_000;
+const COUNT_MS = 5_000;
 const SIGN_OF_LIFE_MS = 30_000;
 const TAKEN_TIMEOUT_MS = 30_000;
+// What the agents of a run may cost, without the calls for its answers, and how long after the submit it may take.
+const MOST_DOLLARS = 15;
+const MOST_MINUTES = 60;
 
 interface Playing {
   throwaway: Throwaway;
   workspaceId: string;
   page: RunPage;
+  submittedAt: string;
   sheet: Sheet;
   until: StageId;
   notes: Notes;
@@ -30,10 +36,12 @@ interface PermissionPrompt {
 }
 
 /** Plays the human of a run that was submitted, until the stage has started. Fails if the run can't get there. */
-export async function play({ throwaway, workspaceId, page, sheet, until, notes }: Playing): Promise<void> {
+export async function play(playing: Playing): Promise<void> {
+  const { throwaway, workspaceId, page, submittedAt, sheet, until, notes } = playing;
   const answered: { questions: { title: string }[]; answers: HumanAnswer[] }[] = [];
   const states = new Map<string, string>();
   let askedPaseoAt = 0;
+  let countedAt = 0;
   let saidAt = Date.now();
 
   function read(): StoredRun {
@@ -67,23 +75,25 @@ export async function play({ throwaway, workspaceId, page, sheet, until, notes }
   }
 
   async function answer({ name, round }: ReturnType<typeof openRounds>[number]): Promise<void> {
-    const { questions } = round;
-    let cost = 0;
-    const answers = await answerRound({
-      sheet: sheet.text,
-      questions,
-      earlier: answered,
-      onCost: (dollars) => (cost += dollars),
-    });
+    const { id, questions } = round;
+    const calls: CallCost[] = [];
+    const askedAt = Date.now();
+    let answers: HumanAnswer[] | undefined;
+    try {
+      const onCost = (cost: CallCost) => calls.push(cost);
+      answers = await answerRound({ sheet: sheet.text, questions, earlier: answered, onCost });
+    } finally {
+      notes.round({ agent: name, id, questions, answers, calls, milliseconds: Date.now() - askedAt });
+    }
     for (const [index, { pick, text, source }] of answers.entries()) {
       say(
         `  ${questions[index]?.title}: ${[pick.join(", "), text].filter(Boolean).join(" - ")}  (sheet: ${source.replaceAll(/\s+/g, " ")})`,
       );
     }
-    await page.answer(name, questions, answers);
-    await waitUntil(() => findRound(read(), round.id)?.sent === true, `The answers to ${name}`);
+    await page.answer(name, questions, answers, `round-${answered.length + 1}`);
+    await waitUntil(() => findRound(read(), id)?.sent === true, `The answers to ${name}`);
     answered.push({ questions, answers });
-    say(`  Sent to ${name}. Asking Claude for them cost $${cost.toFixed(3)}`);
+    say(`  Sent to ${name}. Asking Claude for them cost $${totalOf(calls).toFixed(3)}`);
   }
 
   const readPrompts = () => throwaway.cli<PermissionPrompt[]>("permit", "ls");
@@ -100,6 +110,15 @@ export async function play({ throwaway, workspaceId, page, sheet, until, notes }
     );
   }
 
+  function checkLimits(): void {
+    if (Date.now() - Date.parse(submittedAt) >= MOST_MINUTES * 60_000) {
+      throw new Error(`The run was stopped ${MOST_MINUTES} minutes after its submit`);
+    }
+    const dollars = totalOf(throwaway.readCosts());
+    if (dollars < MOST_DOLLARS) return;
+    throw new Error(`The run was stopped at $${MOST_DOLLARS}. Its agents have cost $${dollars.toFixed(2)}`);
+  }
+
   for (;;) {
     const run = read();
     const agents = agentsOf(run);
@@ -111,6 +130,11 @@ export async function play({ throwaway, workspaceId, page, sheet, until, notes }
     if (reached !== undefined) {
       say(`${reached} has started, so the run ends here`);
       return;
+    }
+
+    if (Date.now() - countedAt >= COUNT_MS) {
+      countedAt = Date.now();
+      checkLimits();
     }
 
     const [open] = openRounds(run);

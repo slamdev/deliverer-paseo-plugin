@@ -5,11 +5,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { reasonOf } from "../../shared/reason-of.ts";
 import type { Route, StageId } from "../../shared/stages.ts";
 import { readCommitOfMain, runGh } from "../test-repo.ts";
-import { type Facts, saveEvidence } from "./evidence.ts";
+import { type Facts, saveCosts, saveEvidence } from "./evidence.ts";
 import { openNotes, say } from "./notes.ts";
 import { openRunPage, type RunPage } from "./page.ts";
 import { play } from "./play.ts";
 import { waitForLongLogin } from "./renew-login.ts";
+import { writeReport } from "./report.ts";
 import { readSheet, setUp } from "./set-up.ts";
 import { agentsOf, isFinished } from "./stored-run.ts";
 import { openThrowaway, type Throwaway, worktree } from "./throwaway.ts";
@@ -30,6 +31,8 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
   const folder = path.join(worktree, "whole-runs", name);
   const evidence = path.join(folder, "evidence");
   mkdirSync(evidence, { recursive: true });
+  const pictures = path.join(folder, "screenshots");
+  mkdirSync(pictures);
   const notes = openNotes(evidence);
   const facts: Facts = { name, route, until };
   let page: RunPage | undefined;
@@ -37,13 +40,13 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
   try {
     const workspaceId = await setUp(throwaway, name);
     facts.workspaceId = workspaceId;
-    page = await openRunPage(throwaway.url(), { id: workspaceId, title: name }, notes);
+    page = await openRunPage(throwaway.url(), { id: workspaceId, title: name }, notes, pictures);
     facts.mainBefore = readCommitOfMain(runGh);
     say(`Submitting: ${sheet.command}`);
     const submittedAt = new Date().toISOString();
     await page.submit(sheet.command);
     facts.submittedAt = submittedAt;
-    await play({ throwaway, workspaceId, page, sheet, until, notes });
+    await play({ throwaway, workspaceId, page, submittedAt, sheet, until, notes });
   } catch (error) {
     facts.endedEarly = reasonOf(error);
     say(`The run ends early. ${facts.endedEarly}`);
@@ -65,14 +68,18 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
     }
   }
   await end("Stopping the run", () => stopRun(throwaway, facts.workspaceId, page));
+  await end("Taking the last screenshot", () => page?.takePicture("end"));
+  await end("Counting the costs", async () => saveCosts(throwaway, evidence));
   await end("Saving the evidence", () => saveEvidence(throwaway, evidence, facts));
   await end("Closing the browser", () => page?.close());
   const isDown = await end("Deleting the throwaway Paseo", () => throwaway.dev("down"));
 
+  const isReported = await end("Writing the report", async () => writeReport(folder, facts, { findings: failed }));
+
   say(facts.endedEarly === undefined ? "The run reached its end" : `The run ended early. ${facts.endedEarly}`);
   for (const fault of failed) say(fault);
   if (!isDown) say(`YOUR LOGINS ARE STILL LENT. Run: node dev/paseo.ts --instance ${name} down`);
-  say(`Evidence: ${evidence}`);
+  say(isReported ? `Report: ${path.join(folder, "report.md")}` : `Evidence: ${evidence}`);
   return facts.endedEarly === undefined && isDown;
 }
 
