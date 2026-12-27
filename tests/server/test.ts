@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test as base } from "vitest";
+import { test as base, expect } from "vitest";
 import type { Settings, SettingsRow } from "../../shared/settings";
+import type { Agent } from "./stand-in/agents";
 import { Paseo } from "./stand-in/paseo";
 
 export const fake: SettingsRow = { provider: "fake", model: "large", thinking: null, mode: "auto" };
@@ -60,4 +61,17 @@ export const test = base.extend<{ paseo: Paseo; workspaceId: string }>({
   workspaceId: async ({ paseo }, use) => use(paseo.workspaces[0]?.id ?? ""),
 });
 
-export { expect } from "vitest";
+export { expect };
+
+// All that a stored prompt holds of an agent's first prompt. A unit test looks at the skill's text before it.
+export function suffixOf({ created: { prompt = "" } }: Agent): string {
+  const start = prompt.indexOf("# This run\n\nYou are one stage of an automatic run.");
+  // Otherwise `-u` would store the wrong part.
+  expect(start, "where the handoff suffix begins").not.toBe(-1);
+  return prompt.slice(start);
+}
+
+// For the tests that compare with a stored prompt and don't write it.
+export function storedPrompt(name: string): string {
+  return readFileSync(path.join(import.meta.dirname, `prompts/${name}.txt`), "utf8");
+}

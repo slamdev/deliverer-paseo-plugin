@@ -23,7 +23,9 @@ They run server and shared logic in Node. They prove nothing on screen, and noth
 function may never call it, or call it differently. Some look at the tried skills that the plugin really ships. One of
 them fails when a skill no longer has a sentence that a handoff suffix in `agent-texts/stages` quotes. It covers every
 stage by itself, and takes all words in quotation marks for a quote, except those it lists. A stage without a skill may
-quote nothing. Others read made-up skills, with the reader that both the bundling script and the server part use.
+quote nothing. Another one checks that the first prompt of each stage begins with the text of its skill, which the stored
+prompts of the server tests leave out. Others read made-up skills, with the reader that both the bundling script and the
+server part use.
 
 What an agent is told is proven by the server tests, which run on the files in `agent-texts` as they are at the start of the
 test run. A unit test of `fillIn` in `server/agent-texts.ts`, which fills in such a text, brings made-up texts, and
@@ -108,8 +110,18 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **"The stand-in for Paseo has no …"** means that the plugin uses a part of Paseo for the first time. Add it in
   `tests/server/stand-in`, after looking up in Paseo's code what the real one does, in which order, and how it fails.
   Its types are Paseo's published ones, so an update that changes them fails `npm run check:types`.
-- **A first prompt** is compared with a file in `tests/server/prompts`. Its text comes from the spec, never from the
-  plugin's output: a copy of the output would agree with any mistake in it.
+- **A first prompt** is compared with its **stored prompt**, a file in `tests/server/prompts`. It holds only the plugin's own
+  part, from the beginning of the handoff suffix on, which `suffixOf(agent)` gives.
+
+**The stored prompts are generated.** They are file snapshots of Vitest, and
+[one command](agent-texts.md#the-stored-prompts) writes them anew. They prove how a prompt is put together. A mistake in
+the wording is stored with it, so that is reviewed in `agent-texts`. When one is out of date or missing, the tests fail and
+write nothing, because `update` in `vitest.config.ts` is `none`.
+
+- **One test writes each**, with `await expect(suffixOf(agent)).toMatchFileSnapshot("prompts/trim.txt")`. Its name has the
+  words "stored prompt", by which the command finds it.
+- **Every other test that compares with one reads it**, with `storedPrompt("trim")`, and has a name without those words:
+  Vitest writes a file only after the tests, so a reader still finds the old one in the run that writes it.
 
 What a run remembers shows in what it does after `reloadPlugin()`, so a test doesn't read its file. The exceptions are
 the tests of the file's format and of files that cannot be read, those that give a stage several agents by writing

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { changeAnswerRpc, saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import {
   allRunsSubscription,
@@ -13,7 +11,7 @@ import {
 import { setResultRpc } from "../../shared/set-result";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
-import { claude, commit, expect, fake, git, settings, test as base, write } from "./test";
+import { claude, commit, expect, fake, git, settings, storedPrompt, suffixOf, test as base, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter/issues";
@@ -35,7 +33,6 @@ const RUN_ENDS = "Where the rules below differ from it, the rules below hold.\n\
 // A first prompt with what a retry adds to it.
 const retried = (prompt: string | undefined, ...added: string[]) =>
   prompt?.replace(RUN_ENDS, () => `${RUN_ENDS}${[REPLACED, ...added].join("\n\n")}\n\n`);
-const promptOf = (agent: string) => readFileSync(path.join(import.meta.dirname, `prompts/${agent}.txt`), "utf8");
 
 // Longer than the plugin holds a notification back, for what must not happen.
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 300));
@@ -854,7 +851,7 @@ mapTest(
     await aWhile();
     expect(titlesOf(paseo)).toEqual(["Refine", law.title, "Map agent", "Map agent"]);
     await finish(fresh, { complete: true });
-    expect((await paseo.waitForAgent("Spec")).created.prompt).toBe(promptOf("spec").replace("briefing.md", "map.md"));
+    expect(suffixOf(await paseo.waitForAgent("Spec"))).toBe(storedPrompt("spec").replace("briefing.md", "map.md"));
   },
 );
 

@@ -1,8 +1,8 @@
-import { mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { allRunsSubscription, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
-import { commit, expect, fake, git, settings, test as base } from "./test";
+import { commit, expect, fake, git, settings, storedPrompt, suffixOf, test as base } from "./test";
 
 const ACCEPTED = { text: "Accepted. The run moves on without you. End your turn." };
 const work = "Visitors leave their address to get the newsletter";
@@ -13,9 +13,6 @@ const tickets = [
   { reference: `${folder}/issues/01-sign-up.md`, title: "Visitors sign up" },
   { reference: `${folder}/issues/02-leave.md`, title: "Visitors leave again" },
 ];
-
-// The files were made from the texts in the spec and the tried skills, not from the plugin's code.
-const promptOf = (stage: string) => readFileSync(path.join(import.meta.dirname, `prompts/${stage}.txt`), "utf8");
 
 const report = (agent: Agent, value: object) => agent.callTool("deliverer_report", value);
 
@@ -47,8 +44,8 @@ const test = base.extend<{
 });
 
 // Its child agents get the settings of its own row.
-test("Trim starts with the spec", async ({ trimAgent }) => {
-  expect(trimAgent.created.prompt).toBe(promptOf("trim"));
+test("Trim starts with the spec, as in its stored prompt", async ({ trimAgent }) => {
+  await expect(suffixOf(trimAgent)).toMatchFileSnapshot("prompts/trim.txt");
   expect(trimAgent.created.config).toEqual({ provider: "fake/small", modeId: "auto", thinkingOptionId: "high" });
 });
 
@@ -61,15 +58,15 @@ test("Trim reports a spec that exists", async ({ trimAgent }) => {
   expect(await report(trimAgent, { spec })).toEqual(ACCEPTED);
 });
 
-test("Tickets starts with the spec", async ({ ticketsAgent }) => {
-  expect(ticketsAgent.created.prompt).toBe(promptOf("tickets"));
+test("Tickets starts with the spec, as in its stored prompt", async ({ ticketsAgent }) => {
+  await expect(suffixOf(ticketsAgent)).toMatchFileSnapshot("prompts/tickets.txt");
 });
 
 // Mostly the one that Trim was given, but what counts is what it reports.
 test("Tickets starts with the spec that Trim reported", async ({ play, trimAgent }) => {
   const trimmed = "https://github.com/slamdev/newsletter/issues/12";
-  const { created } = await play(trimAgent, { spec: trimmed }, "Tickets");
-  expect(created.prompt).toBe(promptOf("tickets").replaceAll(spec, trimmed));
+  const agent = await play(trimAgent, { spec: trimmed }, "Tickets");
+  expect(suffixOf(agent)).toBe(storedPrompt("tickets").replaceAll(spec, trimmed));
 });
 
 test("Tickets reports at least one ticket, each with a reference that exists and a title", async ({ ticketsAgent }) => {
@@ -95,9 +92,12 @@ test("Tickets reports at least one ticket, each with a reference that exists and
 });
 
 // Its child agents get the settings of a row of their own.
-test("Implement starts with the spec, the tickets and the run's branch", async ({ play, ticketsAgent }) => {
+test("Implement starts with the spec, the tickets and the run's branch, as in its stored prompt", async ({
+  play,
+  ticketsAgent,
+}) => {
   const implement = await play(ticketsAgent, { tickets }, "Implement");
-  expect(implement.created.prompt).toBe(promptOf("implement"));
+  await expect(suffixOf(implement)).toMatchFileSnapshot("prompts/implement.txt");
   expect(implement.created.config).toEqual({ provider: "fake/large", modeId: "auto" });
 });
 
@@ -126,32 +126,41 @@ test("Implement fails at its start when the row of its child agents no longer wo
 
 const pr = "https://github.com/slamdev/newsletter/pull/9";
 
-test("Settle starts with the draft PR and the spec", async ({ play, ticketsAgent }) => {
+test("Settle starts with the draft PR and the spec, as in its stored prompt", async ({ play, ticketsAgent }) => {
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const settle = await play(implement, { pr }, "Settle");
-  expect(settle.created.prompt).toBe(promptOf("settle"));
+  await expect(suffixOf(settle)).toMatchFileSnapshot("prompts/settle.txt");
   expect(settle.created.config).toEqual({ provider: "fake/large", modeId: "auto" });
 });
 
 // A repository without a forge.
-test("Settle starts with the branch where there is no PR", async ({ play, ticketsAgent }) => {
+test("Settle starts with the branch where there is no PR, as in its stored prompt", async ({ play, ticketsAgent }) => {
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const settle = await play(implement, { branch: "newsletter" }, "Settle");
-  expect(settle.created.prompt).toBe(promptOf("settle-without-forge"));
+  await expect(suffixOf(settle)).toMatchFileSnapshot("prompts/settle-without-forge.txt");
 });
 
 // Mostly the one that Implement handed on, but what counts is what Settle reports.
-test("PR starts with the draft PR that Settle reported, and the spec", async ({ play, ticketsAgent }) => {
+test("PR starts with the draft PR that Settle reported, and the spec, as in its stored prompt", async ({
+  play,
+  ticketsAgent,
+}) => {
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const settle = await play(implement, { pr: "https://github.com/slamdev/newsletter/pull/8" }, "Settle");
-  expect((await play(settle, { pr }, "PR")).created.prompt).toBe(promptOf("pr"));
+  await expect(suffixOf(await play(settle, { pr }, "PR"))).toMatchFileSnapshot("prompts/pr.txt");
 });
 
-test("PR starts with the branch where there is no PR", async ({ paseo, workspaceId, play, ticketsAgent }) => {
+test("PR starts with the branch where there is no PR, as in its stored prompt", async ({
+  paseo,
+  workspaceId,
+  play,
+  ticketsAgent,
+}) => {
   git(paseo.workspace(workspaceId).directory, "branch", "letters");
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const settle = await play(implement, { branch: "letters" }, "Settle");
-  expect((await play(settle, { branch: "newsletter" }, "PR")).created.prompt).toBe(promptOf("pr-without-forge"));
+  const agent = await play(settle, { branch: "newsletter" }, "PR");
+  await expect(suffixOf(agent)).toMatchFileSnapshot("prompts/pr-without-forge.txt");
 });
 
 // The three last stages hand on the same.

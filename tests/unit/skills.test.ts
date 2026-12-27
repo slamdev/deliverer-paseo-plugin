@@ -138,8 +138,32 @@ test("Settle's suffix quotes its skill", () => {
   ]);
 });
 
-// Review has no skill, so its first prompt begins with the suffix. Both beginnings come from `agent-texts`, and what the
-// client part looks for doesn't.
+// Without a skill, a first prompt begins with the suffix.
+const SKILL_OF: Record<keyof typeof STAGES, keyof typeof SKILLS | null> = {
+  refine: "wayfinder",
+  ticketAgent: "wayfinder",
+  mapAgent: "wayfinder",
+  spec: "to-spec",
+  trim: "grilling",
+  tickets: "to-tickets",
+  implement: "implement-spec",
+  settle: "grilling",
+  review: null,
+  pr: "pr",
+};
+
+// The stored prompts of the server tests hold only the suffix.
+test.each(Object.entries(SKILL_OF))("the first prompt of %s begins with the text of its skill, %s", (id, skill) => {
+  const file = (skill && triedSkills.skills[skill]?.["SKILL.md"]) ?? "";
+  const text = file.slice(file.indexOf("\n---\n") + "\n---\n".length).trim();
+  const beginning = `${skill ? `${text}\n\n---\n\n` : ""}# This run\n`;
+  const prompts = run.agents.map((agent) =>
+    firstPrompt(STAGES[id as keyof typeof STAGES], triedSkills.skills, run, rows, agent),
+  );
+  expect(prompts.map((prompt) => prompt.slice(0, beginning.length))).toEqual([beginning]);
+});
+
+// The beginning comes from `agent-texts`, and what the client part looks for doesn't.
 test.each(Object.entries(STAGES))("the client part recognises the first prompt of %s", (_, stage) => {
   const prompts = run.agents.map((agent) => firstPrompt(stage, triedSkills.skills, run, rows, agent));
   expect(prompts.map(isFirstPrompt)).toEqual([true]);

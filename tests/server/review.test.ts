@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import {
   allRunsSubscription,
   continueRunRpc,
@@ -10,7 +8,7 @@ import {
   stopRunRpc,
 } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
-import { claude, commit, expect, fake, git, settings, test as base } from "./test";
+import { claude, commit, expect, fake, git, settings, storedPrompt, suffixOf, test as base } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const spec = ".scratch/newsletter/spec.md";
@@ -25,9 +23,6 @@ const rows = {
 };
 const on = settings(rows, { isOn: true });
 const off = settings(rows, { isOn: false });
-
-// The files were made from the texts in the spec, not from the plugin's code.
-const promptOf = (stage: string) => readFileSync(path.join(import.meta.dirname, `prompts/${stage}.txt`), "utf8");
 
 // Time for what must not happen.
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -78,7 +73,7 @@ const test = base.extend<{
 const titlesAfter = (agents: Agent[], agent: Agent) =>
   agents.slice(agents.indexOf(agent) + 1).map(({ created }) => created.title);
 
-test("with the switch on, Review starts with the draft PR that Settle reported, and PR with that of Review", async ({
+test("with the switch on, Review starts with the draft PR that Settle reported, as in its stored prompt", async ({
   paseo,
   settle,
   finish,
@@ -86,10 +81,16 @@ test("with the switch on, Review starts with the draft PR that Settle reported, 
   paseo.settings = settings(rows, { isOn: true, effort: "max" });
   await finish(settle, { pr });
   const review = await paseo.waitForAgent("Review");
-  expect(review.created.prompt).toBe(promptOf("review"));
+  await expect(suffixOf(review)).toMatchFileSnapshot("prompts/review.txt");
   expect(review.created.config).toEqual({ provider: "claude-work/large", modeId: "default" });
+});
+
+test("PR starts with the draft PR that Review reported", async ({ paseo, settle, finish }) => {
+  paseo.settings = on;
+  await finish(settle, { pr });
+  const review = await paseo.waitForAgent("Review");
   await finish(review, { pr: `${pulls}/10` });
-  expect((await paseo.waitForAgent("PR")).created.prompt).toBe(promptOf("pr").replaceAll(pr, `${pulls}/10`));
+  expect(suffixOf(await paseo.waitForAgent("PR"))).toBe(storedPrompt("pr").replaceAll(pr, `${pulls}/10`));
   expect(titlesAfter(paseo.agents, settle)).toEqual(["Review", "PR"]);
 });
 
@@ -113,10 +114,10 @@ You are one stage of an automatic run. A fresh agent does each stage, and the ne
   const added = `An earlier agent of this run was replaced on this work. What it published, committed, left uncommitted or claimed may still be there and is now yours: look for it first and carry on from it, so that nothing exists twice. A ticket that it claimed counts as unclaimed for you.
 
 `;
-  expect(paseo.agents.at(-1)?.created.prompt).toBe(promptOf("review").replace(start, () => `${start}${added}`));
+  expect(paseo.agents.at(-1)?.created.prompt).toBe(storedPrompt("review").replace(start, () => `${start}${added}`));
 });
 
-test("without a forge, Review starts with the branch that Settle reported, and PR with that of Review", async ({
+test("without a forge, Review starts with the branch that Settle reported, as in its stored prompt, and PR with that of Review", async ({
   paseo,
   workspaceId,
   settle,
@@ -126,7 +127,7 @@ test("without a forge, Review starts with the branch that Settle reported, and P
   paseo.settings = settings(rows, { isOn: true, effort: "max" });
   await finish(settle, { branch: "newsletter" });
   const review = await paseo.waitForAgent("Review");
-  expect(review.created.prompt).toBe(promptOf("review-without-forge"));
+  await expect(suffixOf(review)).toMatchFileSnapshot("prompts/review-without-forge.txt");
   await finish(review, { branch: "letters" });
   expect((await paseo.waitForAgent("PR")).created.prompt).toContain("This run's code is on the branch `letters`.");
 });
