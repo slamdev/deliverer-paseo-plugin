@@ -312,6 +312,24 @@ for (const [what, state, happen] of comesFirst.slice(1)) {
   });
 }
 
+// Refine doesn't wait for a child agent that has stopped by itself, whatever goes on below that one.
+for (const [what, state, happen] of comesFirst.slice(2)) {
+  test(`${what} of a child agent comes before a chain that waits for a usage limit below it`, async ({
+    refine,
+    stage,
+  }) => {
+    const mid = await refine.createChild(explore);
+    const low = await mid.createChild({ ...explore, title: "Look" });
+    const bottom = await low.createChild({ ...explore, title: "Count" });
+    hitLimit(bottom);
+    low.endTurn();
+    await happen(mid);
+    refine.endTurn();
+    await expect.poll(() => heard(refine)).toEqual([REMINDER]);
+    expect(statesIn(stage("Refine")).slice(1)).toEqual([state, "running", "failed"]);
+  });
+}
+
 test("an agent that waits for a background command is reminded once, and then runs", async ({ refine, stage }) => {
   refine.waitFor({ commands: 1 });
   refine.endTurn();

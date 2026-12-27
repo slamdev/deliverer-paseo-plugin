@@ -318,10 +318,40 @@ timed(
   },
 );
 
+timed(
+  "a stage agent at its usage limit that Continue could not reach calls the human at once",
+  async ({ paseo, workspaceId, refine, pass }) => {
+    hitLimit(refine);
+    await pass(30);
+    paseo.cannotSend = "Paseo is busy";
+    await paseo.plugin.call(continueRunRpc, { workspaceId });
+    await pass(1);
+    expect(paseo.notifications).toMatchObject([
+      { title: "Refine failed", body: `${firstLine}\nIts last turn failed: Paseo is busy` },
+    ]);
+    await pass(600);
+    expect(paseo.notifications).toHaveLength(1);
+  },
+);
+
 const explore = { title: "Explore", provider: "fake/large" };
 
 // Word for word from the spec, with the name of the stage agent.
 const childLimit = "Refine: an agent hit a usage limit";
+
+timed(
+  "a child agent at its usage limit that Continue could not reach calls the human with the provider's message",
+  async ({ paseo, workspaceId, refine, pass }) => {
+    hitLimit(await refine.createChild(explore));
+    await pass(30);
+    paseo.cannotSend = "Paseo is busy";
+    await paseo.plugin.call(continueRunRpc, { workspaceId });
+    await pass(118);
+    expect(paseo.notifications).toEqual([]);
+    await pass(4);
+    expect(paseo.notifications).toMatchObject([{ title: childLimit, body: `${firstLine}\n${limit}` }]);
+  },
+);
 
 timed(
   "child agents at a usage limit call the human once, as their stage's",
