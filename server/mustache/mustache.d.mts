@@ -6,8 +6,14 @@ declare class Context {
   lookup(name: string): unknown;
 }
 
+type Token =
+  | [kind: "#" | "^", name: string, start: number, end: number, inside: Token[], endOfInside: number]
+  | [kind: ">", name: string, start: number, end: number, ...where: unknown[]]
+  | [kind: "name" | "&" | "text" | "!" | "=", nameOrText: string, start: number, end: number];
+
 declare const mustache: {
   Context: typeof Context;
+  parse(template: string): Token[];
   render(
     template: string,
     view: Context,

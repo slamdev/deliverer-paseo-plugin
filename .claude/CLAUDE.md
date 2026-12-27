@@ -28,6 +28,7 @@ next one needs:
 - **An issue, spec or ticket**, read or written → `docs/tech/issue-tracker.md`, triage labels included.
 - **An update pull request that fails, or a Paseo update that breaks the plugin** → `docs/tech/paseo-updates.md`.
 - **The tried skills**, their weekly pull request, or a missing `skills.generated.json` → `docs/tech/tried-skills.md`.
+- **An agent text** in `agent-texts/`, added or changed → `docs/tech/agent-texts.md`.
 - **An area of the codebase**, explored, changed or explained → read:
   - `GLOSSARY.md`, then name every domain concept by its term, in code and prose alike, honouring its `_Avoid_:` line.
   - every ADR in `docs/adrs/` whose filename touches the area. Output that contradicts one says so, with the grounds

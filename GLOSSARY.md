@@ -96,6 +96,10 @@ _Avoid_: Sidebar, tree, agent list
 The plugin's own text in an agent's first prompt, after the skill's text where the stage has a skill. It says what the agent works on, where the run differs from the skill, and what to hand on.
 _Avoid_: Stage prompt, wrapper, instructions
 
+**Agent text**:
+A text that the plugin has ready for an agent: a handoff suffix, a message, or the description of an agent tool. What a tool answers is not one.
+_Avoid_: Prompt text, template, instructions
+
 **Report tool**:
 The plugin tool an agent calls once to hand on what its stage produced, which moves the run on.
 _Avoid_: Result tool, handoff tool
