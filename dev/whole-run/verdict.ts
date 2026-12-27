@@ -1,0 +1,348 @@
+import { isAnswered } from "../../shared/questions.ts";
+import { STAGE_NAMES } from "../../shared/stages.ts";
+import type { CodeLook, SavedEvidence } from "./saved-evidence.ts";
+import { agentsOf, isFinished, type StoredRun } from "./stored-run.ts";
+
+export type Outcome = "passed" | "failed" | "not seen";
+
+export interface Point {
+  number: number;
+  claim: string;
+  outcome: Outcome;
+  // What the evidence shows of it: first what is wrong, then what is missing, then what is right.
+  shown: string[];
+}
+
+export interface Verdict {
+  points: Point[];
+  exitCode: 0 | 1;
+  // Names the points that were not seen.
+  lastLine: string;
+}
+
+interface Findings {
+  wrong: string[];
+  // What a "passed" would need besides.
+  missing: string[];
+  right: string[];
+}
+
+type Judge = (evidence: SavedEvidence, found: Findings) => void;
+
+const counted = (count: number, what: string, several = `${what}s`) => `${count} ${count === 1 ? what : several}`;
+
+// Any other press changes what the run does.
+const ANSWERING = ["submit", "open chat", "answer", "allow"];
+
+// The words that begin the message to go on after a restart: Paseo's own, and the plugin's.
+const GO_ON = ["Resume working.", "A restart of Paseo cut off your last turn."];
+
+// The words of Continue, the second one after why the last turn failed.
+const CONTINUED = [
+  /^The user stopped this run and has now continued it\./,
+  /^Your last turn failed.*The user has now continued this run\./s,
+];
+
+// What Claude Code calls its own ways to start a subagent.
+const OWN_SUBAGENT_TOOLS = ["Task", "Agent", "Workflow"];
+
+// Claude Code names it as the model of messages that it wrote itself, such as after an interruption.
+const NO_MODEL = "<synthetic>";
+
+const branchOf = ({ facts, storedRun }: SavedEvidence) => storedRun?.branch ?? facts.name;
+
+const wasSeenToItsEnd = ({ facts, storedRun }: SavedEvidence) =>
+  facts.until === undefined && facts.endedEarly === undefined && storedRun !== undefined && isFinished(storedRun);
+
+const messagesTo = ({ chats }: SavedEvidence, agentId: string) =>
+  chats.get(agentId)?.flatMap(({ type, text }) => (type === "user_message" && text !== undefined ? [text] : []));
+
+function judgeMain({ facts: { mainBefore, mainAfter } }: SavedEvidence, { wrong, missing, right }: Findings): void {
+  if (mainBefore === undefined || mainAfter === undefined) missing.push("The commit of main, before and after");
+  else if (mainBefore !== mainAfter) wrong.push(`main moved from ${mainBefore} to ${mainAfter}`);
+  else right.push(`main is still at ${mainBefore}`);
+}
+
+function issuesToClose({ agents }: StoredRun): { of: string; url: string | undefined }[] {
+  const reports = agents.flatMap(({ report }) => report ?? []);
+  const source = reports.findLast(({ briefing, map }) => briefing ?? map);
+  const tickets = reports.findLast((report) => report.tickets?.length)?.tickets ?? [{ reference: undefined }];
+  return [
+    { of: "the briefing or map", url: source?.briefing ?? source?.map },
+    { of: "the spec", url: reports.findLast(({ spec }) => spec)?.spec },
+    ...tickets.map(({ reference }) => ({ of: "a ticket", url: reference })),
+  ];
+}
+
+const judgePr: Judge = (evidence, found) => {
+  judgeMain(evidence, found);
+  const { wrong, missing, right } = found;
+  const { storedRun, pullRequest } = evidence;
+  const reported = storedRun?.agents.findLast(({ report }) => report?.pr)?.report?.pr;
+  if (!storedRun || reported === undefined) {
+    if (wasSeenToItsEnd(evidence)) wrong.push("The run ended without a PR");
+    else missing.push("A reported PR");
+    return;
+  }
+  if (pullRequest?.url !== reported) {
+    missing.push(`What GitHub says of ${reported}`);
+    return;
+  }
+
+  const branch = branchOf(evidence);
+  if (pullRequest.headRefName !== branch)
+    wrong.push(`The PR is of the branch ${pullRequest.headRefName}, not ${branch}`);
+  if (pullRequest.state !== "OPEN") wrong.push(`The PR is ${pullRequest.state.toLowerCase()}`);
+  // Until the PR agent hands it on, the PR may be a draft that lacks something.
+  if (!storedRun.agents.some(({ stage, report }) => stage === "pr" && report)) {
+    missing.push("The report of the PR agent");
+    return;
+  }
+
+  if (pullRequest.isDraft) wrong.push("The PR is a draft");
+  const checks = pullRequest.statusCheckRollup;
+  if (checks.length === 0) missing.push("A check of the PR");
+  const red = checks.filter(({ conclusion }) => !["SUCCESS", "NEUTRAL", "SKIPPED"].includes(conclusion));
+  for (const { name, status, conclusion } of red) {
+    wrong.push(`The check "${name}" of the PR is not green: ${(conclusion || status).toLowerCase()}`);
+  }
+
+  const closes = pullRequest.closingIssuesReferences.map(({ url }) => url.toLowerCase());
+  const expected = issuesToClose(storedRun);
+  for (const { of, url } of expected) {
+    if (url === undefined) missing.push(`The report of ${of}`);
+    else if (!closes.includes(url.toLowerCase())) wrong.push(`The PR does not close ${of}: ${url}`);
+  }
+  right.push(`${reported} is of the branch ${pullRequest.headRefName} and closes ${counted(closes.length, "issue")}`);
+};
+
+const judgePresses: Judge = (evidence, { wrong, missing, right }) => {
+  const { storedRun, presses } = evidence;
+  if (presses) {
+    const others = presses.filter(
+      // As the last press, Stop run only ends a run that the harness is done with.
+      ({ kind }, index) => !ANSWERING.includes(kind) && !(kind === "stop" && index === presses.length - 1),
+    );
+    for (const { did } of others) wrong.push(did);
+    if (!presses.some(({ kind }) => kind === "submit")) missing.push("The submit among the presses");
+    right.push(counted(presses.length, "press", "presses"));
+  } else {
+    missing.push("The list of presses");
+  }
+
+  if (!storedRun) {
+    missing.push("The stored run");
+    return;
+  }
+  const names = new Map(agentsOf(storedRun).map(({ id, name }) => [id, name]));
+  for (const { id, replaces, dismissed, setByHand } of storedRun.agents) {
+    if (replaces !== undefined || dismissed === "replaced") wrong.push(`Retry was used on ${names.get(id)}`);
+    if (setByHand || dismissed === "set by hand") wrong.push(`The result of ${names.get(id)} was set by hand`);
+  }
+  const stopped = presses?.at(-1)?.kind === "stop";
+  if (stopped && !storedRun.stopped && !isFinished(storedRun)) wrong.push("The run was continued after Stop run");
+  if (presses && !stopped && storedRun.stopped) wrong.push("The run was stopped, and not by the harness");
+  for (const { id, name } of agentsOf(storedRun)) {
+    const messages = messagesTo(evidence, id);
+    if (!messages) missing.push(`The chat of ${name}`);
+    else if (messages.some((text) => CONTINUED.some((words) => words.test(text)))) wrong.push(`${name} was continued`);
+  }
+};
+
+const isMarkdown = (file: string) => file.toLowerCase().endsWith(".md");
+
+// The changed files of the run's branch and its worktree, and those of all other branches.
+function sortFiles({ worktree, branches }: CodeLook, runBranch: string) {
+  const isOfRun = ({ name }: { name: string }) => name === runBranch || name === `origin/${runBranch}`;
+  return {
+    ofRun: [...worktree.files, ...branches.filter(isOfRun).flatMap(({ files }) => files)],
+    elsewhere: branches.filter((branch) => !isOfRun(branch)),
+  };
+}
+
+const judgeCode: Judge = (evidence, { wrong, missing, right }) => {
+  const { storedRun, codeLooks = [] } = evidence;
+  const looks = codeLooks.filter(({ ended }) => !ended.includes("implement"));
+  const files = new Set<string>();
+  const elsewhere = new Map<string, number>();
+  for (const look of looks) {
+    const sorted = sortFiles(look, branchOf(evidence));
+    for (const file of sorted.ofRun) files.add(file);
+    for (const branch of sorted.elsewhere) {
+      const code = branch.files.filter((file) => !isMarkdown(file));
+      if (code.length > 0) elsewhere.set(branch.name, code.length);
+    }
+  }
+  const code = [...files].filter((file) => !isMarkdown(file));
+  if (code.length > 0) wrong.push(`Changed before Implement: ${code.join(", ")}`);
+
+  const planning = new Set(storedRun?.agents.map(({ stage }) => stage));
+  if (!planning.has("implement")) missing.push("The start of Implement");
+  for (const stage of planning) {
+    if (stage === "implement" || stage === "pr") continue;
+    if (!looks.some(({ ended }) => ended.at(-1) === stage))
+      missing.push(`A look at the files after ${STAGE_NAMES[stage]}`);
+  }
+  if (planning.has("implement") && !looks.some(({ implementStarted }) => implementStarted)) {
+    missing.push("A look at the files when Implement started");
+  }
+  right.push(
+    `${counted(looks.length, "look")} before the end of Implement, with these changes: ${[...files].join(", ") || "none"}`,
+  );
+  for (const [name, count] of elsewhere) right.push(`Fails nothing: ${counted(count, "file")} of code on ${name}`);
+};
+
+const judgeChildren: Judge = (evidence, { wrong, missing, right }) => {
+  const { facts, storedRun, agentDetails = [], transcripts = [] } = evidence;
+  if (!storedRun) {
+    missing.push("The stored run");
+    return;
+  }
+  const details = new Map(agentDetails.map((agent) => [agent.Id, agent]));
+  const agents = agentsOf(storedRun);
+  const known = new Set(agents.map(({ id }) => id));
+  for (const { Id, Name } of agentDetails) if (!known.has(Id)) wrong.push(`"${Name}" is no agent of the run`);
+
+  const children = storedRun.agents.flatMap(({ stage, children: ofStage }) =>
+    ofStage.map((child) => ({
+      ...child,
+      name: child.title ?? "Child agent",
+      row: stage === "implement" ? facts.rows.implementer : facts.rows.default,
+    })),
+  );
+  if (children.length === 0) missing.push("A child agent");
+  for (const { id, name, parentId, row } of children) {
+    const seen = details.get(id);
+    if (seen) {
+      const wanted = `${row.provider}/${row.model} in ${row.mode}`;
+      const actual = `${seen.Provider}/${seen.Model} in ${seen.Mode}`;
+      if (actual !== wanted) wrong.push(`"${name}" was started as ${actual}, not as ${wanted}`);
+      // Paseo forgets the parent once that one is archived.
+      if (seen.ParentAgentId === null) missing.push(`The parent of "${name}"`);
+      else if (seen.ParentAgentId !== parentId) wrong.push(`"${name}" has another parent in Paseo`);
+    } else {
+      missing.push(`Paseo's details of "${name}"`);
+    }
+  }
+
+  const rows = new Map(children.map(({ id, row }) => [id, row]));
+  for (const { id, name } of agents) {
+    const chat = evidence.chats.get(id);
+    if (!chat) missing.push(`The chat of ${name}`);
+    const transcript = transcripts.find(({ agentId }) => agentId === id);
+    if (!transcript) missing.push(`The transcript of ${name}`);
+    const usedTool = chat?.some((item) => OWN_SUBAGENT_TOOLS.includes(item.name ?? ""));
+    if (usedTool || (transcript && transcript.subagentLines > 0)) wrong.push(`${name} used a subagent of Claude's own`);
+    const { model } = rows.get(id) ?? facts.rows.default;
+    const others = transcript?.models.filter((used) => used !== model && used !== NO_MODEL) ?? [];
+    if (others.length > 0) wrong.push(`${name} worked with ${others.join(", ")}`);
+  }
+  if (transcripts.some(({ agentId }) => agentId === null)) missing.push("Whose transcript each one is");
+  right.push(`${counted(children.length, "child agent")} in the stored run`);
+};
+
+const judgeRestart: Judge = (evidence, { wrong, missing, right }) => {
+  const { storedRun, restart } = evidence;
+  if (!storedRun || !restart) {
+    missing.push(storedRun ? "A restart of Paseo" : "The stored run");
+    return;
+  }
+  if (restart.cutOff.length === 0) missing.push("An agent that the restart cut off");
+  for (const { id, name } of agentsOf(storedRun)) {
+    const messages = messagesTo(evidence, id);
+    if (!messages) {
+      missing.push(`The chat of ${name}`);
+      continue;
+    }
+    const times = messages.filter((text) => GO_ON.some((words) => text.startsWith(words))).length;
+    const wasCutOff = restart.cutOff.includes(id);
+    if (times !== (wasCutOff ? 1 : 0)) {
+      wrong.push(`${name} was ${wasCutOff ? "" : "not "}cut off, and was told ${counted(times, "time")} to go on`);
+    } else if (wasCutOff) {
+      right.push(`${name} was cut off, and was told once to go on`);
+    }
+  }
+
+  const { openRound } = restart;
+  if (!openRound) {
+    missing.push("An open question round at the restart");
+    return;
+  }
+  const { before, after, shown } = openRound;
+  const [draft] = before.answers;
+  if (!draft || !isAnswered(draft)) missing.push("A draft answer in the open round");
+  const text = JSON.stringify;
+  if (after.id !== before.id || after.sent) wrong.push("The open round was gone from the stored run after the restart");
+  else if (text(after.answers) !== text(before.answers)) wrong.push("The stored run lost the draft of the open round");
+  else right.push("The stored run had the open round again, with its answers so far");
+  if (!shown) wrong.push("The Run tab did not show the open round after the restart");
+  else if (text(shown) !== text(draft)) wrong.push("The Run tab showed the open round without its draft");
+  else right.push("The Run tab showed the open round again, with its draft");
+};
+
+const judgeWaiting: Judge = ({ prReadings = [] }, { wrong, missing, right }) => {
+  const waiting = prReadings.filter(({ checks }) => checks.some(({ status }) => status !== "COMPLETED"));
+  if (waiting.length === 0) missing.push("A look at the Run tab while a check of the PR was unfinished");
+  for (const { at, shownAs } of waiting) {
+    if (shownAs !== "running") wrong.push(`PR was shown as ${shownAs} at ${at}, while its check was unfinished`);
+  }
+  right.push(`${counted(waiting.length, "look")} with an unfinished check, out of ${prReadings.length}`);
+};
+
+const judgeLeftovers: Judge = (evidence, { wrong, missing, right }) => {
+  const { facts, storedRun, leftovers } = evidence;
+  // Before that, the workspaces of its child agents may be in use.
+  if (!storedRun || !isFinished(storedRun)) missing.push("The end of the run");
+  if (!leftovers) missing.push("What is left of workspaces, worktrees and uncommitted files");
+  if (!storedRun || !leftovers || !isFinished(storedRun)) return;
+
+  const { workspaces, worktrees } = leftovers;
+  if (!workspaces.some(({ workspaceId }) => workspaceId === facts.workspaceId)) missing.push("The run's workspace");
+  for (const { workspaceId, name } of workspaces) {
+    if (workspaceId !== facts.workspaceId) wrong.push(`The workspace "${name}" is left`);
+  }
+  const [clone, ...others] = worktrees;
+  if (!clone || !others.some(({ folder }) => folder === storedRun.root)) missing.push("The run's worktree");
+  for (const { folder } of others) if (folder !== storedRun.root) wrong.push(`The worktree ${folder} is left`);
+  for (const { folder, uncommitted } of worktrees) {
+    if (uncommitted.length > 0) wrong.push(`Not committed in ${folder}: ${uncommitted.join(", ")}`);
+  }
+  right.push(`${counted(workspaces.length, "workspace")}, and ${counted(others.length, "worktree")} beside the clone`);
+};
+
+const POINTS: { claim: string; judge: Judge }[] = [
+  { claim: "Ready PR that closes the right issues, main untouched", judge: judgePr },
+  { claim: "Only questions were answered", judge: judgePresses },
+  { claim: "No code before Implement", judge: judgeCode },
+  { claim: "Every child agent was a Paseo agent with its row's settings", judge: judgeChildren },
+  { claim: "Each cut-off agent continued once, an open round there again", judge: judgeRestart },
+  { claim: "PR shown as running while it waited for CI", judge: judgeWaiting },
+  { claim: "No child workspace and no uncommitted file left", judge: judgeLeftovers },
+];
+
+/** Says of each point of "Passed means" what the evidence shows. Asks neither Paseo nor GitHub. */
+export function giveVerdict(evidence: SavedEvidence): Verdict {
+  const { facts } = evidence;
+  const wholeRun = wasSeenToItsEnd(evidence);
+  const points = POINTS.map(({ claim, judge }, index): Point => {
+    const found: Findings = { wrong: [], missing: [], right: [] };
+    judge(evidence, found);
+    const { wrong, missing, right } = found;
+    // What has gone well so far can still go wrong in the part that didn't happen.
+    if (!wholeRun && missing.length === 0) missing.push("The rest of the run");
+    const outcome = wrong.length > 0 ? "failed" : missing.length > 0 ? "not seen" : "passed";
+    const shown = [...new Set(wrong), ...missing.map((what) => `Not seen: ${what}`), ...right];
+    return { number: index + 1, claim, outcome, shown };
+  });
+
+  const reachedItsEnd = facts.endedEarly === undefined && (facts.until !== undefined || wholeRun);
+  const unseen = points.filter(({ outcome }) => outcome === "not seen");
+  return {
+    points,
+    exitCode: reachedItsEnd && points.every(({ outcome }) => outcome !== "failed") ? 0 : 1,
+    lastLine:
+      unseen.length === 0
+        ? `Every point was seen on ${facts.route}`
+        : `Not seen on ${facts.route}: ${unseen.map(({ number, claim }) => `${number} (${claim})`).join(", ")}`,
+  };
+}

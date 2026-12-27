@@ -10,13 +10,15 @@ import { openNotes, say } from "./notes.ts";
 import { openRunPage, type RunPage } from "./page.ts";
 import { play } from "./play.ts";
 import { waitForLongLogin } from "./renew-login.ts";
-import { readSheet, setUp } from "./set-up.ts";
+import { readEvidence } from "./saved-evidence.ts";
+import { readSheet, ROWS, setUp } from "./set-up.ts";
 import { agentsOf, isFinished } from "./stored-run.ts";
 import { openThrowaway, type Throwaway, worktree } from "./throwaway.ts";
+import { giveVerdict, type Verdict } from "./verdict.ts";
 
 const STOP_TIMEOUT_MS = 60_000;
 
-/** Plays a run until this stage has started, and deletes its throwaway. Returns whether the run got there. */
+/** Plays a run until this stage has started, and deletes its throwaway. Returns whether its verdict fails nothing. */
 export async function playRun(route: Route, until: StageId): Promise<boolean> {
   const sheet = readSheet(route);
   // For the throwaway, the branch and the folder of the run alike.
@@ -31,7 +33,7 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
   const evidence = path.join(folder, "evidence");
   mkdirSync(evidence, { recursive: true });
   const notes = openNotes(evidence);
-  const facts: Facts = { name, route, until };
+  const facts: Facts = { name, route, until, rows: ROWS };
   let page: RunPage | undefined;
 
   try {
@@ -66,6 +68,8 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
   }
   await end("Stopping the run", () => stopRun(throwaway, facts.workspaceId, page));
   await end("Saving the evidence", () => saveEvidence(throwaway, evidence, facts));
+  const verdicts: Verdict[] = [];
+  await end("Giving the verdict", async () => verdicts.push(giveVerdict(readEvidence(evidence))));
   await end("Closing the browser", () => page?.close());
   const isDown = await end("Deleting the throwaway Paseo", () => throwaway.dev("down"));
 
@@ -73,7 +77,14 @@ export async function playRun(route: Route, until: StageId): Promise<boolean> {
   for (const fault of failed) say(fault);
   if (!isDown) say(`YOUR LOGINS ARE STILL LENT. Run: node dev/paseo.ts --instance ${name} down`);
   say(`Evidence: ${evidence}`);
-  return facts.endedEarly === undefined && isDown;
+  const [verdict] = verdicts;
+  if (!verdict) return false;
+  for (const { number, claim, outcome, shown } of verdict.points) {
+    say(`${number} ${outcome}: ${claim}`);
+    for (const what of shown) say(`    ${what}`);
+  }
+  say(verdict.lastLine);
+  return verdict.exitCode === 0;
 }
 
 async function stopRun(throwaway: Throwaway, workspaceId: string | undefined, page: RunPage | undefined) {

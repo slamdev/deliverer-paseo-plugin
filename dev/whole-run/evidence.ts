@@ -2,16 +2,23 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { reasonOf } from "../../shared/reason-of.ts";
 import type { Route, StageId } from "../../shared/stages.ts";
+import { readCommitOfMain, runGh } from "../test-repo.ts";
+import { lookAtWorktrees } from "./look-at-files.ts";
+import { cloneOf, type Rows } from "./set-up.ts";
 import type { Throwaway } from "./throwaway.ts";
 
 /** What the harness itself knows of a run, besides its notes. A field is missing if the run didn't get that far. */
 export interface Facts {
   name: string;
   route: Route;
-  until: StageId;
+  // Missing if the run was to go to its end.
+  until?: StageId;
+  // The settings that the run's agents start with.
+  rows: Rows;
   workspaceId?: string;
   // The commit of `main` in the test repository.
   mainBefore?: string;
+  mainAfter?: string;
   // When the work was submitted, if the start was not refused.
   submittedAt?: string;
   endedAt?: string;
@@ -32,6 +39,7 @@ export async function saveEvidence(throwaway: Throwaway, folder: string, facts: 
   const write = (name: string, content: unknown) =>
     writeFileSync(path.join(folder, name), `${JSON.stringify(content, null, 2)}\n`);
 
+  await save("commit of main", () => (facts.mainAfter = readCommitOfMain(runGh)));
   await save("facts", () => write("facts.json", facts));
 
   const runFile = facts.workspaceId === undefined ? undefined : throwaway.runFile(facts.workspaceId);
@@ -48,6 +56,18 @@ export async function saveEvidence(throwaway: Throwaway, folder: string, facts: 
     for (const { id, name } of agents) {
       await save(`chat of ${name}`, async () => write(`chats/${id}.json`, await throwaway.cli("logs", id)));
     }
+    await save("details of the agents", async () => {
+      const details = [];
+      for (const { id } of agents) details.push(await throwaway.cli("inspect", id));
+      write("agent-details.json", details);
+    });
+  });
+  await save("workspaces and worktrees", async () => {
+    // Then there may be no clone either.
+    if (facts.workspaceId === undefined) return;
+    // The workspaces of child agents are in the background, and only listed with this switch.
+    const workspaces = await throwaway.cli("workspace", "ls", "--background");
+    write("leftovers.json", { workspaces, worktrees: await lookAtWorktrees(cloneOf(throwaway)) });
   });
 
   for (const log of ["keeper.log", "paseo/daemon.log"]) {

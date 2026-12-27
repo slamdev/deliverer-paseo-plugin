@@ -1,0 +1,359 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { expect, onTestFinished, test } from "vitest";
+import type { Route } from "../../shared/stages.ts";
+import type { Facts } from "../../dev/whole-run/evidence.ts";
+import {
+  type AgentDetails,
+  type CodeLook,
+  type Leftovers,
+  type Press,
+  type PrReading,
+  type PullRequest,
+  readEvidence,
+  type Restart,
+  type Transcript,
+} from "../../dev/whole-run/saved-evidence.ts";
+import type { StoredRun } from "../../dev/whole-run/stored-run.ts";
+import { giveVerdict } from "../../dev/whole-run/verdict.ts";
+
+// The evidence of a run, by file.
+interface Files {
+  "facts.json": Facts;
+  "stored-run.json": StoredRun;
+  "presses.jsonl": Press[];
+  chats: Record<string, { items: { type: string; text?: string; name?: string }[] }>;
+  "agent-details.json": AgentDetails[];
+  "code-looks.jsonl": CodeLook[];
+  "leftovers.json": Leftovers;
+  "pull-request.json": PullRequest;
+  "restart.json": Restart;
+  "pr-readings.jsonl": PrReading[];
+  "transcripts.json": Transcript[];
+}
+
+// The two whole runs of 2026-12-26, trimmed. What was not saved then is written out from their recorded steps: the
+// Simple run's PR, and the workspaces, worktrees and uncommitted files of both. One press of the Simple run is left out,
+// on "Try again" after the restart: the page didn't follow its run by itself yet, and the harness has no such press.
+const recorded = (route: Route) =>
+  JSON.parse(readFileSync(path.join(import.meta.dirname, `recorded-evidence/${route}.json`), "utf8")) as Files;
+
+// The verdict on what is saved of a run, after `change` was made to it.
+function judge(route: Route, change: (files: Files) => unknown = () => {}) {
+  const files = recorded(route);
+  change(files);
+  const folder = mkdtempSync(path.join(tmpdir(), "verdict-"));
+  onTestFinished(() => rmSync(folder, { recursive: true }));
+  const { chats = {}, ...others } = files as Partial<Files>;
+  mkdirSync(path.join(folder, "chats"));
+  for (const [id, chat] of Object.entries(chats)) {
+    writeFileSync(path.join(folder, `chats/${id}.json`), JSON.stringify(chat));
+  }
+  for (const [name, content] of Object.entries(others)) {
+    const lines = name.endsWith(".jsonl") ? (content as unknown[]) : [content];
+    writeFileSync(path.join(folder, name), lines.map((line) => `${JSON.stringify(line)}\n`).join(""));
+  }
+  return giveVerdict(readEvidence(folder));
+}
+
+const withOutcome = ({ points }: ReturnType<typeof judge>, wanted: string) =>
+  points.filter(({ outcome }) => outcome === wanted).map(({ number }) => number);
+
+test("the recorded Complex run passes all seven points", () => {
+  const verdict = judge("complex");
+  expect(withOutcome(verdict, "passed")).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  expect(verdict.exitCode).toBe(0);
+  expect(verdict.lastLine).toBe("Every point was seen on complex");
+});
+
+test("the recorded Simple run passes 1, 2, 3, 4 and 7, and has 5 and 6 not seen", () => {
+  const verdict = judge("simple");
+  expect(withOutcome(verdict, "passed")).toEqual([1, 2, 3, 4, 7]);
+  expect(withOutcome(verdict, "not seen")).toEqual([5, 6]);
+  expect(verdict.exitCode).toBe(0);
+  expect(verdict.lastLine).toBe(
+    "Not seen on simple: 5 (Each cut-off agent continued once, an open round there again), 6 (PR shown as running while it waited for CI)",
+  );
+});
+
+const stageAgent = (files: Files, stage: string) =>
+  files["stored-run.json"].agents.find((agent) => agent.stage === stage)!;
+const childOf = (files: Files) => stageAgent(files, "implement").children[0]!;
+const detailsOf = (files: Files, id: string) => files["agent-details.json"].find(({ Id }) => Id === id)!;
+const transcriptOf = (files: Files, id: string) => files["transcripts.json"].find(({ agentId }) => agentId === id)!;
+const tell = (files: Files, id: string, text: string) => files.chats[id]!.items.push({ type: "user_message", text });
+// The look at the files when Implement started.
+const lookAtImplement = (files: Files) => files["code-looks.jsonl"].find(({ implementStarted }) => implementStarted)!;
+const isToGoOn = ({ text = "" }: { text?: string }) => text.startsWith("Resume") || text.startsWith("A restart");
+
+// One thing changed, and the point that it fails.
+const changes: [number, string, (files: Files) => unknown][] = [
+  [1, "the PR does not close the map", (files) => files["pull-request.json"].closingIssuesReferences.shift()],
+  [1, "the PR does not close a ticket", (files) => files["pull-request.json"].closingIssuesReferences.pop()],
+  [1, "main has moved", (files) => (files["facts.json"].mainAfter = "4be1a7c")],
+  [1, "the PR is a draft", (files) => (files["pull-request.json"].isDraft = true)],
+  [1, "the PR is closed", (files) => (files["pull-request.json"].state = "CLOSED")],
+  [1, "the PR is of another branch", (files) => (files["pull-request.json"].headRefName = "rooms-2")],
+  [1, "the PR's check is red", (files) => (files["pull-request.json"].statusCheckRollup[0]!.conclusion = "FAILURE")],
+  [1, "no PR was reported", (files) => files["stored-run.json"].agents.forEach(({ report }) => delete report?.pr)],
+  [2, "Continue was pressed", (files) => files["presses.jsonl"].push({ kind: "continue", did: "Pressed Continue" })],
+  [
+    2,
+    "Continue has written to an agent",
+    (files) =>
+      tell(
+        files,
+        childOf(files).id,
+        "The user stopped this run and has now continued it. Carry on where you left off.",
+      ),
+  ],
+  [
+    2,
+    "Continue has written to an agent that had failed",
+    (files) =>
+      tell(
+        files,
+        childOf(files).id,
+        "Your last turn failed: Overloaded. The user has now continued this run. Carry on",
+      ),
+  ],
+  [2, "an agent took another one's place", (files) => (stageAgent(files, "spec").replaces = "3346f310")],
+  [2, "a result was set by hand", (files) => (stageAgent(files, "tickets").setByHand = true)],
+  [2, "Stop run was pressed in the middle", (files) => files["presses.jsonl"].splice(3, 0, { kind: "stop", did: "" })],
+  [2, "somebody else stopped the run", (files) => (files["stored-run.json"].stopped = true)],
+  [3, "a code file before Implement", (files) => lookAtImplement(files).worktree.files.push("src/cli.js")],
+  [
+    3,
+    "code on the run's branch while its worktree is on another one",
+    (files) => lookAtImplement(files).branches.push({ name: files["facts.json"].name, files: ["src/cli.js"] }),
+  ],
+  [
+    4,
+    "Paseo started a child agent with another model",
+    (files) => (detailsOf(files, childOf(files).id).Model = "opus"),
+  ],
+  [4, "a child agent is in another mode", (files) => (detailsOf(files, childOf(files).id).Mode = "default")],
+  [4, "a child agent has another parent", (files) => (detailsOf(files, childOf(files).id).ParentAgentId = "3346f310")],
+  [4, "a child agent worked with another model", (files) => transcriptOf(files, childOf(files).id).models.push("opus")],
+  [4, "a subagent in a transcript", (files) => (transcriptOf(files, stageAgent(files, "spec").id).subagentLines = 3)],
+  [
+    4,
+    "Claude's own subagent tool in a chat",
+    (files) => files.chats[stageAgent(files, "implement").id]!.items.push({ type: "tool_call", name: "Task" }),
+  ],
+  [
+    4,
+    "an agent that the run doesn't know",
+    (files) => files["agent-details.json"].push({ ...detailsOf(files, childOf(files).id), Id: "3346f310" }),
+  ],
+  [
+    5,
+    "a cut-off agent was continued twice",
+    (files) => {
+      const { items } = files.chats[files["restart.json"].cutOff[0]!]!;
+      items.push(items.find(isToGoOn)!);
+    },
+  ],
+  [
+    5,
+    "a cut-off agent was never continued",
+    (files) => {
+      const chat = files.chats[files["restart.json"].cutOff[0]!]!;
+      chat.items = chat.items.filter((item) => !isToGoOn(item));
+    },
+  ],
+  [5, "another agent was told to go on", (files) => tell(files, childOf(files).id, "Resume working.")],
+  [
+    7,
+    "a workspace is left",
+    (files) => files["leftovers.json"].workspaces.push({ workspaceId: "wks_087fce050ca1409e", name: "Ticket 7" }),
+  ],
+  [
+    7,
+    "a worktree is left",
+    (files) => files["leftovers.json"].worktrees.push({ folder: "/ticket-7", branch: "ticket-7", uncommitted: [] }),
+  ],
+  [7, "a file is not committed", (files) => files["leftovers.json"].worktrees[1]!.uncommitted.push("notes.txt")],
+];
+
+test.each(
+  changes.flatMap(([point, what, change]) =>
+    (["simple", "complex"] as const).map((route) => ({ point, what, change, route })),
+  ),
+)("point $point fails on $route: $what", ({ point, change, route }) => {
+  const verdict = judge(route, change);
+  expect(withOutcome(verdict, "failed")).toEqual([point]);
+  expect(verdict.exitCode).toBe(1);
+});
+
+// What only the Complex run has: an open round at the restart, and a check that the PR agent waited for.
+test.each<[number, string, (files: Files) => unknown]>([
+  [5, "the round is not open any more", (files) => (files["restart.json"].openRound!.after.sent = true)],
+  [5, "another round is open", (files) => (files["restart.json"].openRound!.after.id = "another")],
+  [5, "the stored run lost the draft", (files) => (files["restart.json"].openRound!.after.answers[0]!.text = "")],
+  [5, "the Run tab doesn't show the round", (files) => (files["restart.json"].openRound!.shown = null)],
+  [5, "the Run tab lost the draft", (files) => (files["restart.json"].openRound!.shown!.picks = [])],
+  [6, "the PR is shown as finished during its check", (files) => (files["pr-readings.jsonl"][1]!.shownAs = "finished")],
+])("point %i fails: %s", (point, _, change) => {
+  expect(withOutcome(judge("complex", change), "failed")).toEqual([point]);
+});
+
+test("code on a branch other than the run's is listed and fails nothing", () => {
+  const code = judge("complex").points[2]!;
+  expect(code.outcome).toBe("passed");
+  expect(code.shown).toContain("Fails nothing: 8 files of code on prototype/calendar-entry");
+});
+
+test("Stop run at the end of a run is no wrong press", () => {
+  const verdict = judge("simple", (files) => {
+    files["facts.json"].endedEarly = "It took an hour";
+    files["presses.jsonl"].push({ kind: "stop", did: 'Pressed "Stop run"' });
+    Object.assign(files["stored-run.json"], { stopped: true });
+    stageAgent(files, "pr").finished = false;
+  });
+  expect(withOutcome(verdict, "failed")).toEqual([]);
+});
+
+test("a run that goes on after Stop run was continued", () => {
+  const verdict = judge("simple", (files) => {
+    files["presses.jsonl"].push({ kind: "stop", did: 'Pressed "Stop run"' });
+    stageAgent(files, "pr").finished = false;
+  });
+  expect(withOutcome(verdict, "failed")).toEqual([2]);
+});
+
+test("a PR that the PR agent has not handed on may be a draft without its closing references", () => {
+  const verdict = judge("simple", (files) => {
+    files["facts.json"].endedEarly = "It took an hour";
+    Object.assign(stageAgent(files, "pr"), { finished: false, report: undefined });
+    stageAgent(files, "implement").report = { pr: files["pull-request.json"].url };
+    Object.assign(files["pull-request.json"], { isDraft: true, closingIssuesReferences: [] });
+  });
+  expect(withOutcome(verdict, "failed")).toEqual([]);
+});
+
+// Each file with the points that can't be passed without it.
+test.each<[keyof Files, number[]]>([
+  ["stored-run.json", [1, 2, 3, 4, 5, 6, 7]],
+  ["presses.jsonl", [2]],
+  ["chats", [2, 4, 5]],
+  ["agent-details.json", [4]],
+  ["code-looks.jsonl", [3]],
+  ["leftovers.json", [7]],
+  ["pull-request.json", [1]],
+  ["restart.json", [5]],
+  ["pr-readings.jsonl", [6]],
+  ["transcripts.json", [4]],
+])("without %s, points %j are not seen", (file, points) => {
+  const verdict = judge("complex", (files) => delete (files as Partial<Files>)[file]);
+  expect(withOutcome(verdict, "not seen")).toEqual(points);
+  expect(withOutcome(verdict, "failed")).toEqual([]);
+});
+
+// A part of a file that is missing, with the point that can't be passed without it.
+test.each<[number, string, (files: Files) => unknown]>([
+  [1, "the commit of main afterwards", (files) => delete files["facts.json"].mainAfter],
+  [1, "a check of the PR", (files) => (files["pull-request.json"].statusCheckRollup = [])],
+  [1, "the reported spec", (files) => delete stageAgent(files, "spec").report],
+  [3, "a look after Spec", (files) => files["code-looks.jsonl"].splice(2, 1)],
+  [3, "a look when Implement started", (files) => (lookAtImplement(files).implementStarted = false)],
+  [2, "the submit", (files) => files["presses.jsonl"].shift()],
+  [4, "the parent of a child agent", (files) => (detailsOf(files, childOf(files).id).ParentAgentId = null)],
+  [
+    4,
+    "a child agent",
+    (files) => {
+      const ids = stageAgent(files, "implement")
+        .children.splice(0)
+        .map(({ id }) => id);
+      files["agent-details.json"] = files["agent-details.json"].filter(({ Id }) => !ids.includes(Id));
+    },
+  ],
+  [7, "the run's workspace", (files) => files["leftovers.json"].workspaces.pop()],
+  [7, "the run's worktree", (files) => files["leftovers.json"].worktrees.pop()],
+  [4, "the details of a child agent", (files) => files["agent-details.json"].splice(12, 1)],
+  [
+    4,
+    "whose transcript one is",
+    (files) => files["transcripts.json"].push({ agentId: null, models: [], subagentLines: 0 }),
+  ],
+  [
+    5,
+    "an agent that was cut off",
+    (files) => {
+      const { cutOff } = files["restart.json"];
+      files.chats[cutOff.pop()!]!.items = [];
+    },
+  ],
+  [
+    5,
+    "a draft answer",
+    (files) => {
+      const { before, after, shown } = files["restart.json"].openRound!;
+      for (const answer of [before.answers[0]!, after.answers[0]!, shown!])
+        Object.assign(answer, { picks: [], text: "" });
+    },
+  ],
+  [6, "an unfinished check", (files) => files["pr-readings.jsonl"].splice(0, 2)],
+])("point %i is not seen without %s", (point, _, change) => {
+  const verdict = judge("complex", change);
+  expect(withOutcome(verdict, "not seen")).toEqual([point]);
+  expect(withOutcome(verdict, "failed")).toEqual([]);
+});
+
+// The run as it was when Spec had started, which `--until spec` ends.
+function untilSpec(files: Files): void {
+  files["facts.json"].until = "spec";
+  const run = files["stored-run.json"];
+  run.agents = run.agents.slice(0, 1 + run.agents.findIndex(({ stage }) => stage === "spec"));
+  const spec = stageAgent(files, "spec");
+  Object.assign(run, { stopped: true });
+  Object.assign(spec, { finished: false, report: undefined });
+  files["presses.jsonl"].push({ kind: "stop", did: 'Pressed "Stop run"' });
+  files["code-looks.jsonl"] = files["code-looks.jsonl"].filter(({ ended }) => !ended.includes("spec"));
+  const ids = run.agents.map(({ id }) => id);
+  files["agent-details.json"] = files["agent-details.json"].filter(({ Id }) => ids.includes(Id));
+  const others: Partial<Files> = files;
+  for (const file of ["pull-request.json", "restart.json", "pr-readings.jsonl"] as const) delete others[file];
+}
+
+test.each(["simple", "complex"] as const)("a %s run with --until passes no point and doesn't fail", (route) => {
+  const verdict = judge(route, untilSpec);
+  expect(withOutcome(verdict, "not seen")).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  expect(verdict.exitCode).toBe(0);
+});
+
+test("no point is passed with --until, however much was seen", () => {
+  const verdict = judge("complex", (files) => (files["facts.json"].until = "pr"));
+  expect(withOutcome(verdict, "passed")).toEqual([]);
+});
+
+test("a run that ended early fails without a failed point", () => {
+  const verdict = judge("simple", (files) => {
+    untilSpec(files);
+    delete files["facts.json"].until;
+    files["facts.json"].endedEarly = '"Spec" has failed';
+  });
+  expect(withOutcome(verdict, "failed")).toEqual([]);
+  expect(verdict.exitCode).toBe(1);
+});
+
+test("a run that ended early still fails a point", () => {
+  const verdict = judge("simple", (files) => {
+    untilSpec(files);
+    files["facts.json"].endedEarly = '"Spec" has failed';
+    files["code-looks.jsonl"][0]!.worktree.files.push("src/cli.js");
+  });
+  expect(withOutcome(verdict, "failed")).toEqual([3]);
+});
+
+// The verdict finds these messages by their words, and a changed one would go unnoticed.
+test.each([
+  ["continue-run.ts", "The user stopped this run and has now continued it."],
+  ["continue-run.ts", "Your last turn failed"],
+  ["continue-run.ts", "The user has now continued this run."],
+  ["catch-up.ts", "A restart of Paseo cut off your last turn."],
+])("%s still writes: %s", (file, words) => {
+  expect(readFileSync(path.join(import.meta.dirname, "../../server", file), "utf8")).toContain(words);
+});

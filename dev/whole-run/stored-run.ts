@@ -15,9 +15,21 @@ const anyAgentShape = {
   lastTurn: z.object({ kind: z.enum(["completed", "failed", "canceled"]), message: z.string().optional() }).optional(),
 };
 
+// What a stage hands on. A reference is the web address of an issue or a pull request.
+const reportSchema = z.object({
+  briefing: z.string().optional(),
+  map: z.string().optional(),
+  spec: z.string().optional(),
+  tickets: z.array(z.object({ reference: z.string() })).optional(),
+  pr: z.string().optional(),
+});
+
 const storedRunSchema = z.object({
   route: routeSchema,
   stopped: z.boolean().optional(),
+  // The run's branch and the folder of its worktree, from the first report on.
+  branch: z.string().optional(),
+  root: z.string().optional(),
   agents: z.array(
     z.object({
       ...anyAgentShape,
@@ -33,7 +45,12 @@ const storedRunSchema = z.object({
         }),
       ),
       finished: z.boolean(),
-      children: z.array(z.object({ ...anyAgentShape, title: z.string().nullable() })),
+      report: reportSchema.optional(),
+      // Traces of Retry and of Set result by hand.
+      replaces: z.string().optional(),
+      dismissed: z.string().optional(),
+      setByHand: z.boolean().optional(),
+      children: z.array(z.object({ ...anyAgentShape, title: z.string().nullable(), parentId: z.string() })),
     }),
   ),
 });
@@ -104,6 +121,18 @@ export const findRound = ({ agents }: StoredRun, roundId: string) =>
 
 export const isFinished = ({ route, agents }: StoredRun) =>
   agents.some(({ stage, finished }) => finished && stage === ROUTES[route].at(-1));
+
+/** The stages that have ended. Work the map has once another stage has started, because its tickets end one by one. */
+export const endedStages = ({ route, agents }: StoredRun): StageId[] => {
+  const stages: readonly StageId[] = ROUTES[route];
+  const latest = Math.max(...agents.map(({ stage }) => stages.indexOf(stage)));
+  return stages.filter((stage, index) => {
+    const ofStage = agents.filter((agent) => agent.stage === stage);
+    return (
+      ofStage.length > 0 && (index < latest || (stage !== "workTheMap" && ofStage.some(({ finished }) => finished)))
+    );
+  });
+};
 
 /** The stage that has started, once it is this one. A run can skip a stage, so a later one counts too. */
 export function findStarted({ route, agents }: StoredRun, stage: StageId): string | undefined {

@@ -6,7 +6,9 @@ import { say } from "./notes.ts";
 import { type Throwaway, worktree } from "./throwaway.ts";
 
 const row = (model: string) => ({ provider: "claude", model, thinking: null, mode: "auto" });
-const ROWS = { default: row("claude-opus-5-6"), implementer: row("claude-sonnet-5-6") };
+export const ROWS = { default: row("claude-opus-5-6"), implementer: row("claude-sonnet-5-6") };
+
+export type Rows = typeof ROWS;
 
 export interface Sheet {
   // All of it, for the made-up human.
@@ -23,6 +25,10 @@ export function readSheet(route: Route): Sheet {
   return { text, command };
 }
 
+// In the throwaway's home, so that `down` deletes it.
+const projectsOf = ({ folder }: Throwaway) => path.join(folder, "home/projects");
+export const cloneOf = (throwaway: Throwaway) => path.join(projectsOf(throwaway), path.basename(REPO));
+
 /** Starts the throwaway Paseo, and returns the id of a workspace on a branch of the test repository's clone. */
 export async function setUp(throwaway: Throwaway, name: string): Promise<string> {
   say("Starting the throwaway Paseo, with your Claude and GitHub logins");
@@ -34,11 +40,10 @@ export async function setUp(throwaway: Throwaway, name: string): Promise<string>
   writeFileSync(settings, JSON.stringify({ version: 1, values: { rows: ROWS } }));
 
   say(`Cloning ${REPO}`);
-  // In the throwaway's home, so that `down` deletes it.
-  const projects = path.join(throwaway.folder, "home/projects");
+  const projects = projectsOf(throwaway);
   mkdirSync(projects, { recursive: true });
   await throwaway.cli("clone", REPO, "--protocol", "https", "--dir", projects);
-  const source = ["--isolation", "worktree", "--path", path.join(projects, path.basename(REPO))];
+  const source = ["--isolation", "worktree", "--path", cloneOf(throwaway)];
   const branch = ["--title", name, "--new-branch", name];
   const { workspaceId } = await throwaway.cli<{ workspaceId: string }>("workspace", "create", ...source, ...branch);
   return workspaceId;

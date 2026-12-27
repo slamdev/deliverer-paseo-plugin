@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { StageId } from "../../shared/stages.ts";
 import { answerRound, type HumanAnswer } from "../made-up-human.ts";
+import { followCode } from "./look-at-files.ts";
 import { type Notes, say } from "./notes.ts";
 import type { RunPage } from "./page.ts";
 import type { Sheet } from "./set-up.ts";
@@ -33,6 +34,7 @@ interface PermissionPrompt {
 export async function play({ throwaway, workspaceId, page, sheet, until, notes }: Playing): Promise<void> {
   const answered: { questions: { title: string }[]; answers: HumanAnswer[] }[] = [];
   const states = new Map<string, string>();
+  const lookAtCode = followCode(notes);
   let askedPaseoAt = 0;
   let saidAt = Date.now();
 
@@ -104,6 +106,7 @@ export async function play({ throwaway, workspaceId, page, sheet, until, notes }
     const run = read();
     const agents = agentsOf(run);
     sayWhatIsNew(agents);
+    await lookAtCode(run);
 
     const failed = agents.find(({ failure }) => failure !== undefined);
     if (failed) throw new Error(`"${failed.name}" has failed: ${failed.failure}`);
