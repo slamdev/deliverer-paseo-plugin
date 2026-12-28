@@ -14,8 +14,8 @@ import { vi } from "vitest";
 
 export const Loading: typeof PaseoUi.Loading = () => <Text>Loading file...</Text>;
 
-// Only decoration: what it stands for has to be there in words too.
-export const Icon: typeof PaseoUi.Icon = () => null;
+// Only decoration: what it stands for has to be there in words too. A test finds it by its name and color.
+export const Icon: typeof PaseoUi.Icon = ({ name, color }) => <View testID={`${name} ${color}`} />;
 
 export const WorkspaceRowBadge: typeof PaseoUi.WorkspaceRowBadge = ({ label, tone = "muted" }) => (
   <Text accessibilityLabel={`${tone} badge`}>{label}</Text>

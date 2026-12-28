@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { type AgentView, type RunView, runSubscription, type SkillsView, type Summary } from "../../shared/run";
 import { loadClientPart, submit } from "./client-part";
-import { noPaseo, panelProps, renderInPaseo } from "./render";
+import { noPaseo, panelProps, renderInPaseo, surfaceProps } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const work = "Visitors leave their address to get the newsletter";
@@ -148,6 +148,7 @@ function finished(summary: Partial<Summary>): RunView {
   }));
   const produced = {
     root: "/home/ada/newsletter",
+    ending: null,
     pr: null,
     branch: null,
     briefing: null,
@@ -166,10 +167,16 @@ test("a finished run has a summary with links above its outline and chat, and no
     { reference: `${forge}/issues/3`, title: "Visitors sign up" },
     { reference: `${forge}/issues/4`, title: "[Admin] `leave` *again*" },
   ];
-  const produced = { pr: `${forge}/pull/5`, briefing: `${forge}/issues/1`, spec: `${forge}/issues/2`, tickets };
+  const produced = {
+    ending: "shipped" as const,
+    pr: `${forge}/pull/5`,
+    briefing: `${forge}/issues/1`,
+    spec: `${forge}/issues/2`,
+    tickets,
+  };
   server.send(runSubscription, { run: finished(produced) });
   openRunTab();
-  expect(await screen.findByText("The run is finished")).toBeTruthy();
+  expect(await screen.findByText("Shipped")).toBeTruthy();
   expect(links()).toEqual([
     [`${forge}/pull/5`, `${forge}/pull/5`],
     [`${forge}/issues/1`, `${forge}/issues/1`],
@@ -200,6 +207,23 @@ test("the summary of a run without a forge names the branch and links files", as
     [`${folder}/spec.md`, `/home/ada/newsletter/${folder}/spec.md`],
     ["Visitors sign up", `/home/ada/newsletter/${folder}/issues/01-sign-up.md`],
   ]);
+});
+
+const { statusSuccess, statusWarning, foregroundMuted } = surfaceProps.theme.colors;
+
+// How each run ended, without opening a chat.
+test.each<{ ending: Summary["ending"]; title: string; icon: string; color: string }>([
+  { ending: "shipped", title: "Shipped", icon: "CircleCheck", color: statusSuccess },
+  { ending: "reverted", title: "Reverted", icon: "CircleMinus", color: foregroundMuted },
+  { ending: "closed", title: "PR closed", icon: "CircleMinus", color: foregroundMuted },
+  { ending: "unverified", title: "Merged, rollout not verified", icon: "TriangleAlert", color: statusWarning },
+  // Without a forge.
+  { ending: null, title: "The run is finished", icon: "CircleCheck", color: statusSuccess },
+])("the summary has the title “$title” and the icon of its tone", async ({ ending, title, icon, color }) => {
+  server.send(runSubscription, { run: finished({ ending }) });
+  openRunTab();
+  const row = (await screen.findByText(title)).parentElement as HTMLElement;
+  expect(within(row).getByTestId(`${icon} ${color}`)).toBeTruthy();
 });
 
 const directory = "/home/ada/.paseo/worktrees/sign-up";

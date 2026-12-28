@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { reasonOf } from "../shared/reason-of";
-import type { RunView, Settable } from "../shared/run";
+import { ENDING_NAMES, type RunView, type Settable } from "../shared/run";
 import { RESULT_FIELDS, type ResultField, setResultRpc, uncommittedFilesRpc } from "../shared/set-result";
 import { type StageId, STAGE_NAMES } from "../shared/stages";
 import { Button, type Look, useStyles } from "./look";
@@ -32,6 +32,10 @@ const ENTRIES: Record<ResultField, Entry> = {
   },
   pr: { choice: "PR", hint: "Its web address" },
   branch: { choice: "Branch, without a forge", hint: "Its name" },
+  shipped: { choice: ENDING_NAMES.shipped },
+  reverted: { choice: ENDING_NAMES.reverted },
+  closed: { choice: ENDING_NAMES.closed },
+  unverified: { choice: ENDING_NAMES.unverified },
 };
 
 interface Props {
@@ -99,6 +103,7 @@ function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
   const [values, setValues] = useState<Partial<Record<ResultField, string>>>({});
 
   const value = (field && values[field]) ?? "";
+  const needsValue = field === "ticket" || (field && ENTRIES[field].hint !== undefined);
   const stopped = field === "ticket" ? (tickets.find(({ reference }) => reference === value)?.working ?? []) : working;
   const enter = (entered: string) => {
     if (field) setValues({ ...values, [field]: entered });
@@ -179,7 +184,7 @@ function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
         look={look}
         main
         label="Set result"
-        disabled={sending || !field || (field !== "complete" && value.trim() === "")}
+        disabled={sending || !field || (needsValue && value.trim() === "")}
         onPress={() => field && void send(field)}
       />
     </>

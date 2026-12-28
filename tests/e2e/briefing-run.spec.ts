@@ -161,7 +161,7 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   goOn(workspace, "change it");
 
   // Nothing is asked from here on, so the last stage may be over before the test looks.
-  await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 20_000 });
+  await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(runTab.getByText("Ship started with")).toBeVisible();
   await expect(runTab.getByText("The release is there")).toBeVisible();
   await expect(outline).toContainText(stages);

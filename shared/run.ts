@@ -40,6 +40,18 @@ const childSchema = z.object({
 // How a run with a PR ended.
 export const endingSchema = z.enum(["shipped", "reverted", "closed", "unverified"]);
 
+export type Ending = z.infer<typeof endingSchema>;
+
+export const ENDING_NAMES: Record<Ending, string> = {
+  shipped: "Shipped",
+  reverted: "Reverted",
+  closed: "PR closed",
+  unverified: "Merged, rollout not verified",
+};
+
+// What the human reads of a finished run. Without a forge it has no ending.
+export const nameOfEnd = (ending: Ending | null | undefined) => (ending ? ENDING_NAMES[ending] : "Branch ready");
+
 export const ticketTypeSchema = z.enum(["research", "prototype", "grilling", "task"]);
 
 // A ticket of the map.
@@ -97,7 +109,9 @@ const stageSchema = z.object({
 const summarySchema = z.object({
   // The repository's folder, where the paths start. The workspace can be a folder below it.
   root: z.string(),
-  // Its web address. `null` without a forge, where the run ends with a branch.
+  // How it ended. `null` without a forge, where the run ends with a branch.
+  ending: endingSchema.nullable(),
+  // The web address of the one that Ship started from, or `null` as above.
   pr: z.string().nullable(),
   branch: z.string().nullable(),
   // One of the two: a map unless there was none.
@@ -225,6 +239,8 @@ const standingSchema = z.object({
   stage: z.string(),
   // "finished" is said of the whole run.
   state: z.enum(agentStates),
+  // Only of a finished run, and not without a forge.
+  ending: endingSchema.optional(),
   // How many questions are open, of all its agents together.
   questions: z.number(),
   // The ids of its child workspaces, if it has any.

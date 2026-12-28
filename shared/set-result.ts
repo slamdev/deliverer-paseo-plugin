@@ -1,10 +1,10 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
-import { stageIdSchema } from "./run";
+import { endingSchema, stageIdSchema } from "./run";
 import type { StageId } from "./stages";
 
 // What the human can enter as the result of a stage: one of these. On Work the map that is a ticket that is closed, by
-// its reference, or that nothing of the map is left to work.
+// its reference, or that nothing of the map is left to work. On Ship it is the ending itself.
 export const RESULT_FIELDS = {
   refine: ["map", "briefing"],
   workTheMap: ["ticket", "complete"],
@@ -15,7 +15,7 @@ export const RESULT_FIELDS = {
   settle: ["pr", "branch"],
   review: ["pr", "branch"],
   pr: ["pr", "branch"],
-  ship: [],
+  ship: endingSchema.options,
 } as const satisfies Record<StageId, readonly string[]>;
 
 export type ResultField = (typeof RESULT_FIELDS)[StageId][number];
@@ -31,7 +31,7 @@ export const setResultRpc = defineRpc({
     // The one the human sees, because the run can have moved on since.
     stage: stageIdSchema,
     field: z.enum(fields),
-    // As typed. Tickets are one per line, each a reference and a title. Empty for "complete".
+    // As typed. Tickets are one per line, each a reference and a title. Empty for "complete" and the endings.
     value: z.string(),
   }),
   // Why it was not taken. Not an error, because Paseo wraps the message of one in details of the call.

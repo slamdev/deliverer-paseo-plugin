@@ -34,11 +34,24 @@ test.each<{ run: Partial<Standing>; badge: string; tone: string }>([
   { run: { stage: "Tickets", state: "failed" }, badge: "Tickets failed", tone: "danger" },
   { run: { stage: "Tickets", state: "failed", questions: 2 }, badge: "Tickets failed · 2 questions", tone: "danger" },
   { run: { stage: "Spec", state: "stopped" }, badge: "Spec stopped", tone: "muted" },
-  { run: { stage: "PR", state: "finished" }, badge: "PR ready", tone: "success" },
+  { run: { stage: "Ship", state: "finished", ending: "shipped" }, badge: "Shipped", tone: "success" },
+  { run: { stage: "Ship", state: "finished", ending: "reverted" }, badge: "Reverted", tone: "muted" },
+  { run: { stage: "Ship", state: "finished", ending: "closed" }, badge: "PR closed", tone: "muted" },
+  {
+    run: { stage: "Ship", state: "finished", ending: "unverified" },
+    badge: "Merged, rollout not verified",
+    tone: "warning",
+  },
+  // Without a forge.
+  { run: { stage: "PR", state: "finished" }, badge: "Branch ready", tone: "success" },
   // Its file cannot be read.
   { run: { stage: "Run", state: "failed" }, badge: "Run failed", tone: "danger" },
   // The human goes on talking to the agents of a finished run.
-  { run: { stage: "PR", state: "finished", questions: 1 }, badge: "PR ready", tone: "success" },
+  {
+    run: { stage: "Ship", state: "finished", ending: "shipped", questions: 1 },
+    badge: "Shipped",
+    tone: "success",
+  },
   // An agent of an earlier stage asks, because the human wrote to it.
   { run: { stage: "Implement", questions: 1 }, badge: "Implement · 1 question", tone: "warning" },
 ])("the badge says “$badge”", ({ run, badge, tone }) => {

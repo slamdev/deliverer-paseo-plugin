@@ -3,7 +3,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { allRunsSubscription, type Standing } from "../shared/run";
 import { isFinished, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
-import { openRound, type RunStore, type StoredRun } from "./run-store";
+import { findHandedOn, openRound, type RunStore, type StoredRun } from "./run-store";
 import { stageState } from "./states";
 
 function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
@@ -11,6 +11,7 @@ function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
   const stage = run.agents.at(-1)?.stage;
   if (!stage) return [];
   const state = stageState(run, stage, seen);
+  const ending = isFinished(run) && findHandedOn(run, "ending");
   return [
     {
       workspaceId: run.workspaceId,
@@ -23,6 +24,7 @@ function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
           : state === "failed" || state === "waiting"
             ? state
             : "running",
+      ...(ending && { ending }),
       // None is asked while the run is stopped.
       questions: run.stopped
         ? 0

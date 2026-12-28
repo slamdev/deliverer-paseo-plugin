@@ -169,7 +169,16 @@ test("on a phone, the run is stopped from the outline, which says so too", async
 });
 
 test("a finished run has no controls", async () => {
-  const summary = { root: "/shop", pr: null, branch: "points", briefing: "a.md", map: null, spec: "b.md", tickets: [] };
+  const summary = {
+    root: "/shop",
+    ending: null,
+    pr: null,
+    branch: "points",
+    briefing: "a.md",
+    map: null,
+    spec: "b.md",
+    tickets: [],
+  };
   tell("finished", { summary });
   await openRunTab();
   expect(controls()).toBeNull();

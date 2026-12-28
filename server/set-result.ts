@@ -1,5 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import type { Settable } from "../shared/run";
+import { endingSchema, type Settable } from "../shared/run";
 import { RESULT_FIELDS, type ResultField, setResultRpc, uncommittedFilesRpc } from "../shared/set-result";
 import { isFinished, type StageId } from "../shared/stages";
 import type { Dismiss } from "./dismiss";
@@ -49,7 +49,7 @@ function namesOfWorking(run: StoredRun, agent: StoredAgent, agents: PaseoAgents)
 
 export function toSettable(run: StoredRun, agents: PaseoAgents): Settable | null {
   const stage = openStage(run);
-  if (!stage || RESULT_FIELDS[stage].length === 0) return null;
+  if (!stage) return null;
   const unfinished = unfinishedIn(run, stage);
   const working = (some: StoredAgent[]) => some.flatMap((agent) => namesOfWorking(run, agent, agents));
   const waiting = stage === "workTheMap" ? (run.waitingTickets ?? []) : [];
@@ -79,6 +79,8 @@ function readTickets(lines: string[]): Report["tickets"] | null {
 function toReport(field: ResultField, typed: string): Report | string {
   if (field === "complete") return { complete: true };
   if (field === "ticket") return { outcome: "closed" };
+  const { data: ending } = endingSchema.safeParse(field);
+  if (ending) return { ending };
   if (typed === "") return "Enter the result first.";
   if (field !== "tickets") return { [field]: typed };
   const lines = typed.split("\n").flatMap((line) => line.trim() || []);

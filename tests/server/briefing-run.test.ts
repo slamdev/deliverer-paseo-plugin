@@ -209,7 +209,7 @@ test("a finished run has a summary, and writing to its agents changes nothing in
 
   ship.endTurn();
   const root = realpathSync(paseo.workspace(workspaceId).directory);
-  const summary = { root, pr, branch: null, briefing, map: null, spec, tickets };
+  const summary = { root, ending: "shipped", pr, branch: null, briefing, map: null, spec, tickets };
   await expect.poll(() => events.at(-1)?.run?.summary).toEqual(summary);
   const finished = events.at(-1);
   expect(finished?.run?.stages.map(({ agents }) => agents.length)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
@@ -232,7 +232,9 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(paseo.agents).toHaveLength(8);
   expect(events.at(-1)).toEqual(finished);
-  expect(all.events.at(-1)).toEqual({ runs: [{ workspaceId, stage: "Ship", state: "finished", questions: 0 }] });
+  expect(all.events.at(-1)).toEqual({
+    runs: [{ workspaceId, stage: "Ship", state: "finished", ending: "shipped", questions: 0 }],
+  });
 
   await paseo.reloadPlugin();
   expect(paseo.plugin.watch(runSubscription, { workspaceId }).events).toEqual([finished]);

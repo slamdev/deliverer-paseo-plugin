@@ -1,6 +1,16 @@
-import { continueRunRpc, retryRpc, type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
+import {
+  allRunsSubscription,
+  continueRunRpc,
+  retryRpc,
+  type RunView,
+  runSubscription,
+  type Standing,
+  startRunRpc,
+  stopRunRpc,
+} from "../../shared/run";
 import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
-import { setResultRpc } from "../../shared/set-result";
+import { type ResultField, setResultRpc } from "../../shared/set-result";
+import type { StageId } from "../../shared/stages";
 import type { Agent } from "./stand-in/agents";
 import { commit, expect, fake, git, settings, storedPrompt, suffixOf, test as base, write } from "./test";
 
@@ -17,6 +27,8 @@ const aWhile = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 const question = { title: "Who should review?", body: "Rolled out means a release", recommended: "Nobody, merge it" };
 
+const implementer = { provider: "fake/small", settings: { modeId: "default", thinkingOptionId: "high" } };
+
 const report = (agent: Agent, value: object) => agent.callTool("deliverer_report", value);
 
 const test = base.extend<{
@@ -28,6 +40,8 @@ const test = base.extend<{
   stage: (name: string) => RunView["stages"][number] | undefined;
   // The names of the stages from PR on, with their states.
   outline: () => string[] | undefined;
+  standing: () => Standing | undefined;
+  setByHand: (stage: StageId, field: ResultField, value?: string) => Promise<string | null>;
 }>({
   // oxlint-disable-next-line no-empty-pattern -- Vitest insists on a destructured first argument.
   finish: async ({}, use) =>
@@ -69,7 +83,20 @@ const test = base.extend<{
       const stages = run()?.stages ?? [];
       return stages.slice(stages.findIndex(({ name }) => name === "PR")).map(({ name, state }) => `${name}: ${state}`);
     }),
+  standing: async ({ paseo }, use) =>
+    use(() => {
+      const { events, close } = paseo.plugin.watch(allRunsSubscription, {});
+      close();
+      return events[0]?.runs[0];
+    }),
+  setByHand: async ({ paseo, workspaceId }, use) =>
+    use(async (stage, field, value = "") => {
+      const { refused } = await paseo.plugin.call(setResultRpc, { workspaceId, stage, field, value });
+      return refused;
+    }),
 });
+
+const titles = ({ notifications }: { notifications: { title: string }[] }) => notifications.map(({ title }) => title);
 
 test("Ship starts with the PR that PR reported, and the spec, as in its stored prompt", async ({ ship }) => {
   await expect(suffixOf(ship)).toMatchFileSnapshot("prompts/ship.txt");
@@ -82,13 +109,17 @@ test("a branch that PR reports ends the run, which no longer shows Ship then", a
   finish,
   run,
   outline,
+  standing,
 }) => {
   const prAgent = await startPr({ branch: "newsletter" });
   expect(outline()).toEqual(["PR: running"]);
   await finish(prAgent, { branch: "newsletter" });
-  await expect.poll(() => run()?.summary).toMatchObject({ pr: null, branch: "newsletter" });
+  await expect.poll(() => run()?.summary).toMatchObject({ pr: null, branch: "newsletter", ending: null });
   await aWhile();
   expect(outline()).toEqual(["PR: finished"]);
+  expect(standing()).toMatchObject({ state: "finished" });
+  expect(standing()).not.toHaveProperty("ending");
+  expect(titles(paseo)).toEqual(["Branch ready"]);
   expect(paseo.agents.at(-1)).toBe(prAgent);
 });
 
@@ -118,7 +149,7 @@ test("a PR that is set by hand starts Ship", async ({ paseo, workspaceId, startP
   expect(await paseo.plugin.call(setResultRpc, result)).toEqual({ refused: null });
   expect(suffixOf(await paseo.waitForAgent("Ship"))).toBe(storedPrompt("ship"));
   expect(outline()).toEqual(["PR: finished", "Ship: running"]);
-  expect(run()).not.toHaveProperty("settable");
+  expect(run()?.settable).toMatchObject({ stage: "ship" });
 });
 
 test("Ship is not started from the beginning, until a stage hands on a branch", async ({
@@ -140,14 +171,23 @@ test("Ship is not started from the beginning, until a stage hands on a branch", 
   expect(stage("Ship")).toBeUndefined();
 });
 
-for (const ending of ["shipped", "reverted", "closed", "unverified"]) {
+const ENDINGS = [
+  { ending: "shipped", name: "Shipped" },
+  { ending: "reverted", name: "Reverted" },
+  { ending: "closed", name: "PR closed" },
+  { ending: "unverified", name: "Merged, rollout not verified" },
+] as const;
+
+for (const { ending, name } of ENDINGS) {
   // Without a question round, as after a merge before Ship started.
-  test(`Ship reports "${ending}", which ends the run`, async ({ paseo, ship, finish, run, outline }) => {
+  test(`Ship reports "${ending}", which ends the run`, async ({ paseo, ship, finish, run, outline, standing }) => {
     const other = ending === "closed" ? "shipped" : "closed";
     expect(run()?.summary).toBeNull();
     await finish(ship, { ending });
-    await expect.poll(() => run()?.summary).toMatchObject({ pr, branch: null });
+    await expect.poll(() => run()?.summary).toMatchObject({ pr, branch: null, ending });
     expect(outline()).toEqual(["PR: finished", "Ship: finished"]);
+    expect(standing()).toMatchObject({ stage: "Ship", state: "finished", ending });
+    await expect.poll(() => titles(paseo)).toEqual([name]);
     expect(paseo.agents.at(-1)).toBe(ship);
     expect(await report(ship, { ending: other })).toEqual({
       isError: true,
@@ -155,6 +195,54 @@ for (const ending of ["shipped", "reverted", "closed", "unverified"]) {
     });
   });
 }
+
+for (const { ending, name } of ENDINGS) {
+  test(`Ship is set by hand to "${name}", which ends the run`, async ({
+    paseo,
+    ship,
+    run,
+    stage,
+    outline,
+    standing,
+    setByHand,
+  }) => {
+    const child = await ship.createChild({ title: "Fix", ...implementer });
+    await ship.callTool("deliverer_ask", { questions: [question] });
+    expect(run()?.settable).toEqual({ stage: "ship", working: ["Ship", "Fix"], tickets: [] });
+    expect(await setByHand("ship", ending)).toBeNull();
+    await expect.poll(() => run()?.summary).toMatchObject({ pr, branch: null, ending });
+    expect([ship.isInTurn, child.isInTurn]).toEqual([false, false]);
+    expect(stage("Ship")).toMatchObject({ setByHand: true, agents: [{ setByHand: true, round: null }] });
+    expect(outline()).toEqual(["PR: finished", "Ship: finished"]);
+    expect(standing()).toMatchObject({ state: "finished", ending, questions: 0 });
+    expect(run()).not.toHaveProperty("settable");
+    await expect.poll(() => titles(paseo)).toContain(name);
+    expect(paseo.agents.filter(({ created }) => created.title === "Ship")).toEqual([ship]);
+  });
+}
+
+test("Ship of a stopped run is set by hand, which ends the run", async ({
+  paseo,
+  workspaceId,
+  ship,
+  run,
+  standing,
+  setByHand,
+}) => {
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => ship.isInTurn).toBe(false);
+  expect(await setByHand("ship", "closed")).toBeNull();
+  await expect.poll(() => run()?.summary).toMatchObject({ ending: "closed" });
+  expect(run()).not.toHaveProperty("stopped");
+  expect(standing()).toMatchObject({ state: "finished", ending: "closed" });
+});
+
+test("Ship is set by hand to one of its endings and nothing else", async ({ ship, run, setByHand }) => {
+  expect(await setByHand("ship", "pr", pr)).toBe("This stage has no such result.");
+  expect(await setByHand("pr", "shipped")).toBe("This stage has no such result.");
+  expect(run()?.summary).toBeNull();
+  expect(ship.isInTurn).toBe(true);
+});
 
 test("Ship reports one of the four endings and nothing else", async ({ ship }) => {
   expect(ship.describeInput("deliverer_report")).toEqual(["ending"]);

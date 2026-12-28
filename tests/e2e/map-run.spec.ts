@@ -114,7 +114,7 @@ test("a run goes from /deliver over its map to its summary", async ({ page, runT
   await answerRound(runTab, "Is cancelling out of scope?");
 
   // Nothing is asked from here on, and Paseo takes a while to tell Implement of each child agent.
-  await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 40_000 });
+  await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible({ timeout: 40_000 });
   await expect(outline).toContainText([
     "Refine",
     "Work the map",

@@ -111,7 +111,7 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   await expect(agent("Code review 2")).toHaveCount(0);
   goOn(workspace, "fix");
 
-  await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 40_000 });
+  await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible({ timeout: 40_000 });
   await expect(runTab.getByText("Ship started with")).toBeVisible();
   await expect(runTab.getByText("The release is there")).toBeVisible();
   await expect(outline).toContainText([

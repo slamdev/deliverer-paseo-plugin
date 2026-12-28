@@ -50,6 +50,7 @@ function toSummary(run: StoredRun): Summary | null {
   if (run.root === undefined) throw new Error("No agent of this run has reported where its paths start");
   return {
     root: run.root,
+    ending: findHandedOn(run, "ending") ?? null,
     pr: pr ?? null,
     branch: branch ?? null,
     briefing: findHandedOn(run, "briefing") ?? null,
