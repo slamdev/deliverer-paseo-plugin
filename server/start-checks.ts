@@ -54,14 +54,15 @@ function usedRows(settings: StoredSettings, stages: readonly StageId[]): Map<Row
   return new Map(names.map((name) => [name, rows?.[name] ?? null]));
 }
 
-function rowReasons(name: RowName, row: SettingsRow, providers: Provider[]): Reason[] {
+// `label` is what the settings screen calls the row.
+function rowReasons(label: string, row: SettingsRow, providers: Provider[]): Reason[] {
   const states = readRow(row, providers);
   const fields = Object.keys(FIELD_NAMES) as Field[];
   return fields
     .filter((field) => !states[field].offered)
     .map((field) => ({
-      title: `${ROW_LABELS[name]}: this ${FIELD_NAMES[field]} is no longer offered`,
-      detail: `The ${ROW_LABELS[name]} row is set to “${states[field].label}”. Choose another ${FIELD_NAMES[field]}.`,
+      title: `${label}: this ${FIELD_NAMES[field]} is no longer offered`,
+      detail: `The ${label} row is set to “${states[field].label}”. Choose another ${FIELD_NAMES[field]}.`,
       inSettings: true,
     }));
 }
@@ -86,7 +87,7 @@ export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stag
   try {
     const { entries } = await paseo.providers.waitForReady();
     return [
-      ...[...used].flatMap(([name, row]) => (row ? rowReasons(name, row, entries) : [])),
+      ...[...used].flatMap(([name, row]) => (row ? rowReasons(ROW_LABELS[name], row, entries) : [])),
       ...reviewReasons(settings, [stage], entries),
     ];
   } catch (error) {
@@ -195,7 +196,7 @@ export async function findReasons(
   const usedProviders = new Set([...used.values()].flatMap((row) => row?.provider ?? []));
   return [
     ...defaultRowReasons(settings),
-    ...[...used].flatMap(([name, row]) => (row ? rowReasons(name, row, providers) : [])),
+    ...[...used].flatMap(([name, row]) => (row ? rowReasons(ROW_LABELS[name], row, providers) : [])),
     ...reviewReasons(settings, stages, providers),
     ...toolReasons(config, [...usedProviders], reviewRow?.provider, providers),
     ...skillReasons,
