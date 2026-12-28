@@ -1,3 +1,4 @@
+import { reviewRulesRpc } from "../../shared/review-rules";
 import {
   allRunsSubscription,
   continueRunRpc,
@@ -244,6 +245,16 @@ If every reviewer is left out, report, and say so in your last message.
 `);
   expect(around).toBe(partsOf(storedPrompt("review")).around);
   expect(suffix).not.toMatch(/Claude|code review\b(?! covers)|security review|code-review|security-review/i);
+});
+
+// The settings screen shows them where no run is, so there is no branch to name.
+test("the rules that the settings show are those that a custom reviewer gets, apart from the branch", async ({
+  paseo,
+}) => {
+  const [, given] = /^### Custom reviewers$.*?^```markdown\n(.*?)\n```$/ms.exec(storedPrompt("review")) ?? [];
+  const { text } = await paseo.plugin.call(reviewRulesRpc, {});
+  expect(text).toContain("`git diff origin/<target>...<branch>`");
+  expect(text).toBe(given?.replaceAll("newsletter", "<branch>"));
 });
 
 test("with the security review and a custom reviewer on, only the first is left out without a remote", async ({

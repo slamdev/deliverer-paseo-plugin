@@ -80,8 +80,11 @@ function offering(...entries: Entry[]) {
   return { providers: { waitForReady: async () => ({ entries, generatedAt: "", requestId: "" }) as Snapshot } };
 }
 
+const RULES = "## Rules for this review\n\n- **Change nothing**: no file, no commit and no branch.";
+
 // Keeps the settings as Paseo's own store does: defaults for what is missing, and a revision that every save changes.
-function store(stored: unknown = {}) {
+// `rules` is what the plugin's server part answers when it is asked for the rules of a custom reviewer.
+function store(stored: unknown = {}, rules: () => Promise<unknown> = async () => ({ text: RULES })) {
   let values = settingsDocument.schema.parse(stored);
   let revision = 0;
   return {
@@ -89,6 +92,7 @@ function store(stored: unknown = {}) {
       return values;
     },
     answer: vi.fn(async (method: string, input: unknown): Promise<unknown> => {
+      if (method === "review.rules") return rules();
       if (method === "settings.settings.write") {
         const change = input as { revision: string; values: unknown };
         if (change.revision !== String(revision)) return { status: "conflict", error: "Changed elsewhere" };
@@ -557,6 +561,55 @@ test("a custom reviewer says what is missing only while it is on", async () => {
   expect(await alerts("lens")).toEqual(["Write a prompt."]);
   await write("lens", "Prompt", "Look for slow code.");
   expect(await alerts("lens")).toEqual([]);
+});
+
+const RULES_LABEL = "The plugin adds this to the prompt";
+
+test("what the plugin adds to a prompt shows below it, only while the reviewer is on", async () => {
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens] } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  expect((await row("lens")).queryByText(RULES_LABEL)).toBeNull();
+
+  await turn("lens");
+  const block = await (await row("lens")).findByText(/^## Rules for this review/);
+  expect(block.textContent).toBe(RULES);
+  const label = (await row("lens")).getByText(RULES_LABEL);
+  const { DOCUMENT_POSITION_FOLLOWING: after } = Node;
+  expect((await textField("lens", "Prompt")).compareDocumentPosition(label) & after).toBeTruthy();
+  expect(label.compareDocumentPosition(block) & after).toBeTruthy();
+  const provider = (await row("lens")).getByRole("button", { name: /^Provider: / });
+  expect(block.compareDocumentPosition(provider) & after).toBeTruthy();
+
+  await turn("lens");
+  await whenSaved("lens", false);
+  expect((await row("lens")).queryByText(RULES_LABEL)).toBeNull();
+  expect((await row("lens")).queryByText(/^## Rules/)).toBeNull();
+});
+
+test("while the plugin's own text loads, and once that has failed, the rest of the card stays usable", async () => {
+  const { promise, reject } = Promise.withResolvers<unknown>();
+  const custom = [{ ...lens, isOn: true, row: onClaude }];
+  const saved = store({ rows: { default: onClaude }, review: { custom } }, () => promise);
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
+  await shows("lens", { Provider: "Claude" });
+  expect((await row("lens")).getByText(RULES_LABEL)).toBeTruthy();
+  expect((await row("lens")).getByText("Loading…")).toBeTruthy();
+  await write("lens", "Prompt", "Look for slow loops.");
+  await choose("lens", "Provider", "Codex");
+  await shows("lens", { Provider: "Codex" });
+  expect(saved.values.review.custom).toMatchObject([{ prompt: "Look for slow loops.", row: onCodex }]);
+
+  reject(new Error("The plugin stopped"));
+  await (await row("lens")).findByText("The plugin stopped");
+  expect((await row("lens")).getByText(RULES_LABEL)).toBeTruthy();
+  expect((await row("lens")).queryByText("Loading…")).toBeNull();
+  await write("lens", "Name", "Speed");
+  await choose("lens", "Provider", "Claude");
+  await shows("lens", { Provider: "Claude" });
+  await turn("lens");
+  await whenSaved("lens", false);
+  expect((await row("lens")).queryByText("The plugin stopped")).toBeNull();
+  expect(saved.values.review.custom).toMatchObject([{ name: "Speed", row: onClaude }]);
 });
 
 // Claude's two are off here.
