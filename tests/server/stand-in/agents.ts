@@ -57,6 +57,8 @@ export class Agent {
   #archived = false;
   // What it waits for after its turn. A watch is one for a pull request, and a subagent one of its provider's.
   #waitsFor = { childAgents: 0, commands: 0, watches: 0, subagents: 0 };
+  // Whether the human has written to it.
+  #wasHeard = false;
   // Whether its first prompt is on its way to its provider, or was cancelled before it got there.
   firstPrompt: "none" | "on its way" | "lost" | "arrived" = "none";
   // Whether Paseo lacks its provider at the moment.
@@ -111,8 +113,7 @@ export class Agent {
       nextTurnPending: undefined,
       waitingOn: childAgents + count,
       backgroundWork: { count },
-      lastUserMessageAt:
-        this.firstPrompt === "none" || this.firstPrompt === "on its way" ? null : new Date(0).toISOString(),
+      lastUserMessageAt: this.#wasWrittenTo ? new Date(0).toISOString() : null,
       persistence:
         this.firstPrompt === "arrived" && !this.providerUnavailable
           ? { provider: this.forHooks.provider, sessionId: this.id }
@@ -193,6 +194,12 @@ export class Agent {
   // Calls Paseo's tool `create_workspace` for a worktree. Its new branch starts at the agent's own, unless it exists.
   createWorkspace(branch: string, { exists = false } = {}): Workspace {
     return this.#paseo.addWorktree(this.workspaceId, branch, { exists });
+  }
+
+  // Paseo doesn't count the first prompt of an agent that another one started, which that one wrote.
+  get #wasWrittenTo(): boolean {
+    const wasPrompted = this.firstPrompt === "arrived" || this.firstPrompt === "lost";
+    return this.#wasHeard || this.messages.length > 0 || (wasPrompted && !this.created.labels?.[PARENT]);
   }
 
   get backgroundWork(): { id: string }[] {
@@ -323,6 +330,7 @@ export class Agent {
     const message = { text, source: "user" as const, activeTurnBehavior, messageId: crypto.randomUUID() };
     await this.#paseo.admitMessage({ agent: this.forHooks, ...message }, from);
     await meanwhile?.();
+    this.#wasHeard = true;
     if (into && this.isInTurn) return;
     this.#archived = false;
     if (this.isInTurn) this.endTurn({ kind: "canceled", reason: "Interrupted" });

@@ -88,8 +88,13 @@ export async function noteArchives(
   );
 }
 
-// Whether a restart or a crash of Paseo came before its provider had its first prompt, which is lost then.
-export const lostItsPrompt = ({ isClosed, isGone, hasStarted }: Seen) => isClosed && !isGone && !hasStarted;
+// Whether its first prompt has not reached its provider. What stops it before that loses the prompt. Paseo notes that of a
+// stage agent also when its provider never took it.
+export const isWithoutPrompt = (agent: AnyAgent, { isGone, hasSession, wasWrittenTo }: Seen) =>
+  !isGone && !(hasSession && (wasWrittenTo || !isStageAgent(agent)));
+
+// Whether a restart or a crash of Paseo came before that.
+export const lostItsPrompt = (agent: AnyAgent, seen: Seen) => seen.isClosed && isWithoutPrompt(agent, seen);
 
 // A workspace that is about to be cleared takes its child agents with it.
 const isLeaving = ({ childWorkspaces = [] }: StoredRun, agent: AnyAgent) =>
@@ -149,7 +154,7 @@ export async function catchUp(
   function compare(run: StoredRun, agent: AnyAgent): void {
     const { id } = agent;
     const seen = agents.get(id);
-    if (agent.created && lostItsPrompt(seen)) {
+    if (agent.created && lostItsPrompt(agent, seen)) {
       // A stage agent is started anew. Nobody but its parent knows what a child agent was to do.
       if (!isStageAgent(agent) && !agent.lastTurn) runs.changeAnyAgent(id, (current) => endTurnUnheard(current, seen));
       return;

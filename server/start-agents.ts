@@ -151,7 +151,7 @@ export function startAgentsAgain(parts: Parts): Starting {
   const { server, runs, settings, agents, clear, start } = parts;
 
   // Whether nobody has begun its work, although Paseo can have it.
-  const isUnstarted = ({ id, created }: StoredAgent) => !created || lostItsPrompt(agents.get(id));
+  const isUnstarted = (agent: StoredAgent) => !agent.created || lostItsPrompt(agent, agents.get(agent.id));
 
   async function startAgain(workspaceId: string, agentId: string, ifRefused: RefusedId[]): Promise<void> {
     if (starting.has(agentId)) return;

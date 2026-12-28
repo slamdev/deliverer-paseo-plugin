@@ -4,7 +4,7 @@ import { reasonOf } from "../shared/reason-of";
 import { continueRunRpc } from "../shared/run";
 import type { StageId } from "../shared/stages";
 import { agentText } from "./agent-texts";
-import type { Start } from "./catch-up";
+import { isWithoutPrompt, type Start } from "./catch-up";
 import type { Messages } from "./messages";
 import type { Moving } from "./move-on";
 import type { Settings } from "./parts";
@@ -143,7 +143,7 @@ export function continueRuns(
     }
 
     // Whether Paseo has it although its first prompt never reached it, which nobody but its parent can repeat.
-    const isUnstarted = ({ id }: StoredAgent | StoredChild) => !agents.get(id).hasStarted && !agents.get(id).isGone;
+    const isUnstarted = (agent: StoredAgent | StoredChild) => isWithoutPrompt(agent, agents.get(agent.id));
 
     function mayContinue({ report }: StoredAgent, child: StoredChild): boolean {
       const { id, created, stoppedAtWork, notStopped, workspaceId: where } = child;

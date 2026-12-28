@@ -21,8 +21,10 @@ export interface Seen {
   isGone: boolean;
   // Whether its program runs no longer, as after every restart of Paseo.
   isClosed: boolean;
-  // Whether its first prompt reached its provider. What stops it before that loses the prompt.
-  hasStarted: boolean;
+  // Whether its provider has begun a session with it. Some do that before its first prompt.
+  hasSession: boolean;
+  // Whether anyone but an agent has written to it. Its first prompt counts only if no agent started it.
+  wasWrittenTo: boolean;
   // The id of its last turn that has ended. One that a restart cut off is not among them.
   endedTurnId?: string;
   // Why that turn failed.
@@ -38,7 +40,8 @@ const NOTHING: Seen = {
   watchesPr: false,
   isGone: false,
   isClosed: false,
-  hasStarted: true,
+  hasSession: true,
+  wasWrittenTo: true,
 };
 
 const GONE: Seen = { ...NOTHING, isGone: true };
@@ -63,9 +66,9 @@ function read(agent: Snapshot): Seen {
     watchesPr: false,
     isGone: Boolean(archivedAt),
     isClosed: status === "closed",
-    // Paseo can note a prompt that its provider never took, but a session only once there is one. It doesn't show that
-    // for a provider that it doesn't have at the moment.
-    hasStarted: agent.lastUserMessageAt !== null && (agent.persistence !== null || agent.providerUnavailable === true),
+    // Paseo doesn't show it for a provider that it doesn't have at the moment.
+    hasSession: agent.persistence !== null || agent.providerUnavailable === true,
+    wasWrittenTo: agent.lastUserMessageAt !== null,
     ...(agent.lastSettledTurnId && { endedTurnId: agent.lastSettledTurnId }),
     ...(agent.lastError && { error: agent.lastError }),
   };
