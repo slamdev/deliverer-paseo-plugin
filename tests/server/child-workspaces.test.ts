@@ -1429,17 +1429,43 @@ test("a workspace stays when such a commit cannot get a branch", async ({ paseo,
   expect(git(directory, "reflog", "--format=%H")).toContain(made);
 });
 
-test("such commits also get a branch when the human archives the workspace", async ({ paseo, play }) => {
+// Paseo asks the plugin the same when somebody only looks at what archiving would do.
+test("archiving a child workspace by hand warns of commits that would be lost, and changes nothing", async ({
+  paseo,
+  play,
+}) => {
   const { agent, workspace } = await play.startChild("sign-up");
-  git(workspace.directory, "switch", "--quiet", "--detach");
-  commit(workspace.directory, "form.txt");
-  const made = commitOf(workspace.directory);
-  git(workspace.directory, "switch", "--quiet", "sign-up");
+  const { directory } = workspace;
+  git(directory, "switch", "--quiet", "--detach");
+  commit(directory, "form.txt");
+  const made = commitOf(directory);
+  git(directory, "switch", "--quiet", "sign-up");
   agent.endTurn();
+  expect(await paseo.archiveWorkspace(workspace.id)).toMatchObject({
+    archivedAt: null,
+    warnings: [{ code: "commits.on_no_branch", message: expect.stringContaining(made.slice(0, 12)) }],
+  });
+  expect(play.branches()).toEqual(["newsletter", "sign-up"]);
+  git(directory, "branch", "form", made);
   expect(await paseo.archiveWorkspace(workspace.id)).toMatchObject({ error: null });
-  await play.report();
-  await expect.poll(play.leftovers).toMatchObject({ workspaces: [], branches: [expect.any(String)] });
-  expect(git(play.root, "rev-parse", play.leftovers()?.branches[0] ?? "").trim()).toBe(made);
+});
+
+test("archiving a child workspace by hand warns of a repository inside with work of its own", async ({
+  paseo,
+  play,
+}) => {
+  const { agent, workspace } = await play.startChild("sign-up");
+  ignoreBuild(workspace.directory);
+  const inner = path.join(workspace.directory, "build/library");
+  initRepository(inner);
+  commit(inner, "form.txt");
+  agent.endTurn();
+  expect(await paseo.archiveWorkspace(workspace.id)).toMatchObject({
+    archivedAt: null,
+    warnings: [{ code: "work.not_saved", message: expect.stringContaining("another repository inside") }],
+  });
+  rmSync(inner, { recursive: true });
+  expect(await paseo.archiveWorkspace(workspace.id)).toMatchObject({ error: null });
 });
 
 test("a new worktree of the human keeps its branches too, and gets none for the commits in it", async ({

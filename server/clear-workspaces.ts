@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { reasonOf } from "../shared/reason-of";
 import { currentNameOf, currentRunBranch, mergeBranches, readBranches } from "./branches";
-import { lookAtBranches, othersIn, saveCommits, type Seen } from "./child-workspaces";
+import { lookAtBranches, othersIn, saveCommits, type Seen, whyItMustStay } from "./child-workspaces";
 import {
   commitAll,
   commitCopies,
@@ -10,9 +10,7 @@ import {
   copiedConfigs,
   currentBranch,
   git,
-  hasInnerWork,
   isMerged,
-  isOnBranches,
   takeBackCopies,
   uncommittedFiles,
   worktreesInside,
@@ -36,16 +34,6 @@ async function stopAgents(paseo: Paseo, workspaceId: string): Promise<void> {
   const working = entries.filter(({ agent }) => agent.status === "running" || agent.nextTurnPending);
   // Paseo refuses the archive while one that could not be stopped still works.
   await Promise.allSettled(working.map(({ agent }) => paseo.agents.ref(agent.id).cancel()));
-}
-
-// Why a worktree cannot be deleted without losing something that a commit on its branch would not save.
-async function whyItMustStay(root: string | null): Promise<string | null> {
-  if (root === null) return "Git cannot read it.";
-  if ((await currentBranch(root)) === null && !(await isOnBranches(root))) {
-    return "No branch is checked out in it, so its commits belong to none.";
-  }
-  if (await hasInnerWork(root)) return "It has another repository inside, with work that a commit here would not save.";
-  return null;
 }
 
 const NOTHING_TO_SAVE = { saved: [], failure: null };
