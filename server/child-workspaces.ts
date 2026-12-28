@@ -56,6 +56,7 @@ export async function readChildWorkspace(
   const family = [run.workspaceId, ...(run.childWorkspaces ?? []).map(({ id }) => id)];
   if (!found?.workspaceDirectory || !family.includes(found.parentWorkspaceId ?? "")) return null;
   const directory = found.workspaceDirectory;
+  if (!existsSync(directory)) return null;
   const isWorktree = found.worktreeSlug !== undefined;
   const since = Math.floor(Date.parse(found.createdAt ?? "") / 1000) || Math.floor(Date.now() / 1000);
   const [root, runFolder] = await Promise.all([topOf(directory), paseo.workspaces.ref(run.workspaceId).refresh()]);

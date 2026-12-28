@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import { type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
@@ -370,4 +371,29 @@ test("a workspace that was archived while the plugin was away stops its run and 
   expect(run()?.stopped).toEqual({ notStopped: [] });
   expect(heard(refine, child, other)).toEqual([[], [], []]);
   expect(paseo.notifications).toEqual([]);
+});
+
+// Implement archives the workspace of a merged implementer and starts the next one, for example.
+test("a child agent that Paseo created without the plugin is added also beside ones whose folders are gone", async ({
+  paseo,
+  refine,
+  run,
+}) => {
+  await paseo.reloadPlugin(async () => {
+    const start = async (branch: string) => {
+      const { id } = refine.createWorkspace(branch);
+      const child = await refine.createChild({ ...explore, title: branch, workspaceId: id });
+      child.endTurn();
+      return child;
+    };
+    const archived = await start("sign-up");
+    await start("leave");
+    await refine.createChild({ ...explore, title: "Look" });
+    rmSync(paseo.workspace("wks_leave").directory, { recursive: true });
+    const { directory } = paseo.workspace(archived.workspaceId);
+    paseo.workspaces.splice(paseo.workspaces.indexOf(paseo.workspace(archived.workspaceId)), 1);
+    rmSync(directory, { recursive: true });
+  });
+  const names = () => run()?.stages[0]?.agents[0]?.children.map(({ name }) => name);
+  await expect.poll(names).toEqual(["sign-up", "leave", "Look"]);
 });
