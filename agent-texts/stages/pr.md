@@ -4,6 +4,7 @@ includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
   user: How to ask the user, and that a confirmation is a question too
   tracker: Where issues live, and what to do where no tracker doc says it
+  merged-pr: What to do if the PR is merged already
   report: How to report, once, and what holds afterwards
 values:
   pr: Web address of the PR. There is none where the repository has no forge
@@ -24,6 +25,10 @@ This run's code is {{#pr}}in the draft PR {{pr}}{{/pr}}{{^pr}}on the branch `{{b
 ## What this stage does
 
 The skill covers only the PR's body. "PR" also means a GitLab merge request. The target branch is the one the PR merges into.
+{{#pr}}
+
+{{> merged-pr}}
+{{/pr}}
 
 1. **Have a PR.** If there is none and the repository has a forge, push the branch and open one as a draft.
 2. **Bring it up to date.** If it conflicts with the target branch, merge that and resolve the conflict.

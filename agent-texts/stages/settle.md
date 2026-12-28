@@ -3,6 +3,7 @@
 sent: First prompt of the Settle agent, after the skill `grilling`
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
+  merged-pr: What to do if the PR is merged already
   user: How to ask the user, and that a confirmation is a question too
   tracker: Where issues live, and what to do where no tracker doc says it
   skills: How to get a skill that a skill names
@@ -25,6 +26,10 @@ values:
 Where the spec and the tickets were silent, the agents that built this decided alone. Each such choice is an assumption, recorded in a commit message and posted on the PR as a thread that begins with `ASSUMPTION`. Settle every one of them with the user, while the PR is still a draft: they accept it or overrule it, and you have the overruled ones changed.
 
 A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, normally the default branch.
+{{#pr}}
+
+{{> merged-pr}}
+{{/pr}}
 {{^pr}}
 
 ## Without a forge

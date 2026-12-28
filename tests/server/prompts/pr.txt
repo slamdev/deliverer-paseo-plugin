@@ -21,6 +21,8 @@ The repository's tracker doc says where issues live and how to work with them. `
 
 The skill covers only the PR's body. "PR" also means a GitLab merge request. The target branch is the one the PR merges into.
 
+**If the PR is merged already**, push nothing more to it, because nobody would get that. Ask the user what to do with what is left. Either open a new draft PR from this branch into the same target, after you have merged the target branch into it. You go on with that one and report it. Or leave it, and report the merged PR.
+
 1. **Have a PR.** If there is none and the repository has a forge, push the branch and open one as a draft.
 2. **Bring it up to date.** If it conflicts with the target branch, merge that and resolve the conflict.
 3. **Write the body** with the skill's template. Gather the evidence yourself, by running the change. Name the test seams that implementers added under Evidence.
