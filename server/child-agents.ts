@@ -128,6 +128,12 @@ export async function admitChild(
   const { reviewers = rows.reviewers } = stageAgent;
   const refused = whyRefused((metadata[CHOSEN] ?? {}) as Partial<SettingsRow>, { ...rows, reviewers });
   if (refused !== null) throw new Error(refused);
+  // Paseo shows a plugin neither a workspace without a project nor the agents in it.
+  if (workspaceId !== null && !(await paseo.workspaces.ref(workspaceId).refresh())) {
+    throw new Error(
+      'This agent was not created. The run cannot see its workspace. Create one with `isolation: "worktree"` and start the agent there.',
+    );
+  }
   const add = await readChild(paseo, run, { id: agentId, parentId, title, workspaceId, cwd });
   let isStopped = false;
   let dismissed: StoredAgent["dismissed"];

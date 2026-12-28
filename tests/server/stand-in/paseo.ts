@@ -34,6 +34,8 @@ export interface Workspace {
   // Whether Paseo created its folder, and so deletes it when the workspace is archived.
   isWorktree?: boolean;
   createdAt?: string;
+  // Whether it has no project, as with the isolation `managed`. Paseo hides it from plugins.
+  isProjectless?: boolean;
   // Since when Paseo is archiving it.
   archivingAt?: string;
 }
@@ -318,7 +320,7 @@ export class Paseo {
             return directory;
           },
           refresh: async () => {
-            const known = this.workspaces.find((workspace) => workspace.id === id);
+            const known = this.workspaces.find((workspace) => workspace.id === id && !workspace.isProjectless);
             directory = known?.directory ?? null;
             if (!known) return null;
             return only<NonNullable<Refreshed>>("workspace descriptor", {

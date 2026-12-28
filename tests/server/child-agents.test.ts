@@ -196,6 +196,20 @@ test("a child that cannot be checked is refused, and its creator passes that on"
   );
 });
 
+// It could ask for a permission or go on after a stop, and nobody would know.
+test("a child in a workspace that Paseo hides from the plugin is refused, with what to do instead", async ({
+  paseo,
+  startStage,
+}) => {
+  const refine = await startStage("Refine");
+  const { directory } = paseo.workspace(refine.workspaceId);
+  paseo.workspaces.push({ id: "wks_managed", directory, isProjectless: true });
+  await expect(
+    refine.createChild({ title: "Explore", provider: "fake/large", workspaceId: "wks_managed" }),
+  ).rejects.toThrow('The run cannot see its workspace. Create one with `isolation: "worktree"`');
+  expect(paseo.agents).toEqual([refine]);
+});
+
 // Paseo also opens an agent like a new one when the human hands its chat to another provider.
 test("a child that runs is not refused after a change of the settings", async ({ paseo, startStage }) => {
   const refine = await startStage("Refine");
