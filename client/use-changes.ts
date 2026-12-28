@@ -1,4 +1,5 @@
 import { useSettings } from "@getpaseo/plugin/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { type Settings, settingsDocument } from "../shared/settings";
 
@@ -23,6 +24,9 @@ function tidy(values: Settings): Settings {
 // for the save before it. A mouse leaves a text field just before it presses something else, and that press has to count
 // while the text is still being saved.
 export function useChanges() {
+  // Paseo can run on this machine or in a private network, so being offline does not matter. `useSettings` can't be told
+  // so, and pauses its calls then. Paseo gives the plugin a query client of its own, so this reaches nothing else.
+  useQueryClient().setDefaultOptions({ queries: { networkMode: "always" }, mutations: { networkMode: "always" } });
   const settings = useSettings(settingsDocument);
   const [typed, setTyped] = useState<Typed[]>([]);
   const [pressed, setPressed] = useState<Change[]>([]);

@@ -1,8 +1,9 @@
 import type { PluginPaseoApi } from "@getpaseo/plugin/client";
+import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { Pressable, Text } from "react-native";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { SettingsScreen } from "../../client/settings";
 import bundled from "../../server/skills.generated.json";
 import { settingsDocument } from "../../shared/settings";
@@ -882,6 +883,17 @@ test("takes no second change while one is being saved", async () => {
   written.resolve();
   await shows("default", { Model: "Haiku" });
   expect(screen.getByRole("switch", { name: "Refine" })).toHaveProperty("disabled", false);
+});
+
+// A browser without a network can still reach Paseo on its own machine.
+test("reads and saves the settings while the browser is offline", async () => {
+  onlineManager.setOnline(false);
+  onTestFinished(() => onlineManager.setOnline(true));
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  await turn("refine");
+  await shows("refine", { Model: "Opus" });
+  expect(saved.values.rows.refine).toEqual(onClaude);
 });
 
 // Another device changed the settings since this one read them.
