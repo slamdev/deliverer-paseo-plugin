@@ -439,7 +439,9 @@ no run is going, on any machine: every run fails if `main` moves meanwhile.
 **Its `CLAUDE.md` must not ask for green checks** before a pull request is marked ready. With such a rule a run passes
 also if the plugin's own text no longer makes the PR agent wait.
 
-Any number of runs can use it at the same time, also from other worktrees. Each clears only its own things.
+Any number of runs can use it at the same time, also from other worktrees. Each clears only its own things. An issue counts
+as its own only if a saved chat shows that `gh issue create` printed its address, so one that an agent made another way
+stays, and the harness names it.
 
 **`node dev/test-repo.ts clear` is for when no run is going**, on any machine: it takes the issues and branches of every
 run. `pgrep -af dev/whole-run.ts` lists the runs on this one. It deletes every issue, release and tag and every branch but

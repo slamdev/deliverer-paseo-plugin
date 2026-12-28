@@ -16,7 +16,7 @@ import { openRunPage, type RunPage } from "./page.ts";
 import { play } from "./play.ts";
 import { waitForLongLogin } from "./renew-login.ts";
 import { writeReport } from "./report.ts";
-import { readEvidence } from "./saved-evidence.ts";
+import { readEvidence, readForReport } from "./saved-evidence.ts";
 import { cloneOf, openDraft, readSheet, ROWS, setUp } from "./set-up.ts";
 import { agentsOf } from "./stored-run.ts";
 import { openThrowaway, type Throwaway } from "./throwaway.ts";
@@ -125,7 +125,8 @@ export async function playRun(work: Work, { until, review }: RunOptions): Promis
     // Without a run there can still be the draft PR and its two branches.
     const run = throwaway.readRun(workspaceId) ?? { agents: [] };
     const since = submittedAt ?? startedAt;
-    const all = findMade(runGh, { run, clone: cloneOf(throwaway), name, submittedAt: since, branchesBefore });
+    const { chats } = readForReport(evidence);
+    const all = findMade(runGh, { run, chats, clone: cloneOf(throwaway), name, submittedAt: since, branchesBefore });
     found.push(all.made);
     saveMade(evidence, all);
   });

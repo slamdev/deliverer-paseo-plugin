@@ -20,7 +20,7 @@ const pressSchema = z.object({
 });
 
 // `paseo logs`. Only messages have a text, and only tool calls the rest. What another agent wrote counts as a tool call,
-// so the prompt of a child agent does too.
+// so the prompt of a child agent does too. In the detail of a shell command both fields are texts.
 const chatSchema = z.object({
   items: z.array(
     z.object({
@@ -29,6 +29,7 @@ const chatSchema = z.object({
       name: z.string().optional(),
       status: z.string().optional(),
       error: z.unknown().optional(),
+      detail: z.object({ command: z.unknown().optional(), output: z.unknown().optional() }).optional(),
       agentMessage: z.object({ text: z.string() }).optional(),
     }),
   ),
