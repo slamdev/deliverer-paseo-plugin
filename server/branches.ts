@@ -83,8 +83,9 @@ export const currentRunBranch = (branches: Branches, { branch, branchCreated }: 
 // When a worktree was created, in seconds.
 export const worktreeBegan = async (root: string) => (await readLog(root, "HEAD"))?.[0]?.time;
 
-// The branches that work done in a worktree can be on: the one that is checked out, those created for it or in it, and
-// each one that holds a commit made in it and not in `into`. A branch that was only looked at doesn't count.
+// The branches that work done in a worktree can be on: each one that holds a commit made in it and not in `into`. In one
+// that was made for a workspace also the one that is checked out, and those created for it or in it. A branch that was
+// only looked at doesn't count.
 export async function branchesSeenIn(
   root: string,
   branches: Branches,
@@ -115,7 +116,7 @@ export async function branchesSeenIn(
   }
 
   const found = new Set(own);
-  if (current && branches.has(current)) found.add(current);
+  if (isMade && current && branches.has(current)) found.add(current);
   const made = [...new Set(log.filter(({ subject }) => !MAKES_NOTHING.test(subject)).map(({ commit }) => commit))];
   for (const name of await holdersOf(root, made, into)) if (branches.has(name)) found.add(name);
   return [...found].map((name) => ({ name, created: branches.get(name)?.created ?? null, isOwn: own.has(name) }));

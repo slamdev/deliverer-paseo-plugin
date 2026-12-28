@@ -34,6 +34,8 @@ export interface Workspace {
   // Whether Paseo created its folder, and so deletes it when the workspace is archived.
   isWorktree?: boolean;
   createdAt?: string;
+  // Whether it has no project, as with the isolation `managed`. Paseo hides it from plugins.
+  isProjectless?: boolean;
   // Since when Paseo is archiving it.
   archivingAt?: string;
 }
@@ -256,8 +258,15 @@ export class Paseo {
     this.emit("workspace.archive.after", { workspace: { ...forHooks, archivedAt } });
     this.duringArchive?.(workspace, "before deletion");
     if (isWorktree && !isShared) {
+      const remove = (...options: string[]) => git(directory, "worktree", "remove", ...options, directory);
       try {
-        git(directory, "worktree", "remove", ...(force ? ["--force"] : []), directory);
+        try {
+          remove(...(force ? ["--force"] : []));
+        } catch (error) {
+          // Git refuses this also for a clean submodule.
+          if (!String(error).includes("containing submodules")) throw error;
+          remove("--force");
+        }
       } catch {
         // Paseo leaves the folder behind then, and says so only in its log.
       }
@@ -318,7 +327,7 @@ export class Paseo {
             return directory;
           },
           refresh: async () => {
-            const known = this.workspaces.find((workspace) => workspace.id === id);
+            const known = this.workspaces.find((workspace) => workspace.id === id && !workspace.isProjectless);
             directory = known?.directory ?? null;
             if (!known) return null;
             return only<NonNullable<Refreshed>>("workspace descriptor", {

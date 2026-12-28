@@ -425,6 +425,23 @@ test("a remote that Git has noted no default branch for is asked", async ({ pase
   expect(await start(paseo)).toEqual([]);
 });
 
+// Such as `master`, which became `main` after the clone.
+test("a default branch that the remote has renamed since counts under its new name", async ({ paseo }) => {
+  const folder = addRemote(paseo);
+  git(folder, "fetch", "--quiet");
+  git(folder, "remote", "set-head", "origin", "--auto");
+  const remote = path.join(folder, "../remote.git");
+  git(remote, "symbolic-ref", "HEAD", "refs/heads/main");
+  git(folder, "switch", "--quiet", "main");
+  expect(await titles(paseo)).toEqual(["This workspace is on the default branch"]);
+  // What Git has noted is all there is while the remote doesn't answer.
+  rmSync(remote, { recursive: true });
+  git(folder, "switch", "--quiet", "trunk");
+  expect(await titles(paseo)).toEqual(["This workspace is on the default branch"]);
+  git(folder, "switch", "--quiet", "main");
+  expect(await start(paseo)).toEqual([]);
+});
+
 test("a remote that does not answer leaves main and master", async ({ paseo }) => {
   const folder = folderOf(paseo);
   git(folder, "remote", "add", "origin", path.join(folder, "../nowhere.git"));

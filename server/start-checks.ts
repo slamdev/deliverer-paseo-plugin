@@ -232,7 +232,7 @@ async function branchReasons(paseo: Paseo, workspaceId: string): Promise<Reason[
   }
   const branch = await currentBranch(directory);
   if (!branch) return refuse("No branch is checked out here", why);
-  if (!(await defaultBranches(directory)).includes(branch)) return [];
+  if (!(await defaultBranches(directory, { isFresh: true })).includes(branch)) return [];
   return refuse(
     "This workspace is on the default branch",
     `A run commits to the branch that is checked out, which is “${branch}” here.`,

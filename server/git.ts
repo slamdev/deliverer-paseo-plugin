@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { execCommand } from "@getpaseo/plugin/server";
 
@@ -56,10 +56,10 @@ export async function uncommittedFiles(directory: string): Promise<{ files: stri
   return { files: result.output.split("\0").flatMap((line) => line.slice("XY ".length) || []), failure: null };
 }
 
-// Commits everything that is in the worktree and not ignored. Returns why that failed, or `null`.
-export async function commitAll(root: string, message: string): Promise<string | null> {
+// Commits everything that is in the worktree and not ignored, except `without`. Returns why that failed, or `null`.
+export async function commitAll(root: string, message: string, without: string[] = []): Promise<string | null> {
   for (const args of [
-    ["add", "--all"],
+    ["add", "--all", "--", ".", ...without.map((file) => `:(top,exclude,literal)${file}`)],
     ["commit", "--quiet", "--message", message],
   ]) {
     // The repository's own hooks run too, and can take minutes.
@@ -67,6 +67,57 @@ export async function commitAll(root: string, message: string): Promise<string |
     if ("failure" in result) return result.failure;
   }
   return null;
+}
+
+// The files `paseo.json` that are not committed and equal the one in another worktree. Paseo puts such a copy into each
+// worktree that it creates.
+export async function copiedConfigs(root: string, directory: string): Promise<string[]> {
+  const prefix = (await git(directory, "rev-parse", "--show-prefix")) ?? "";
+  const names = new Set(["paseo.json", `${prefix}paseo.json`]);
+  const listed = await git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", ...names);
+  // Compared with itself, a changed file would count as a copy and be lost.
+  const own = await realpath(root);
+  const worktrees = ((await listWorktrees(root)) ?? []).map((worktree) => worktree.root).filter(existsSync);
+  const others = (await Promise.all(worktrees.map((other) => realpath(other)))).filter((other) => other !== own);
+  const copied: string[] = [];
+  for (const name of listed?.split("\0").filter(Boolean) ?? []) {
+    const content = await readIfThere(path.join(root, name));
+    const originals = await Promise.all(others.map((other) => readIfThere(path.join(other, name))));
+    if (originals.includes(content)) copied.push(name);
+  }
+  return copied;
+}
+
+export interface CopyCommit {
+  branch: string;
+  before: string;
+  after: string;
+}
+
+// Commits such copies on their own, so that this can be taken back. Without the repository's hooks, because nobody else
+// sees the commit.
+export async function commitCopies(root: string, branch: string, copies: string[]): Promise<CopyCommit | string> {
+  const before = await git(root, "rev-parse", "HEAD");
+  for (const args of [
+    ["add", "--", ...copies.map((file) => `:(top,literal)${file}`)],
+    ["commit", "--quiet", "--no-verify", "--message", "Paseo's copy of paseo.json"],
+  ]) {
+    const result = await runGit(root, args, { timeout: 60_000 });
+    if ("failure" in result) return result.failure;
+  }
+  const after = await git(root, "rev-parse", "HEAD");
+  return before && after ? { branch, before, after } : "Git cannot tell what it committed.";
+}
+
+// Does nothing if the branch has moved on since.
+export async function takeBackCopies(root: string | null, repository: string, commit: CopyCommit): Promise<void> {
+  const { branch, before, after } = commit;
+  if (root === null || !existsSync(root)) {
+    await git(repository, "update-ref", `refs/heads/${branch}`, before, after);
+  } else if ((await currentBranch(root)) === branch && (await git(root, "rev-parse", "HEAD")) === after) {
+    // Leaves the files as they are.
+    await git(root, "reset", "--quiet", before);
+  }
 }
 
 // Returns why that failed, or `null`.
@@ -82,8 +133,40 @@ export const repositoryOf = (directory: string) =>
 const commitOf = (directory: string, branch: string) =>
   git(directory, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`);
 
-// Whether every commit of a branch is in the other one too. Deletes it then if it may, unless a worktree has it checked
-// out or it is the default branch.
+const readIfThere = async (file: string) => (existsSync(file) ? (await readFile(file, "utf8")).trim() : null);
+
+// Where Git notes the branch that a rebase or a bisect in a worktree goes back to. It lists that worktree as detached.
+const RETURNS_TO = ["rebase-merge/head-name", "rebase-apply/head-name", "BISECT_START"];
+
+// The worktrees of a repository with what Git says about each, without those whose folder is gone.
+async function listWorktrees(directory: string): Promise<{ root: string; lines: string[] }[] | null> {
+  const list = await git(directory, "worktree", "list", "--porcelain");
+  const entries = list?.split("\n\n").map((entry) => entry.split("\n")) ?? null;
+  return (
+    entries
+      ?.filter((lines) => !lines.some((line) => line.startsWith("prunable")))
+      .map((lines) => ({ root: lines[0]?.slice("worktree ".length) ?? "", lines })) ?? null
+  );
+}
+
+// Whether a worktree has the branch checked out, or will again.
+async function isInUse(directory: string, branch: string): Promise<boolean> {
+  const worktrees = await listWorktrees(directory);
+  if (worktrees === null) return true;
+  const names = [branch, `refs/heads/${branch}`];
+  for (const { root, lines } of worktrees) {
+    if (lines.includes(`branch refs/heads/${branch}`)) return true;
+    const gitDir = existsSync(root) ? await gitDirOf(root) : null;
+    if (gitDir === null) continue;
+    for (const file of RETURNS_TO) {
+      if (names.includes((await readIfThere(path.join(gitDir, file))) ?? "")) return true;
+    }
+  }
+  return false;
+}
+
+// Whether every commit of a branch is in the other one too. Deletes it then if it may, unless a worktree uses it or it is
+// the default branch.
 export async function isMerged(
   directory: string,
   branch: string,
@@ -94,9 +177,8 @@ export async function isMerged(
   if (commit === null) return false;
   if ((await git(directory, "merge-base", "--is-ancestor", commit, `refs/heads/${into}`)) === null) return false;
   if (!mayDelete) return true;
-  const worktrees = await git(directory, "worktree", "list", "--porcelain");
-  const isInUse = worktrees?.split("\n").includes(`branch refs/heads/${branch}`) ?? true;
-  if (isInUse || branch === into || (await defaultBranches(directory)).includes(branch)) return true;
+  if (branch === into || (await defaultBranches(directory)).includes(branch)) return true;
+  if (await isInUse(directory, branch)) return true;
   // Not `git branch -D`, which would also delete a commit that was made since the look above.
   const deleted = await git(directory, "update-ref", "-d", `refs/heads/${branch}`, commit);
   if (deleted === null) return false;
@@ -104,16 +186,23 @@ export async function isMerged(
   return true;
 }
 
-// The remote's, or the usual names where that isn't known.
-export async function defaultBranches(directory: string): Promise<string[]> {
+async function askedDefaultBranch(directory: string, remote: string): Promise<string | undefined> {
+  const asked = await git(directory, "ls-remote", "--symref", remote, "HEAD");
+  return /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked ?? "")?.[1];
+}
+
+// The remote's, or the usual names where that isn't known. What a clone has noted of it stays when the forge renames it,
+// so `isFresh` asks the remote first, which can take a moment.
+export async function defaultBranches(directory: string, { isFresh = false } = {}): Promise<string[]> {
   const remotes = (await git(directory, "remote"))?.split("\n") ?? [];
   const remote = remotes.includes("origin") ? "origin" : remotes[0];
   if (remote) {
+    const asked = isFresh ? await askedDefaultBranch(directory, remote) : undefined;
+    if (asked) return [asked];
     const head = `refs/remotes/${remote}/`;
     const noted = await git(directory, "symbolic-ref", "--quiet", `${head}HEAD`);
     if (noted) return [noted.slice(head.length)];
-    const asked = await git(directory, "ls-remote", "--symref", remote, "HEAD");
-    const [, branch] = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked ?? "") ?? [];
+    const branch = isFresh ? undefined : await askedDefaultBranch(directory, remote);
     if (branch) return [branch];
   }
   return ["main", "master"];
@@ -128,6 +217,7 @@ const isInside = (folder: string, outer: string) => folder === outer || folder.s
 
 // The repositories in the ignored folders of a worktree, where Git doesn't look. They can be deeper down there.
 async function ignoredRepositories(root: string): Promise<string[]> {
+  const isGitDir = async (folder: string) => (await git(root, "rev-parse", "--resolve-git-dir", folder)) !== null;
   const ignored = await git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
   if (ignored === null) throw new Error(`Git cannot list the ignored files of ${root}`);
   const folders = ignored.split("\0").filter((entry) => entry.endsWith("/"));
@@ -136,8 +226,10 @@ async function ignoredRepositories(root: string): Promise<string[]> {
   for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
     const entries = await readdir(folder, { withFileTypes: true });
     const names = new Set(entries.map(({ name }) => name));
-    // The second one is a bare repository.
-    if (names.has(".git") || ["HEAD", "objects", "refs"].every((name) => names.has(name))) found.push(folder);
+    // Something else can have that name too, such as an empty file among the data of a test.
+    const isRepository = names.has(".git") && (await isGitDir(path.join(folder, ".git")));
+    const isBare = ["HEAD", "objects", "refs"].every((name) => names.has(name)) && (await isGitDir(folder));
+    if (isRepository || isBare) found.push(folder);
     else for (const entry of entries) if (entry.isDirectory()) pending.push(path.join(folder, entry.name));
   }
   return found;
@@ -161,17 +253,37 @@ async function holdsWorkOfItsOwn(root: string, outer: string[]): Promise<boolean
   return hasInnerWork(root, outer);
 }
 
+// The commits that Git has only fetched into a repository, although no branch of the remote may have them. A submodule can
+// be pinned to such a one.
+async function fetchedCommits(root: string): Promise<string[]> {
+  const shallow = await git(root, "rev-parse", "--path-format=absolute", "--git-path", "shallow");
+  const fetched = new Set((shallow && (await readIfThere(shallow)))?.split("\n") ?? []);
+  const readLog = async (revision: string) =>
+    (await git(root, "log", "--walk-reflogs", "--no-show-signature", "--format=%H %gs", revision))?.split("\n") ?? [];
+  const [log, branchLog] = await Promise.all([readLog("HEAD"), readLog("--branches")]);
+  // Git drops the oldest entries first, and with one of them it could drop that a commit was made here.
+  if (/^\S+ clone: /.test(log.at(-1) ?? "")) {
+    const hashOf = (entry: string) => entry.split(" ", 1)[0] ?? "";
+    const isMade = (entry: string) => !/^\S+ (?:branch|checkout|clone|reset): /i.test(entry);
+    const made = new Set([...log, ...branchLog].filter(isMade).map(hashOf));
+    for (const commit of log.map(hashOf)) if (!made.has(commit)) fetched.add(commit);
+  }
+  return [...fetched].filter(Boolean);
+}
+
 async function isAllSaved(root: string, repository: string, outer: string[]): Promise<boolean> {
-  const hasNone = async (...commits: string[]) => (await git(root, "rev-list", "--max-count=1", ...commits)) === "";
+  const hasNone = async (...commits: string[]) =>
+    (await git(root, "rev-list", "--ignore-missing", "--max-count=1", ...commits)) === "";
   // One that is kept elsewhere keeps its branches.
   if (!outer.some((folder) => isInside(repository, folder))) {
     return hasNone("HEAD", "--not", "--branches", "--remotes", "--tags");
   }
   // Without a remote, a tag was never fetched, but made here.
   if ((await git(root, "remote")) === "") return hasNone("--all");
-  const branches = await hasNone("--exclude=refs/tags/*", "--glob=refs/*", "--not", "--remotes");
+  const fetched = await fetchedCommits(root);
+  const branches = await hasNone("--exclude=refs/tags/*", "--glob=refs/*", "--not", "--remotes", ...fetched);
   // One that was fetched for a tag has nothing but that.
-  return branches && (await hasNone("HEAD", "--not", "--remotes", "--tags"));
+  return branches && (await hasNone("HEAD", "--not", "--remotes", "--tags", ...fetched));
 }
 
 // Whether a worktree has a repository inside it whose work a commit of the worktree would not save.

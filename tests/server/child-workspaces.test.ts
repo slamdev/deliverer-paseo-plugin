@@ -141,6 +141,50 @@ test("files that a merged branch still has uncommitted make it an unmerged one",
   expect(play.read("sign-up", "later.txt")).toBe(text);
 });
 
+// Paseo copies it into every new worktree, and takes the commands that it runs before the deletion from the copy.
+test("the human's own paseo.json gets into no branch, and is there until the folder is deleted", async ({
+  paseo,
+  play,
+}) => {
+  const config = '{ "worktree": { "teardown": "docker compose down" } }\n';
+  const start = async (branch: string) => {
+    const { workspace } = await play.startChild(branch);
+    writeFileSync(path.join(workspace.directory, "paseo.json"), config);
+    return workspace;
+  };
+  writeFileSync(path.join(play.root, "paseo.json"), config);
+  const [merged, unmerged, changed, kept] = [
+    await start("sign-up"),
+    await start("leave"),
+    await start("own-config"),
+    await start("kept"),
+  ];
+  write(unmerged.directory, "form.txt");
+  writeFileSync(path.join(changed.directory, "paseo.json"), "{}\n");
+  const seen = new Map<string, boolean>();
+  paseo.duringArchive = ({ id, directory }, moment) => {
+    if (id === kept.id) paseo.agents.find(({ workspaceId }) => workspaceId === id)?.startTurn();
+    if (moment === "before deletion") seen.set(directory, existsSync(path.join(directory, "paseo.json")));
+  };
+  // The report hears of the uncommitted file once.
+  await play.implement.callTool("deliverer_report", { pr });
+  await play.report();
+  await expect.poll(play.leftovers).toEqual({
+    workspaces: [{ directory: kept.directory, why: expect.any(String) }],
+    branches: ["leave", "own-config"],
+  });
+  expect(play.branches()).toEqual(["kept", "leave", "newsletter", "own-config"]);
+  expect(git(play.root, "ls-tree", "--name-only", "leave")).toBe("form.txt\n");
+  expect(play.read("own-config", "paseo.json")).toBe("{}\n");
+  expect(Object.fromEntries(seen)).toEqual({
+    [merged.directory]: true,
+    [unmerged.directory]: true,
+    [changed.directory]: true,
+  });
+  expect(git(kept.directory, "status", "--porcelain")).toBe("?? paseo.json\n");
+  expect(readFileSync(path.join(play.root, "paseo.json"), "utf8")).toBe(config);
+});
+
 test("a merge that an agent was in the middle of is kept as it stands", async ({ play }) => {
   const { workspace } = await play.startChild("sign-up");
   const form = path.join(workspace.directory, "form.txt");
@@ -173,6 +217,69 @@ test("a workspace whose files cannot be committed stays, until they can", async 
   await expect.poll(play.leftovers).toEqual({ workspaces: [], branches: ["sign-up"] });
   expect(paseo.workspaces).not.toContain(workspace);
   expect(play.read("sign-up", "form.txt")).toBe(text);
+});
+
+test("a workspace that stayed is no longer named once the human has dealt with it", async ({ paseo, play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  write(workspace.directory, "form.txt");
+  const hook = path.join(play.root, ".git/hooks/pre-commit");
+  writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  await play.report();
+  await expect.poll(play.leftovers).toMatchObject({ workspaces: [{ directory: workspace.directory }] });
+
+  rmSync(hook);
+  git(workspace.directory, "add", ".");
+  git(workspace.directory, "commit", "--quiet", "--message", "Add the form");
+  git(play.root, "merge", "--quiet", "sign-up");
+  // The next stage ends before the human archives it, and another one after that.
+  const prAgent = await startPr(paseo);
+  await aMoment();
+  expect(play.leftovers()).toMatchObject({ workspaces: [{ directory: workspace.directory }] });
+  await paseo.archiveWorkspace(workspace.id);
+  await prAgent.callTool("deliverer_report", { pr });
+  prAgent.endTurn();
+  await expect.poll(play.leftovers).toBeUndefined();
+  expect(play.branches()).toEqual(["newsletter"]);
+});
+
+test("a folder that a newer workspace uses is not named as left behind", async ({ paseo, play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  paseo.duringArchive = ({ directory }, moment) => {
+    if (moment !== "before deletion") return;
+    write(directory, "form.txt");
+    paseo.workspaces.push({ ...workspace, id: "wks_newer" });
+  };
+  await play.report();
+  await expect.poll(() => paseo.workspaces.map(({ id }) => id)).toEqual(["wks_1", "wks_newer"]);
+  await aMoment();
+  expect(play.leftovers()).toBeUndefined();
+});
+
+test("a workspace whose repository is gone or can't be read doesn't keep the others from being cleared", async ({
+  paseo,
+  workspaceId,
+  play,
+}) => {
+  const [gone, broken] = ["gone", "broken"].map((name) => path.join(paseo.dataDir, name)) as [string, string];
+  for (const directory of [gone, broken]) {
+    git(play.root, "clone", "--quiet", ".", directory);
+    const id = `wks_${path.basename(directory)}`;
+    paseo.workspaces.push({ id, directory, parentWorkspaceId: workspaceId });
+    const child = await play.implement.createChild({ title: id, provider: "fake/large", workspaceId: id });
+    child.endTurn();
+  }
+  const { workspace } = await play.startChild("sign-up");
+  await aMoment();
+  rmSync(gone, { recursive: true });
+  rmSync(path.join(broken, ".git/HEAD"));
+  await play.report();
+  await expect.poll(() => paseo.workspaces.map(({ id }) => id)).toEqual(["wks_1"]);
+  await expect.poll(play.branches).toEqual(["newsletter"]);
+  expect(existsSync(workspace.directory)).toBe(false);
+  expect(play.leftovers()).toEqual({
+    workspaces: [{ directory: broken, why: expect.stringContaining("Git cannot list the branches") }],
+    branches: [],
+  });
 });
 
 // The plugin made neither the commit nor a branch for it, so nobody knows whose it is.
@@ -280,6 +387,44 @@ test("the default branch is never deleted, nor one that is checked out elsewhere
   await expect.poll(play.branches).toEqual(["leave", "main", "newsletter"]);
   await aMoment();
   expect(play.branches()).toEqual(["leave", "main", "newsletter"]);
+});
+
+// Git lists its worktree as detached meanwhile.
+test("a merged branch that a stopped agent was rebasing or bisecting is not deleted", async ({ paseo, play }) => {
+  const children = [await play.startChild("sign-up"), await play.startChild("leave")];
+  const [rebasing, bisecting] = children.map(({ workspace }) => workspace.directory) as [string, string];
+  commit(rebasing, "form.txt");
+  commit(bisecting, "leave.txt");
+  git(play.root, "branch", "idea");
+  git(play.root, "merge", "--quiet", "sign-up", "leave");
+  git(play.root, "switch", "--quiet", "idea");
+  writeFileSync(path.join(play.root, "form.txt"), "Another one\n");
+  git(play.root, "add", ".");
+  git(play.root, "commit", "--quiet", "--message", "Add another form");
+  git(play.root, "switch", "--quiet", "newsletter");
+  expect(() => git(rebasing, "rebase", "--quiet", "idea")).toThrow();
+  git(bisecting, "bisect", "start", "leave", "leave~1");
+  git(bisecting, "switch", "--quiet", "--detach");
+  // Something of theirs that keeps their workspaces.
+  for (const directory of [rebasing, bisecting]) git(directory, "init", "--quiet", path.join(directory, "library"));
+  await play.report();
+  await expect.poll(play.leftovers).toMatchObject({ workspaces: { length: 2 } });
+  await aMoment();
+  expect(play.branches()).toEqual(expect.arrayContaining(["leave", "sign-up"]));
+  expect(paseo.workspaces).toEqual(expect.arrayContaining(children.map(({ workspace }) => workspace)));
+});
+
+// Git still lists such a worktree once its folder is gone with the one around it.
+test("the merged branch of a worktree inside a workspace is deleted with it", async ({ play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  ignoreBuild(workspace.directory);
+  const inner = path.join(workspace.directory, "build/inner");
+  git(workspace.directory, "worktree", "add", "--quiet", "-b", "inner", inner);
+  commit(inner, "form.txt");
+  git(play.root, "merge", "--quiet", "inner");
+  await play.report();
+  await expect.poll(play.branches).toEqual(["newsletter"]);
+  expect(play.leftovers()).toBeUndefined();
 });
 
 test("a workspace that is archived already has its branch looked at all the same", async ({ paseo, play }) => {
@@ -883,6 +1028,69 @@ test("repositories in ignored folders that lose nothing don't keep a workspace",
   expect(play.read("inner", "form.txt")).toBe(text);
 });
 
+// A repository on this machine with three commits, of which the second one is on no branch. Returns that one.
+function makeLibrary(folder: string): string {
+  initRepository(folder);
+  commit(folder, "first.txt");
+  git(folder, "switch", "--quiet", "--detach");
+  commit(folder, "pinned.txt");
+  const pinned = commitOf(folder);
+  git(folder, "switch", "--quiet", "-");
+  commit(folder, "third.txt");
+  git(folder, "config", "uploadpack.allowAnySHA1InWant", "true");
+  return pinned;
+}
+
+// Clones it into a workspace, as a submodule that is pinned to this commit.
+function addSubmodule(workspace: string, library: string, pinned: string, ...depth: string[]): string {
+  const inner = path.join(workspace, "library");
+  git(workspace, "clone", "--quiet", ...depth, `file://${library}`, inner);
+  git(inner, "fetch", "--quiet", ...depth, "origin", pinned);
+  git(inner, "switch", "--quiet", "--detach", pinned);
+  git(inner, "config", "user.name", "Test");
+  git(inner, "config", "user.email", "test@example.com");
+  git(workspace, "add", ".");
+  git(workspace, "commit", "--quiet", "--message", "Use the library");
+  return inner;
+}
+
+for (const [what, ...depth] of [["shallow", "--depth", "1"], ["whole"]] as const) {
+  test(`a ${what} submodule on a commit that no branch of its remote has doesn't keep a workspace, until one is made there`, async ({
+    paseo,
+    play,
+  }) => {
+    const library = path.join(paseo.dataDir, "library");
+    const pinned = makeLibrary(library);
+    const [clean, changed] = [await play.startChild("sign-up"), await play.startChild("leave")];
+    addSubmodule(clean.workspace.directory, library, pinned, ...depth);
+    const inner = addSubmodule(changed.workspace.directory, library, pinned, ...depth);
+    commit(inner, "form.txt");
+    git(changed.workspace.directory, "commit", "--quiet", "--all", "--message", "Use another one");
+    await play.report();
+    const why = expect.stringContaining("another repository inside");
+    await expect.poll(play.leftovers).toMatchObject({ workspaces: [{ directory: changed.workspace.directory, why }] });
+    expect(paseo.workspaces).not.toContain(clean.workspace);
+    expect(existsSync(clean.workspace.directory)).toBe(false);
+  });
+}
+
+test("what only looks like a repository in an ignored folder doesn't keep a workspace", async ({ paseo, play }) => {
+  const [clean, changed] = [await play.startChild("sign-up"), await play.startChild("leave")];
+  for (const { workspace } of [clean, changed]) {
+    ignoreBuild(workspace.directory);
+    mkdirSync(path.join(workspace.directory, "build/data/empty/.git"), { recursive: true });
+    writeFileSync(path.join(workspace.directory, "build/data/.git"), "");
+  }
+  // Below it, one can still be real.
+  const inner = path.join(changed.workspace.directory, "build/data/library");
+  initRepository(inner);
+  commit(inner, "form.txt");
+  await play.report();
+  const why = expect.stringContaining("another repository inside");
+  await expect.poll(play.leftovers).toMatchObject({ workspaces: [{ directory: changed.workspace.directory, why }] });
+  expect(paseo.workspaces).not.toContain(clean.workspace);
+});
+
 test("a branch that keeps commits which were taken back is named, though it was never checked out", async ({
   play,
 }) => {
@@ -933,6 +1141,44 @@ test("a branch of the human is named only if a child agent has committed to it",
   await play.report();
   await expect.poll(play.leftovers).toEqual({ workspaces: [], branches: ["idea"] });
   expect(play.branches()).toEqual(["idea", "later", "main", "newsletter", "plan"]);
+});
+
+// In another repository, the run's branch doesn't exist, so nothing there is merged into it.
+test("a branch in a folder that was there before is named only if a child agent has committed to it", async ({
+  paseo,
+  workspaceId,
+  play,
+}) => {
+  const open = async (name: string, directory: string) => {
+    paseo.workspaces.push({ id: `wks_${name}`, directory, parentWorkspaceId: workspaceId });
+    return play.implement.createChild({ title: name, provider: "fake/large", workspaceId: `wks_${name}` });
+  };
+  const clone = (name: string) => {
+    const folder = path.join(paseo.dataDir, name);
+    initRepository(folder);
+    vi.stubEnv("GIT_COMMITTER_DATE", "2026-01-01T12:00:00Z");
+    commit(folder, "form.txt");
+    git(folder, "branch", "--move", name);
+    vi.unstubAllEnvs();
+    return folder;
+  };
+  const own = path.join(paseo.dataDir, "own");
+  addOldBranch(play.root, "main");
+  git(play.root, "worktree", "add", "--quiet", own, "main");
+  vi.stubEnv("GIT_COMMITTER_DATE", "2026-01-01T12:00:00Z");
+  commit(own, "later.txt");
+  vi.unstubAllEnvs();
+  const [read, changed] = [clone("read"), clone("changed")];
+  for (const [name, folder] of [
+    ["read", read],
+    ["changed", changed],
+    ["own", own],
+  ] as const) {
+    await open(name, folder);
+  }
+  commit(changed, "list.txt");
+  await play.report();
+  await expect.poll(play.leftovers).toEqual({ workspaces: [], branches: ["changed"] });
 });
 
 // Paseo counts it as its own worktree for each workspace in it.
@@ -1183,17 +1429,43 @@ test("a workspace stays when such a commit cannot get a branch", async ({ paseo,
   expect(git(directory, "reflog", "--format=%H")).toContain(made);
 });
 
-test("such commits also get a branch when the human archives the workspace", async ({ paseo, play }) => {
+// Paseo asks the plugin the same when somebody only looks at what archiving would do.
+test("archiving a child workspace by hand warns of commits that would be lost, and changes nothing", async ({
+  paseo,
+  play,
+}) => {
   const { agent, workspace } = await play.startChild("sign-up");
-  git(workspace.directory, "switch", "--quiet", "--detach");
-  commit(workspace.directory, "form.txt");
-  const made = commitOf(workspace.directory);
-  git(workspace.directory, "switch", "--quiet", "sign-up");
+  const { directory } = workspace;
+  git(directory, "switch", "--quiet", "--detach");
+  commit(directory, "form.txt");
+  const made = commitOf(directory);
+  git(directory, "switch", "--quiet", "sign-up");
   agent.endTurn();
+  expect(await paseo.archiveWorkspace(workspace.id)).toMatchObject({
+    archivedAt: null,
+    warnings: [{ code: "commits.on_no_branch", message: expect.stringContaining(made.slice(0, 12)) }],
+  });
+  expect(play.branches()).toEqual(["newsletter", "sign-up"]);
+  git(directory, "branch", "form", made);
   expect(await paseo.archiveWorkspace(workspace.id)).toMatchObject({ error: null });
-  await play.report();
-  await expect.poll(play.leftovers).toMatchObject({ workspaces: [], branches: [expect.any(String)] });
-  expect(git(play.root, "rev-parse", play.leftovers()?.branches[0] ?? "").trim()).toBe(made);
+});
+
+test("archiving a child workspace by hand warns of a repository inside with work of its own", async ({
+  paseo,
+  play,
+}) => {
+  const { agent, workspace } = await play.startChild("sign-up");
+  ignoreBuild(workspace.directory);
+  const inner = path.join(workspace.directory, "build/library");
+  initRepository(inner);
+  commit(inner, "form.txt");
+  agent.endTurn();
+  expect(await paseo.archiveWorkspace(workspace.id)).toMatchObject({
+    archivedAt: null,
+    warnings: [{ code: "work.not_saved", message: expect.stringContaining("another repository inside") }],
+  });
+  rmSync(inner, { recursive: true });
+  expect(await paseo.archiveWorkspace(workspace.id)).toMatchObject({ error: null });
 });
 
 test("a new worktree of the human keeps its branches too, and gets none for the commits in it", async ({

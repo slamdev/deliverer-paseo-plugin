@@ -2,8 +2,19 @@ import { existsSync } from "node:fs";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { reasonOf } from "../shared/reason-of";
 import { currentNameOf, currentRunBranch, mergeBranches, readBranches } from "./branches";
-import { lookAtBranches, saveCommits, type Seen } from "./child-workspaces";
-import { commitAll, currentBranch, git, hasInnerWork, isMerged, isOnBranches, worktreesInside } from "./git";
+import { lookAtBranches, othersIn, saveCommits, type Seen, whyItMustStay } from "./child-workspaces";
+import {
+  commitAll,
+  commitCopies,
+  type CopyCommit,
+  copiedConfigs,
+  currentBranch,
+  git,
+  isMerged,
+  takeBackCopies,
+  uncommittedFiles,
+  worktreesInside,
+} from "./git";
 import type { PaseoAgents } from "./paseo-agents";
 import type { KnownBranch, RunStore, StoredChildWorkspace, StoredRun } from "./run-store";
 import { endTurnUnheard } from "./turns";
@@ -25,17 +36,17 @@ async function stopAgents(paseo: Paseo, workspaceId: string): Promise<void> {
   await Promise.allSettled(working.map(({ agent }) => paseo.agents.ref(agent.id).cancel()));
 }
 
-// Why a worktree cannot be deleted without losing something that a commit on its branch would not save.
-async function whyItMustStay(root: string | null): Promise<string | null> {
-  if (root === null) return "Git cannot read it.";
-  if ((await currentBranch(root)) === null && !(await isOnBranches(root))) {
-    return "No branch is checked out in it, so its commits belong to none.";
-  }
-  if (await hasInnerWork(root)) return "It has another repository inside, with work that a commit here would not save.";
-  return null;
-}
-
 const NOTHING_TO_SAVE = { saved: [], failure: null };
+
+// Whether the folder that Paseo made for a workspace was left behind when that was archived. A newer workspace with the
+// same name can use it by now, and one that was there before stays for whoever has it.
+const isLeftBehind = async (paseo: Paseo, { id, directory, isMade }: StoredChildWorkspace) =>
+  isMade && existsSync(directory) && (await othersIn(paseo, directory, id)).length === 0;
+
+// Whether the reason why a workspace was not cleared still holds. The human can have dealt with it since.
+const isStillKept = async (paseo: Paseo, workspace: StoredChildWorkspace) =>
+  existsSync(workspace.directory) &&
+  ((await paseo.workspaces.ref(workspace.id).refresh()) !== null || (await isLeftBehind(paseo, workspace)));
 
 interface Archived {
   // Why the workspace is still there, or `null` once it is gone.
@@ -44,12 +55,55 @@ interface Archived {
   look: Seen | null;
 }
 
+// Commits what a child agent left, and Paseo's own copies of `paseo.json` after that. Returns the second commit if there is
+// one, and why something failed. Paseo refuses the archive while the copies are uncommitted, but takes its teardown
+// commands from them during it, so they can't be deleted before.
+async function commitLeft(
+  root: string,
+  directory: string,
+  branch: string,
+): Promise<{ copy: CopyCommit | null; failure: string | null }> {
+  const copies = await copiedConfigs(root, directory);
+  const { files } = await uncommittedFiles(root);
+  if (copies.length === 0 || files.some((file) => !copies.includes(file))) {
+    const failure = await commitAll(root, COMMIT_MESSAGE, copies);
+    if (failure !== null) return { copy: null, failure };
+  }
+  if (copies.length === 0) return { copy: null, failure: null };
+  const copy = await commitCopies(root, branch, copies);
+  return typeof copy === "string" ? { copy: null, failure: copy } : { copy, failure: null };
+}
+
 async function archive(paseo: Paseo, run: StoredRun, child: StoredChildWorkspace): Promise<Archived> {
-  const { id, directory, isWorktree, isMade } = child;
+  let copy: CopyCommit | null = null;
+  const takeBack = async () => {
+    if (copy) await takeBackCopies(child.directory, child.repository ?? child.directory, copy);
+    copy = null;
+  };
+  try {
+    return await tryArchive(paseo, run, child, async (root, branch) => {
+      await takeBack();
+      const committed = await commitLeft(root, child.directory, branch);
+      ({ copy } = committed);
+      return committed.failure;
+    });
+  } finally {
+    // The copy can be the human's private file, and would come into the PR with the branch.
+    await takeBack();
+  }
+}
+
+// `commit` commits everything in a worktree to its branch, and returns why that failed.
+async function tryArchive(
+  paseo: Paseo,
+  run: StoredRun,
+  child: StoredChildWorkspace,
+  commit: (root: string, branch: string) => Promise<string | null>,
+): Promise<Archived> {
+  const { id, directory, isWorktree } = child;
   const workspace = paseo.workspaces.ref(id);
-  // One that was there before stays for whoever has it.
-  const archived = (look: Seen | null): Archived => ({
-    kept: isMade && existsSync(directory) ? "Paseo archived it, but left its folder behind." : null,
+  const archived = async (look: Seen | null): Promise<Archived> => ({
+    kept: (await isLeftBehind(paseo, child)) ? "Paseo archived it, but left its folder behind." : null,
     look,
   });
   let last: Archived = { kept: null, look: null };
@@ -73,7 +127,7 @@ async function archive(paseo: Paseo, run: StoredRun, child: StoredChildWorkspace
     last = { kept: error ?? "Paseo did not archive it.", look };
     const codes = warnings.map(({ code }) => code);
     if (codes.includes("worktree.uncommitted_changes")) {
-      const failure = root && branch ? await commitAll(root, COMMIT_MESSAGE) : "No branch is checked out in it.";
+      const failure = root && branch ? await commit(root, branch) : "No branch is checked out in it.";
       if (failure) return { kept: `Its uncommitted files could not be committed. ${failure}`, look };
     } else if (!codes.includes("agents.running")) {
       break;
@@ -119,7 +173,8 @@ export function openClearing(
   }
 
   async function clearOne(runId: string, workspace: StoredChildWorkspace): Promise<void> {
-    let result: Archived = { kept: workspace.kept ?? null, look: null };
+    const { kept = null, repository } = workspace;
+    let result: Archived = { kept: kept !== null && (await isStillKept(paseo, workspace)) ? kept : null, look: null };
     let isDone = true;
     if (workspace.clearing) {
       const run = runs.change(runId, (run) => {
@@ -140,7 +195,8 @@ export function openClearing(
       if (stored && look) stored.branches = mergeBranches(look.branches, stored.branches, look.seen);
     });
     const known = run.childWorkspaces?.find(({ id }) => id === workspace.id)?.branches ?? [];
-    const unmerged = workspace.repository === null ? [] : await sortBranches(workspace.repository, known, run);
+    // One that is gone, such as a clone that was deleted, has no branches left.
+    const unmerged = repository === null || !existsSync(repository) ? [] : await sortBranches(repository, known, run);
     runs.change(runId, ({ childWorkspaces = [] }) => {
       const stored = childWorkspaces.find(({ id }) => id === workspace.id);
       if (!stored) return;
@@ -152,9 +208,21 @@ export function openClearing(
   }
 
   async function clearAll(runId: string): Promise<void> {
-    // One that was left earlier may have been merged since.
-    const affected = runs.get(runId)?.childWorkspaces?.filter(({ clearing, unmerged }) => clearing || unmerged?.length);
-    for (const workspace of affected ?? []) await clearOne(runId, workspace);
+    // One that was left earlier may have been merged or dealt with since.
+    const affected = runs
+      .get(runId)
+      ?.childWorkspaces?.filter(({ clearing, unmerged, kept }) => clearing || unmerged?.length || kept);
+    for (const workspace of affected ?? []) {
+      try {
+        await clearOne(runId, workspace);
+      } catch (error) {
+        console.error(`Could not clear workspace ${workspace.id}:`, error);
+        runs.change(runId, ({ childWorkspaces = [] }) => {
+          const stored = childWorkspaces.find(({ id }) => id === workspace.id);
+          if (stored) stored.kept = reasonOf(error);
+        });
+      }
+    }
     // Those in the run's own workspace were archived with it.
     await endTurns(runId);
   }

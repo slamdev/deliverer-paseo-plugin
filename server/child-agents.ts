@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { PluginServerContext, PluginSessionOpenRequest } from "@getpaseo/plugin/server";
 import { rowSchema, type SettingsRow } from "../shared/settings";
 import { agentSettings, providerAndModel } from "./agent-config";
@@ -62,7 +63,8 @@ interface Child extends Pick<StoredChild, "id" | "parentId" | "title" | "workspa
 // Returns what adds a child agent to the run, with the workspace it works in.
 async function readChild(paseo: Paseo, run: StoredRun, { cwd, ...child }: Child) {
   const [branch, workspace] = await Promise.all([
-    currentBranch(cwd),
+    // The folder of an archived workspace is gone.
+    existsSync(cwd) ? currentBranch(cwd) : null,
     readChildWorkspace(paseo, run, child.workspaceId),
   ]);
   return (children: StoredChild[], current: StoredRun) => {
@@ -78,16 +80,21 @@ export async function adoptChildren(paseo: Paseo, runs: RunStore, agents: PaseoA
     for (const agent of await listByLabels(paseo, { [PARENT]: parentId })) {
       const run = runs.findByAgent(parentId);
       if (!run) return;
-      if (!findAnyAgent(run, agent.id)) {
-        const { id, title, workspaceId = null, cwd } = agent;
-        const add = await readChild(paseo, run, { id, parentId, title, workspaceId, cwd });
-        await agents.look(id);
-        runs.change(run.workspaceId, (current) => {
-          const stageAgent = findStageAgent(current, parentId);
-          if (stageAgent && !findAnyAgent(current, id)) add(stageAgent.children, current);
-        });
+      const { id, title, workspaceId = null, cwd } = agent;
+      try {
+        if (!findAnyAgent(run, id)) {
+          const add = await readChild(paseo, run, { id, parentId, title, workspaceId, cwd });
+          await agents.look(id);
+          runs.change(run.workspaceId, (current) => {
+            const stageAgent = findStageAgent(current, parentId);
+            if (stageAgent && !findAnyAgent(current, id)) add(stageAgent.children, current);
+          });
+        }
+        await adopt(id);
+      } catch (error) {
+        // The others are still added.
+        console.error(`Could not add child agent ${id}:`, error);
       }
-      await adopt(agent.id);
     }
   }
   // Those of a finished stage agent are at most what the human has asked it for since.
@@ -121,6 +128,12 @@ export async function admitChild(
   const { reviewers = rows.reviewers } = stageAgent;
   const refused = whyRefused((metadata[CHOSEN] ?? {}) as Partial<SettingsRow>, { ...rows, reviewers });
   if (refused !== null) throw new Error(refused);
+  // Paseo shows a plugin neither a workspace without a project nor the agents in it.
+  if (workspaceId !== null && !(await paseo.workspaces.ref(workspaceId).refresh())) {
+    throw new Error(
+      'This agent was not created. The run cannot see its workspace. Create one with `isolation: "worktree"` and start the agent there.',
+    );
+  }
   const add = await readChild(paseo, run, { id: agentId, parentId, title, workspaceId, cwd });
   let isStopped = false;
   let dismissed: StoredAgent["dismissed"];

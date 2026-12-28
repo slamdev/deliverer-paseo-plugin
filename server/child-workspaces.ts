@@ -12,7 +12,7 @@ import {
   readBranches,
   worktreeBegan,
 } from "./branches";
-import { createBranch, git, repositoryOf, worktreesInside } from "./git";
+import { createBranch, currentBranch, git, hasInnerWork, isOnBranches, repositoryOf, worktreesInside } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
 import {
   isLeftOut,
@@ -33,7 +33,7 @@ const LONGEST_CREATION = 180;
 const topOf = async (directory: string) => (await git(directory, "rev-parse", "--show-toplevel")) ?? directory;
 
 // When the other workspaces in this folder were created. Paseo deletes it only with the last one.
-async function othersIn(paseo: Paseo, root: string, workspaceId: string): Promise<number[]> {
+export async function othersIn(paseo: Paseo, root: string, workspaceId: string): Promise<number[]> {
   const { entries } = await paseo.workspaces.list({
     filter: { cwd: root, includeBackground: true },
     page: { limit: 200 },
@@ -56,6 +56,7 @@ export async function readChildWorkspace(
   const family = [run.workspaceId, ...(run.childWorkspaces ?? []).map(({ id }) => id)];
   if (!found?.workspaceDirectory || !family.includes(found.parentWorkspaceId ?? "")) return null;
   const directory = found.workspaceDirectory;
+  if (!existsSync(directory)) return null;
   const isWorktree = found.worktreeSlug !== undefined;
   const since = Math.floor(Date.parse(found.createdAt ?? "") / 1000) || Math.floor(Date.now() / 1000);
   const [root, runFolder] = await Promise.all([topOf(directory), paseo.workspaces.ref(run.workspaceId).refresh()]);
@@ -107,46 +108,79 @@ export async function lookAtBranches(
   return { branches, seen };
 }
 
-// Gives a branch to each commit that would be lost with the folder of a workspace. `inner` are worktrees inside it.
-export async function saveCommits(
+// Why a worktree cannot be deleted without losing something that a commit on its branch would not save.
+export async function whyItMustStay(root: string | null): Promise<string | null> {
+  if (root === null) return "Git cannot read it.";
+  if ((await currentBranch(root)) === null && !(await isOnBranches(root))) {
+    return "No branch is checked out in it, so its commits belong to none.";
+  }
+  if (await hasInnerWork(root)) return "It has another repository inside, with work that a commit here would not save.";
+  return null;
+}
+
+// The commits that would be lost with the folder of a workspace, and where each was made. `inner` are worktrees inside it.
+async function lostWith(
   paseo: Paseo,
   { id, isWorktree }: StoredChildWorkspace,
   root: string,
   inner: string[],
+): Promise<{ folder: string; commit: string }[]> {
+  if (!isWorktree || (await othersIn(paseo, root, id)).length > 0) return [];
+  const lost: { folder: string; commit: string }[] = [];
+  for (const folder of [root, ...inner]) {
+    for (const commit of await findLostCommits(folder)) lost.push({ folder, commit });
+  }
+  return lost;
+}
+
+// Gives a branch to each of those commits.
+export async function saveCommits(
+  paseo: Paseo,
+  workspace: StoredChildWorkspace,
+  root: string,
+  inner: string[],
 ): Promise<{ saved: string[]; failure: string | null }> {
   const saved: string[] = [];
-  if (!isWorktree || (await othersIn(paseo, root, id)).length > 0) return { saved, failure: null };
-  for (const folder of [root, ...inner]) {
-    for (const commit of await findLostCommits(folder)) {
-      const name = `detached-${commit.slice(0, 12)}`;
-      const failure = await createBranch(folder, name, commit);
-      if (failure !== null) return { saved, failure };
-      saved.push(name);
-    }
+  for (const { folder, commit } of await lostWith(paseo, workspace, root, inner)) {
+    const name = `detached-${commit.slice(0, 12)}`;
+    const failure = await createBranch(folder, name, commit);
+    if (failure !== null) return { saved, failure };
+    saved.push(name);
   }
   return { saved, failure: null };
 }
 
-// Notes them, because an agent or the human can archive the workspace before it is cleared.
-async function noteBranches(
+// What an agent or the human would lose by archiving a child workspace, and Paseo doesn't warn of itself.
+async function lossWarnings(
   paseo: Paseo,
-  runs: RunStore,
-  runId: string,
-  workspaceId: string | null,
-  { isArchived }: { isArchived: boolean },
-): Promise<void> {
+  workspace: StoredChildWorkspace,
+): Promise<{ code: string; message: string }[]> {
+  const { id, directory, isWorktree, isRunFolder } = workspace;
+  if (isRunFolder || !isWorktree || !existsSync(directory)) return [];
+  const root = await topOf(directory);
+  if ((await othersIn(paseo, root, id)).length > 0) return [];
+  const lost = await lostWith(paseo, workspace, root, await worktreesInside(root));
+  const names = lost.map(({ commit }) => commit.slice(0, 12)).join(", ");
+  const why = await whyItMustStay(root);
+  return [
+    ...(lost.length > 0
+      ? [
+          {
+            code: "commits.on_no_branch",
+            message: `These commits are on no branch and will be deleted: ${names}. Give each a branch first, with \`git branch <name> <commit>\`.`,
+          },
+        ]
+      : []),
+    ...(why === null ? [] : [{ code: "work.not_saved", message: why }]),
+  ];
+}
+
+// Notes them, because an agent or the human can archive the workspace before it is cleared.
+async function noteBranches(runs: RunStore, runId: string, workspaceId: string | null): Promise<void> {
   const run = runs.get(runId);
   const workspace = run?.childWorkspaces?.find(({ id }) => id === workspaceId);
   if (!run || !workspace || workspace.isRunFolder) return;
-  let saved: string[] = [];
-  // Clearing has done this itself.
-  if (isArchived && !workspace.clearing && existsSync(workspace.directory)) {
-    const root = await topOf(workspace.directory);
-    const result = await saveCommits(paseo, workspace, root, await worktreesInside(root));
-    if (result.failure !== null) console.error(`Could not save the commits of ${workspaceId}: ${result.failure}`);
-    saved = result.saved;
-  }
-  const look = await lookAtBranches(workspace, run, { saved });
+  const look = await lookAtBranches(workspace, run);
   if (!look) return;
   const merge = (known: KnownBranch[]) => mergeBranches(look.branches, known, look.seen);
   if (isDeepStrictEqual(merge(workspace.branches), workspace.branches)) return;
@@ -227,19 +261,22 @@ export function followArchives(
     if (run.childWorkspaces) runs.change(workspaceId, (current) => markForClearing(current));
     await clear(workspaceId);
   }
-  const note = async (workspaceId: string | null, isArchived: boolean) => {
+  const note = async (workspaceId: string | null) => {
     const run = workspaceId === null ? undefined : findByChildWorkspace(runs, workspaceId);
     if (!run) return;
-    await noteBranches(server.paseo, runs, run.workspaceId, workspaceId, { isArchived }).catch((error: unknown) =>
+    await noteBranches(runs, run.workspaceId, workspaceId).catch((error: unknown) =>
       console.error(`Could not look at the branches of ${workspaceId}:`, error),
     );
   };
-  server.addHook("agent.turn.after", ({ agent }) => note(agent.workspaceId, false));
-  // Also for a mere look at what archiving would do, so nothing is marked here.
-  server.addHook("workspace.archive.before", async ({ workspace }) => {
-    await note(workspace.id, true);
-    const run = runs.get(workspace.id);
-    return { warnings: run ? [...childrenWarnings(run, agents), ...shipWarnings(run)] : [] };
+  server.addHook("agent.turn.after", ({ agent }) => note(agent.workspaceId));
+  // Also for a mere look at what archiving would do, which can't be told apart, so nothing is changed here but the notes.
+  server.addHook("workspace.archive.before", async ({ workspace: { id } }) => {
+    await note(id);
+    const run = runs.get(id);
+    if (run) return { warnings: [...childrenWarnings(run, agents), ...shipWarnings(run)] };
+    const child = findByChildWorkspace(runs, id)?.childWorkspaces?.find((one) => one.id === id);
+    // An error is a warning too: Paseo then says that the workspace couldn't be checked.
+    return { warnings: child ? await lossWarnings(server.paseo, child) : [] };
   });
   server.addHook("workspace.archive.after", ({ workspace }) => clearAll(workspace.id));
   return (workspaceId) => {
