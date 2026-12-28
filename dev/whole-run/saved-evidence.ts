@@ -166,27 +166,20 @@ export type ChatItem = z.infer<typeof chatSchema>["items"][number];
 export interface SavedEvidence {
   facts: Facts;
   storedRun?: StoredRun;
-  // presses.jsonl
   presses?: Press[];
-  // rounds.jsonl
   roundTimes?: RoundTime[];
-  // chats/<agent id>.json
+  // By the agent's id.
   chats: Map<string, ChatItem[]>;
-  // agent-details.json, of all agents that Paseo has.
+  // Of all agents that Paseo has.
   agentDetails?: AgentDetails[];
-  // code-looks.jsonl, one for each time that a stage ended or Implement started.
+  // One for each time that a stage ended or Implement started.
   codeLooks?: CodeLook[];
-  // leftovers.json
   leftovers?: Leftovers;
-  // pull-request.json
   pullRequest?: PullRequest;
-  // releases.json
   releases?: Release[];
-  // restart.json, unless Paseo was not restarted.
+  // Missing too if Paseo was not restarted.
   restart?: Restart;
-  // pr-readings.jsonl
   prReadings?: PrReading[];
-  // costs.json
   sessions?: Session[];
 }
 

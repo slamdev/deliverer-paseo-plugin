@@ -30,7 +30,6 @@ export class Subscriptions {
   readonly #watching = new Set<Parameters<Events["subscribe"]>[0]>();
   #away = false;
 
-  // The inputs of the subscriptions that are open.
   inputs(contract: PluginSubscriptionContract): unknown[] {
     return [...this.#open].filter(({ name }) => name === contract.name).map(({ input }) => input);
   }

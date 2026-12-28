@@ -13,7 +13,6 @@ interface Worktree {
   root: string;
   branch: string | null;
   branchCreated: string | null;
-  // Whether that is the run's branch.
   isRunBranch: boolean;
   fault: string | null;
   uncommitted: string[];

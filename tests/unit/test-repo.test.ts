@@ -2,8 +2,7 @@ import { expect, test } from "vitest";
 import { clearTestRepo } from "../../dev/test-repo";
 import { madeUpGitHub } from "./made-up-github";
 
-// Runs left specs, tickets, a draft, a merged PR, releases, a tag without one and branches, one of them with characters
-// that mean something in an address.
+// One of the branches has characters that mean something in an address.
 test("clears what a run left and keeps main", () => {
   const contents = {
     issues: [{ number: 1 }, { number: 2 }, { number: 3 }],
