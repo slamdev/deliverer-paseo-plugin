@@ -111,8 +111,8 @@ minutes and $14.90 for one of `calendar`. Ship took 2.5 minutes and up to $0.70 
 Spec, which is what `--until spec` plays, took 1 minute and $0.50 of `rooms`, and 13 minutes and $9.60 of `calendar`. The
 answers cost up to $0.50 more.
 
-**Each run is stopped at $15 for its agents**, or an hour after its submit. That `calendar` ended just below the $15, with
-13 tickets on its map. One with a larger map, or with `--review`, can be stopped before its end.
+**Each run is stopped at $20 for its agents**, or an hour after its submit. That `calendar` had 13 tickets on its map. One
+with a larger map and `--review` can come close to the $20.
 
 ### Where its PR goes
 

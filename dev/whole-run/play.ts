@@ -28,7 +28,7 @@ const COUNT_MS = 5_000;
 const SIGN_OF_LIFE_MS = 30_000;
 const TAKEN_TIMEOUT_MS = 30_000;
 // What the agents of a run may cost, without the calls for its answers, and how long after the submit it may take.
-const MOST_DOLLARS = 15;
+const MOST_DOLLARS = 20;
 const MOST_MINUTES = 60;
 
 interface Playing {

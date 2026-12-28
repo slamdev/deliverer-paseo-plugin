@@ -160,8 +160,9 @@ export function readOwnState(child: StoredChild, seen: Seen): AgentState {
   if (isAtUsageLimit(child, seen)) return "failed";
   if (isInTurn(child, seen) || seen.waitsForAgents || seen.waitsForCommands || !child.lastTurn) return "running";
   if (child.lastTurn.kind === "failed") return "failed";
-  // The human stopped it in its chat. Clearing it away ends its turn the same way.
-  return child.lastTurn.kind === "canceled" && !seen.isGone ? "waiting" : "finished";
+  // Paseo doesn't say whether the human, its parent or the clearing of its workspace cancelled it. The human need not deal
+  // with it, because its parent hears of it.
+  return child.lastTurn.kind === "canceled" && !seen.isGone ? "stopped" : "finished";
 }
 
 export function stageState(run: StoredRun, stage: StageId, agents: Pick<PaseoAgents, "get">): StageState {

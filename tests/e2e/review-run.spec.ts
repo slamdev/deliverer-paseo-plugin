@@ -140,7 +140,7 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   // The human has answered nothing.
   await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible();
   await expect(runTab.getByText(shipBody)).toHaveCount(0);
-  await expect(agent("Slow comment")).not.toContainText("running");
+  await expect(agent("Slow comment")).toHaveText("Slow commentstopped");
   await expect(runTab.getByText("The release is there")).toBeVisible();
   await expect(outline).toContainText([
     "Refine",

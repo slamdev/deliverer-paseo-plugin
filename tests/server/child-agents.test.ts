@@ -273,7 +273,7 @@ test("a child is running until its turn is over and nothing it waits for is left
   await child.hear("Go on");
   await becomes("running", "running");
   child.endTurn({ kind: "canceled", reason: "Interrupted" });
-  await becomes("waiting", "running");
+  await becomes("stopped", "running");
   child.archive();
   await becomes("finished", "running");
   expect(refine.messages).toEqual([]);
