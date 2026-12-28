@@ -104,16 +104,23 @@ export async function isMerged(
   return true;
 }
 
-// The remote's, or the usual names where that isn't known.
-export async function defaultBranches(directory: string): Promise<string[]> {
+async function askedDefaultBranch(directory: string, remote: string): Promise<string | undefined> {
+  const asked = await git(directory, "ls-remote", "--symref", remote, "HEAD");
+  return /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked ?? "")?.[1];
+}
+
+// The remote's, or the usual names where that isn't known. What a clone has noted of it stays when the forge renames it,
+// so `isFresh` asks the remote first, which can take a moment.
+export async function defaultBranches(directory: string, { isFresh = false } = {}): Promise<string[]> {
   const remotes = (await git(directory, "remote"))?.split("\n") ?? [];
   const remote = remotes.includes("origin") ? "origin" : remotes[0];
   if (remote) {
+    const asked = isFresh ? await askedDefaultBranch(directory, remote) : undefined;
+    if (asked) return [asked];
     const head = `refs/remotes/${remote}/`;
     const noted = await git(directory, "symbolic-ref", "--quiet", `${head}HEAD`);
     if (noted) return [noted.slice(head.length)];
-    const asked = await git(directory, "ls-remote", "--symref", remote, "HEAD");
-    const [, branch] = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked ?? "") ?? [];
+    const branch = isFresh ? undefined : await askedDefaultBranch(directory, remote);
     if (branch) return [branch];
   }
   return ["main", "master"];
