@@ -229,6 +229,30 @@ test.for(["create_agent", "create_workspace", "archive_workspace", "send_agent_p
   },
 );
 
+// The Review agent reads a reviewer's long result with it, because Paseo cuts the message that brings it.
+test.for([
+  ["the provider of the Review row", { default: fake, review: claude }, "claude-work", "Claude at work"],
+  ["the Default row's provider, which Review falls back to", { default: claude }, "claude-work", "Claude at work"],
+] as const)("Review needs get_agent_activity from %s", async ([, rows, provider, label], { paseo }) => {
+  paseo.config.providers = { [provider]: { paseoTools: { disabledTools: ["create_schedule", "get_agent_activity"] } } };
+  paseo.settings = settings(rows, { isOn: true });
+  expect(await start(paseo)).toEqual([
+    {
+      title: `Some of Paseo's tools are off for ${label}`,
+      detail: expect.stringContaining("Remove “get_agent_activity” from “disabledTools”"),
+      inSettings: false,
+    },
+  ]);
+  paseo.settings = settings(rows, { isOn: false });
+  expect(await start(paseo)).toEqual([]);
+});
+
+test("get_agent_activity may be off for a provider that the Review agent does not use", async ({ paseo }) => {
+  paseo.config.providers = { fake: { paseoTools: { disabledTools: ["get_agent_activity"] } } };
+  paseo.settings = settings({ default: fake, review: claude }, { isOn: true });
+  expect(await start(paseo)).toEqual([]);
+});
+
 test("a tool that no run needs may be off", async ({ paseo }) => {
   paseo.config.providers = { fake: { paseoTools: { enabled: true, disabledTools: ["create_schedule"] } } };
   paseo.config.tools = { enabled: true, groups: { orchestration: true, schedules: false } };

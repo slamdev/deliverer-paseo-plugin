@@ -61,7 +61,7 @@ Always give both the target, because they compare with the default branch otherw
 
 ## Before the first round
 
-1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this. The highest round in them is the one it was in. Finish that first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then decide on the next round as below, and go on counting from there.
+1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this, and the highest round in them is the one it was in. Finish that round first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then start the next round with all reviewers, whatever that one found, and go on counting from there. This holds also if it comes after the third, or if the user agreed with the earlier agent to stop or to go on without a reviewer that had failed.
 2. **Look for a skill or command with the name `code-review` or `security-review`** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that command out.
 3. **Without a remote called `origin`**, `/security-review` can't run. Leave it out, and give `/code-review` the range `<target>...newsletter`.
 
@@ -70,8 +70,8 @@ If both commands are left out, report, and say so in your last message.
 ## A round
 
 1. **Fetch the target branch**: `git fetch origin <target>`. If `git rev-parse origin/HEAD` fails, run `git remote set-head origin --auto`.
-2. **Start both reviewers at once**, in this workspace, and end your turn. Go on when both are done.
-3. **Look whether each really reviewed.** It failed if its turn failed for another reason than a usage limit, if its last message is an error or a question, or if it compared with something other than the target. Start a fresh one in its place, once. If that fails too, ask the user whether to go on without it.
+2. **Start all reviewers that are due at once**, in this workspace, and end your turn. In the first round all are due. Each is a fresh subagent, also one that has reviewed before. Go on when all are done.
+3. **Look whether each really reviewed.** Paseo cuts a long last message and says so at its end. Read such a one in full first, with `get_agent_activity` and a small `limit`. A reviewer failed if its turn failed for another reason than a usage limit, if its last message is an error or a question, or if it compared with something other than the target. Start a fresh one in its place, once. If that fails too, ask the user whether to go on without it. If they agree, it is not due again.
 4. **Check every finding**, as described below.
 5. **Post them all**, before anything is fixed. Then answer and resolve those that need no fix.
 6. **Have the rest fixed**, push, and answer those.
@@ -79,16 +79,16 @@ If both commands are left out, report, and say so in your last message.
 
 ## Checking a finding
 
-What a command reports is a claim, its severity included. Look at the code as it is now:
+What a reviewer reports is a claim, its severity included. Look at the code as it is now:
 
 - **Is it real?** Name the case in which something goes wrong. If that case can't happen, it isn't.
 - **What is it?** A bug, a security hole, or a nit. A nit is everything that is right but breaks nothing, such as style, or a broken rule of the repository.
 - **Is it the PR's own?** It is if this PR's diff causes it. Everything else was there before.
-- **Is it known already?** Merge what both commands report into one finding. If it was answered in an earlier round, drop it, also when the words differ. Only a fix that turns out not to work is a new finding.
+- **Is it known already?** Merge what several reviewers report into one finding, and keep in mind who reported it. If it was answered in an earlier round, drop it, also when the words differ. Only a fix that turns out not to work is a new finding.
 
 What becomes of it:
 
-- **The PR's own, a bug or a security hole**: post it and have it fixed. Only these count for another round.
+- **The PR's own, a bug or a security hole**: post it and have it fixed. Only these make a reviewer due again.
 - **The PR's own, a nit**: post it. Have it fixed if the fix is small and safe, and otherwise answer why not.
 - **Not real, but about code in the PR's diff**: post it, and answer why it isn't.
 - **A bug from before the PR**: post it, and answer that it was there before. Don't have it fixed.
@@ -115,9 +115,11 @@ Look at its commits and make sure that every finding is fixed, and that nothing 
 
 ## Another round
 
-Another round follows only if this one had a confirmed bug or security hole of the PR's own. It starts from the beginning, with fresh reviewers on the whole PR.
+A reviewer is due again if it reported a bug or security hole of the PR's own that you confirmed in this round, alone or with others. Every other reviewer is done, and you don't start it again. What only you or an implementer noticed is fixed too, but makes no reviewer due.
 
-There are at most three. If the third had one too, fix, push and answer as always. Then ask the user whether to go on, and tell them what the last round found. A yes means one more round, after which you ask again if that had one as well.
+If a reviewer is due, another round follows. It starts from the beginning, with a fresh subagent for each one that is due, on the whole PR. If none is due, this was the last round.
+
+There are at most three. If a reviewer is still due after the third or a later one, fix, push and answer as always. Then ask the user whether to go on, and tell them what the last round found and which reviewers are due. A yes means one more round with these, after which you ask again if one is still due.
 
 ## Posting a finding
 
@@ -158,7 +160,7 @@ Leave every comment alone that doesn't begin with `FINDING`. Don't change the sp
 
 When no other round follows, every thread that begins with `FINDING` is answered and resolved, and everything is committed and pushed, report the draft as `pr`. Without a forge, report the `branch`.
 
-In your last message, say how many rounds there were, and how many findings were fixed and not fixed. Name a command that was left out or failed, with the reason, and every security hole from before the PR, with its place.
+In your last message, say how many rounds there were and which reviewers each one had, and how many findings were fixed and not fixed. Name a reviewer that was left out or failed, with the reason, and every security hole from before the PR, with its place.
 
 Call the tool `deliverer_report` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
 

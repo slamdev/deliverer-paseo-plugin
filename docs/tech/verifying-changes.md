@@ -251,7 +251,7 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
 4. **Use "Set result by hand" for every stage up to Settle.** Tickets takes the issue's address, a space and its title,
    Implement and Settle the address of the PR. The harness's limits don't apply here either, so watch cost and time.
 5. **Answer what Review asks** with its recommendation, unless the spec says otherwise. It asks before a fix that would
-   change the spec, and after a third round with a bug.
+   change the spec, and after the third round if a reviewer is still due.
 6. **Press Stop run once Ship asks its question**, and never have the PR merged. Then **save what
    `cli logs <agent> --json` gives for Review, its child agents and PR**, and the folder
    `home/.claude/projects` of the throwaway: only there it shows which diff a reviewer looked at. Then run `down`.

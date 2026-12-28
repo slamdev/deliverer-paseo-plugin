@@ -2,7 +2,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { type Field, findWrongReviewRow, type Provider, readRow } from "../shared/choices";
 import { reasonOf } from "../shared/reason-of";
 import type { Reason } from "../shared/run";
-import { ROW_LABELS, type RowName, rowNameInEffect, type SettingsRow } from "../shared/settings";
+import { ROW_LABELS, rowInEffect, type RowName, rowNameInEffect, type SettingsRow } from "../shared/settings";
 import { STAGE_IDS, type StageId } from "../shared/stages";
 import { currentBranch, defaultBranches, git } from "./git";
 import type { StoredSettings } from "./parts";
@@ -21,6 +21,8 @@ const FIELD_NAMES: Record<Field, string> = {
 
 // Paseo's own tools that the handoff suffixes tell agents to use.
 const TOOLS_FOR_CHILD_AGENTS = ["create_agent", "create_workspace", "archive_workspace", "send_agent_prompt"];
+// Paseo cuts a long result of a reviewer in the message that wakes the Review agent, which reads the rest with this.
+const TOOL_FOR_LONG_RESULTS = "get_agent_activity";
 
 const quoted = (names: string[]) => names.map((name) => `“${name}”`).join(", ");
 
@@ -93,7 +95,13 @@ export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stag
   }
 }
 
-function toolReasons({ tools, providers: configs }: PaseoConfig, used: string[], providers: Provider[]): Reason[] {
+function toolReasons(
+  { tools, providers: configs }: PaseoConfig,
+  used: string[],
+  // Of the Review agent. None while Review is off.
+  reviewProvider: string | undefined,
+  providers: Provider[],
+): Reason[] {
   if (tools?.enabled === false) {
     return [
       {
@@ -119,7 +127,10 @@ function toolReasons({ tools, providers: configs }: PaseoConfig, used: string[],
     // Paseo's screens don't show these switches.
     const place = `at agents.providers.${id}.paseoTools in Paseo's config.json, and run “paseo daemon reload”.`;
     const missing = disabledTools.filter(
-      (tool) => TOOLS_FOR_CHILD_AGENTS.includes(tool) || tool.startsWith("deliverer_"),
+      (tool) =>
+        TOOLS_FOR_CHILD_AGENTS.includes(tool) ||
+        (tool === TOOL_FOR_LONG_RESULTS && id === reviewProvider) ||
+        tool.startsWith("deliverer_"),
     );
     if (enabled === false) {
       reasons.push({
@@ -179,12 +190,14 @@ export async function findReasons(
   ]);
   const stages = STAGE_IDS.filter((stage) => stage !== "review" || isReviewOn(settings));
   const used = usedRows(settings, stages);
+  const reviewRow =
+    settings.status === "ready" && stages.includes("review") ? rowInEffect(settings.values.rows, "review") : null;
   const usedProviders = new Set([...used.values()].flatMap((row) => row?.provider ?? []));
   return [
     ...defaultRowReasons(settings),
     ...[...used].flatMap(([name, row]) => (row ? rowReasons(name, row, providers) : [])),
     ...reviewReasons(settings, stages, providers),
-    ...toolReasons(config, [...usedProviders], providers),
+    ...toolReasons(config, [...usedProviders], reviewRow?.provider, providers),
     ...skillReasons,
     ...branch,
   ];
