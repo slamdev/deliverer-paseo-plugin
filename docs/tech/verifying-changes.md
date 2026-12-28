@@ -98,21 +98,21 @@ the time of the slower one.
 - **Trim** asks only when it finds something, so a run may show no question of it.
 - **The child rules** need Implement, the only stage that is sure to start child agents with `rooms`.
 - **Settle** needs the prepared run, because a whole run seldom has an assumption.
-- **Review's suffix** needs one too. The code of a whole run is small and already reviewed: three tries of
-  `rooms --review` ended after one round, two without a fix and one with a single one.
+- **Review's suffix** needs one too. The code of a whole run is small and already reviewed: of four tries
+  of `rooms --review`, three ended after one round, two of them without a fix, and one after three rounds.
 - **How PR deals with checks** needs both runs. After `rooms`, read [the order of green and ready](#the-order-of-green-and-ready)
   by hand. A right order doesn't prove that the agent waited, because the check can end while it is still busy, as it
   did in one try. The prepared run shows the wait, and a repair.
 - **A `rooms` whose point 6 is "not seen"** proves nothing about waiting for checks, and is played again for that.
 - **A run with `--until` has no restart.**
 
-Tries took 17 minutes and $6.60 to $7.30 for a whole run of `rooms --review`, of which Review took 2 to 4 minutes and
-$1.00 to $2.00, and 25 minutes and $14.90 for one of `calendar`. Ship took 2.5 minutes and up to $0.70 of each. The part
-up to the start of Spec, which is what `--until spec` plays, took 1 minute and $0.50 of `rooms`, and 13 minutes and
-$9.60 of `calendar`. The answers cost up to $0.50 more.
+Tries took 17 to 23 minutes and $6.60 to $8.60 for a whole run of `rooms --review`, and 20 to 25 minutes and $9.20 to
+$14.90 for one of `calendar`. Of that, Review took 2 to 8 minutes and $1.00 to $3.20, for one to three rounds, and Ship 2.5
+minutes and up to $0.70. The part up to the start of Spec, which is what `--until spec` plays, took 1 minute and $0.50 of
+`rooms`, and 9 to 13 minutes and $4.60 to $9.60 of `calendar`. The answers cost up to $0.50 more.
 
-**Each run is stopped at $20 for its agents**, or an hour after its submit. That `calendar` had 13 tickets on its map. One
-with a larger map and `--review` can come close to the $20.
+**Each run is stopped at $20 for its agents**, or an hour after its submit. The dearest `calendar` had 13 tickets on its
+map, the cheapest had six. One with a larger map and `--review` can come close to the $20.
 
 ### Where its PR goes
 
