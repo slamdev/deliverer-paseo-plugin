@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { reasonOf } from "../shared/reason-of";
 import { currentNameOf, currentRunBranch, mergeBranches, readBranches } from "./branches";
-import { lookAtBranches, saveCommits, type Seen } from "./child-workspaces";
+import { lookAtBranches, othersIn, saveCommits, type Seen } from "./child-workspaces";
 import { commitAll, currentBranch, git, hasInnerWork, isMerged, isOnBranches, worktreesInside } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
 import type { KnownBranch, RunStore, StoredChildWorkspace, StoredRun } from "./run-store";
@@ -37,6 +37,16 @@ async function whyItMustStay(root: string | null): Promise<string | null> {
 
 const NOTHING_TO_SAVE = { saved: [], failure: null };
 
+// Whether the folder that Paseo made for a workspace was left behind when that was archived. A newer workspace with the
+// same name can use it by now, and one that was there before stays for whoever has it.
+const isLeftBehind = async (paseo: Paseo, { id, directory, isMade }: StoredChildWorkspace) =>
+  isMade && existsSync(directory) && (await othersIn(paseo, directory, id)).length === 0;
+
+// Whether the reason why a workspace was not cleared still holds. The human can have dealt with it since.
+const isStillKept = async (paseo: Paseo, workspace: StoredChildWorkspace) =>
+  existsSync(workspace.directory) &&
+  ((await paseo.workspaces.ref(workspace.id).refresh()) !== null || (await isLeftBehind(paseo, workspace)));
+
 interface Archived {
   // Why the workspace is still there, or `null` once it is gone.
   kept: string | null;
@@ -45,11 +55,10 @@ interface Archived {
 }
 
 async function archive(paseo: Paseo, run: StoredRun, child: StoredChildWorkspace): Promise<Archived> {
-  const { id, directory, isWorktree, isMade } = child;
+  const { id, directory, isWorktree } = child;
   const workspace = paseo.workspaces.ref(id);
-  // One that was there before stays for whoever has it.
-  const archived = (look: Seen | null): Archived => ({
-    kept: isMade && existsSync(directory) ? "Paseo archived it, but left its folder behind." : null,
+  const archived = async (look: Seen | null): Promise<Archived> => ({
+    kept: (await isLeftBehind(paseo, child)) ? "Paseo archived it, but left its folder behind." : null,
     look,
   });
   let last: Archived = { kept: null, look: null };
@@ -119,7 +128,8 @@ export function openClearing(
   }
 
   async function clearOne(runId: string, workspace: StoredChildWorkspace): Promise<void> {
-    let result: Archived = { kept: workspace.kept ?? null, look: null };
+    const { kept = null, repository } = workspace;
+    let result: Archived = { kept: kept !== null && (await isStillKept(paseo, workspace)) ? kept : null, look: null };
     let isDone = true;
     if (workspace.clearing) {
       const run = runs.change(runId, (run) => {
@@ -140,7 +150,8 @@ export function openClearing(
       if (stored && look) stored.branches = mergeBranches(look.branches, stored.branches, look.seen);
     });
     const known = run.childWorkspaces?.find(({ id }) => id === workspace.id)?.branches ?? [];
-    const unmerged = workspace.repository === null ? [] : await sortBranches(workspace.repository, known, run);
+    // One that is gone, such as a clone that was deleted, has no branches left.
+    const unmerged = repository === null || !existsSync(repository) ? [] : await sortBranches(repository, known, run);
     runs.change(runId, ({ childWorkspaces = [] }) => {
       const stored = childWorkspaces.find(({ id }) => id === workspace.id);
       if (!stored) return;
@@ -152,9 +163,21 @@ export function openClearing(
   }
 
   async function clearAll(runId: string): Promise<void> {
-    // One that was left earlier may have been merged since.
-    const affected = runs.get(runId)?.childWorkspaces?.filter(({ clearing, unmerged }) => clearing || unmerged?.length);
-    for (const workspace of affected ?? []) await clearOne(runId, workspace);
+    // One that was left earlier may have been merged or dealt with since.
+    const affected = runs
+      .get(runId)
+      ?.childWorkspaces?.filter(({ clearing, unmerged, kept }) => clearing || unmerged?.length || kept);
+    for (const workspace of affected ?? []) {
+      try {
+        await clearOne(runId, workspace);
+      } catch (error) {
+        console.error(`Could not clear workspace ${workspace.id}:`, error);
+        runs.change(runId, ({ childWorkspaces = [] }) => {
+          const stored = childWorkspaces.find(({ id }) => id === workspace.id);
+          if (stored) stored.kept = reasonOf(error);
+        });
+      }
+    }
     // Those in the run's own workspace were archived with it.
     await endTurns(runId);
   }

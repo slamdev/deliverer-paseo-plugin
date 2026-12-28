@@ -175,6 +175,69 @@ test("a workspace whose files cannot be committed stays, until they can", async 
   expect(play.read("sign-up", "form.txt")).toBe(text);
 });
 
+test("a workspace that stayed is no longer named once the human has dealt with it", async ({ paseo, play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  write(workspace.directory, "form.txt");
+  const hook = path.join(play.root, ".git/hooks/pre-commit");
+  writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  await play.report();
+  await expect.poll(play.leftovers).toMatchObject({ workspaces: [{ directory: workspace.directory }] });
+
+  rmSync(hook);
+  git(workspace.directory, "add", ".");
+  git(workspace.directory, "commit", "--quiet", "--message", "Add the form");
+  git(play.root, "merge", "--quiet", "sign-up");
+  // The next stage ends before the human archives it, and another one after that.
+  const prAgent = await startPr(paseo);
+  await aMoment();
+  expect(play.leftovers()).toMatchObject({ workspaces: [{ directory: workspace.directory }] });
+  await paseo.archiveWorkspace(workspace.id);
+  await prAgent.callTool("deliverer_report", { pr });
+  prAgent.endTurn();
+  await expect.poll(play.leftovers).toBeUndefined();
+  expect(play.branches()).toEqual(["newsletter"]);
+});
+
+test("a folder that a newer workspace uses is not named as left behind", async ({ paseo, play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  paseo.duringArchive = ({ directory }, moment) => {
+    if (moment !== "before deletion") return;
+    write(directory, "form.txt");
+    paseo.workspaces.push({ ...workspace, id: "wks_newer" });
+  };
+  await play.report();
+  await expect.poll(() => paseo.workspaces.map(({ id }) => id)).toEqual(["wks_1", "wks_newer"]);
+  await aMoment();
+  expect(play.leftovers()).toBeUndefined();
+});
+
+test("a workspace whose repository is gone or can't be read doesn't keep the others from being cleared", async ({
+  paseo,
+  workspaceId,
+  play,
+}) => {
+  const [gone, broken] = ["gone", "broken"].map((name) => path.join(paseo.dataDir, name)) as [string, string];
+  for (const directory of [gone, broken]) {
+    git(play.root, "clone", "--quiet", ".", directory);
+    const id = `wks_${path.basename(directory)}`;
+    paseo.workspaces.push({ id, directory, parentWorkspaceId: workspaceId });
+    const child = await play.implement.createChild({ title: id, provider: "fake/large", workspaceId: id });
+    child.endTurn();
+  }
+  const { workspace } = await play.startChild("sign-up");
+  await aMoment();
+  rmSync(gone, { recursive: true });
+  rmSync(path.join(broken, ".git/HEAD"));
+  await play.report();
+  await expect.poll(() => paseo.workspaces.map(({ id }) => id)).toEqual(["wks_1"]);
+  await expect.poll(play.branches).toEqual(["newsletter"]);
+  expect(existsSync(workspace.directory)).toBe(false);
+  expect(play.leftovers()).toEqual({
+    workspaces: [{ directory: broken, why: expect.stringContaining("Git cannot list the branches") }],
+    branches: [],
+  });
+});
+
 // The plugin made neither the commit nor a branch for it, so nobody knows whose it is.
 test("a workspace on a commit from elsewhere that belongs to no branch stays", async ({ paseo, play }) => {
   const { workspace } = await play.startChild("sign-up");

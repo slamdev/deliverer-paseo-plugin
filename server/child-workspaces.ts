@@ -33,7 +33,7 @@ const LONGEST_CREATION = 180;
 const topOf = async (directory: string) => (await git(directory, "rev-parse", "--show-toplevel")) ?? directory;
 
 // When the other workspaces in this folder were created. Paseo deletes it only with the last one.
-async function othersIn(paseo: Paseo, root: string, workspaceId: string): Promise<number[]> {
+export async function othersIn(paseo: Paseo, root: string, workspaceId: string): Promise<number[]> {
   const { entries } = await paseo.workspaces.list({
     filter: { cwd: root, includeBackground: true },
     page: { limit: 200 },
