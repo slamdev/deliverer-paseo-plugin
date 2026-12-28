@@ -141,6 +141,50 @@ test("files that a merged branch still has uncommitted make it an unmerged one",
   expect(play.read("sign-up", "later.txt")).toBe(text);
 });
 
+// Paseo copies it into every new worktree, and takes the commands that it runs before the deletion from the copy.
+test("the human's own paseo.json gets into no branch, and is there until the folder is deleted", async ({
+  paseo,
+  play,
+}) => {
+  const config = '{ "worktree": { "teardown": "docker compose down" } }\n';
+  const start = async (branch: string) => {
+    const { workspace } = await play.startChild(branch);
+    writeFileSync(path.join(workspace.directory, "paseo.json"), config);
+    return workspace;
+  };
+  writeFileSync(path.join(play.root, "paseo.json"), config);
+  const [merged, unmerged, changed, kept] = [
+    await start("sign-up"),
+    await start("leave"),
+    await start("own-config"),
+    await start("kept"),
+  ];
+  write(unmerged.directory, "form.txt");
+  writeFileSync(path.join(changed.directory, "paseo.json"), "{}\n");
+  const seen = new Map<string, boolean>();
+  paseo.duringArchive = ({ id, directory }, moment) => {
+    if (id === kept.id) paseo.agents.find(({ workspaceId }) => workspaceId === id)?.startTurn();
+    if (moment === "before deletion") seen.set(directory, existsSync(path.join(directory, "paseo.json")));
+  };
+  // The report hears of the uncommitted file once.
+  await play.implement.callTool("deliverer_report", { pr });
+  await play.report();
+  await expect.poll(play.leftovers).toEqual({
+    workspaces: [{ directory: kept.directory, why: expect.any(String) }],
+    branches: ["leave", "own-config"],
+  });
+  expect(play.branches()).toEqual(["kept", "leave", "newsletter", "own-config"]);
+  expect(git(play.root, "ls-tree", "--name-only", "leave")).toBe("form.txt\n");
+  expect(play.read("own-config", "paseo.json")).toBe("{}\n");
+  expect(Object.fromEntries(seen)).toEqual({
+    [merged.directory]: true,
+    [unmerged.directory]: true,
+    [changed.directory]: true,
+  });
+  expect(git(kept.directory, "status", "--porcelain")).toBe("?? paseo.json\n");
+  expect(readFileSync(path.join(play.root, "paseo.json"), "utf8")).toBe(config);
+});
+
 test("a merge that an agent was in the middle of is kept as it stands", async ({ play }) => {
   const { workspace } = await play.startChild("sign-up");
   const form = path.join(workspace.directory, "form.txt");

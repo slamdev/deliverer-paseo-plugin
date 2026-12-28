@@ -3,7 +3,20 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { reasonOf } from "../shared/reason-of";
 import { currentNameOf, currentRunBranch, mergeBranches, readBranches } from "./branches";
 import { lookAtBranches, othersIn, saveCommits, type Seen } from "./child-workspaces";
-import { commitAll, currentBranch, git, hasInnerWork, isMerged, isOnBranches, worktreesInside } from "./git";
+import {
+  commitAll,
+  commitCopies,
+  type CopyCommit,
+  copiedConfigs,
+  currentBranch,
+  git,
+  hasInnerWork,
+  isMerged,
+  isOnBranches,
+  takeBackCopies,
+  uncommittedFiles,
+  worktreesInside,
+} from "./git";
 import type { PaseoAgents } from "./paseo-agents";
 import type { KnownBranch, RunStore, StoredChildWorkspace, StoredRun } from "./run-store";
 import { endTurnUnheard } from "./stop-run";
@@ -54,7 +67,51 @@ interface Archived {
   look: Seen | null;
 }
 
+// Commits what a child agent left, and Paseo's own copies of `paseo.json` after that. Returns the second commit if there is
+// one, and why something failed. Paseo refuses the archive while the copies are uncommitted, but takes its teardown
+// commands from them during it, so they can't be deleted before.
+async function commitLeft(
+  root: string,
+  directory: string,
+  branch: string,
+): Promise<{ copy: CopyCommit | null; failure: string | null }> {
+  const copies = await copiedConfigs(root, directory);
+  const { files } = await uncommittedFiles(root);
+  if (copies.length === 0 || files.some((file) => !copies.includes(file))) {
+    const failure = await commitAll(root, COMMIT_MESSAGE, copies);
+    if (failure !== null) return { copy: null, failure };
+  }
+  if (copies.length === 0) return { copy: null, failure: null };
+  const copy = await commitCopies(root, branch, copies);
+  return typeof copy === "string" ? { copy: null, failure: copy } : { copy, failure: null };
+}
+
 async function archive(paseo: Paseo, run: StoredRun, child: StoredChildWorkspace): Promise<Archived> {
+  let copy: CopyCommit | null = null;
+  const takeBack = async () => {
+    if (copy) await takeBackCopies(child.directory, child.repository ?? child.directory, copy);
+    copy = null;
+  };
+  try {
+    return await tryArchive(paseo, run, child, async (root, branch) => {
+      await takeBack();
+      const committed = await commitLeft(root, child.directory, branch);
+      ({ copy } = committed);
+      return committed.failure;
+    });
+  } finally {
+    // The copy can be the human's private file, and would come into the PR with the branch.
+    await takeBack();
+  }
+}
+
+// `commit` commits everything in a worktree to its branch, and returns why that failed.
+async function tryArchive(
+  paseo: Paseo,
+  run: StoredRun,
+  child: StoredChildWorkspace,
+  commit: (root: string, branch: string) => Promise<string | null>,
+): Promise<Archived> {
   const { id, directory, isWorktree } = child;
   const workspace = paseo.workspaces.ref(id);
   const archived = async (look: Seen | null): Promise<Archived> => ({
@@ -82,7 +139,7 @@ async function archive(paseo: Paseo, run: StoredRun, child: StoredChildWorkspace
     last = { kept: error ?? "Paseo did not archive it.", look };
     const codes = warnings.map(({ code }) => code);
     if (codes.includes("worktree.uncommitted_changes")) {
-      const failure = root && branch ? await commitAll(root, COMMIT_MESSAGE) : "No branch is checked out in it.";
+      const failure = root && branch ? await commit(root, branch) : "No branch is checked out in it.";
       if (failure) return { kept: `Its uncommitted files could not be committed. ${failure}`, look };
     } else if (!codes.includes("agents.running")) {
       break;
