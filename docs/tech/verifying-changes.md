@@ -175,6 +175,9 @@ while another one works, or two implementers work.
 **A Refine that ended the other way** than its work is made for, `rooms` in a map or `calendar` in a briefing, is a
 finding in the report. It fails nothing, but such a run doesn't prove what its work was chosen for.
 
+**A PR that closes another issue too** is also a finding that fails nothing, because the PR stage keeps the references
+that were there.
+
 ### When it was killed
 
 A run that ends by itself, also by a failure, clears what it made and names what it could not. A killed one clears
