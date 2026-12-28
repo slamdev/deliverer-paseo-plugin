@@ -149,11 +149,11 @@ const storedTicketSchema = z.looseObject({
   needsHuman: z.boolean(),
 });
 
-const storedReviewerSchema = z.looseObject({
-  kind: z.enum(REVIEWER_IDS),
-  name: z.string(),
-  row: rowSchema.loose(),
-});
+const reviewerFields = { name: z.string(), row: rowSchema.loose() };
+const storedReviewerSchema = z.discriminatedUnion("kind", [
+  z.looseObject({ kind: z.enum(REVIEWER_IDS), ...reviewerFields }),
+  z.looseObject({ kind: z.literal("custom"), ...reviewerFields, prompt: z.string() }),
+]);
 
 export const FORMAT = 1;
 

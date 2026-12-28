@@ -346,6 +346,8 @@ test("a row that is on no longer follows the Default row", async () => {
   expect(saved.values.rows).toMatchObject({ default: onCodex, spec: { model: "claude-haiku" } });
 });
 
+const lens = { id: "lens", name: "Performance", prompt: "Look for slow code." };
+
 const isOn = async (name: string) => (await row(name)).getByRole<HTMLInputElement>("switch").checked;
 const whenSaved = async (name: string, value: boolean) => waitFor(async () => expect(await isOn(name)).toBe(value));
 
@@ -368,7 +370,7 @@ test("both reviewers are off at first, and say what they do", async () => {
 });
 
 test("the Review row shows only while a reviewer is on, and says what it applies to", async () => {
-  const saved = store({ rows: { default: onClaude } });
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens] } });
   renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
   const applies = "Applies to the agent that checks the findings, not to the reviewers.";
 
@@ -392,6 +394,8 @@ test("the Review row shows only while a reviewer is on, and says what it applies
 
   await turn("securityReview");
   await waitFor(() => expect(screen.queryByTestId("settings-row-review")).toBeNull());
+  await turn("lens");
+  await row("review");
   expect(saved.values.rows.review).toEqual(onCodex);
 });
 
@@ -446,6 +450,169 @@ test("a Default row of a second Claude account is what a reviewer starts with", 
   await turn("codeReview");
   await shows("codeReview", { Provider: "Claude at work" });
   expect(saved.values.review.codeReview.row).toEqual(atWork);
+});
+
+const textField = async (id: string, label: string) =>
+  (await row(id)).findByRole<HTMLInputElement>("textbox", { name: label });
+
+async function typeIn(id: string, label: string, text: string) {
+  fireEvent.change(await textField(id, label), { target: { value: text } });
+}
+
+async function write(id: string, label: string, text: string) {
+  await typeIn(id, label, text);
+  fireEvent.blur(await textField(id, label));
+}
+
+const customCards = () =>
+  screen
+    .getAllByRole("button", { name: "Remove this reviewer" })
+    .map((button) => button.closest('[data-testid^="settings-row-"]')?.getAttribute("data-testid"));
+
+test("a custom reviewer can be added, named, given a prompt, and switched on and off, which keeps everything", async () => {
+  const saved = store({ rows: { default: onCodex } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(codex, claude));
+
+  await press("Add a custom reviewer");
+  await screen.findByRole("switch", { name: "New reviewer" });
+  const { id = "" } = saved.values.review.custom[0] ?? {};
+  expect(saved.values.review.custom).toEqual([{ id, isOn: false, name: "", prompt: "", row: null }]);
+  expect((await row(id)).getByText("It also appears on the PR.")).toBeTruthy();
+  expect((await textField(id, "Name")).maxLength).toBe(60);
+  // Only the one that removes it.
+  expect((await row(id)).getAllByRole("button")).toHaveLength(1);
+  expect(screen.queryByTestId("settings-row-review")).toBeNull();
+
+  await write(id, "Name", " Performance ");
+  await (await row(id)).findByRole("switch", { name: "Performance" });
+  await write(id, "Prompt", "\nLook for slow code.\n\nNothing else.\n");
+  const written = { id, name: "Performance", prompt: "Look for slow code.\n\nNothing else." };
+  await waitFor(() => expect(saved.values.review.custom).toEqual([{ ...written, isOn: false, row: null }]));
+  expect((await textField(id, "Name")).value).toBe("Performance");
+
+  await turn(id);
+  await shows(id, { Provider: "Codex", Model: "GPT", Thinking: "Provider's choice", Mode: "Full Access" });
+  expect(saved.values.review.custom).toEqual([{ ...written, isOn: true, row: onCodex }]);
+  // Any provider will do.
+  await choose(id, "Provider", "Claude");
+  await shows(id, { Provider: "Claude", Model: "Opus" });
+  await turn(id);
+  await whenSaved(id, false);
+  expect((await row(id)).getAllByRole("button")).toHaveLength(1);
+  expect(saved.values.review.custom).toEqual([{ ...written, isOn: false, row: onClaude }]);
+  await turn(id);
+  await shows(id, { Provider: "Claude", Model: "Opus" });
+});
+
+test("custom reviewers stay in the order they were added, after Claude's two", async () => {
+  const custom = [
+    { id: "2", name: "Wording" },
+    { id: "1", name: "Performance" },
+  ];
+  const saved = store({ rows: { default: onClaude }, review: { custom } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  await row("2");
+  expect(customCards()).toEqual(["settings-row-2", "settings-row-1"]);
+  await press("Add a custom reviewer");
+  await screen.findByRole("switch", { name: "New reviewer" });
+  const added = saved.values.review.custom.at(-1)?.id;
+  expect(customCards()).toEqual(["settings-row-2", "settings-row-1", `settings-row-${added}`]);
+  const labels = screen.getAllByRole("switch").map((control) => control.getAttribute("aria-label"));
+  expect(labels.slice(-5)).toEqual(["Code review", "Security review", "Wording", "Performance", "New reviewer"]);
+});
+
+test("removing a custom reviewer asks first, and Cancel removes nothing", async () => {
+  const other = { id: "other", name: "Wording", prompt: "Look for long sentences." };
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens, other] } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  const ask = async () => {
+    fireEvent.click((await row("lens")).getByRole("button", { name: "Remove this reviewer" }));
+    return within(await screen.findByRole("dialog", { name: "Remove “Performance”?" }));
+  };
+
+  const dialog = await ask();
+  expect(
+    dialog.getByText("Its name, prompt and settings are deleted. A Review that has started keeps it."),
+  ).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(saved.answer).toHaveBeenCalledExactlyOnceWith("settings.settings.read", {});
+
+  fireEvent.click((await ask()).getByRole("button", { name: "Remove" }));
+  await waitFor(() => expect(screen.queryByTestId("settings-row-lens")).toBeNull());
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(saved.values.review.custom).toMatchObject([other]);
+});
+
+const alerts = async (id: string) => (await row(id)).queryAllByRole("alert").map(({ textContent }) => textContent);
+
+test("a custom reviewer says what is missing only while it is on", async () => {
+  const saved = store({ rows: { default: onClaude }, review: { custom: [{ id: "lens" }] } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  expect(await alerts("lens")).toEqual([]);
+  await turn("lens");
+  await whenSaved("lens", true);
+  expect(await alerts("lens")).toEqual(["Give it a name.", "Write a prompt."]);
+  await write("lens", "Name", "Performance");
+  expect(await alerts("lens")).toEqual(["Write a prompt."]);
+  await write("lens", "Prompt", "Look for slow code.");
+  expect(await alerts("lens")).toEqual([]);
+});
+
+// Claude's two are off here.
+test.each(["security review", "WORDING"])("the name %s is taken, and only one that is on says so", async (name) => {
+  const custom = [
+    { ...lens, name },
+    { ...lens, id: "other", name: "Wording", isOn: true, row: onClaude },
+    { ...lens, id: "off", name: "Wording" },
+  ];
+  const saved = store({ rows: { default: onClaude }, review: { custom } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  expect(await alerts("lens")).toEqual([]);
+  // Those that are off take no name.
+  expect(await alerts("other")).toEqual([]);
+  await turn("lens");
+  await whenSaved("lens", true);
+  expect(await alerts("lens")).toEqual(["Another reviewer has this name."]);
+  expect(await alerts("off")).toEqual([]);
+  await write("lens", "Name", "Performance");
+  expect(await alerts("lens")).toEqual([]);
+});
+
+// With a mouse the field is left first, and on a phone it isn't.
+test.each([
+  ["left before", write],
+  ["still in use at", typeIn],
+])("what is typed in a field that is %s the next press is saved with it", async (_, enter) => {
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens] } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  await enter("lens", "Name", "Speed");
+  await enter("lens", "Prompt", "Look for slow loops.");
+  await turn("lens");
+  await whenSaved("lens", true);
+  const typed = { ...lens, name: "Speed", prompt: "Look for slow loops." };
+  expect(saved.values.review.custom).toEqual([{ ...typed, isOn: true, row: onClaude }]);
+
+  await enter("lens", "Name", "Readers");
+  await press("Add a custom reviewer");
+  await screen.findByRole("switch", { name: "New reviewer" });
+  expect(saved.values.review.custom).toMatchObject([{ name: "Readers" }, { name: "" }]);
+
+  await enter("lens", "Name", "Loops");
+  fireEvent.click((await row("lens")).getByRole("button", { name: "Remove this reviewer" }));
+  expect(await screen.findByRole("dialog", { name: "Remove “Loops”?" })).toBeTruthy();
+});
+
+test("before the Default row is set, a custom reviewer can be added and written, and switched off but not on", async () => {
+  const on = { ...lens, id: "on", name: "Wording", isOn: true, row: onClaude };
+  const saved = store({ review: { custom: [lens, on] } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  expect((await row("lens")).getByRole("switch")).toHaveProperty("disabled", true);
+  await write("lens", "Name", "Speed");
+  await waitFor(() => expect(saved.values.review.custom[0]?.name).toBe("Speed"));
+  await turn("on");
+  await whenSaved("on", false);
+  expect((await row("on")).getByRole("switch")).toHaveProperty("disabled", true);
 });
 
 const NEEDS_CLAUDE = "Needs Claude, and Paseo has no Claude provider that is switched on and works.";

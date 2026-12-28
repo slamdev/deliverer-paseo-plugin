@@ -54,7 +54,7 @@ export async function setUp(throwaway: Throwaway, name: string, review: boolean)
   const reviewer = { isOn: review, row: ROWS.default };
   const values = {
     rows: ROWS,
-    review: { codeReview: reviewer, securityReview: reviewer } satisfies Settings["review"],
+    review: { codeReview: reviewer, securityReview: reviewer, custom: [] } satisfies Settings["review"],
   };
   writeFileSync(settings, JSON.stringify({ version: 1, values }));
   // The run outline follows the reviewers from the plugin's start on, and a change of the file alone tells it nothing.

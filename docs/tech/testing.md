@@ -100,9 +100,12 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   none has to wait longer than that. That of a usage limit, a turn that fails with the code `rate_limit`, waits two
   minutes, which `pass` in `notifications.test.ts` lets go by on a fake clock.
 - **`fake` and `claude`** beside `test` are settings rows. `claude` names a provider that extends Claude, as a second
-  account does, because Claude's two reviewers can have no other type. **`bothOn()`** as the second argument of
-  `settings` switches both on with that row, or with the one it is given, and Review then runs. `bothOff()` keeps their
-  rows.
+  account does. Only Claude's two reviewers need that type. **`bothOn()`** as the second argument of `settings` switches
+  both on with that row, or with the one it is given, and Review then runs. `bothOff()` keeps their rows.
+- **`customReviewer()`** beside `test` is a custom reviewer that is on, with a row of the fake agent. What it is given
+  replaces its name, prompt or anything else. It goes into the list `custom` of the same argument:
+  `settings({ default: fake }, { ...bothOff(), custom: [customReviewer({ name: "Wording" })] })`. Two with the same name
+  each need an `id`.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
   test watches anew. What is done in its first argument happens without the plugin, and in its second one between the

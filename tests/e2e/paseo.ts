@@ -29,7 +29,7 @@ export function startPaseo(instance: string, { review = false } = {}): void {
   const reviewer = { isOn: review, row: { ...fake, provider: "fake-claude", mode: "auto" } };
   const values = {
     rows: { default: fake, implementer },
-    review: { codeReview: reviewer, securityReview: reviewer } satisfies Settings["review"],
+    review: { codeReview: reviewer, securityReview: reviewer, custom: [] } satisfies Settings["review"],
   };
   writeFileSync(settings, JSON.stringify({ version: 1, values }));
 }

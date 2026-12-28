@@ -13,12 +13,31 @@ function effortOf({ thinking }: SettingsRow): string {
   return thinking !== null && EFFORTS.includes(thinking) ? thinking : "high";
 }
 
+type Reviewer = Rows["reviewers"][number];
+
+const createdWith = ({ row }: Reviewer) => ({
+  provider: providerAndModel(row),
+  settings: JSON.stringify(agentSettings(row)),
+});
+
 // `null` for a reviewer that the run doesn't have.
-function reviewerValues({ reviewers }: Rows, reviewer: ReviewerId) {
-  const row = reviewers.find(({ kind }) => kind === reviewer)?.row;
-  if (!row) return null;
-  return { provider: providerAndModel(row), settings: JSON.stringify(agentSettings(row)), effort: effortOf(row) };
+function claudesValues({ reviewers }: Rows, id: ReviewerId) {
+  const reviewer = reviewers.find(({ kind }) => kind === id);
+  return reviewer ? { ...createdWith(reviewer), effort: effortOf(reviewer.row) } : null;
 }
+
+// Longer than any row of backticks in the text, so that nothing in it can end it, and than the fence of the rules.
+function fenceFor(text: string): string {
+  const rows = text.match(/`+/g) ?? [];
+  return "`".repeat(Math.max(3, ...rows.map(({ length }) => length)) + 1);
+}
+
+const customValues = ({ reviewers }: Rows) =>
+  reviewers.flatMap((reviewer) => {
+    if (reviewer.kind !== "custom") return [];
+    const { name, prompt } = reviewer;
+    return [{ ...createdWith(reviewer), name, prompt, fence: fenceFor(prompt) }];
+  });
 
 export const review: Stage = {
   row: "review",
@@ -26,11 +45,20 @@ export const review: Stage = {
   startedWith: (run) => codeStartedWith(run, "review"),
   inputs: (run) => codeInputs(run, "review"),
   text: "stages/review",
-  values: (run, rows) => ({
-    ...codeValues(run, "review"),
-    codeReview: reviewerValues(rows, "codeReview"),
-    securityReview: reviewerValues(rows, "securityReview"),
-    ...childAgentValues(rows),
-  }),
+  values(run, rows) {
+    const codeReview = claudesValues(rows, "codeReview");
+    const securityReview = claudesValues(rows, "securityReview");
+    const customReviewers = customValues(rows);
+    return {
+      ...codeValues(run, "review"),
+      codeReview,
+      securityReview,
+      hasCommand: codeReview !== null || securityReview !== null,
+      hasCustom: customReviewers.length > 0,
+      hasOthers: codeReview !== null || customReviewers.length > 0,
+      customReviewers,
+      ...childAgentValues(rows),
+    };
+  },
   report: prOrBranch("The draft PR"),
 };

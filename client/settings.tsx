@@ -1,5 +1,6 @@
 import { type PluginSurfaceProps, usePaseo } from "@getpaseo/plugin/client";
 import {
+  Modal,
   SettingsAction,
   SettingsCard,
   SettingsRow as SettingsLine,
@@ -9,7 +10,7 @@ import {
   TextInput,
 } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, Text, type TextInputProps, View } from "react-native";
 import {
   choose,
@@ -24,6 +25,8 @@ import {
 } from "../shared/choices";
 import {
   activeReviewers,
+  type CustomReviewer,
+  customReviewerFaults,
   REVIEWER_IDS,
   REVIEWER_NAMES,
   type ReviewerId,
@@ -32,9 +35,10 @@ import {
   rowInEffect,
   type Settings,
   type SettingsRow,
+  shownName,
 } from "../shared/settings";
 import shipped from "../shared/tried-commit.generated.json";
-import { useStyles } from "./look";
+import { Button, useStyles } from "./look";
 import { useChanges } from "./use-changes";
 
 const FIELDS: [Field, string][] = [
@@ -75,11 +79,15 @@ const REVIEWER_HINTS: Record<ReviewerId, string> = {
     "Claude's /code-review looks at the draft PR after Settle, and what it finds is fixed. The thinking level is also the effort of the command.",
   securityReview: "Claude's /security-review looks at the draft PR after Settle, and what it finds is fixed.",
 };
+// It becomes the title of an agent, for which Paseo's `create_agent` takes no more.
+const REVIEWER_NAME_LENGTH = 60;
 const NEEDS_CLAUDE = "Needs Claude, and Paseo has no Claude provider that is switched on and works.";
 
 export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   const paseo = usePaseo();
   const { settings, shown, saving, type, leave, press } = useChanges();
+  // The id of the custom reviewer that the human is asked about.
+  const [removing, setRemoving] = useState<string | null>(null);
   const providers = useQuery({
     queryKey: ["providers"],
     queryFn: () => paseo.providers.waitForReady(),
@@ -154,6 +162,71 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       {rows[name] && fieldsOf(name)}
     </SettingsCard>
   );
+  const customCard = (reviewer: CustomReviewer) => {
+    const { id, isOn, name, prompt, row } = reviewer;
+    const { hasNoName, sharedName, hasNoPrompt } = customReviewerFaults(review, reviewer);
+    const nameError = hasNoName ? "Give it a name." : sharedName !== null ? "Another reviewer has this name." : null;
+    const update = (part: Partial<CustomReviewer>) => (now: Settings) => ({
+      ...now,
+      review: {
+        ...now.review,
+        custom: now.review.custom.map((one) => (one.id === id ? { ...one, ...part } : one)),
+      },
+    });
+    return (
+      <SettingsCard key={id} testID={`settings-row-${id}`}>
+        <SettingsSwitch
+          label={shownName(reviewer)}
+          value={isOn}
+          disabled={saving || (!isOn && rows.default === null)}
+          onValueChange={(next) => press(update({ isOn: next, row: row ?? (next ? rows.default : null) }))}
+        />
+        <TextField
+          label="Name"
+          hint="It also appears on the PR."
+          error={isOn ? nameError : null}
+          value={name}
+          theme={theme}
+          layout={layout}
+          onType={(text) => type(`${id} name`, update({ name: text }))}
+          onLeave={leave}
+          input={{ maxLength: REVIEWER_NAME_LENGTH }}
+        />
+        <TextField
+          label="Prompt"
+          error={isOn && hasNoPrompt ? "Write a prompt." : null}
+          value={prompt}
+          theme={theme}
+          layout={layout}
+          onType={(text) => type(`${id} prompt`, update({ prompt: text }))}
+          onLeave={leave}
+          input={{ multiline: true }}
+        />
+        {isOn &&
+          rowFields({
+            row,
+            providers: providers.data.entries,
+            disabled: saving,
+            theme,
+            onChange: (chosen) => press(update({ row: chosen })),
+          })}
+        <View style={{ padding: 16 }}>
+          <Button
+            look={{ theme, layout }}
+            label="Remove this reviewer"
+            disabled={saving}
+            onPress={() => setRemoving(id)}
+          />
+        </View>
+      </SettingsCard>
+    );
+  };
+  const addReviewer = () =>
+    change(({ review: { custom, ...others } }) => ({
+      // A phone has no `crypto.randomUUID`, and neither has a browser that opened Paseo over plain HTTP.
+      review: { ...others, custom: [...custom, { id: `${Date.now()}`, isOn: false, name: "", prompt: "", row: null }] },
+    }));
+  const removed = review.custom.find(({ id }) => id === removing);
   const claudes = onlyClaude(providers.data.entries);
   const hasClaude = offeredProviders(claudes).length > 0;
   const reviewerCard = (id: ReviewerId) => {
@@ -201,6 +274,8 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       <SettingsSection title="Stages and implementers">{OPTIONAL_ROWS.map(optionalRow)}</SettingsSection>
       <SettingsSection title="Review">
         {REVIEWER_IDS.map(reviewerCard)}
+        {review.custom.map(customCard)}
+        <Button look={{ theme, layout }} label="Add a custom reviewer" disabled={saving} onPress={addReviewer} />
         {activeReviewers(review).length > 0 && optionalRow(REVIEW_ROW)}
       </SettingsSection>
       <SettingsSection title="Map">
@@ -237,25 +312,62 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
           />
         </SettingsCard>
       </SettingsSection>
+      {removed && (
+        <RemoveDialog
+          name={shownName(removed)}
+          theme={theme}
+          layout={layout}
+          onRemove={() => {
+            setRemoving(null);
+            change(({ review: { custom, ...others } }) => ({
+              review: { ...others, custom: custom.filter(({ id }) => id !== removing) },
+            }));
+          }}
+          onClose={() => setRemoving(null)}
+        />
+      )}
     </>
+  );
+}
+
+interface RemoveDialogProps extends Pick<PluginSurfaceProps, "theme" | "layout"> {
+  name: string;
+  onRemove(): void;
+  onClose(): void;
+}
+
+function RemoveDialog({ name, theme, layout, onRemove, onClose }: RemoveDialogProps) {
+  const look = { theme, layout };
+  const { text } = useStyles(look);
+  return (
+    <Modal title={`Remove “${name}”?`} open onOpenChange={(open) => !open && onClose()}>
+      <Modal.Content>
+        <Text style={text}>Its name, prompt and settings are deleted. A Review that has started keeps it.</Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button look={look} main label="Remove" onPress={onRemove} />
+          <Button look={look} label="Cancel" onPress={onClose} />
+        </View>
+      </Modal.Content>
+    </Modal>
   );
 }
 
 interface TextFieldProps extends Pick<PluginSurfaceProps, "theme" | "layout"> {
   label: string;
   hint?: string;
+  error?: string | null;
   value: string;
   onType(text: string): void;
   onLeave(): void;
-  input?: Pick<TextInputProps, "placeholder" | "autoCapitalize" | "autoCorrect">;
+  input?: Pick<TextInputProps, "placeholder" | "autoCapitalize" | "autoCorrect" | "maxLength" | "multiline">;
 }
 
 // Paseo's own SettingsInput doesn't tell when the human is done, and half a text must not be saved.
-function TextField({ label, hint, value, theme, layout, onType, onLeave, input }: TextFieldProps) {
+function TextField({ label, hint, error, value, theme, layout, onType, onLeave, input }: TextFieldProps) {
   const { colors, text, field } = useStyles({ theme, layout });
   return (
     <View>
-      <SettingsLine label={label} hint={hint} />
+      <SettingsLine label={label} hint={hint} error={error} />
       <TextInput
         {...input}
         accessibilityLabel={label}
@@ -263,7 +375,14 @@ function TextField({ label, hint, value, theme, layout, onType, onLeave, input }
         value={value}
         onChangeText={onType}
         onBlur={onLeave}
-        style={{ ...text, ...field, backgroundColor: colors.surface0, margin: 16, marginTop: 0 }}
+        style={{
+          ...text,
+          ...field,
+          ...(input?.multiline && { minHeight: 160, textAlignVertical: "top" }),
+          backgroundColor: colors.surface0,
+          margin: 16,
+          marginTop: 0,
+        }}
       />
     </View>
   );

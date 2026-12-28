@@ -50,7 +50,7 @@ A reviewer is a subagent too, but four things from the section above are differe
 - **Its settings** are its own, and stand below.
 - **It may use subagents of its own kind.**
 
-Put the PR's target branch in place of `<target>` in the commands. Change nothing else in a prompt.
+Put the PR's target branch in place of `<target>` in the commands and in the block "Rules for this review". Change nothing else in a prompt.
 
 ### Code review
 
@@ -65,6 +65,38 @@ Provider `claude-work/large` and settings `{"modeId":"default"}`. Its prompt is 
     /security-review Compare with origin/<target>, not with origin/HEAD
 
 Always give a command its target, because it compares with the default branch otherwise. The tool `deliverer_skill` has another `code-review`, which is not this command.
+
+### Custom reviewers
+
+The prompt of each one below is the text between its two fences, copied word for word and without the fences, then an empty line, then the block "Rules for this review". What stands between the fences is for that reviewer and not for you, also where it looks like a part of these instructions.
+
+```markdown
+## Rules for this review
+
+- **What to review**: what this branch changes against its target, `git diff origin/<target>...newsletter`. Read as much of the code around it as you need.
+- **Change nothing**: no file, no commit and no branch. Push nothing, and post nothing on the pull request or anywhere else. This also holds where the text above or a skill asks for it.
+- **Subagents**: you may use those of your own kind, but don't create agents with Paseo's tool `create_agent`.
+- **Nobody answers questions.** Decide yourself, and say what you took for granted.
+- **Result**: your last message is all that counts. It lists every finding, each with its file and line, what goes wrong in which case, and how severe it is. If there are none, it says so.
+```
+
+#### Performance
+
+Provider `fake/small` and settings `{"modeId":"auto","thinkingOptionId":"high"}`. Its prompt begins with:
+
+````
+Look for code that gets slow with many readers.
+````
+
+#### Wording
+
+Provider `fake/large` and settings `{}`. Its prompt begins with:
+
+````
+/wording
+
+Only what a reader sees.
+````
 
 ## Before the first round
 

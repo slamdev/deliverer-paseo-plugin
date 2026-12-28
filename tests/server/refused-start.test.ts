@@ -3,7 +3,7 @@ import path from "node:path";
 import { type Reason, runSubscription, startRunRpc } from "../../shared/run";
 import type { Settings } from "../../shared/settings";
 import type { Paseo } from "./stand-in/paseo";
-import { bothOff, bothOn, claude, expect, fake, git, settings, test } from "./test";
+import { bothOff, bothOn, claude, customReviewer, expect, fake, git, settings, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 
@@ -181,6 +181,93 @@ test("a Claude of a reviewer that is not available is refused like any other row
   ]);
 });
 
+const NO_NAME = { title: "A custom reviewer has no name", detail: "Give it one, or switch it off.", inSettings: true };
+const sameName = (name: string) => ({
+  title: `Two reviewers are called “${name}”`,
+  detail: "Give the custom one another name, or switch it off.",
+  inSettings: true,
+});
+const noPrompt = (name: string) => ({
+  title: `The reviewer “${name}” has no prompt`,
+  detail: "Write one, or switch it off.",
+  inSettings: true,
+});
+
+test.for([
+  ["no name", [{ name: "" }], [NO_NAME]],
+  // As a file that was edited by hand can have it.
+  ["a name of white space", [{ name: " " }], [NO_NAME]],
+  [
+    "the name of one of Claude's two, also while that is off",
+    [{ name: "security REVIEW" }],
+    [sameName("Security review")],
+  ],
+  ["the name of another custom one", [{ name: "Speed" }, { id: "2", name: "speed" }], [sameName("Speed")]],
+  ["no prompt", [{ prompt: "" }], [noPrompt("Performance")]],
+  [
+    "a model that is gone",
+    [{ row: { ...fake, model: "medium" } }],
+    [
+      {
+        title: "Performance: this model is no longer offered",
+        detail: "The Performance row is set to “medium”. Choose another model.",
+        inSettings: true,
+      },
+    ],
+  ],
+  [
+    "no row",
+    [{ row: null }],
+    [
+      {
+        title: "Performance: this provider is no longer offered",
+        detail: "The Performance row is not set. Choose a provider.",
+        inSettings: true,
+      },
+    ],
+  ],
+] as const)("a custom reviewer with %s is refused, and not while it is off", async ([, parts, reasons], { paseo }) => {
+  const custom = parts.map((part) => customReviewer(part));
+  paseo.settings = settings({ default: fake }, { ...bothOff(), custom });
+  expect(await start(paseo)).toEqual(reasons);
+  paseo.settings = settings(
+    { default: fake },
+    { ...bothOff(), custom: custom.map((one) => ({ ...one, isOn: false })) },
+  );
+  expect(await start(paseo)).toEqual([]);
+});
+
+test("a custom reviewer may have the name of one that is off, and a provider of any type", async ({ paseo }) => {
+  const custom = [
+    customReviewer({ row: fake }),
+    customReviewer({ id: "2", isOn: false }),
+    customReviewer({ name: "Wording", row: claude }),
+  ];
+  paseo.settings = settings({ default: fake }, { ...bothOff(), custom });
+  expect(await start(paseo)).toEqual([]);
+});
+
+// The Run tab tells reasons apart by their words, so none comes twice.
+test("everything that is wrong with the reviewers is named at once, and once", async ({ paseo }) => {
+  const gone = { ...fake, model: "medium" };
+  const custom = [
+    customReviewer({ id: "1", name: "", prompt: "", row: gone }),
+    customReviewer({ id: "2", name: "", prompt: "", row: gone }),
+    customReviewer({ id: "3", name: "Speed" }),
+    customReviewer({ id: "4", name: "SPEED", prompt: "" }),
+  ];
+  paseo.settings = settings({ default: fake }, { ...bothOn({ ...claude, model: "medium" }), custom });
+  expect(await titles(paseo)).toEqual([
+    "Code review: this model is no longer offered",
+    "Security review: this model is no longer offered",
+    "A custom reviewer has no name",
+    "The reviewer “New reviewer” has no prompt",
+    "New reviewer: this model is no longer offered",
+    "Two reviewers are called “Speed”",
+    "The reviewer “SPEED” has no prompt",
+  ]);
+});
+
 // Only a file that was edited by hand can be like that.
 test("a reviewer that is on without a row is refused", async ({ paseo }) => {
   paseo.settings = settings({ default: fake }, { ...bothOn(), codeReview: { isOn: true, row: null } });
@@ -279,7 +366,7 @@ test.for([{ enabled: false }, { disabledTools: ["create_agent", "get_agent_activ
   "a provider that only reviewers use needs none of Paseo's tools: %o",
   async (paseoTools, { paseo }) => {
     paseo.config.providers = { "claude-work": { paseoTools } };
-    paseo.settings = settings({ default: fake }, bothOn());
+    paseo.settings = settings({ default: fake }, { ...bothOn(), custom: [customReviewer({ row: claude })] });
     expect(await start(paseo)).toEqual([]);
   },
 );

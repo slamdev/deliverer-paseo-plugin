@@ -7,7 +7,7 @@ import type { StageId } from "../../shared/stages";
 import { triedSkills } from "../../server/skills";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
-import { bothOn, claude, expect, fake, settings, test } from "./test";
+import { bothOn, claude, customReviewer, expect, fake, settings, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
@@ -227,7 +227,13 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
 test("a run with Review holds its reviewers before Paseo creates its agent", async ({ paseo, workspaceId }) => {
   await finish(await startImplement(paseo, workspaceId), { pr });
   const settle = await paseo.waitForAgent("Settle");
-  paseo.settings = settings({ default: fake }, { codeReview: { isOn: true, row: { ...claude, mode: "default" } } });
+  paseo.settings = settings(
+    { default: fake },
+    {
+      codeReview: { isOn: true, row: { ...claude, mode: "default" } },
+      custom: [customReviewer({ name: "Wording", prompt: "Look for long sentences.", row: fake })],
+    },
+  );
   const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
   // The stand-in looks there as soon as it is asked to create an agent.
   const whenAsked = new Promise<string>((resolve) => {
@@ -245,6 +251,12 @@ test("a run with Review holds its reviewers before Paseo creates its agent", asy
         kind: "codeReview",
         name: "Code review",
         row: { provider: "claude-work", model: "large", thinking: null, mode: "default" },
+      },
+      {
+        kind: "custom",
+        name: "Wording",
+        prompt: "Look for long sentences.",
+        row: { provider: "fake", model: "large", thinking: null, mode: "auto" },
       },
     ],
   });

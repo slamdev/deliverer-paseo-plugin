@@ -3,12 +3,17 @@ import { type Field, onlyClaude, type Provider, readRow } from "../shared/choice
 import { reasonOf } from "../shared/reason-of";
 import type { Reason } from "../shared/run";
 import {
-  activeReviewers,
+  type CustomReviewer,
+  customReviewerFaults,
+  REVIEWER_IDS,
+  REVIEWER_NAMES,
   ROW_LABELS,
   rowInEffect,
   type RowName,
   rowNameInEffect,
+  type Settings,
   type SettingsRow,
+  shownName,
 } from "../shared/settings";
 import { STAGE_IDS, type StageId } from "../shared/stages";
 import { currentBranch, defaultBranches, git } from "./git";
@@ -74,19 +79,56 @@ function rowReasons(label: string, row: SettingsRow, providers: Provider[]): Rea
     }));
 }
 
-// Why the reviewers that are on cannot get the settings of their rows.
+// What is wrong with a custom reviewer beside its row. Its name can be missing.
+function customReasons(review: Settings["review"], reviewer: CustomReviewer): Reason[] {
+  const { hasNoName, sharedName, hasNoPrompt } = customReviewerFaults(review, reviewer);
+  const reasons: Omit<Reason, "inSettings">[] = [];
+  if (hasNoName) reasons.push({ title: "A custom reviewer has no name", detail: "Give it one, or switch it off." });
+  if (sharedName !== null) {
+    reasons.push({
+      title: `Two reviewers are called “${sharedName}”`,
+      detail: "Give the custom one another name, or switch it off.",
+    });
+  }
+  if (hasNoPrompt) {
+    reasons.push({
+      title: `The reviewer “${shownName(reviewer)}” has no prompt`,
+      detail: "Write one, or switch it off.",
+    });
+  }
+  return reasons.map((reason) => ({ ...reason, inSettings: true }));
+}
+
+// `name` stands in place of a settings row's label.
+function reviewerRowReasons(name: string, row: SettingsRow | null, providers: Provider[]): Reason[] {
+  if (row) return rowReasons(name, row, providers);
+  return [
+    {
+      title: `${name}: this provider is no longer offered`,
+      detail: `The ${name} row is not set. Choose a provider.`,
+      inSettings: true,
+    },
+  ];
+}
+
+// Why the reviewers that are on cannot work, or cannot get the settings of their rows.
 function reviewerReasons(settings: StoredSettings, providers: Provider[]): Reason[] {
   if (settings.status !== "ready") return [];
-  return activeReviewers(settings.values.review).flatMap(({ name, row }) => {
-    if (row) return rowReasons(name, row, onlyClaude(providers));
-    return [
-      {
-        title: `${name}: this provider is no longer offered`,
-        detail: `The ${name} row is not set. Choose a provider.`,
-        inSettings: true,
-      },
-    ];
-  });
+  const { review } = settings.values;
+  const claudes = onlyClaude(providers);
+  const reasons = [
+    ...REVIEWER_IDS.filter((id) => review[id].isOn).flatMap((id) =>
+      reviewerRowReasons(REVIEWER_NAMES[id], review[id].row, claudes),
+    ),
+    ...review.custom
+      .filter(({ isOn }) => isOn)
+      .flatMap((reviewer) => [
+        ...customReasons(review, reviewer),
+        ...reviewerRowReasons(shownName(reviewer), reviewer.row, providers),
+      ]),
+  ];
+  // Two reviewers can have the same fault in the same words.
+  return [...new Map(reasons.map((reason) => [`${reason.title} ${reason.detail}`, reason])).values()];
 }
 
 const NO_REVIEWER: Reason = {

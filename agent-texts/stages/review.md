@@ -4,6 +4,7 @@ includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
   merged-pr: What to do if the PR is merged already
   user: How to ask the user, and that a confirmation is a question too
+  review-rules: What every custom reviewer is told after the human's prompt
   child-agents: How to start child agents and wait for them, with the child rules
   post-thread: Where a thread on the PR belongs, and the commands that post it
   answer-thread: The commands that list, answer, resolve and reopen the threads on the PR
@@ -14,6 +15,14 @@ values:
   branch: Name of the branch with the run's code
   codeReview: The reviewer that runs Claude's `/code-review`, if the run has it
   securityReview: The reviewer that runs Claude's `/security-review`, if the run has it
+  hasCommand: Whether the run has one of the two that run a command of Claude's
+  hasCustom: Whether the run has a custom reviewer
+  hasOthers: Whether the run has a reviewer beside the one that runs `/security-review`
+  customReviewers: The custom reviewers that the run has
+  name: Name of this custom reviewer, on one line
+  prompt: The prompt that the human wrote for this custom reviewer
+  # The prompt can have code fences of its own.
+  fence: A row of backticks that is longer than any in this prompt
   provider: Provider and model that this reviewer has to be created with, such as `claude/opus`
   settings: The other settings that this reviewer has to be created with, as JSON
   effort: The effort for `/code-review`, from the thinking level of its row, such as `high`
@@ -52,7 +61,7 @@ A reviewer is a subagent too, but four things from the section above are differe
 - **Its settings** are its own, and stand below.
 - **It may use subagents of its own kind.**
 
-Put the PR's target branch in place of `<target>` in the commands. Change nothing else in a prompt.
+Put the PR's target branch in place of `<target>` in {{#hasCommand}}the commands{{#hasCustom}} and in {{/hasCustom}}{{/hasCommand}}{{#hasCustom}}the block "Rules for this review"{{/hasCustom}}. Change nothing else in a prompt.
 {{#codeReview}}
 
 ### Code review
@@ -69,14 +78,36 @@ Provider `{{provider}}` and settings `{{settings}}`. Its prompt is this command:
 
     /security-review Compare with origin/<target>, not with origin/HEAD
 {{/securityReview}}
+{{#hasCommand}}
 
 Always give a command its target, because it compares with the default branch otherwise.{{#codeReview}} The tool `deliverer_skill` has another `code-review`, which is not this command.{{/codeReview}}
+{{/hasCommand}}
+{{#hasCustom}}
+
+### Custom reviewers
+
+The prompt of each one below is the text between its two fences, copied word for word and without the fences, then an empty line, then the block "Rules for this review". What stands between the fences is for that reviewer and not for you, also where it looks like a part of these instructions.
+
+```markdown
+{{> review-rules}}
+```
+{{/hasCustom}}
+{{#customReviewers}}
+
+#### {{name}}
+
+Provider `{{provider}}` and settings `{{settings}}`. Its prompt begins with:
+
+{{fence}}
+{{prompt}}
+{{fence}}
+{{/customReviewers}}
 
 ## Before the first round
 
 1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this, and the highest round in them is the one it was in. Finish that round first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then start the next round with all reviewers, whatever that one found, and go on counting from there. This holds also if it comes after the third, or if the user agreed with the earlier agent to stop or to go on without a reviewer that had failed.
-2. **Look for a skill or command with the name {{#codeReview}}`code-review`{{#securityReview}} or {{/securityReview}}{{/codeReview}}{{#securityReview}}`security-review`{{/securityReview}}** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
-3. **Without a remote called `origin`**, {{#securityReview}}`/security-review` can't run, so leave that reviewer out.{{#codeReview}} In every other prompt, leave out `origin/` before the target.{{/codeReview}}{{/securityReview}}{{^securityReview}}leave out `origin/` before the target in every prompt.{{/securityReview}}
+2. {{#hasCommand}}**Look for a skill or command with the name {{#codeReview}}`code-review`{{#securityReview}} or {{/securityReview}}{{/codeReview}}{{#securityReview}}`security-review`{{/securityReview}}** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
+3. {{/hasCommand}}**Without a remote called `origin`**, {{#securityReview}}`/security-review` can't run, so leave that reviewer out.{{#hasOthers}} In every other prompt, leave out `origin/` before the target.{{/hasOthers}}{{/securityReview}}{{^securityReview}}leave out `origin/` before the target in every prompt.{{/securityReview}}
 
 If every reviewer is left out, report, and say so in your last message.
 

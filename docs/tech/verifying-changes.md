@@ -251,6 +251,9 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
    - **The reviewers** go beside `rows` as `"review"`: `{ "codeReview": <reviewer>, "securityReview": <reviewer> }`. Each
      is `{ "isOn": true, "row": <row> }`, with a row of its own like those in `rows` and a provider of Claude's type. One
      that is left out is off. The `thinking` of the code review's row is also its effort, and `null` gives `high`.
+   - **Custom reviewers** go beside those two as `"custom"`, a list of
+     `{ "id": "1", "isOn": true, "name": "Performance", "prompt": "…", "row": <row> }`. Each has an `id` and a name of its
+     own, and its row can have any provider.
 4. **Use "Set result by hand" for every stage up to Settle.** Tickets takes the issue's address, a space and its title,
    Implement and Settle the address of the PR. The harness's limits don't apply here either, so watch cost and time.
 5. **Answer what Review asks** with its recommendation, unless the spec says otherwise. It asks before a fix that would
@@ -265,8 +268,11 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
 
 - **Each reviewer** has the provider, model and mode of its own row, and the Review agent those of the Review row, or of
   Default where that is off. `cli inspect <agent>` gives them.
-- **Each reviewer's first prompt** is its command alone, with the target branch. `cli logs` shows it as `agent_message`.
-  Paseo adds a tag with the sender to it, which `/code-review` takes for a part of the range, so far without harm.
+- **A custom reviewer's first prompt** begins with the prompt from the settings, word for word, and ends with the block
+  "Rules for this review", with the target branch filled in.
+- **The first prompt of each of Claude's two** is its command alone, with the target branch. `cli logs` shows it as
+  `agent_message`. Paseo adds a tag with the sender to it, which `/code-review` takes for a part of the range, so far
+  without harm.
 - **Every thread that begins with `FINDING`** has one reply that begins with `ANSWER`, and is resolved. One with a fix got
   its reply only after the push, whose time the command for Settle's threads gives.
 - **What was answered in an earlier round** has no second thread, although reviewers report it again.

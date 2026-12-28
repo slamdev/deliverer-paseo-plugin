@@ -69,8 +69,12 @@ Any child agent under Implement, Settle, Review or Ship that is not a reviewer: 
 _Avoid_: Worker, coder
 
 **Reviewer**:
-A child agent under Review that looks at the whole PR and reports findings: Claude's code review or Claude's security review.
+A child agent under Review that looks at the whole PR and reports findings: Claude's code review, Claude's security review or a custom reviewer.
 _Avoid_: Implementer, which covers the agents that review under Implement, and PR reviewer
+
+**Custom reviewer**:
+A reviewer whose name, prompt and settings row the human writes in the settings.
+_Avoid_: Own reviewer, external reviewer
 
 **PR reviewer**:
 A person or bot whom the human names to review the PR on the forge.
