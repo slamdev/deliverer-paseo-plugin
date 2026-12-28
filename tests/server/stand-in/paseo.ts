@@ -258,8 +258,15 @@ export class Paseo {
     this.emit("workspace.archive.after", { workspace: { ...forHooks, archivedAt } });
     this.duringArchive?.(workspace, "before deletion");
     if (isWorktree && !isShared) {
+      const remove = (...options: string[]) => git(directory, "worktree", "remove", ...options, directory);
       try {
-        git(directory, "worktree", "remove", ...(force ? ["--force"] : []), directory);
+        try {
+          remove(...(force ? ["--force"] : []));
+        } catch (error) {
+          // Git refuses this also for a clean submodule.
+          if (!String(error).includes("containing submodules")) throw error;
+          remove("--force");
+        }
       } catch {
         // Paseo leaves the folder behind then, and says so only in its log.
       }

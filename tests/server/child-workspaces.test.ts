@@ -921,6 +921,69 @@ test("repositories in ignored folders that lose nothing don't keep a workspace",
   expect(play.read("inner", "form.txt")).toBe(text);
 });
 
+// A repository on this machine with three commits, of which the second one is on no branch. Returns that one.
+function makeLibrary(folder: string): string {
+  initRepository(folder);
+  commit(folder, "first.txt");
+  git(folder, "switch", "--quiet", "--detach");
+  commit(folder, "pinned.txt");
+  const pinned = commitOf(folder);
+  git(folder, "switch", "--quiet", "-");
+  commit(folder, "third.txt");
+  git(folder, "config", "uploadpack.allowAnySHA1InWant", "true");
+  return pinned;
+}
+
+// Clones it into a workspace, as a submodule that is pinned to this commit.
+function addSubmodule(workspace: string, library: string, pinned: string, ...depth: string[]): string {
+  const inner = path.join(workspace, "library");
+  git(workspace, "clone", "--quiet", ...depth, `file://${library}`, inner);
+  git(inner, "fetch", "--quiet", ...depth, "origin", pinned);
+  git(inner, "switch", "--quiet", "--detach", pinned);
+  git(inner, "config", "user.name", "Test");
+  git(inner, "config", "user.email", "test@example.com");
+  git(workspace, "add", ".");
+  git(workspace, "commit", "--quiet", "--message", "Use the library");
+  return inner;
+}
+
+for (const [what, ...depth] of [["shallow", "--depth", "1"], ["whole"]] as const) {
+  test(`a ${what} submodule on a commit that no branch of its remote has doesn't keep a workspace, until one is made there`, async ({
+    paseo,
+    play,
+  }) => {
+    const library = path.join(paseo.dataDir, "library");
+    const pinned = makeLibrary(library);
+    const [clean, changed] = [await play.startChild("sign-up"), await play.startChild("leave")];
+    addSubmodule(clean.workspace.directory, library, pinned, ...depth);
+    const inner = addSubmodule(changed.workspace.directory, library, pinned, ...depth);
+    commit(inner, "form.txt");
+    git(changed.workspace.directory, "commit", "--quiet", "--all", "--message", "Use another one");
+    await play.report();
+    const why = expect.stringContaining("another repository inside");
+    await expect.poll(play.leftovers).toMatchObject({ workspaces: [{ directory: changed.workspace.directory, why }] });
+    expect(paseo.workspaces).not.toContain(clean.workspace);
+    expect(existsSync(clean.workspace.directory)).toBe(false);
+  });
+}
+
+test("what only looks like a repository in an ignored folder doesn't keep a workspace", async ({ paseo, play }) => {
+  const [clean, changed] = [await play.startChild("sign-up"), await play.startChild("leave")];
+  for (const { workspace } of [clean, changed]) {
+    ignoreBuild(workspace.directory);
+    mkdirSync(path.join(workspace.directory, "build/data/empty/.git"), { recursive: true });
+    writeFileSync(path.join(workspace.directory, "build/data/.git"), "");
+  }
+  // Below it, one can still be real.
+  const inner = path.join(changed.workspace.directory, "build/data/library");
+  initRepository(inner);
+  commit(inner, "form.txt");
+  await play.report();
+  const why = expect.stringContaining("another repository inside");
+  await expect.poll(play.leftovers).toMatchObject({ workspaces: [{ directory: changed.workspace.directory, why }] });
+  expect(paseo.workspaces).not.toContain(clean.workspace);
+});
+
 test("a branch that keeps commits which were taken back is named, though it was never checked out", async ({
   play,
 }) => {

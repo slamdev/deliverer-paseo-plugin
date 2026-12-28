@@ -157,6 +157,7 @@ const isInside = (folder: string, outer: string) => folder === outer || folder.s
 
 // The repositories in the ignored folders of a worktree, where Git doesn't look. They can be deeper down there.
 async function ignoredRepositories(root: string): Promise<string[]> {
+  const isGitDir = async (folder: string) => (await git(root, "rev-parse", "--resolve-git-dir", folder)) !== null;
   const ignored = await git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
   if (ignored === null) throw new Error(`Git cannot list the ignored files of ${root}`);
   const folders = ignored.split("\0").filter((entry) => entry.endsWith("/"));
@@ -165,8 +166,10 @@ async function ignoredRepositories(root: string): Promise<string[]> {
   for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
     const entries = await readdir(folder, { withFileTypes: true });
     const names = new Set(entries.map(({ name }) => name));
-    // The second one is a bare repository.
-    if (names.has(".git") || ["HEAD", "objects", "refs"].every((name) => names.has(name))) found.push(folder);
+    // Something else can have that name too, such as an empty file among the data of a test.
+    const isRepository = names.has(".git") && (await isGitDir(path.join(folder, ".git")));
+    const isBare = ["HEAD", "objects", "refs"].every((name) => names.has(name)) && (await isGitDir(folder));
+    if (isRepository || isBare) found.push(folder);
     else for (const entry of entries) if (entry.isDirectory()) pending.push(path.join(folder, entry.name));
   }
   return found;
@@ -190,17 +193,37 @@ async function holdsWorkOfItsOwn(root: string, outer: string[]): Promise<boolean
   return hasInnerWork(root, outer);
 }
 
+// The commits that Git has only fetched into a repository, although no branch of the remote may have them. A submodule can be
+// pinned to such a one.
+async function fetchedCommits(root: string): Promise<string[]> {
+  const shallow = await git(root, "rev-parse", "--path-format=absolute", "--git-path", "shallow");
+  const fetched = new Set((shallow && (await readIfThere(shallow)))?.split("\n") ?? []);
+  const readLog = async (revision: string) =>
+    (await git(root, "log", "--walk-reflogs", "--no-show-signature", "--format=%H %gs", revision))?.split("\n") ?? [];
+  const [log, branchLog] = await Promise.all([readLog("HEAD"), readLog("--branches")]);
+  // Git drops the oldest entries first, and with one of them it could drop that a commit was made here.
+  if (/^\S+ clone: /.test(log.at(-1) ?? "")) {
+    const hashOf = (entry: string) => entry.split(" ", 1)[0] ?? "";
+    const isMade = (entry: string) => !/^\S+ (?:branch|checkout|clone|reset): /i.test(entry);
+    const made = new Set([...log, ...branchLog].filter(isMade).map(hashOf));
+    for (const commit of log.map(hashOf)) if (!made.has(commit)) fetched.add(commit);
+  }
+  return [...fetched].filter(Boolean);
+}
+
 async function isAllSaved(root: string, repository: string, outer: string[]): Promise<boolean> {
-  const hasNone = async (...commits: string[]) => (await git(root, "rev-list", "--max-count=1", ...commits)) === "";
+  const hasNone = async (...commits: string[]) =>
+    (await git(root, "rev-list", "--ignore-missing", "--max-count=1", ...commits)) === "";
   // One that is kept elsewhere keeps its branches.
   if (!outer.some((folder) => isInside(repository, folder))) {
     return hasNone("HEAD", "--not", "--branches", "--remotes", "--tags");
   }
   // Without a remote, a tag was never fetched, but made here.
   if ((await git(root, "remote")) === "") return hasNone("--all");
-  const branches = await hasNone("--exclude=refs/tags/*", "--glob=refs/*", "--not", "--remotes");
+  const fetched = await fetchedCommits(root);
+  const branches = await hasNone("--exclude=refs/tags/*", "--glob=refs/*", "--not", "--remotes", ...fetched);
   // One that was fetched for a tag has nothing but that.
-  return branches && (await hasNone("HEAD", "--not", "--remotes", "--tags"));
+  return branches && (await hasNone("HEAD", "--not", "--remotes", "--tags", ...fetched));
 }
 
 // Whether a worktree has a repository inside it whose work a commit of the worktree would not save.
