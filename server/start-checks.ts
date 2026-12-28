@@ -30,6 +30,9 @@ const FIELD_NAMES: Record<Field, string> = {
   mode: "mode",
 };
 
+// The client part waits 30 seconds for the answer to Start and to Continue, and a run must not start after that.
+const PROVIDERS_TAKE_MS = 20_000;
+
 // Paseo's own tools that the handoff suffixes tell agents to use.
 const TOOLS_FOR_CHILD_AGENTS = [
   "create_agent",
@@ -38,6 +41,7 @@ const TOOLS_FOR_CHILD_AGENTS = [
   "send_agent_prompt",
   "archive_agent",
   "cancel_agent",
+  "subscribe_agent",
 ];
 // Paseo cuts a long result of a reviewer in the message that wakes the Review agent, which reads the rest with this.
 const TOOL_FOR_LONG_RESULTS = "get_agent_activity";
@@ -143,7 +147,7 @@ export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stag
   const used = usedRows(settings, [stage]);
   if ([...used.values()].includes(null)) return defaultRowReasons(settings);
   try {
-    const { entries } = await paseo.providers.waitForReady();
+    const { entries } = await paseo.providers.waitForReady({ timeoutMs: PROVIDERS_TAKE_MS });
     return [
       ...[...used].flatMap(([name, row]) => (row ? rowReasons(ROW_LABELS[name], row, entries) : [])),
       ...(stage === "review" ? reviewerReasons(settings, entries) : []),
@@ -243,8 +247,7 @@ export async function findReasons(
   skillReasons: Reason[],
 ): Promise<Reason[]> {
   const [{ entries: providers }, { config }, branch] = await Promise.all([
-    // The client part waits 30 seconds for its answer, and a run must not start after that.
-    paseo.providers.waitForReady({ timeoutMs: 20_000 }),
+    paseo.providers.waitForReady({ timeoutMs: PROVIDERS_TAKE_MS }),
     paseo.config.get(),
     branchReasons(paseo, workspaceId),
   ]);

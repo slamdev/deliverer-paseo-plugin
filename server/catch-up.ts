@@ -15,14 +15,16 @@ import {
   type StoredRun,
   withChildren,
 } from "./run-store";
-import { endTurnUnheard } from "./stop-run";
-import { beginTurn } from "./turns";
+import { beginTurn, endTurnUnheard } from "./turns";
 
 type AnyAgent = StoredAgent | StoredChild;
 
 // Paseo calls the plugin's hooks from a moment after the server entry has returned, and says nowhere from when. After a
 // restart it also needs a moment to know again what its agents wait for.
 const START_MS = 500;
+
+// Paseo continues agents a few at a time, and may wait 30 seconds for one before it goes on to the next.
+const PASEO_CONTINUES_MS = 60_000;
 
 export interface Start {
   // Whether Paseo calls the plugin's hooks already. An agent that is created before that lacks the plugin's tools.
@@ -79,6 +81,9 @@ export async function noteArchives(
   );
 }
 
+// Whether a restart or a crash of Paseo came before its provider had its first prompt, which is lost then.
+export const lostItsPrompt = ({ isClosed, isGone, hasStarted }: Seen) => isClosed && !isGone && !hasStarted;
+
 // A workspace that is about to be cleared takes its child agents with it.
 const isLeaving = ({ childWorkspaces = [] }: StoredRun, agent: AnyAgent) =>
   !isStageAgent(agent) &&
@@ -128,9 +133,20 @@ export async function catchUp(
     });
   }
 
+  // Whether an agent's turn was cut off and nobody has continued it.
+  function isLeftOff(run: StoredRun, agent: AnyAgent): boolean {
+    const seen = agents.get(agent.id);
+    return agent.inTurn && !seen.inTurn && seen.isClosed && !seen.isGone && !isLeaving(run, agent);
+  }
+
   function compare(run: StoredRun, agent: AnyAgent): void {
     const { id } = agent;
     const seen = agents.get(id);
+    if (agent.created && lostItsPrompt(seen)) {
+      // A stage agent is started anew. Nobody but its parent knows what a child agent was to do.
+      if (!isStageAgent(agent) && !agent.lastTurn) runs.changeAnyAgent(id, (current) => endTurnUnheard(current, seen));
+      return;
+    }
     if (!agent.created) {
       // A restart of Paseo cut off its start before its first turn. It is started anew.
       if (seen.isGone || (isStageAgent(agent) && seen.isClosed)) return;
@@ -143,7 +159,7 @@ export async function catchUp(
       runs.changeAnyAgent(id, (current) => endTurnUnheard(current, seen));
     } else if (!seen.isGone && agent.endedTurnId !== seen.endedTurnId) {
       endTurn(id, seen);
-    } else if (agent.inTurn && seen.isClosed && !paseoContinues) {
+    } else if (isLeftOff(run, agent) && !paseoContinues) {
       carryOn(id, seen);
     }
   }
@@ -158,18 +174,34 @@ export async function catchUp(
     }
   }
 
-  // Whether an agent waits for a command that ends with Paseo, about which it then hears nothing.
+  // Paseo goes by the setting that it had when it stopped, and only logs when it can't continue an agent.
+  async function continueLeftOff(): Promise<void> {
+    for (const id of agentIds()) {
+      const run = runs.findByAgent(id);
+      const agent = findAnyAgent(run, id);
+      if (!run || !agent || !goesOnAlone(run, id) || agent.sending || !isLeftOff(run, agent)) continue;
+      const seen = await agents.look(id);
+      const current = findAnyAgent(runs.findByAgent(id), id);
+      if (current && goesOnAlone(run, id) && !current.sending && isLeftOff(run, current)) carryOn(id, seen);
+    }
+  }
+
+  // What an agent waits for. About a command that ended with Paseo it hears nothing.
   function noteCommand(agentId: string): void {
-    const { isClosed, waitsForCommands } = agents.get(agentId);
+    const { inTurn, runsCommand, watchesPr } = agents.get(agentId);
     const agent = findAgent(runs.findByAgent(agentId), agentId);
-    if (!agent || Boolean(agent.waitsForCommand) === waitsForCommands) return;
-    // Paseo stops, and says that nobody waits for anything.
-    if (isClosed && isUp) return;
+    if (!agent) return;
+    // While Paseo stops, it says first that nobody waits for anything. When a command ends, a turn begins at once.
+    const isOver = !runsCommand && (inTurn || !isUp);
+    const waitsForCommand = runsCommand || (Boolean(agent.waitsForCommand) && !isOver);
+    if (Boolean(agent.waitsForCommand) === waitsForCommand && Boolean(agent.watchesPr) === watchesPr) return;
     runs.changeAgent(agentId, (current) => {
-      if (waitsForCommands) current.waitsForCommand = true;
-      else delete current.waitsForCommand;
       // So that it gets the reminder, also if it did before.
-      if (isClosed && !current.sending) current.reminded = false;
+      if (current.waitsForCommand && !waitsForCommand && !inTurn && !current.sending) current.reminded = false;
+      if (waitsForCommand) current.waitsForCommand = true;
+      else delete current.waitsForCommand;
+      if (watchesPr) current.watchesPr = true;
+      else delete current.watchesPr;
     });
   }
 
@@ -206,7 +238,17 @@ export async function catchUp(
   // Once more for what happened after that and before the first hook.
   start.begin(async () => {
     await adoptChildren(server.paseo, runs, agents);
+    // Paseo's hook of a turn's end can have come before its news of the agent.
+    await Promise.all(
+      agentIds()
+        .filter(agents.knows)
+        .map((id) => agents.look(id).catch((error: unknown) => console.error(`Could not look at agent ${id}:`, error))),
+    );
     compareAll();
     isUp = true;
+    if (!paseoContinues) return;
+    setTimeout(() => {
+      continueLeftOff().catch((error: unknown) => console.error("Could not continue what Paseo left off:", error));
+    }, PASEO_CONTINUES_MS).unref();
   });
 }

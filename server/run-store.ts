@@ -10,9 +10,13 @@ import { STAGE_NAMES } from "../shared/stages";
 // Every object here is loose, so that a field which only a newer version of the plugin knows survives when this one
 // writes the run.
 
+const storedQuestionSchema = questionSchema
+  .loose()
+  .extend({ options: z.array(questionSchema.shape.options.unwrap().element.loose()).optional() });
+
 const storedRoundSchema = z.looseObject({
   id: z.string(),
-  questions: z.array(questionSchema.loose()),
+  questions: z.array(storedQuestionSchema),
   // The answers so far, one for each question.
   answers: z.array(answerSchema.loose()),
   sent: z.boolean(),
@@ -54,6 +58,9 @@ const storedSkillsSchema = z.discriminatedUnion("from", [tried.loose().extend({ 
 const lastTurnSchema = z.looseObject({
   kind: z.enum(["completed", "failed", "canceled"]),
   message: z.string().optional(),
+  // Whether Claude had begun that turn by itself, for example when a command had ended. Paseo calls it completed also when
+  // the human stopped it.
+  byItself: z.boolean().optional(),
   // Paseo's code of the failure. A turn that failed without the plugin has none, because Paseo's client doesn't tell it.
   // Nor has the failure that Continue stores for an agent that its message didn't reach.
   code: z.string().optional(),
@@ -61,6 +68,14 @@ const lastTurnSchema = z.looseObject({
 
 // Which turn begins, or began, with something of the human.
 const byHumanSchema = z.enum(["next turn", "last turn"]);
+
+// What a continued run tells an agent about its own agents.
+const ofItsAgentsSchema = z.looseObject({
+  workspacesGone: z.boolean(),
+  branches: z.array(z.string()),
+  agentsContinue: z.array(z.looseObject({ child: z.string(), childId: z.string() })),
+  unstarted: z.array(z.string()),
+});
 
 // A message of the plugin.
 const outgoingSchema = z.looseObject({
@@ -71,7 +86,18 @@ const outgoingSchema = z.looseObject({
   before: z.looseObject({
     lastTurn: lastTurnSchema.optional(),
     byHuman: byHumanSchema.optional(),
-    round: storedRoundSchema.optional(),
+    // The round that it sent, with what else it told.
+    sentRound: z.string().optional(),
+    ofItsAgents: ofItsAgentsSchema.optional(),
+    // The answer that it changed.
+    changed: z
+      .looseObject({
+        roundId: z.string(),
+        question: z.number(),
+        from: answerSchema.loose(),
+        to: answerSchema.loose(),
+      })
+      .optional(),
   }),
 });
 
@@ -163,7 +189,9 @@ const storedRunSchema = z.looseObject({
   work: z.string(),
   // The human's own, where the settings named a directory at the start. They serve every stage.
   skills: ownSkillsSchema.optional(),
-  // The branch that holds the run's work, from the first report on. Before that, Paseo can still rename it.
+  // The branch that was checked out at the start. Paseo can rename it before the first report.
+  startedOn: z.string().optional(),
+  // The branch that holds the run's work, from the first report on.
   branch: z.string().optional(),
   // What tells it from another branch with that name, if Git knows.
   branchCreated: z.string().optional(),
@@ -204,10 +232,14 @@ const storedRunSchema = z.looseObject({
       // Its question rounds, in order. The last one is open if it isn't sent. An earlier one that isn't sent never
       // reached the agent, which had asked again before the sending failed.
       rounds: z.array(storedRoundSchema),
+      // What it is told with the answers to its open question round, because Continue writes it nothing until then.
+      ofItsAgents: ofItsAgentsSchema.optional(),
       // Whether it was reminded since the human last wrote or answered.
       reminded: z.boolean().optional(),
-      // Whether it waited for a background command when Paseo last told of it. Paseo forgets that when it restarts.
+      // Whether it waits for a background command that ends with Paseo.
       waitsForCommand: z.boolean().optional(),
+      // Whether it watches a pull request.
+      watchesPr: z.boolean().optional(),
       // What it calls the human for at the moment, as far as they were notified of it.
       told: z.array(z.string()).optional(),
       report: reportSchema.optional(),
@@ -235,6 +267,7 @@ export type StoredSkills = z.infer<typeof storedSkillsSchema>;
 export type Report = z.infer<typeof reportSchema>;
 export type StoredRound = StoredAgent["rounds"][number];
 export type Outgoing = z.infer<typeof outgoingSchema>;
+export type OfItsAgents = z.infer<typeof ofItsAgentsSchema>;
 
 // Whether the run has gone on without what it would have reported.
 export const isLeftOut = ({ dismissed, report }: StoredAgent) => dismissed !== undefined && report === undefined;
@@ -360,6 +393,14 @@ export function openRunStore(dataDir: string): RunStore {
     else unreadable.set(decodeURIComponent(path.basename(name, ".json")), read.why);
   }
 
+  // The workspace of each agent's run. A search through all runs that were ever stored would be too slow, because it is
+  // needed for each agent several times during a start.
+  const workspaceOf = new Map<string, string>();
+  function index({ workspaceId, agents }: StoredRun): void {
+    for (const { id } of agents.flatMap(withChildren)) workspaceOf.set(id, workspaceId);
+  }
+  runs.forEach(index);
+
   let isClosed = false;
   function save(run: StoredRun): void {
     if (isClosed) return;
@@ -368,10 +409,15 @@ export function openRunStore(dataDir: string): RunStore {
     writeFileSync(`${file}.new`, JSON.stringify(run, null, 2));
     renameSync(`${file}.new`, file);
     runs.set(run.workspaceId, run);
+    index(run);
     for (const listener of listeners) listener(run.workspaceId);
   }
 
-  const findByAgent = (agentId: string) => [...runs.values()].find((run) => findStageAgent(run, agentId));
+  function findByAgent(agentId: string): StoredRun | undefined {
+    const run = runs.get(workspaceOf.get(agentId) ?? "");
+    // An agent that never started can have been given another id.
+    return findStageAgent(run, agentId) && run;
+  }
 
   function change(workspaceId: string, edit: (run: StoredRun) => void): StoredRun {
     const run = structuredClone(runs.get(workspaceId));

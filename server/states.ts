@@ -94,6 +94,8 @@ export const seenWithChildren = (
 export function needsReminder(agent: StoredAgent, seen: Seen): boolean {
   return (
     agent.lastTurn?.kind === "completed" &&
+    // The human can have stopped that one.
+    !agent.lastTurn.byItself &&
     !isInTurn(agent, seen) &&
     !hasFinished(agent) &&
     !agent.dismissed &&

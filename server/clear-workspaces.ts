@@ -6,7 +6,7 @@ import { lookAtBranches, saveCommits, type Seen } from "./child-workspaces";
 import { commitAll, currentBranch, git, hasInnerWork, isMerged, isOnBranches, worktreesInside } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
 import type { KnownBranch, RunStore, StoredChildWorkspace, StoredRun } from "./run-store";
-import { endTurnUnheard } from "./stop-run";
+import { endTurnUnheard } from "./turns";
 
 type Paseo = PluginServerContext["paseo"];
 

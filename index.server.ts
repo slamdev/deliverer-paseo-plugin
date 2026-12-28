@@ -41,8 +41,8 @@ export default async function contribute(server: PluginServerContext) {
   const clear = openClearing(server.paseo, runs, agents);
   const parts = { server, runs, copies, settings, agents, clear, start };
   workMaps(parts);
-  const moving = { moveOn: moveRunsOn(parts), startAgain: startAgentsAgain(parts) };
-  noteTurns(server, runs, moving.moveOn);
+  const moving = { moveOn: moveRunsOn(parts), ...startAgentsAgain(parts) };
+  const turns = noteTurns(server, runs, agents, moving.moveOn);
   offerAgentTools(server, runs, copies, settings, moving.moveOn);
   // Before the hooks that look at and clear child workspaces: Paseo calls the hooks for an event one after another, and
   // those take their time.
@@ -57,7 +57,7 @@ export default async function contribute(server: PluginServerContext) {
   noteChosenSettings(server);
   declineOtherQuestionTools(server, runs);
   noteCreatedAgents(server, runs);
-  noteMessages(server, runs, whenNotBeingStopped);
+  noteMessages(server, runs, whenNotBeingStopped, turns);
   remindAgents(runs, agents, messages, start);
   closeAnswers(runs, agents, start);
   handleStartRun(parts);

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import type { RunStore } from "./run-store";
+import { findAgent, type RunStore } from "./run-store";
 
 type Paseo = PluginServerContext["paseo"];
 type Snapshot = NonNullable<Awaited<ReturnType<ReturnType<Paseo["agents"]["ref"]>["refresh"]>>>["agent"];
@@ -12,12 +12,17 @@ export interface Seen {
   // The ids of its open permission prompts.
   prompts: string[];
   waitsForAgents: boolean;
-  // Also for a pull request that it watches.
+  // Also for a pull request that it watches, and for subagents of its provider.
   waitsForCommands: boolean;
+  // Whether something among those ends with Paseo. A watch doesn't.
+  runsCommand: boolean;
+  watchesPr: boolean;
   // Archived or deleted.
   isGone: boolean;
   // Whether its program runs no longer, as after every restart of Paseo.
   isClosed: boolean;
+  // Whether its first prompt reached its provider. What stops it before that loses the prompt.
+  hasStarted: boolean;
   // The id of its last turn that has ended. One that a restart cut off is not among them.
   endedTurnId?: string;
   // Why that turn failed.
@@ -29,9 +34,21 @@ const NOTHING: Seen = {
   prompts: [],
   waitsForAgents: false,
   waitsForCommands: false,
+  runsCommand: false,
+  watchesPr: false,
   isGone: false,
   isClosed: false,
+  hasStarted: true,
 };
+
+const GONE: Seen = { ...NOTHING, isGone: true };
+
+// How Paseo's ids of what an agent waits for begin where that is a pull request.
+const WATCH = "daemon:change-request-watch:";
+
+// Paseo takes a watch away when the pull request is merged or closed, and tells the agent up to 30 seconds later. After a
+// restart it brings the watches back only once all plugins have started.
+const WATCH_NEWS_TAKES_MS = 35_000;
 
 function read(agent: Snapshot): Seen {
   const { status, nextTurnPending, pendingPermissions, backgroundWork, waitingOn = 0, archivedAt } = agent;
@@ -42,8 +59,13 @@ function read(agent: Snapshot): Seen {
     prompts: pendingPermissions.map(({ id }) => id),
     waitsForAgents: waitingOn > commands,
     waitsForCommands: commands > 0,
+    runsCommand: commands > 0,
+    watchesPr: false,
     isGone: Boolean(archivedAt),
     isClosed: status === "closed",
+    // Paseo can note a prompt that its provider never took, but a session only once there is one. It doesn't show that
+    // for a provider that it doesn't have at the moment.
+    hasStarted: agent.lastUserMessageAt !== null && (agent.persistence !== null || agent.providerUnavailable === true),
     ...(agent.lastSettledTurnId && { endedTurnId: agent.lastSettledTurnId }),
     ...(agent.lastError && { error: agent.lastError }),
   };
@@ -74,23 +96,87 @@ export interface PaseoAgents {
 export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<PaseoAgents> {
   const agents = new Map<string, Seen>();
   const listeners = new Set<(agentId: string) => void>();
+  // The agents whose watch is gone and who have not heard why.
+  const unheard = new Map<string, NodeJS.Timeout>();
 
-  function note(agentId: string, seen: Seen): void {
+  // Counts them as watching until their next turn.
+  function holdWatch(agentId: string, seen: Seen): Seen {
+    const last = agents.get(agentId);
+    const watched = last ? last.watchesPr && !last.inTurn : findAgent(runs.findByAgent(agentId), agentId)?.watchesPr;
+    if (!watched || seen.watchesPr || seen.inTurn || seen.isGone) {
+      clearTimeout(unheard.get(agentId));
+      unheard.delete(agentId);
+      return seen;
+    }
+    const held = { ...seen, waitsForCommands: true, watchesPr: true };
+    if (!unheard.has(agentId)) {
+      const giveUp = () => {
+        agents.set(agentId, { ...held, watchesPr: false });
+        look(agentId).catch((error: unknown) => console.error(`Could not look at agent ${agentId}:`, error));
+      };
+      unheard.set(agentId, setTimeout(giveUp, WATCH_NEWS_TAKES_MS).unref());
+    }
+    return held;
+  }
+
+  function note(agentId: string, news: Seen): void {
+    const seen = holdWatch(agentId, news);
     if (isDeepStrictEqual(agents.get(agentId), seen)) return;
     agents.set(agentId, seen);
     for (const listener of listeners) listener(agentId);
   }
 
-  async function look(agentId: string): Promise<Seen> {
-    const found = await paseo.agents.ref(agentId).refresh();
-    const seen = found ? read(found.agent) : { ...NOTHING, isGone: true };
+  // Asks for what the snapshot leaves out: what an agent waits for, and whether that includes subagents of its provider.
+  async function complete(agentId: string, seen: Seen): Promise<Seen> {
+    if (seen.inTurn || seen.isGone || !runs.findByAgent(agentId)) return seen;
+    const agent = paseo.agents.ref(agentId);
+    const [items, subagents] = await Promise.all([
+      seen.waitsForCommands ? agent.backgroundWork.list() : [],
+      // They end with its program.
+      seen.isClosed ? [] : agent.providerSubagents.list().then((found) => found.subagents),
+    ]);
+    const watchesPr = items.some(({ id }) => id.startsWith(WATCH));
+    const runsSubagents = subagents.some(({ status }) => status === "running");
+    return {
+      ...seen,
+      waitsForCommands: seen.waitsForCommands || runsSubagents,
+      runsCommand: runsSubagents || (seen.waitsForCommands && !items.every(({ id }) => id.startsWith(WATCH))),
+      watchesPr,
+    };
+  }
+
+  // Which reading of an agent was noted last, by when it began. An answer can take longer than newer news.
+  const noted = new Map<string, number>();
+  let readings = 0;
+  async function take(agentId: string, reading: () => Seen | Promise<Seen>): Promise<void> {
+    const number = ++readings;
+    const seen = await reading();
+    if ((noted.get(agentId) ?? 0) > number) return;
+    noted.set(agentId, number);
     note(agentId, seen);
-    return seen;
+  }
+
+  async function look(agentId: string): Promise<Seen> {
+    await take(agentId, async () => {
+      const found = await paseo.agents.ref(agentId).refresh();
+      return found ? complete(agentId, read(found.agent)) : GONE;
+    });
+    return agents.get(agentId) ?? NOTHING;
   }
 
   paseo.agents.subscribe((update) => {
-    if (update.kind === "upsert") note(update.agent.id, read(update.agent));
-    else note(update.agentId, { ...NOTHING, isGone: true });
+    if (update.kind !== "upsert") {
+      void take(update.agentId, () => GONE);
+      return;
+    }
+    const { id } = update.agent;
+    const seen = read(update.agent);
+    void take(id, () =>
+      complete(id, seen).catch((error: unknown) => {
+        console.error(`Could not ask what agent ${id} waits for:`, error);
+        return seen;
+      }),
+    );
   });
   // Paseo sends the listener above nothing before this call. It then tells of every agent, and the list isn't needed.
   await paseo.agents.list({
@@ -106,7 +192,10 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
       const isDone = agent.finished && !agent.told?.length && !agent.openAnswer;
       return [agent, ...agent.children].filter((one) => !isDone || one.inTurn || one.sending?.length);
     });
-  await Promise.all(known.map(({ id }) => look(id)));
+  // One that Paseo can't look up is no reason for the others to go without the plugin.
+  await Promise.all(
+    known.map(({ id }) => look(id).catch((error: unknown) => console.error(`Could not look at agent ${id}:`, error))),
+  );
 
   return {
     get: (agentId) => agents.get(agentId) ?? NOTHING,

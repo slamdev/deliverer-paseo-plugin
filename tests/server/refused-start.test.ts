@@ -328,6 +328,7 @@ test.for([
   "send_agent_prompt",
   "archive_agent",
   "cancel_agent",
+  "subscribe_agent",
   "deliverer_skill",
 ])("a provider has to have the tool %s", async (tool, { paseo }) => {
   paseo.config.providers = { fake: { paseoTools: { disabledTools: ["create_schedule", tool] } } };

@@ -6,15 +6,13 @@ import { findAgent, withChildren } from "./run-store";
 import { isReviewOn, rowsFor } from "./settings-rows";
 import { keepTriedSkills } from "./skills";
 import { stageAfter } from "./stages";
-import { createAgent, newAgent } from "./start-agents";
+import { createAgent, newAgent, type Starting } from "./start-agents";
 import { findRowFaults } from "./start-checks";
 import { isOver } from "./states";
 
-export interface Moving {
+export interface Moving extends Starting {
   // To be called after a report, because the end of a turn that was cancelled during the call comes before the report.
   moveOn(agentId: string): void;
-  // Starts an agent that has none in Paseo yet, with today's settings.
-  startAgain(workspaceId: string, agentId: string): void;
 }
 
 // Starts the next stage once an agent has reported and that turn has ended. Returns what looks whether that is so.

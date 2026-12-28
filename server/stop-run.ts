@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { stopRunRpc } from "../shared/run";
 import { isFinished } from "../shared/stages";
-import type { PaseoAgents, Seen } from "./paseo-agents";
+import type { PaseoAgents } from "./paseo-agents";
 import {
   findAnyAgent,
   findStageAgent,
@@ -15,6 +15,7 @@ import {
   withChildren,
 } from "./run-store";
 import { isAtWork } from "./states";
+import { endTurnUnheard } from "./turns";
 
 // An agent that hangs takes Paseo long to stop, and Paseo refuses the human's message if a hook takes 30 seconds.
 const LONGEST_WAIT_MS = 25_000;
@@ -22,14 +23,6 @@ const LONGEST_WAIT_MS = 25_000;
 // A stage agent works in the workspace of its run.
 const isIn = (agent: StoredAgent | StoredChild, runWorkspaceId: string) =>
   isStageAgent(agent) || agent.workspaceId === runWorkspaceId;
-
-// Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.
-export function endTurnUnheard(agent: StoredAgent | StoredChild, { endedTurnId }: Seen): void {
-  agent.inTurn = false;
-  agent.endedTurnId = endedTurnId;
-  agent.lastTurn = { kind: "canceled" };
-  delete agent.notStopped;
-}
 
 export interface Stopping {
   whenNotBeingStopped(agentId: string): Promise<void>;
@@ -87,8 +80,8 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
       if (!isAnswering(agentId)) await cancel(agentId);
       return;
     }
+    if (!findAnyAgent(runs.findByAgent(agentId), agentId)?.inTurn) return;
     runs.changeAnyAgent(agentId, (agent) => {
-      if (!agent.inTurn) return;
       // A restart cut off the reply, so it goes on once the run is continued.
       const isCutOff =
         isStageAgent(agent) && agent.report && agent.openAnswer && agent.endedTurnId === seen.endedTurnId;
@@ -96,6 +89,13 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
       endTurnUnheard(agent, seen);
       delete agent.byHuman;
     });
+  }
+
+  // Of the agents that were archived with the run's workspace.
+  function endTurnsIn(run: StoredRun): void {
+    for (const agent of run.agents.flatMap(withChildren)) {
+      if (agent.inTurn && isIn(agent, run.workspaceId)) endTurnUnheard(agent, agents.get(agent.id));
+    }
   }
 
   function stopAgents(
@@ -120,8 +120,8 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
         // still counts once the run is continued.
         if (agent.inTurn || agent.byHuman === "next turn") delete agent.byHuman;
         if (atWork.has(agent.id)) agent.stoppedAtWork = true;
-        if (archived && agent.inTurn && isIn(agent, workspaceId)) endTurnUnheard(agent, agents.get(agent.id));
       }
+      if (archived) endTurnsIn(current);
     });
     const ids = chosen(stopped)
       .flatMap(withChildren)
@@ -135,7 +135,11 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     const run = runs.get(workspaceId);
     if (!run || isFinished(run)) return;
     stops.set(workspaceId, countStops(workspaceId) + 1);
-    if (run.stopped) return;
+    if (run.stopped) {
+      // One can have been answering the human.
+      if (options?.archived) runs.change(workspaceId, endTurnsIn);
+      return;
+    }
     const all = run.agents.map(({ id }) => id);
     const edit = (current: StoredRun) => {
       current.stopped = true;
