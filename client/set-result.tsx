@@ -97,8 +97,10 @@ function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
   const offered: readonly ResultField[] = RESULT_FIELDS[stage];
   const choices = offered.filter((one) => one !== "ticket" || tickets.length > 0);
   const [chosen, setChosen] = useState<ResultField>();
-  // The only one needs no choice.
-  const field = choices.length === 1 ? choices[0] : chosen;
+  // The only one needs no choice. But what was chosen stays, also when the run no longer offers it: the server refuses
+  // that, and would take the one that is left.
+  const field = chosen ?? (choices.length === 1 ? choices[0] : undefined);
+  const needsChoice = choices.length > 1 || (field !== undefined && !choices.includes(field));
   const isLast = reportsLast({ stage, report: field === "branch" ? { branch: "" } : undefined });
   // Per kind of result, so that a look at another one loses nothing.
   const [values, setValues] = useState<Partial<Record<ResultField, string>>>({});
@@ -120,7 +122,7 @@ function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
           ? "The run ends with this, as if the stage's agent had reported it."
           : "The run goes on with this as if the stage's agent had reported it."}
       </Text>
-      {choices.length > 1 && (
+      {needsChoice && (
         <Choices
           look={look}
           label="Result"
@@ -143,7 +145,7 @@ function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
       )}
       {field && ENTRIES[field].hint && (
         <View style={{ gap: 4 }}>
-          {choices.length === 1 && <Text style={styles.text}>{ENTRIES[field].choice}</Text>}
+          {!needsChoice && <Text style={styles.text}>{ENTRIES[field].choice}</Text>}
           <TextInput
             key={field}
             accessibilityLabel={ENTRIES[field].choice}

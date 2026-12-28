@@ -205,6 +205,23 @@ test("a map without open tickets can only be complete", async () => {
   expect(canSend()).toBe(true);
 });
 
+// The server refuses a ticket that is closed already. The whole map would be accepted.
+test("a chosen ticket stays chosen when it was the last one and is closed meanwhile", async () => {
+  await openForm({ ...onMap, tickets: onMap.tickets.slice(0, 1) });
+  await press(form().getByRole("radio", { name: "One ticket is closed" }));
+  await press(form().getByRole("radio", { name: "Which tables have a window" }));
+  tell(only("workTheMap", ["Map agent"]));
+  refused = "This ticket is not open any more. Nothing was set.";
+  await send();
+  expect(sent()).toMatchObject([{ field: "ticket", value: `${forge}/2` }]);
+  expect(form().getByRole("alert").textContent).toBe(refused);
+
+  refused = null;
+  await press(form().getByRole("radio", { name: "The whole map is complete" }));
+  await send();
+  expect(sent().at(-1)).toMatchObject({ field: "complete" });
+});
+
 test("the form names who is stopped and what is not committed, and says that a stopped run goes on", async () => {
   files = ["docs/briefing.md", "notes.txt"];
   await openForm(only("refine", ["Refine", "Explore"]), { stopped: { notStopped: [] } });
