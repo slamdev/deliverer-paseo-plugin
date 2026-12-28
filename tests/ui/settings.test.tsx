@@ -1,9 +1,13 @@
 import type { PluginPaseoApi } from "@getpaseo/plugin/client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { onlineManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { Pressable, Text } from "react-native";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { SettingsScreen } from "../../client/settings";
 import bundled from "../../server/skills.generated.json";
 import { settingsDocument } from "../../shared/settings";
+import { toast } from "./paseo-ui";
 import { renderInPaseo, surfaceProps } from "./render";
 
 type Snapshot = Awaited<ReturnType<PluginPaseoApi["providers"]["waitForReady"]>>;
@@ -116,6 +120,19 @@ async function shows(name: string, fields: Record<string, string>) {
   for (const [field, value] of Object.entries(fields)) {
     await (await row(name)).findByRole("button", { name: `${field}: ${value}` });
   }
+}
+
+// The screen, which the human leaves and opens again.
+function Leavable() {
+  const [isOpen, setIsOpen] = useState(true);
+  return (
+    <>
+      <Pressable role="button" onPress={() => setIsOpen(!isOpen)}>
+        <Text>{isOpen ? "Leave" : "Open"}</Text>
+      </Pressable>
+      {isOpen && <SettingsScreen {...surfaceProps} />}
+    </>
+  );
 }
 
 // For Claude the mode is Auto, although Paseo marks only Bypass as unattended.
@@ -812,6 +829,21 @@ test("shows why the providers could not be loaded, and tries again", async () =>
   await shows("default", { Model: "Opus" });
 });
 
+// Opened again, the screen asks anew. The last list is still there, and so is what the human types meanwhile.
+test("goes on with the last providers when they can't be loaded again", async () => {
+  const waitForReady = vi.fn(offering(claude).providers.waitForReady);
+  renderInPaseo(<Leavable />, store({ rows: { default: onClaude } }).answer, { providers: { waitForReady } });
+  await shows("default", { Model: "Opus" });
+  await press("Leave");
+  const again = Promise.withResolvers<Snapshot>();
+  waitForReady.mockReturnValueOnce(again.promise);
+  await press("Open");
+  await typeIn("skills", "Directory of your own", "/home/ada");
+  await act(async () => again.reject(new Error("Timed out after 60 seconds")));
+  expect((await textField("skills", "Directory of your own")).value).toBe("/home/ada");
+  expect(screen.queryByText("Could not load the providers")).toBeNull();
+});
+
 test("says when Paseo offers no provider at all", async () => {
   renderInPaseo(<SettingsScreen {...surfaceProps} />, store().answer, offering(off));
   expect((await row("default")).getByText("Paseo has no provider that is switched on and works.")).toBeTruthy();
@@ -852,6 +884,17 @@ test("takes no second change while one is being saved", async () => {
   written.resolve();
   await shows("default", { Model: "Haiku" });
   expect(screen.getByRole("switch", { name: "Refine" })).toHaveProperty("disabled", false);
+});
+
+// A browser without a network can still reach Paseo on its own machine.
+test("reads and saves the settings while the browser is offline", async () => {
+  onlineManager.setOnline(false);
+  onTestFinished(() => onlineManager.setOnline(true));
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  await turn("refine");
+  await shows("refine", { Model: "Opus" });
+  expect(saved.values.rows.refine).toEqual(onClaude);
 });
 
 // Another device changed the settings since this one read them.
@@ -1039,4 +1082,55 @@ test("what is typed is saved with the next field that is left, after its own sav
   const typed = { ...lens, name: "Speed", prompt: "Look for slow loops." };
   await waitFor(() => expect(saved.values.review.custom).toEqual([{ ...typed, isOn: false, row: null }]));
   expect(screen.queryByText("The last change was not saved")).toBeNull();
+});
+
+// React tells no field that it is left when the whole screen goes away.
+test("what is typed is saved when the human leaves the settings from the field", async () => {
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens] } });
+  renderInPaseo(<Leavable />, saved.answer, offering(claude));
+  await typeIn("lens", "Prompt", "Look for slow loops.");
+  await press("Leave");
+  await waitFor(() => expect(saved.values.review.custom[0]?.prompt).toBe("Look for slow loops."));
+  await press("Open");
+  expect((await textField("lens", "Prompt")).value).toBe("Look for slow loops.");
+});
+
+test("leaving the settings with nothing new saves nothing", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<Leavable />, saved.answer, offering(claude));
+  await row("skills");
+  await press("Leave");
+  await act(async () => {});
+  expect(saved.answer).toHaveBeenCalledExactlyOnceWith("settings.settings.read", {});
+});
+
+// The press waits for the save before it, and what was typed since for none.
+test("what waits for a save is saved after it, also when the human has left the settings", async () => {
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens] } });
+  const { answer, waiting, letThrough } = slowly(saved);
+  renderInPaseo(<Leavable />, answer, offering(claude));
+  await press("Add a custom reviewer");
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  await typeIn("lens", "Name", "Speed");
+  await nameDirectory("/home/ada/skills");
+  await press("Leave");
+  await letThrough();
+  await letThrough();
+  await waitFor(() => expect(saved.values.skillsDirectory).toBe("/home/ada/skills"));
+  expect(saved.values.review.custom).toMatchObject([{ name: "Speed" }, { name: "" }]);
+});
+
+test("says so when what was typed could not be saved after the human had left the settings", async () => {
+  toast.error.mockClear();
+  const saved = store({ rows: { default: onClaude } });
+  const answer = async (method: string, input: unknown) => {
+    if (method === "settings.settings.write") throw new Error("The disk is full");
+    return saved.answer(method, input);
+  };
+  renderInPaseo(<Leavable />, answer, offering(claude));
+  await typeIn("skills", "Directory of your own", "/home/ada/skills");
+  await press("Leave");
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Your last change to the settings was not saved."),
+  );
 });

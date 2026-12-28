@@ -37,7 +37,7 @@ function tell(state: AgentView["state"], more: Partial<RunView> = {}, children: 
 const phone = { compact: true, platform: "web" as const };
 
 async function openRunTab(props: Partial<PluginWorkspacePanelProps> = {}, answer = vi.fn(async () => ({}))) {
-  const RunTab = loadClientPart().panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
+  const RunTab = loadClientPart(server).panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
   await act(async () => renderInPaseo(<OpenPanel Component={RunTab} {...props} />, answer, noPaseo, server));
   return answer;
 }

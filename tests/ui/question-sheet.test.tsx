@@ -91,7 +91,8 @@ beforeEach(() => {
 });
 
 async function openRunTab() {
-  const RunTab = loadClientPart().panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
+  const RunTab = loadClientPart(server.subscriptions).panels.get("run")
+    ?.Component as ComponentType<PluginWorkspacePanelProps>;
   renderInPaseo(<RunTab {...panelProps} />, server.answer, noPaseo, server.subscriptions);
   await screen.findByLabelText("Chat of agent-1");
 }
@@ -268,6 +269,24 @@ test("an answer that could not be saved or sent stays, with the reason", async (
   press("button", "Send 1 of 3");
   await waitFor(() => expect(server.sent).toEqual([{ picks: [], text: "Until noon" }, nothing, nothing]));
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("an answer that could not be saved is saved once the page is connected again", async () => {
+  server.ask("round-1");
+  await openRunTab();
+  server.refused = "Paseo is not reachable";
+  type("Until noon");
+  await screen.findByRole("alert");
+
+  server.refused = null;
+  server.subscriptions.reconnect();
+  await saved({ picks: [], text: "Until noon" }, nothing, nothing);
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+
+  // With nothing left to save, a later one asks for nothing.
+  const { calls } = server;
+  server.subscriptions.reconnect();
+  expect(server.calls).toBe(calls);
 });
 
 // The round is closed for a moment then, and opens again with its answers.

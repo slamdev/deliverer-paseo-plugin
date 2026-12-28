@@ -96,8 +96,6 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
     // By default React Query keeps the screen loading for seconds before it shows an error.
     retry: false,
     refetchOnWindowFocus: false,
-    // Paseo can run on this machine or in a private network, so being offline does not matter.
-    networkMode: "always",
   });
 
   if (settings.status === "error") {
@@ -121,7 +119,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       </Notice>
     );
   }
-  if (providers.error && !providers.isFetching) {
+  if (providers.error && !providers.isFetching && !providers.data) {
     return (
       <Problem
         title="Could not load the providers"
@@ -399,7 +397,6 @@ function ReviewRules(look: Pick<PluginSurfaceProps, "theme" | "layout">) {
     queryFn: () => load({}),
     retry: false,
     refetchOnWindowFocus: false,
-    networkMode: "always",
   });
   return (
     <View>

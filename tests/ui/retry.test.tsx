@@ -36,7 +36,7 @@ function tell(agents: AgentView[], more: Partial<RunView> = {}): void {
 }
 
 async function openRunTab(answer = vi.fn(async (): Promise<object> => ({ refused: null }))) {
-  const RunTab = loadClientPart().panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
+  const RunTab = loadClientPart(server).panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
   await act(async () => renderInPaseo(<OpenPanel Component={RunTab} />, answer, noPaseo, server));
   return answer;
 }
@@ -139,7 +139,7 @@ test("shows the references, and says what is wrong with a correction", async () 
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("a Retry that doesn't reach the server is said, and one under way is not sent twice", async () => {
+test("a Retry that doesn't reach the server is said, also when its dialog was closed meanwhile", async () => {
   tell([agent("Implement", "running", { retry: nothing })]);
   let fail: (error: Error) => void = () => {};
   const answer = await openRunTab(vi.fn(() => new Promise<object>((_, reject) => (fail = reject))));
@@ -147,6 +147,11 @@ test("a Retry that doesn't reach the server is said, and one under way is not se
   await retry();
   await retry();
   expect(answer).toHaveBeenCalledTimes(1);
+  await press(dialog().getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await openControls();
+  await press(screen.getByRole("menuitem", { name: "Retry Implement" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   await act(async () => fail(new Error("Paseo is not reachable")));
   expect(dialog().getByRole("alert").textContent).toContain("Paseo is not reachable");
 });
@@ -165,4 +170,20 @@ test("names each agent that can be replaced, and only those", async () => {
   await press(screen.getByRole("menuitem", { name: `Retry ${wording}` }));
   await press(dialog(wording).getByRole("button", { name: "Retry" }));
   expect(answer).toHaveBeenCalledExactlyOnceWith("run.retry", expect.objectContaining({ agentId: wording }));
+});
+
+// With the same key for both, React leaves the old one in the open menu.
+test("two tickets with the same title each keep a control of their own", async () => {
+  const twin = (id: string, more?: Partial<AgentView>) => agent("Pick a library", "running", { id, ...more });
+  tell([twin("one", { retry: nothing }), twin("two", { retry: nothing })]);
+  const answer = await openRunTab();
+  await openControls();
+  const controls = () => screen.getAllByRole("menuitem", { name: "Retry Pick a library" });
+  expect(controls()).toHaveLength(2);
+
+  tell([twin("one", { retry: nothing }), twin("two", { retry: nothing })], { stopped: { notStopped: [] } });
+  expect(controls()).toHaveLength(2);
+  await press(controls()[1]!);
+  await press(dialog("Pick a library").getByRole("button", { name: "Retry" }));
+  expect(answer).toHaveBeenCalledExactlyOnceWith("run.retry", expect.objectContaining({ agentId: "two" }));
 });

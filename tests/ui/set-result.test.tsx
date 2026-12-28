@@ -48,7 +48,7 @@ const tell = (settable: Settable | undefined, { stages = [running], ...more }: P
   );
 
 async function openRunTab(props: Partial<PluginWorkspacePanelProps> = {}) {
-  const RunTab = loadClientPart().panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
+  const RunTab = loadClientPart(server).panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
   await act(async () => renderInPaseo(<OpenPanel Component={RunTab} {...props} />, answer, noPaseo, server));
 }
 
@@ -199,10 +199,28 @@ test("on the map, all of it can be complete, and all its agents are named", asyn
   expect(sent()).toMatchObject([{ field: "complete", value: "" }]);
 });
 
-test("a map without open tickets can only be complete", async () => {
+test("a map without open tickets can only be complete, and the form says so", async () => {
   await openForm(only("workTheMap", ["Map agent"]));
   expect(form().queryByRole("radio")).toBeNull();
+  expect(form().getByText("The whole map is complete")).toBeTruthy();
   expect(canSend()).toBe(true);
+});
+
+// The server refuses a ticket that is closed already. The whole map would be accepted.
+test("a chosen ticket stays chosen when it was the last one and is closed meanwhile", async () => {
+  await openForm({ ...onMap, tickets: onMap.tickets.slice(0, 1) });
+  await press(form().getByRole("radio", { name: "One ticket is closed" }));
+  await press(form().getByRole("radio", { name: "Which tables have a window" }));
+  tell(only("workTheMap", ["Map agent"]));
+  refused = "This ticket is not open any more. Nothing was set.";
+  await send();
+  expect(sent()).toMatchObject([{ field: "ticket", value: `${forge}/2` }]);
+  expect(form().getByRole("alert").textContent).toBe(refused);
+
+  refused = null;
+  await press(form().getByRole("radio", { name: "The whole map is complete" }));
+  await send();
+  expect(sent().at(-1)).toMatchObject({ field: "complete" });
 });
 
 test("the form names who is stopped and what is not committed, and says that a stopped run goes on", async () => {
@@ -254,7 +272,7 @@ test("a refused result stays in the form with the reason, and can be put right",
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("a result that doesn't reach the server is kept, and can't be sent twice meanwhile", async () => {
+test("a result that doesn't reach the server comes back, also when the form was closed meanwhile", async () => {
   await openForm(only("spec"));
   type("Spec", "docs/spec.md");
   let fail = (_error: Error) => {};
@@ -262,7 +280,12 @@ test("a result that doesn't reach the server is kept, and can't be sent twice me
   await send();
   expect(canSend()).toBe(false);
   await press(form().getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await press(screen.getByRole("button", { name: "Run controls" }));
+  await press(screen.getByRole("menuitem", { name: "Set result by hand" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   await act(async () => fail(new Error("Paseo is not reachable")));
+  expect(form().getByRole<HTMLInputElement>("textbox", { name: "Spec" }).value).toBe("docs/spec.md");
   expect(form().getByRole("alert").textContent).toContain("Paseo is not reachable");
   expect(canSend()).toBe(true);
 });

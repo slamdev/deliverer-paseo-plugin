@@ -20,7 +20,15 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
   const [toRetry, setToRetry] = useState<AgentView | null>(null);
   const [stageToSet, setStageToSet] = useState<StageId | null>(null);
 
-  const controls: { label: string; icon: string; act: () => void | Promise<unknown> }[] = [];
+  // One dialog at a time, also while the call of one that the human has closed is under way: it can come back.
+  const isAsking = toRetry !== null || stageToSet !== null;
+  const controls: {
+    id?: string;
+    label: string;
+    icon: string;
+    disabled?: boolean;
+    act: () => void | Promise<unknown>;
+  }[] = [];
   if (run.stopped || run.childAtUsageLimit || run.stages.some(({ state }) => state === "failed")) {
     controls.push({ label: "Continue", icon: "Play", act: () => continueRun({ workspaceId }) });
   }
@@ -28,12 +36,25 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
     controls.push({ label: "Stop run", icon: STATES.stopped.icon, act: () => stopRun({ workspaceId }) });
   }
   for (const agent of run.stages.flatMap(({ agents }) => agents)) {
-    if (agent.retry) controls.push({ label: `Retry ${agent.name}`, icon: "RotateCcw", act: () => setToRetry(agent) });
+    if (!agent.retry) continue;
+    controls.push({
+      // Two tickets can have the same title.
+      id: agent.id,
+      label: `Retry ${agent.name}`,
+      icon: "RotateCcw",
+      disabled: isAsking,
+      act: () => setToRetry(agent),
+    });
   }
 
   const { settable } = run;
   if (settable) {
-    controls.push({ label: "Set result by hand", icon: "PencilLine", act: () => setStageToSet(settable.stage) });
+    controls.push({
+      label: "Set result by hand",
+      icon: "PencilLine",
+      disabled: isAsking,
+      act: () => setStageToSet(settable.stage),
+    });
   }
 
   // Asks first or starts a call, which can fail.
@@ -67,12 +88,20 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
           aria-label="Run controls"
           style={{ padding: 8, borderBottomWidth: 1, borderColor: colors.border }}
         >
-          {controls.map(({ label, icon, act }) => (
+          {controls.map(({ id, label, icon, disabled = false, act }) => (
             <Pressable
-              key={label}
+              key={id ?? label}
               role="menuitem"
+              disabled={disabled}
               onPress={() => void press(act)}
-              style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: touch, paddingHorizontal: 8 }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                minHeight: touch,
+                paddingHorizontal: 8,
+                opacity: disabled ? 0.5 : 1,
+              }}
             >
               <Icon name={icon} size={16} color={colors.foreground} />
               <Text style={{ ...text, flex: 1 }} numberOfLines={1}>
@@ -90,13 +119,15 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
           onClose={() => setToRetry(null)}
         />
       )}
-      <SetResult
-        look={look}
-        workspaceId={workspaceId}
-        run={run}
-        stage={stageToSet}
-        onClose={() => setStageToSet(null)}
-      />
+      {stageToSet && (
+        <SetResult
+          look={look}
+          workspaceId={workspaceId}
+          run={run}
+          stage={stageToSet}
+          onClose={() => setStageToSet(null)}
+        />
+      )}
     </>
   );
 }

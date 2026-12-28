@@ -17,8 +17,8 @@ let client: ReturnType<typeof loadClientPart>;
 let server: Subscriptions;
 
 beforeEach(() => {
-  client = loadClientPart();
   server = new Subscriptions();
+  client = loadClientPart(server);
 });
 
 // Returns `false` when the plugin leaves the message to Paseo.
