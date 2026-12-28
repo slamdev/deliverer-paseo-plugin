@@ -3,7 +3,7 @@ import { type AgentToolDefinition, type AgentToolResult, defineAgentTool } from 
 import { agentText } from "./agent-texts";
 import { readBranches } from "./branches";
 import { noLongerWaits } from "./dismiss";
-import { currentBranch, git, uncommittedFiles, wasRenamed } from "./git";
+import { currentBranch, defaultBranches, git, uncommittedFiles, wasRenamed } from "./git";
 import { closeTicket } from "./map-tickets";
 import { findFault, type Reference } from "./references";
 import { openRound, type Report, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
@@ -13,14 +13,26 @@ interface Worktree {
   root: string;
   branch: string | null;
   branchCreated: string | null;
+  // What the run's branch is called, if that is known.
+  runBranch: string | undefined;
   isRunBranch: boolean;
   fault: string | null;
   uncommitted: string[];
 }
 
+type RunBranch = Pick<StoredRun, "branch" | "startedOn">;
+
+async function isRunBranch(root: string, branch: string, { branch: known, startedOn }: RunBranch): Promise<boolean> {
+  const before = known ?? startedOn;
+  if (before === undefined || branch === before || (await wasRenamed(root, before, branch))) return true;
+  if (known !== undefined || (await git(root, "show-ref", "--verify", `refs/heads/${before}`)) !== null) return false;
+  // Paseo renames the branch early in a run, and a repository without a history of names doesn't tell to what.
+  return !(await defaultBranches(root)).includes(branch);
+}
+
 export async function lookAtWorktree(
   directory: string,
-  runBranch: string | undefined,
+  run: RunBranch | undefined,
   references: Reference[],
 ): Promise<Worktree> {
   const root = (await git(directory, "rev-parse", "--show-toplevel")) ?? directory;
@@ -29,7 +41,8 @@ export async function lookAtWorktree(
     root,
     branch,
     branchCreated: (branch !== null && (await readBranches(root)).get(branch)?.created) || null,
-    isRunBranch: branch !== null && (!runBranch || branch === runBranch || (await wasRenamed(root, runBranch, branch))),
+    runBranch: run?.branch ?? run?.startedOn,
+    isRunBranch: branch !== null && (await isRunBranch(root, branch, run ?? {})),
     fault: await findFault(references, root),
     uncommitted: (await uncommittedFiles(root)).files,
   };
@@ -79,13 +92,20 @@ function answer(
     );
   }
   if (run.stopped) {
+    // So that Continue tells it.
+    agent.stoppedAtWork = true;
     return refuse(
       "the user stopped this run. Leave everything as it is, tell the user that you are ready to report, and end your turn. Report again when the run is continued.",
     );
   }
-  const { branch, isRunBranch, fault, uncommitted } = worktree;
+  if (agent.openAnswer === "next turn") {
+    return refuse(
+      "the user has written to you or changed an answer meanwhile. End your turn to receive it. Do what it asks, then report again.",
+    );
+  }
+  const { branch, runBranch, isRunBranch, fault, uncommitted } = worktree;
   if (branch === null || !isRunBranch) {
-    const other = run.branch ? `, but the run's branch is ${run.branch}` : "";
+    const other = runBranch ? `, but the run's branch is ${runBranch}` : "";
     return refuse(
       `this worktree is on ${branch ?? "no branch"}${other}. Another agent may be using it. Switch it back without losing anyone's changes, then report again.`,
     );
@@ -121,7 +141,7 @@ export function createReportTool(
     description: agentText("tools/report"),
     input: fields,
     async execute(report, { agent: { id, cwd } }) {
-      const worktree = await lookAtWorktree(cwd, runs.findByAgent(id)?.branch, references(report));
+      const worktree = await lookAtWorktree(cwd, runs.findByAgent(id), references(report));
       let result = refuse("this agent belongs to no run.");
       runs.changeAgent(id, (agent, run) => {
         result = answer(run, agent, report, worktree, references);

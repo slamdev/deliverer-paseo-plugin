@@ -186,6 +186,7 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
     format: 1,
     workspaceId,
     work,
+    startedOn: "newsletter",
     agents: [
       {
         id: refine.id,
@@ -312,7 +313,12 @@ test("a failed turn that was stored without a code is any other failure", async 
 test("a field of a newer version survives a change by this one", async ({ paseo, workspaceId }) => {
   await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const refine = await paseo.waitForAgent("Refine");
-  const question = { title: "Where it shows", body: "On every page?", recommended: "Only at the end" };
+  const question = {
+    title: "Where it shows",
+    body: "On every page?",
+    options: [{ label: "Only at the end" }, { label: "On every page" }],
+    recommended: "Only at the end",
+  };
   await refine.callTool("deliverer_report", { briefing: "https://github.com/slamdev/newsletter/issues/7" });
   await refine.callTool("deliverer_ask", { questions: [question] });
   const { id } = refine.createWorkspace("explore");
@@ -325,8 +331,8 @@ test("a field of a newer version survives a change by this one", async ({ paseo,
   const [round] = agent.rounds;
   const [firstQuestion] = round.questions;
   const [workspace] = run.childWorkspaces;
-  for (const part of [run, agent, agent.skills, agent.report, round, firstQuestion, agent.children[0], workspace])
-    part.newer = true;
+  const parts = [run, agent, agent.skills, agent.report, round, firstQuestion, agent.children[0], workspace];
+  for (const part of [...parts, firstQuestion.options[0]]) part.newer = true;
   writeFileSync(file, JSON.stringify(run));
 
   await paseo.startPlugin();

@@ -11,7 +11,7 @@ const leave = (file: string) => ({ shell: `touch "$(git rev-parse --git-common-d
 
 const script: Script = [
   {
-    prompt: "Your agents were stopped with you and are continuing too.",
+    prompt: "These of your agents were stopped with you and are continuing too:",
     steps: [{ say: "I wait for the form again" }],
   },
   {

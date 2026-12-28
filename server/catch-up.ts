@@ -33,6 +33,8 @@ export interface Start {
   caughtUp: Promise<void>;
   // To be called when the server entry is about to return.
   begin(catchUp: () => Promise<void>): void;
+  // Calls something that much later, unless the plugin stops before that. `what` names it for the log.
+  later(ms: number, what: string, call: () => Promise<void>): void;
   // To be called when the plugin stops.
   stop(): void;
 }
@@ -47,19 +49,24 @@ export function followStart(server: PluginServerContext): Start {
   server.addHook("agent.turn.after", heard);
   let finish = () => {};
   const caughtUp = new Promise<void>((resolve) => (finish = resolve));
-  let timer: NodeJS.Timeout | undefined;
+  const timers = new Set<NodeJS.Timeout>();
   return {
     hooksWork: () => hooksWork,
     caughtUp,
     begin(catchUp) {
-      timer = setTimeout(() => {
+      this.later(START_MS, "catch up with Paseo", async () => {
         hooksWork = true;
-        catchUp()
-          .catch((error: unknown) => console.error("Could not catch up with Paseo:", error))
-          .finally(finish);
-      }, START_MS);
+        await catchUp().finally(finish);
+      });
     },
-    stop: () => clearTimeout(timer),
+    later(ms, what, call) {
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        call().catch((error: unknown) => console.error(`Could not ${what}:`, error));
+      }, ms);
+      timers.add(timer);
+    },
+    stop: () => timers.forEach((timer) => clearTimeout(timer)),
   };
 }
 
@@ -186,18 +193,20 @@ export async function catchUp(
     }
   }
 
-  // What an agent waits for. About a command that ended with Paseo it hears nothing.
-  function noteCommand(agentId: string): void {
+  // What an agent waits for. `endedWithPaseo` is whether its command is over because Paseo stopped, of which it hears
+  // nothing.
+  function noteCommand(agentId: string, { endedWithPaseo = false } = {}): void {
     const { inTurn, runsCommand, watchesPr } = agents.get(agentId);
     const agent = findAgent(runs.findByAgent(agentId), agentId);
     if (!agent) return;
     // While Paseo stops, it says first that nobody waits for anything. When a command ends, a turn begins at once.
-    const isOver = !runsCommand && (inTurn || !isUp);
+    const isOver = inTurn || endedWithPaseo;
     const waitsForCommand = runsCommand || (Boolean(agent.waitsForCommand) && !isOver);
     if (Boolean(agent.waitsForCommand) === waitsForCommand && Boolean(agent.watchesPr) === watchesPr) return;
     runs.changeAgent(agentId, (current) => {
       // So that it gets the reminder, also if it did before.
-      if (current.waitsForCommand && !waitsForCommand && !inTurn && !current.sending) current.reminded = false;
+      const hasLostOne = endedWithPaseo && current.waitsForCommand && !waitsForCommand;
+      if (hasLostOne && !inTurn && !current.sending) current.reminded = false;
       if (waitsForCommand) current.waitsForCommand = true;
       else delete current.waitsForCommand;
       if (watchesPr) current.watchesPr = true;
@@ -230,7 +239,7 @@ export async function catchUp(
   });
   for (const id of cutOffMessages) void messages.sendAgain(id);
   compareAll();
-  agentIds().filter(agents.knows).forEach(noteCommand);
+  for (const id of agentIds().filter(agents.knows)) noteCommand(id, { endedWithPaseo: true });
   agents.subscribe((agentId) => {
     noteCommand(agentId);
     if (isUp) noteTurnId(agentId);
@@ -246,9 +255,6 @@ export async function catchUp(
     );
     compareAll();
     isUp = true;
-    if (!paseoContinues) return;
-    setTimeout(() => {
-      continueLeftOff().catch((error: unknown) => console.error("Could not continue what Paseo left off:", error));
-    }, PASEO_CONTINUES_MS).unref();
+    if (paseoContinues) start.later(PASEO_CONTINUES_MS, "continue what Paseo left off", continueLeftOff);
   });
 }

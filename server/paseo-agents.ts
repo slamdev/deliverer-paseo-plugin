@@ -14,7 +14,7 @@ export interface Seen {
   waitsForAgents: boolean;
   // Also for a pull request that it watches, and for subagents of its provider.
   waitsForCommands: boolean;
-  // Whether something among those ends with Paseo. A watch doesn't.
+  // Whether something among those ends with Paseo. A watch doesn't. Known only while it is in no turn.
   runsCommand: boolean;
   watchesPr: boolean;
   // Archived or deleted.
@@ -59,7 +59,7 @@ function read(agent: Snapshot): Seen {
     prompts: pendingPermissions.map(({ id }) => id),
     waitsForAgents: waitingOn > commands,
     waitsForCommands: commands > 0,
-    runsCommand: commands > 0,
+    runsCommand: false,
     watchesPr: false,
     isGone: Boolean(archivedAt),
     isClosed: status === "closed",
@@ -148,6 +148,11 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   // Which reading of an agent was noted last, by when it began. An answer can take longer than newer news.
   const noted = new Map<string, number>();
   let readings = 0;
+  // Paseo waits for nobody who listens.
+  const takeNews = (agentId: string, reading: () => Seen | Promise<Seen>) =>
+    void take(agentId, reading).catch((error: unknown) =>
+      console.error(`Could not note what Paseo told of agent ${agentId}:`, error),
+    );
   async function take(agentId: string, reading: () => Seen | Promise<Seen>): Promise<void> {
     const number = ++readings;
     const seen = await reading();
@@ -166,12 +171,12 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
 
   paseo.agents.subscribe((update) => {
     if (update.kind !== "upsert") {
-      void take(update.agentId, () => GONE);
+      takeNews(update.agentId, () => GONE);
       return;
     }
     const { id } = update.agent;
     const seen = read(update.agent);
-    void take(id, () =>
+    takeNews(id, () =>
       complete(id, seen).catch((error: unknown) => {
         console.error(`Could not ask what agent ${id} waits for:`, error);
         return seen;

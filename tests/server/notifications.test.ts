@@ -164,6 +164,31 @@ const timed = test.extend<{ pass: (seconds: number) => Promise<void> }>({
   },
 });
 
+// Paseo takes the watch away at once, and tells the agent up to half a minute later.
+timed(
+  "the end of a pull request that the agent watched calls the human only if no turn follows",
+  async ({ refine, titles, pass }) => {
+    const watch = async () => {
+      refine.waitFor({ watches: 1 });
+      refine.endTurn();
+      await pass(1);
+      refine.startTurn();
+      refine.endTurn();
+      await pass(1);
+      refine.waitFor({});
+      await pass(30);
+      expect(titles()).toEqual([]);
+    };
+    await watch();
+    refine.startTurn();
+    await pass(10);
+    expect(titles()).toEqual([]);
+    await watch();
+    await pass(10);
+    expect(titles()).toEqual(["Refine needs your reply"]);
+  },
+);
+
 timed("a usage limit that lasts calls the human once, after two minutes", async ({ paseo, refine, pass }) => {
   hitLimit(refine);
   await pass(118);
@@ -336,7 +361,7 @@ timed(
 
 const explore = { title: "Explore", provider: "fake/large" };
 
-// Word for word from the spec, with the name of the stage agent.
+// With the name of the stage agent.
 const childLimit = "Refine: an agent hit a usage limit";
 
 timed(
@@ -511,6 +536,18 @@ test("an agent that is archived alone calls the human", async ({ refine, titles 
   refine.endTurn();
   refine.archive();
   await expect.poll(titles).toEqual(["Refine failed"]);
+});
+
+// Paseo cuts the text after 500 characters.
+test("the reason of a failure is there also for work in one long paragraph", async ({ paseo, workspaceId }) => {
+  await paseo.plugin.call(startRunRpc, { workspaceId, work: "Visitors leave their address. ".repeat(30) });
+  const refine = await paseo.waitForAgent("Refine");
+  refine.endTurn({ kind: "failed", error: { message: "Please log in" } });
+  await expect.poll(() => paseo.notifications).toHaveLength(1);
+  const [work = "", ...why] = paseo.notifications[0]?.body?.split("\n") ?? [];
+  expect(work).toMatch(/^(Visitors leave their address\. ){3}Vis.*…$/);
+  expect(work.length).toBeLessThanOrEqual(100);
+  expect(why).toEqual(["Its last turn failed: Please log in"]);
 });
 
 test("a stage that could not be started calls the human", async ({ paseo, refine }) => {

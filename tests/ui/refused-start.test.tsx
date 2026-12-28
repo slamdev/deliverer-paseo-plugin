@@ -108,7 +108,11 @@ test("starts again with the same work, and checks everything anew", async () => 
   expect(screen.getByText("Starting Refine…")).toBeTruthy();
   server.send(runSubscription, { run: { ...run, work } });
   expect(screen.getByLabelText("Chat of agent-1")).toBeTruthy();
-  expect(screen.queryByText("This workspace already has a run. New work needs a new workspace.")).toBeNull();
+  expect(
+    screen.queryByText(
+      "This workspace already has a run. New work needs a new workspace with the isolation “New worktree”.",
+    ),
+  ).toBeNull();
 });
 
 test("says why the call for a run failed, and can try again", async () => {
@@ -150,7 +154,11 @@ test("keeps the typed work above the run that is there", async () => {
   deliver(work, refusedFor(hasRun));
   openRunTab(refusedFor());
   expect(await screen.findByLabelText("Chat of agent-1")).toBeTruthy();
-  expect(await screen.findByText("This workspace already has a run. New work needs a new workspace.")).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "This workspace already has a run. New work needs a new workspace with the isolation “New worktree”.",
+    ),
+  ).toBeTruthy();
   expect(screen.getByText(work)).toBeTruthy();
   expect(screen.queryByText("The run did not start")).toBeNull();
 
@@ -171,7 +179,11 @@ test("says nothing of a failed call when the run that is there has the same work
   expect(await screen.findByText("Paseo is not reachable")).toBeTruthy();
   server.send(runSubscription, { run: { ...run, work } });
   expect(await screen.findByLabelText("Chat of agent-1")).toBeTruthy();
-  expect(screen.queryByText("This workspace already has a run. New work needs a new workspace.")).toBeNull();
+  expect(
+    screen.queryByText(
+      "This workspace already has a run. New work needs a new workspace with the isolation “New worktree”.",
+    ),
+  ).toBeNull();
 });
 
 test("says when the typed work could not be copied", async () => {

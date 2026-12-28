@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { childAgentValues } from "../agent-config";
 import { handedOn, type StoredAgent } from "../run-store";
+import { normalIssue } from "../references";
 import { mapInput } from "./inputs";
 import { workable, workableReferences } from "./workable";
 import type { Input, Stage } from "./index";
@@ -19,7 +20,7 @@ export const ticketAgent: Stage = {
   },
   inputs(run, agent) {
     const correct: Input["correct"] = (_, { ticket }, value) => {
-      if (ticket) ticket.reference = value;
+      if (ticket) ticket.reference = normalIssue(value);
     };
     return [{ id: "ticket", label: "Ticket", kind: "issue", value: ticketOf(agent).reference, correct }, mapInput(run)];
   },

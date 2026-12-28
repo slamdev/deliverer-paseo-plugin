@@ -43,7 +43,9 @@ export function HasRunNotice({ look, workspaceId, work }: { look: Look; workspac
         paddingVertical: 12,
       }}
     >
-      <Text style={text}>This workspace already has a run. New work needs a new workspace.</Text>
+      <Text style={text}>
+        This workspace already has a run. New work needs a new workspace with the isolation “New worktree”.
+      </Text>
       <Text style={muted} numberOfLines={3}>
         {work}
       </Text>

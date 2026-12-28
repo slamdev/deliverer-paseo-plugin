@@ -11,7 +11,6 @@ const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
 const issue = (number: number) => `${forge}/issues/${number}`;
 
-// Word for word from the spec.
 const NO_LONGER_WAITS = {
   isError: true,
   text: "Not accepted: the run no longer waits for you, because the user set the result of this stage by hand. Leave everything as it is and end your turn.",
@@ -297,7 +296,12 @@ test("the whole map can be complete by hand while its tickets are worked and wai
     state: "finished",
     setByHand: true,
     waitingTickets: [],
-    agents: [{ state: "stopped" }, { state: "stopped" }, { state: "stopped" }, { state: "finished", setByHand: true }],
+    agents: [
+      { state: "stopped", dismissed: true },
+      { state: "stopped", dismissed: true },
+      { state: "stopped", dismissed: true },
+      { state: "finished", setByHand: true },
+    ],
   });
   expect(run()?.settable).toMatchObject({ stage: "spec" });
   await aWhile();
@@ -380,7 +384,7 @@ test("what an agent could not report is refused, and the agent works on", async 
   expect(await set("spec", "spec", issue(1))).toBe("The run has moved on meanwhile. Nothing was set.");
   git(directory, "checkout", "--quiet", "--detach");
   expect(await set("refine", "briefing", issue(1))).toBe(
-    "This worktree is on no branch. Switch to a branch, then try again.",
+    "This worktree is on no branch, but the run's branch is newsletter. Switch it back, then try again.",
   );
   git(directory, "checkout", "--quiet", "newsletter");
   await aWhile();

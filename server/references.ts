@@ -64,6 +64,19 @@ export const issue = reference("issue");
 export const pr = reference("pr");
 export const branch = reference("branch");
 
+// How forges end the address of an issue. GitLab has two for each.
+const FORGE_ISSUE = /^(.*\/)(?:issues|work_items)\/(\d+)\/?$/;
+
+// The same for every spelling of the reference of one issue.
+export function normalIssue(value: string): string {
+  if (!isAddress(value)) return path.posix.normalize(value);
+  const { origin, pathname, search, hash } = new URL(value);
+  const [, place, number] = FORGE_ISSUE.exec(pathname) ?? [];
+  if (place) return `${origin}${place}issues/${number}`;
+  // Other trackers can name the issue in what follows the path.
+  return origin + (search || hash ? pathname : pathname.replace(/\/$/, "")) + search + hash;
+}
+
 // The first thing that is wrong with one of them, in words that an agent can act on.
 export async function findFault(references: Reference[], root: string): Promise<string | null> {
   for (const { kind, value } of references) {

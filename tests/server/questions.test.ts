@@ -66,7 +66,7 @@ test("a question round reaches the Run tab, and the agent is told to end its tur
   });
 });
 
-test("the question tool is described in the spec's words", async ({ refine }) => {
+test("the question tool is described word for word", async ({ refine }) => {
   expect(refine.describe("deliverer_ask")).toBe(
     "Ask the user. This is the only way your questions reach them. Pass a whole round at once. The call returns immediately. Then end your turn: the answers arrive as your next message, perhaps hours later. A new call replaces the questions still open, and an empty list closes them.",
   );
@@ -306,3 +306,108 @@ test("the provider's own question tool is declined for a stage agent", async ({ 
   const own = await paseo.waitForAgent("Own");
   expect(await own.askPermission({ kind: "question", name: "AskUserQuestion" })).toBeUndefined();
 });
+
+// Paseo ends the client of a call after 30 seconds, and still delivers what that has sent.
+test("answers that arrived after the call had ended count as sent, and arrive once", async ({
+  paseo,
+  refine,
+  openRound,
+  sentRounds,
+}) => {
+  await ask(refine, size);
+  const ended = Promise.reject(new Error("Plugin RPC timed out"));
+  ended.catch(() => {});
+  paseo.sendAnswerTakes = ended;
+  expect(await answer(paseo, refine, openRound(), [{ picks: ["Ten"], text: "" }])).toEqual({ refused: null });
+  expect(openRound()).toBeNull();
+  expect(sentRounds()).toHaveLength(1);
+  expect(refine.messages).toHaveLength(1);
+});
+
+// Paseo confirms a message that it has, and then can't open the agent for it.
+test("a stage fails when Paseo holds back the answers for its agent, also after a reload", async ({
+  paseo,
+  workspaceId,
+  refine,
+  openRound,
+}) => {
+  await ask(refine, size);
+  refine.endTurn();
+  paseo.cannotOpen = true;
+  expect(await answer(paseo, refine, openRound(), [{ picks: ["Ten"], text: "" }])).toEqual({ refused: null });
+  const failed = {
+    state: "failed",
+    failure: [
+      {
+        title: "Its last turn failed",
+        detail: "Paseo could not open this agent for its last message, and hands that on with the next one",
+      },
+    ],
+  };
+  await expect.poll(() => firstAgent(paseo, workspaceId)).toMatchObject(failed);
+  await expect.poll(() => paseo.notifications.map(({ title }) => title)).toEqual(["Refine failed"]);
+  await paseo.reloadPlugin();
+  expect(firstAgent(paseo, workspaceId)).toMatchObject(failed);
+
+  await refine.hear("Go on");
+  expect(firstAgent(paseo, workspaceId)?.state).toBe("running");
+});
+
+test("answers that Paseo began to hold back while the plugin was away fail the stage too", async ({
+  paseo,
+  workspaceId,
+  refine,
+  openRound,
+}) => {
+  await ask(refine, size);
+  refine.endTurn();
+  await answer(paseo, refine, openRound(), [{ picks: ["Ten"], text: "" }]);
+  const id = refine.messages[0]?.options?.messageId ?? "";
+  await paseo.reloadPlugin(() => refine.hold(id, "Answers to round 1"));
+  await expect.poll(() => firstAgent(paseo, workspaceId)?.state).toBe("failed");
+});
+
+// `later` is the change that is on its way beside the first one, for which `question` is changed again.
+test.for([
+  { what: "another answer", question: 1, bothFail: [0, 1], firstFails: [0, 9] },
+  { what: "the same answer", question: 0, bothFail: [0, 1], firstFails: [9, 1] },
+])(
+  "when two changes are on their way, one that fails takes back only its own: $what",
+  async ({ question, bothFail, firstFails }, { paseo, refine, openRound, sentRounds }) => {
+    const words = (number: number) => ({ picks: [], text: `Answer ${number}` });
+    await ask(refine, size, cancel);
+    await answer(paseo, refine, openRound(), [words(0), words(1)]);
+    const target = { agentId: refine.id, roundId: sentRounds()?.[0]?.id ?? "" };
+
+    async function changeTwice({ secondFails, secondIsFirst = false }: Record<string, boolean>): Promise<void> {
+      const releases: (() => void)[] = [];
+      const send = async (at: number, number: number) => {
+        paseo.sendTakes = new Promise((resolve) => releases.push(resolve));
+        const sent = paseo.plugin.call(changeAnswerRpc, { ...target, question: at, answer: words(number) });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        paseo.sendTakes = undefined;
+        return { sent };
+      };
+      const first = await send(0, 8);
+      const second = await send(question, 9);
+      if (secondIsFirst) {
+        releases[1]?.();
+        expect(await second.sent).toEqual({ refused: null });
+      }
+      paseo.cannotSend = "The provider is switched off";
+      releases[0]?.();
+      expect((await first.sent).refused).toContain("switched off");
+      if (!secondFails) paseo.cannotSend = undefined;
+      releases[1]?.();
+      expect((await second.sent).refused === null).toBe(!secondFails);
+      paseo.cannotSend = undefined;
+    }
+
+    await changeTwice({ secondFails: true });
+    expect(sentRounds()?.[0]?.answers).toEqual(bothFail.map(words));
+    for (const secondIsFirst of [true, false]) {
+      await changeTwice({ secondFails: false, secondIsFirst });
+      expect(sentRounds()?.[0]?.answers).toEqual(firstFails.map(words));
+    }
+  },
+);

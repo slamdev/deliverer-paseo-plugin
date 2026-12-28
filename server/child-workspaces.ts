@@ -204,15 +204,49 @@ export function markForClearing(run: StoredRun, agentId?: string): void {
   }
 }
 
+// Another workspace in the same folder has the same branch, too.
+export const NEW_WORK = "New work needs a new workspace with the isolation “New worktree”.";
+
+// The unfinished run whose agents work in the folder of a workspace, if any do.
+async function findRunInFolder(paseo: Paseo, runs: RunStore, workspaceId: string): Promise<StoredRun | undefined> {
+  const directoryOf = async (id: string) => (await paseo.workspaces.ref(id).refresh())?.workspaceDirectory;
+  const directory = await directoryOf(workspaceId);
+  if (!directory) return undefined;
+  const root = await topOf(directory);
+  for (const run of runs.all()) {
+    if (run.workspaceId === workspaceId || isFinished(run)) continue;
+    // Not those that were archived, whose folder can be there still.
+    for (const id of [run.workspaceId, ...(run.childWorkspaces ?? []).map((child) => child.id)]) {
+      const used = await directoryOf(id);
+      if (used && (await topOf(used)) === root) return run;
+    }
+  }
+  return undefined;
+}
+
+async function folderReasons(paseo: Paseo, runs: RunStore, workspaceId: string): Promise<Reason[]> {
+  const run = await findRunInFolder(paseo, runs, workspaceId);
+  if (!run) return [];
+  const name = (await paseo.workspaces.ref(run.workspaceId).refresh())?.name ?? run.work.split("\n")[0] ?? "";
+  return [
+    {
+      title: `The run “${name}” works in this folder`,
+      detail: `Two runs would change the same files on the same branch. ${NEW_WORK}`,
+      inSettings: false,
+      run: run.workspaceId,
+    },
+  ];
+}
+
 export async function childWorkspaceReasons(paseo: Paseo, runs: RunStore, workspaceId: string): Promise<Reason[]> {
   const run = findByChildWorkspace(runs, workspaceId);
-  if (!run) return [];
+  if (!run) return folderReasons(paseo, runs, workspaceId);
   // None once the human has archived the run's workspace.
   const name = (await paseo.workspaces.ref(run.workspaceId).refresh())?.name ?? run.work.split("\n")[0] ?? "";
   return [
     {
       title: `This workspace belongs to the run “${name}”`,
-      detail: "Its child agents work here. New work needs a new workspace.",
+      detail: `Its child agents work here. ${NEW_WORK}`,
       inSettings: false,
       run: run.workspaceId,
     },
@@ -285,6 +319,9 @@ export function followArchives(
     // Those that were cleared before stay in the run.
     const isLeft = ({ id, isRunFolder }: StoredChildWorkspace) =>
       !isRunFolder && children.some((child) => child.workspaceId === id && !child.cleared);
-    if (run?.childWorkspaces?.some(isLeft)) void clearAll(workspaceId);
+    if (!run?.childWorkspaces?.some(isLeft)) return;
+    clearAll(workspaceId).catch((error: unknown) =>
+      console.error(`Could not clear the child workspaces of ${workspaceId}:`, error),
+    );
   };
 }

@@ -1,4 +1,5 @@
 import type { PaseoAgents } from "./paseo-agents";
+import { normalIssue } from "./references";
 import {
   isLeftOut,
   isMapComplete,
@@ -31,7 +32,8 @@ export function queueTickets(run: StoredRun, { ticket: own, report, closedSince 
   // Its own ticket would go round in circles if the agent that hands it back could start it again.
   const references = new Set([...[own, ...known].map((ticket) => ticket?.reference), ...(closedSince ?? [])]);
   for (const ticket of report?.workable ?? []) {
-    const { reference, title, type } = ticket;
+    const { title, type } = ticket;
+    const reference = normalIssue(ticket.reference);
     if (references.has(reference)) continue;
     references.add(reference);
     waiting.push({ reference, title, type, needsHuman: NEEDS_HUMAN[type](ticket) });
@@ -42,7 +44,8 @@ export function queueTickets(run: StoredRun, { ticket: own, report, closedSince 
 export function closeTicket(run: StoredRun, reference: string): void {
   run.waitingTickets = run.waitingTickets?.filter((ticket) => ticket.reference !== reference);
   for (const agent of run.agents) {
-    if (agent.finished || !agent.report?.workable?.some((ticket) => ticket.reference === reference)) continue;
+    if (agent.finished || !agent.report?.workable?.some((ticket) => normalIssue(ticket.reference) === reference))
+      continue;
     agent.closedSince = [...(agent.closedSince ?? []), reference];
   }
 }

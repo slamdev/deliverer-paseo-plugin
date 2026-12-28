@@ -117,14 +117,14 @@ export function handleSetResult(
     if (!directory) return refuse("This workspace is archived.");
     // A ticket on the map is known by its reference and not checked again.
     const { references } = findStage({ stage }).report;
-    const worktree = await lookAtWorktree(directory, runs.get(workspaceId)?.branch, references(report));
+    const worktree = await lookAtWorktree(directory, runs.get(workspaceId), references(report));
 
     // From here on nothing waits, so nothing else changes the run in between.
     const run = runs.get(workspaceId);
     if (!run || openStage(run) !== stage) return refuse("The run has moved on meanwhile. Nothing was set.");
-    const { branch, isRunBranch, fault } = worktree;
+    const { branch, runBranch, isRunBranch, fault } = worktree;
     if (branch === null || !isRunBranch) {
-      const other = run.branch ? `, but the run's branch is ${run.branch}. Switch it back` : ". Switch to a branch";
+      const other = runBranch ? `, but the run's branch is ${runBranch}. Switch it back` : ". Switch to a branch";
       return refuse(`This worktree is on ${branch ?? "no branch"}${other}, then try again.`);
     }
     if (fault) return refuse(fault);

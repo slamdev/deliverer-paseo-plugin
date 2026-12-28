@@ -1,7 +1,8 @@
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { changeAnswerRpc, sendAnswersRpc, saveAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
+import { human } from "./stand-in/accounts";
 import type { Agent } from "./stand-in/agents";
 import { commit, expect, git, suffixOf, test as base, write } from "./test";
 
@@ -131,6 +132,7 @@ test("an answer that is changed after the report reaches the agent and doesn't m
   const target = { agentId: refine.id, roundId: stages()?.[0]?.agents[0]?.round?.id ?? "" };
   await paseo.plugin.call(saveAnswersRpc, { ...target, answers: [{ picks: ["By mail"], text: "" }] });
   await paseo.plugin.call(sendAnswersRpc, target);
+  refine.startTurn();
   await report(refine, briefing);
   refine.endTurn();
   const spec = await paseo.waitForAgent("Spec");
@@ -147,6 +149,42 @@ test("an answer that is changed after the report reaches the agent and doesn't m
   expect(spec.messages).toEqual([]);
   expect(stages()?.slice(1)).toEqual(later);
   expect(stages()?.[0]?.agents[0]?.sentRounds[0]?.answers).toEqual([answer]);
+});
+
+const UNREAD = {
+  isError: true,
+  text: "Not accepted: the user has written to you or changed an answer meanwhile. End your turn to receive it. Do what it asks, then report again.",
+};
+
+test("a report is refused while a changed answer waits for the agent's next turn", async ({
+  paseo,
+  workspaceId,
+  refine,
+}) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  await refine.callTool("deliverer_ask", { questions: [{ title: "How?", body: "By mail?", recommended: "By mail" }] });
+  const target = { agentId: refine.id, roundId: events.at(-1)?.run?.stages[0]?.agents[0]?.round?.id ?? "" };
+  await paseo.plugin.call(saveAnswersRpc, { ...target, answers: [{ picks: ["By mail"], text: "" }] });
+  refine.endTurn();
+  await paseo.plugin.call(sendAnswersRpc, target);
+  refine.startTurn();
+  const answer = { picks: [], text: "As a feed" };
+  await paseo.plugin.call(changeAnswerRpc, { ...target, question: 0, answer });
+  expect(await report(refine, briefing)).toEqual(UNREAD);
+  refine.endTurn();
+  await aWhile();
+  expect(paseo.agents).toEqual([refine]);
+  refine.startTurn();
+  expect(await report(refine, briefing)).toEqual(ACCEPTED);
+});
+
+test("a report is refused while a message of the human waits for the agent's next turn", async ({ refine }) => {
+  const id = await refine.queueUp("Say it in one sentence");
+  expect(await report(refine, briefing)).toEqual(UNREAD);
+  refine.endTurn();
+  refine.unqueue(id);
+  refine.startTurn(human);
+  expect(await report(refine, briefing)).toEqual(ACCEPTED);
 });
 
 // A turn that ends in an error after the report has done its work.
@@ -257,11 +295,39 @@ test("a report from another branch is refused", async ({ paseo, directory, refin
   expect(await reportSpec()).toEqual(ACCEPTED);
 });
 
+// Somebody can switch the checkout while the first stage works.
+test("the run's branch is the one that it was started on", async ({ paseo, directory, refine }) => {
+  git(directory, "checkout", "--quiet", "-b", "main");
+  expect(await report(refine, briefing)).toEqual({
+    isError: true,
+    text: "Not accepted: this worktree is on main, but the run's branch is newsletter. Another agent may be using it. Switch it back without losing anyone's changes, then report again.",
+  });
+  git(directory, "checkout", "--quiet", "newsletter");
+  // Paseo names the branch of a new worktree after its first prompt.
+  git(directory, "branch", "--move", "sign-up-for-news");
+  expect(await report(refine, briefing)).toEqual(ACCEPTED);
+  refine.endTurn();
+  await paseo.waitForAgent("Spec");
+});
+
+// Git then has no history of names, for example in the worktree of a bare repository.
+test("a first report from a renamed branch without a history is accepted, but not from the default branch", async ({
+  directory,
+  refine,
+}) => {
+  rmSync(path.join(directory, ".git/logs"), { recursive: true });
+  git(directory, "config", "core.logAllRefUpdates", "false");
+  git(directory, "branch", "--move", "main");
+  expect(await report(refine, briefing)).toMatchObject({ isError: true });
+  git(directory, "branch", "--move", "sign-up-for-news");
+  expect(await report(refine, briefing)).toEqual(ACCEPTED);
+});
+
 test("a first report without a branch is refused", async ({ directory, refine }) => {
   git(directory, "checkout", "--quiet", "--detach");
   expect(await report(refine, briefing)).toEqual({
     isError: true,
-    text: "Not accepted: this worktree is on no branch. Another agent may be using it. Switch it back without losing anyone's changes, then report again.",
+    text: "Not accepted: this worktree is on no branch, but the run's branch is newsletter. Another agent may be using it. Switch it back without losing anyone's changes, then report again.",
   });
 });
 

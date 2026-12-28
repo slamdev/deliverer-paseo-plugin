@@ -70,6 +70,7 @@ export function readOwnSkills(directory: string): { skills: Skills; reasons: Rea
   }
   const { skills, missing } = readSkills((file) => {
     const source = path.join(directory, "skills", file);
+    if (isFolder(source)) return undefined;
     return statSync(source, { throwIfNoEntry: false })?.isFile() ? readFileSync(source, "utf8") : null;
   });
   if (missing.length === 0) return { skills, reasons: [] };

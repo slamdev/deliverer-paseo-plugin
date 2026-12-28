@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import { type RunView, runSubscription, startRunRpc } from "../../shared/run";
+import { system } from "./stand-in/accounts";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
 import { expect, fake, settings, test as base } from "./test";
@@ -142,7 +143,6 @@ test("an agent that the human stopped in its chat waits for them", async ({ refi
   expect(refine.messages).toEqual([]);
 });
 
-// From the first comment of the spec.
 const REMINDER =
   "Your turn ended without a question and without a report. If you need the user, ask with `deliverer_ask`. If this stage is finished, call `deliverer_report`. Otherwise carry on, or end your turn again if you are only waiting for a command that still runs.";
 
@@ -454,4 +454,26 @@ test("a broken row of a later stage does not fail this one", async ({ paseo, ref
   await refine.callTool("deliverer_report", { briefing });
   refine.endTurn();
   expect((await paseo.waitForAgent("Spec")).model).toBe("large");
+});
+
+// Paseo counts them neither as agents nor as commands.
+test("an agent that waits for subagents of its provider is running", async ({ refine, stage }) => {
+  const child = await refine.createChild({ title: "Look", provider: "fake/large" });
+  child.waitFor({ subagents: 1 });
+  child.endTurn();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(stage("Refine")?.agents[0]?.children[0]?.state).toBe("running");
+  child.waitFor({});
+  await expect.poll(() => stage("Refine")?.agents[0]?.children[0]?.state).toBe("finished");
+});
+
+// The human can have stopped it, which Paseo doesn't tell apart.
+test("the end of a turn that Claude began by itself brings no reminder", async ({ refine, stage }) => {
+  await refine.hear("Wait for the build");
+  refine.endTurn();
+  refine.startTurn(system, { byItself: true });
+  refine.endTurn();
+  await aWhile();
+  expect(heard(refine)).toEqual([]);
+  expect(stage("Refine")?.state).toBe("waiting");
 });

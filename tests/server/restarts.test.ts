@@ -1,4 +1,6 @@
 import { rmSync } from "node:fs";
+import path from "node:path";
+import { vi } from "vitest";
 import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import { type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
@@ -13,7 +15,6 @@ const aWhile = () => new Promise((resolve) => setTimeout(resolve, 800));
 
 const CARRY_ON =
   "A restart of Paseo cut off your last turn. Carry on where you left off. A command that was cut off has to be started again.";
-// From the first comment of the spec.
 const REMINDER =
   "Your turn ended without a question and without a report. If you need the user, ask with `deliverer_ask`. If this stage is finished, call `deliverer_report`. Otherwise carry on, or end your turn again if you are only waiting for a command that still runs.";
 
@@ -157,6 +158,7 @@ test("an agent that waited for a background command is reminded, also if it was 
   await expect.poll(() => heard(refine)).toEqual([[REMINDER]]);
   refine.startTurn();
   refine.endTurn();
+  await aWhile();
   await paseo.restart();
   await expect.poll(() => heard(refine)).toEqual([[REMINDER, REMINDER]]);
   expect(states()).toEqual(["running"]);
@@ -396,4 +398,111 @@ test("a child agent that Paseo created without the plugin is added also beside o
   });
   const names = () => run()?.stages[0]?.agents[0]?.children.map(({ name }) => name);
   await expect.poll(names).toEqual(["sign-up", "leave", "Look"]);
+});
+
+// What the plugin does later than a test can wait for. `pass` lets that time go by.
+const timed = test.extend<{ pass: (seconds: number) => Promise<void> }>({
+  // oxlint-disable-next-line no-empty-pattern -- Vitest insists on a destructured first argument.
+  pass: async ({}, use) => {
+    try {
+      await use(async (seconds) => {
+        // Again, it would forget the timers that are set.
+        if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+        // The hooks reach the plugin a moment later.
+        await new Promise(setImmediate);
+        await vi.advanceTimersByTimeAsync(seconds * 1000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+});
+
+// It reads the setting when it stops, so the human's change comes too late for it.
+timed(
+  "the plugin continues an agent that Paseo should have continued and did not",
+  async ({ paseo, refine, states, pass }) => {
+    await paseo.restart(() => (paseo.config.resumeOnStartup = true));
+    await pass(0);
+    await aWhile();
+    await pass(50);
+    expect(heard(refine)).toEqual([[]]);
+    await pass(15);
+    await expect.poll(() => heard(refine)).toEqual([[CARRY_ON]]);
+    expect(states()).toEqual(["running"]);
+  },
+);
+
+// For example with Paseo's own tool for that. No hook tells of the end of the turn.
+timed("a child agent that was closed in the middle of a turn has ended", async ({ refine, states, pass }) => {
+  const child = await refine.createChild(explore);
+  refine.waitFor({ childAgents: 1 });
+  refine.endTurn();
+  await expect.poll(states).toEqual(["running", "running"]);
+  await pass(0);
+  child.close();
+  refine.waitFor({});
+  await pass(35);
+  await expect.poll(() => states()[1]).toBe("stopped");
+  await expect.poll(() => heard(refine)).toEqual([[REMINDER]]);
+});
+
+test("a restart of Paseo wakes no agent that watches a pull request", async ({ paseo, refine, states }) => {
+  refine.waitFor({ watches: 1 });
+  refine.endTurn();
+  await expect.poll(() => heard(refine)).toEqual([[REMINDER]]);
+  refine.startTurn();
+  refine.endTurn();
+  await aWhile();
+  await paseo.restart();
+  await aWhile();
+  expect(heard(refine)).toEqual([[REMINDER]]);
+  expect(states()).toEqual(["running"]);
+  expect(paseo.notifications).toEqual([]);
+});
+
+test("one agent that Paseo can't look up keeps no other from going on", async ({ paseo, refine, states }) => {
+  paseo.cannotLookUp = await refine.createChild(explore);
+  await paseo.restart();
+  await expect.poll(() => heard(refine)).toEqual([[CARRY_ON]]);
+  expect(states()[0]).toBe("running");
+});
+
+// Paseo calls the hook first, and the plugin takes its second look between the two.
+test("a turn whose end the plugin knows only from the hook stays ended", async ({ paseo, refine, states }) => {
+  await paseo.reloadPlugin();
+  paseo.tellsLate = true;
+  refine.endTurn({ kind: "failed", error: { message: "Please log in" } });
+  await aWhile();
+  expect(states()).toEqual(["failed"]);
+});
+
+test("an answer of Paseo that is older than its news doesn't count", async ({ paseo, refine, states }) => {
+  await paseo.reloadPlugin();
+  let answerNow = () => {};
+  paseo.lookUpTakes = new Promise((resolve) => (answerNow = resolve));
+  await aWhile();
+  refine.endTurn({ kind: "failed", error: { message: "Please log in" } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  answerNow();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(states()).toEqual(["failed"]);
+});
+
+// An error that nobody catches would end the plugin's process, and with it every run.
+test("the plugin outlives a run that can't be stored", async ({ paseo, refine }) => {
+  await refine.callTool("deliverer_report", { briefing });
+  let start = () => {};
+  paseo.createTakes = new Promise((resolve) => (start = resolve));
+  refine.endTurn();
+  await expect.poll(() => paseo.creations.size).toBe(2);
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    rmSync(path.join(paseo.dataDir, "runs"), { recursive: true });
+    start();
+    await expect.poll(() => logged.mock.calls.flat().map(String).join()).toContain("ENOENT");
+    await aWhile();
+  } finally {
+    logged.mockRestore();
+  }
 });

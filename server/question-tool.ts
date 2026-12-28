@@ -7,7 +7,7 @@ import { agentText } from "./agent-texts";
 import { noLongerWaits } from "./dismiss";
 import { findAgent, openRound, type RunStore, type StoredAgent } from "./run-store";
 
-export function createAskTool(runs: RunStore): AgentToolDefinition {
+export function createQuestionTool(runs: RunStore): AgentToolDefinition {
   return defineAgentTool({
     name: "deliverer_ask",
     description: agentText("tools/ask"),

@@ -159,7 +159,14 @@ export class Plugin {
   // for it waits for the one before.
   emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>, account?: PluginAccount): void {
     const call = async () => {
-      for (const hook of this.#hooks.get(name) ?? []) await hook(wire(payload), this.#hookContext(account));
+      for (const hook of this.#hooks.get(name) ?? []) {
+        try {
+          await hook(wire(payload), this.#hookContext(account));
+        } catch (error) {
+          // Paseo only logs it too.
+          console.error(`A hook for ${name} failed:`, error);
+        }
+      }
     };
     void call();
   }

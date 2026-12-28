@@ -1,5 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { createAskTool } from "./ask-tool";
+import { createQuestionTool } from "./question-tool";
 import { admitChild } from "./child-agents";
 import type { Settings } from "./parts";
 import { createReportTool } from "./report-tool";
@@ -16,7 +16,7 @@ export function offerAgentTools(
   settings: Settings,
   afterReport: (agentId: string) => void,
 ): void {
-  const askTool = createAskTool(runs);
+  const questionTool = createQuestionTool(runs);
   server.addHook("agent.open.before", async ({ request }) => {
     const { agentId, reason } = request;
     if (runs.unreadable.has(request.labels[RUN_LABEL] ?? "")) {
@@ -28,7 +28,7 @@ export function offerAgentTools(
     if (!agent) return;
     // Paseo asks again after a reload or a restart, and reopens the agent when the answer differs.
     const tools = [createSkillTool(copies, agent.skills.copy)];
-    if (agent.id === agentId) tools.push(askTool, createReportTool(runs, agent, afterReport));
+    if (agent.id === agentId) tools.push(questionTool, createReportTool(runs, agent, afterReport));
     return { ...request, tools: [...request.tools, ...tools] };
   });
 }

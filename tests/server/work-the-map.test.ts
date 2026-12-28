@@ -1,6 +1,7 @@
 import {
   allRunsSubscription,
   continueRunRpc,
+  retryRpc,
   type RunView,
   runSubscription,
   startRunRpc,
@@ -675,4 +676,48 @@ test("a workspace that two ticket agents share is cleared once both have finishe
   expect(child.isInTurn).toBe(true);
   await finish(second!, closed());
   await expect.poll(() => paseo.workspaces).not.toContain(workspace);
+});
+
+// The fresh agent has not failed yet when the map is checked.
+test("a retry while the row is still broken makes no other ticket fail", async ({ paseo, refine, finish, shown }) => {
+  paseo.settings = settings({ default: fake, mapTicket: { ...fake, model: "gone" } });
+  await finish(refine, { map, workable: [law, measure] });
+  await expect.poll(() => shown()?.state).toBe("failed");
+  const agentId = shown()?.agents[0]?.id ?? "";
+  await paseo.plugin.call(retryRpc, { agentId, withAnswers: false, corrections: [] });
+  await expect.poll(() => shown()?.agents.map(({ id, state }) => [id === agentId, state])).toEqual([[false, "failed"]]);
+  await aWhile();
+  expect(shown()?.waitingTickets).toMatchObject([{ title: measure.title }]);
+});
+
+test.for([
+  { place: "a file", first: law.reference, again: `./${folder}//issues/01-what-the-law-asks.md` },
+  { place: "GitHub", first: "https://github.com/a/b/issues/3", again: "https://github.com/a/b/issues/3/?x=1#top" },
+  { place: "GitLab", first: "https://gitlab.com/a/b/-/issues/3", again: "https://gitlab.com/a/b/-/work_items/3" },
+])(
+  "a ticket in $place gets one agent, however its reference is spelled",
+  async ({ first, again }, { paseo, refine, finish }) => {
+    paseo.settings = settings({ default: fake });
+    await finish(refine, { map, workable: [measure, { ...law, reference: first }] });
+    const agent = await paseo.waitForAgent(measure.title);
+    await finish(agent, closed({ ...law, reference: again }));
+    expect(await started(paseo)).toEqual(titles(measure, law));
+  },
+);
+
+// Some trackers name the issue only there.
+test("two tickets whose addresses differ after the question mark get an agent each", async ({
+  paseo,
+  refine,
+  finish,
+}) => {
+  const at = (id: number) => `https://tracker.example.com/board?item=${id}`;
+  await finish(refine, {
+    map,
+    workable: [
+      { ...law, reference: at(1) },
+      { ...measure, reference: at(2) },
+    ],
+  });
+  expect(await started(paseo)).toEqual(titles(law, measure));
 });

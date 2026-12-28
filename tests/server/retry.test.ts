@@ -18,7 +18,6 @@ const forge = "https://github.com/slamdev/newsletter/issues";
 const folder = ".scratch/newsletter";
 const explore = { title: "Explore", provider: "fake/large" };
 
-// Word for word from the spec.
 const REPLACED =
   "An earlier agent of this run was replaced on this work. What it published, committed, left uncommitted or claimed may still be there and is now yours: look for it first and carry on from it, so that nothing exists twice. A ticket that it claimed counts as unclaimed for you.";
 const NO_LONGER = "the run no longer waits for you, because the user replaced you with a fresh agent";

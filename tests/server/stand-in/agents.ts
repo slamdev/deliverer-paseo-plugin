@@ -37,6 +37,9 @@ interface HearOptions {
   from?: PluginAccount;
 }
 
+type Queue = Awaited<ReturnType<AgentHandle["queue"]["list"]>>;
+type Queued = Queue["items"][number];
+
 type Prompt = Pick<PluginHookPayload<"agent.permission.before">["request"], "kind" | "name">;
 
 // An agent as Paseo runs it. A test plays its part: it calls the tools it was offered.
@@ -52,8 +55,14 @@ export class Agent {
   #status: Snapshot["status"] = "initializing";
   #permissions: Snapshot["pendingPermissions"] = [];
   #archived = false;
-  // What it waits for after its turn.
-  #waitsFor = { childAgents: 0, commands: 0 };
+  // What it waits for after its turn. A watch is one for a pull request, and a subagent one of its provider's.
+  #waitsFor = { childAgents: 0, commands: 0, watches: 0, subagents: 0 };
+  // Whether its first prompt is on its way to its provider, or was cancelled before it got there.
+  firstPrompt: "none" | "on its way" | "lost" | "arrived" = "none";
+  // Whether Paseo lacks its provider at the moment.
+  providerUnavailable = false;
+  #queue: Queued[] = [];
+  readonly #queueListeners = new Set<(queue: Queue) => void>();
   #turnId = "";
   // Whose message started its last turn.
   #turnBy = system;
@@ -90,7 +99,8 @@ export class Agent {
 
   // What Paseo's client says about it, as far as the plugin reads it.
   get snapshot(): Snapshot {
-    const { childAgents, commands } = this.#waitsFor;
+    const { childAgents } = this.#waitsFor;
+    const count = this.backgroundWork.length;
     return only<Snapshot>("agent snapshot", {
       id: this.id,
       workspaceId: this.workspaceId,
@@ -99,8 +109,15 @@ export class Agent {
       labels: { ...this.created.labels },
       status: this.#status,
       nextTurnPending: undefined,
-      waitingOn: childAgents + commands,
-      backgroundWork: { count: commands },
+      waitingOn: childAgents + count,
+      backgroundWork: { count },
+      lastUserMessageAt:
+        this.firstPrompt === "none" || this.firstPrompt === "on its way" ? null : new Date(0).toISOString(),
+      persistence:
+        this.firstPrompt === "arrived" && !this.providerUnavailable
+          ? { provider: this.forHooks.provider, sessionId: this.id }
+          : null,
+      providerUnavailable: this.providerUnavailable || undefined,
       pendingPermissions: structuredClone(this.#permissions),
       archivedAt: this.#archived ? new Date(0).toISOString() : null,
       lastSettledTurnId: this.#settledTurnId,
@@ -178,11 +195,62 @@ export class Agent {
     return this.#paseo.addWorktree(this.workspaceId, branch, { exists });
   }
 
-  // Paseo starts one for each message, and also for news of a child agent. The hooks name whose message it was.
-  startTurn(by = system): void {
+  get backgroundWork(): { id: string }[] {
+    const { commands, watches } = this.#waitsFor;
+    return [
+      ...Array.from({ length: commands }, (_, index) => ({ id: `command-${index}` })),
+      ...Array.from({ length: watches }, (_, index) => ({ id: `daemon:change-request-watch:${index}` })),
+    ];
+  }
+
+  get providerSubagents(): { status: string }[] {
+    return Array.from({ length: this.#waitsFor.subagents }, () => ({ status: "running" }));
+  }
+
+  get queue(): Queue {
+    return only<Queue>("queue", { held: this.#queue.some(({ held }) => held), items: [...this.#queue] });
+  }
+
+  followQueue(listener: (queue: Queue) => void): () => void {
+    this.#queueListeners.add(listener);
+    // Not at once, as with every answer of Paseo.
+    queueMicrotask(() => this.#queueListeners.has(listener) && listener(this.queue));
+    return () => void this.#queueListeners.delete(listener);
+  }
+
+  #changeQueue(items: Queued[]): void {
+    this.#queue = items;
+    for (const listener of this.#queueListeners) listener(this.queue);
+  }
+
+  // What was sent to it, but can't be handed on because Paseo can't open it.
+  hold(id: string, text: string): void {
+    const item = only<Queued>("queued message", { id, text, sender: { kind: "user" }, held: true, state: "queued" });
+    this.#changeQueue([...this.#queue, item]);
+  }
+
+  // The human writes it for the time after the running turn.
+  async queueUp(text: string): Promise<string> {
+    const id = crypto.randomUUID();
+    const message = { text, source: "queue" as const, messageId: id };
+    await this.#paseo.admitMessage({ agent: this.forHooks, ...message }, human);
+    const item = only<Queued>("queued message", { id, text, sender: { kind: "user" }, held: false, state: "queued" });
+    this.#changeQueue([...this.#queue, item]);
+    return id;
+  }
+
+  // The human deletes it again, or its turn is about to begin.
+  unqueue(id: string): void {
+    this.#changeQueue(this.#queue.filter((item) => item.id !== id));
+  }
+
+  // Paseo starts one for each message, and also for news of a child agent. The hooks name whose message it was. Claude
+  // also begins some `byItself`.
+  startTurn(by = system, { byItself = false } = {}): void {
     this.#turnBy = by;
     this.#status = "running";
-    this.#turnId = crypto.randomUUID();
+    this.firstPrompt = "arrived";
+    this.#turnId = `${byItself ? "autonomous-" : ""}${crypto.randomUUID()}`;
     this.#lastError = undefined;
     this.#paseo.emit("agent.turn.before", { agent: this.forHooks, turnId: this.#turnId }, by);
     this.#paseo.tellOfAgent(this);
@@ -200,11 +268,27 @@ export class Agent {
     this.#become(outcome.kind === "failed" ? "error" : "idle");
   }
 
-  // Whatever it was doing, Paseo stops. No hook tells of the turn that this cuts off, and what the agent waited for is gone.
+  // Whatever it was doing, Paseo stops. No hook tells of the turn that this cuts off, and what the agent waited for is
+  // gone, which Paseo tells of first.
   close(): void {
     this.#permissions = [];
-    this.#waitsFor = { childAgents: 0, commands: 0 };
+    this.#waitsFor = { childAgents: 0, commands: 0, watches: this.#waitsFor.watches, subagents: 0 };
+    const { watches } = this.#waitsFor;
+    this.#waitsFor.watches = 0;
+    if (!this.isInTurn) this.#paseo.tellOfAgent(this);
     this.#become("closed");
+    this.#paseo.emit("agent.close.after", { agent: this.forHooks });
+    this.#watchesToRestore = watches;
+  }
+
+  #watchesToRestore = 0;
+
+  // Paseo does this once all plugins have started.
+  restoreWatches(): void {
+    if (this.#watchesToRestore === 0) return;
+    this.#waitsFor.watches = this.#watchesToRestore;
+    this.#watchesToRestore = 0;
+    this.#paseo.tellOfAgent(this);
   }
 
   // Paseo continues it with a message of its own, which no hook tells of.
@@ -218,9 +302,13 @@ export class Agent {
     this.#paseo.tellOfAgent(this);
   }
 
-  waitFor(what: { childAgents?: number; commands?: number }): void {
-    this.#waitsFor = { childAgents: 0, commands: 0, ...what };
+  waitFor(what: { childAgents?: number; commands?: number; watches?: number; subagents?: number }): void {
+    this.#waitsFor = { childAgents: 0, commands: 0, watches: 0, subagents: 0, ...what };
     this.#paseo.tellOfAgent(this);
+  }
+
+  get hasLostItsPrompt(): boolean {
+    return this.firstPrompt === "lost";
   }
 
   get isInTurn(): boolean {
@@ -244,7 +332,8 @@ export class Agent {
   // In the middle of a turn, Paseo cancels that first, but not when it archives the agent with its workspace.
   archive({ withWorkspace = false } = {}): void {
     if (this.#archived) return;
-    this.#waitsFor = { childAgents: 0, commands: 0 };
+    if (this.firstPrompt === "on its way") this.firstPrompt = "lost";
+    this.#waitsFor = { childAgents: 0, commands: 0, watches: 0, subagents: 0 };
     if (this.isInTurn && !withWorkspace) this.endTurn({ kind: "canceled", reason: "Interrupted" });
     this.#archived = true;
     this.#become("closed");
@@ -276,6 +365,11 @@ export class Agent {
 
 // What Paseo's client for an account gives the plugin for an agent that exists, or doesn't.
 export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): AgentHandle {
+  const find = (): Agent => {
+    const agent = paseo.agents.find((known) => known.id === id);
+    if (!agent) throw new Error(`Agent not found: ${id}`);
+    return agent;
+  };
   return only<AgentHandle>("agent", {
     id,
     // Returns once Paseo has the message, which can be long before the agent reads it. Paseo takes the same message
@@ -291,6 +385,7 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
       await paseo.untilPluginStops(paseo.sendTakes);
       if (paseo.cannotSend) throw new Error(paseo.cannotSend);
       agent.unarchive();
+      if (paseo.cannotOpen && messageId) agent.hold(messageId, text);
       agent.messages.push({ text, options: structuredClone(options) });
       await paseo.untilPluginStops(paseo.sendAnswerTakes);
     },
@@ -301,6 +396,7 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
     cancel: async () => {
       const agent = paseo.agents.find((known) => known.id === id);
       if (!agent) throw new Error(`Agent ${id} not found`);
+      if (agent.firstPrompt === "on its way") agent.firstPrompt = "lost";
       if (!agent.isInTurn) return;
       await new Promise(setImmediate);
       if (paseo.cannotStop) throw new Error(paseo.cannotStop);
@@ -315,8 +411,24 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
     },
     refresh: async () => {
       const agent = paseo.agents.find((known) => known.id === id);
-      return agent ? { agent: agent.snapshot, project: null } : null;
+      if (agent && agent === paseo.cannotLookUp) throw new Error("The entry of this agent is damaged");
+      const found = agent ? { agent: agent.snapshot, project: null } : null;
+      await paseo.lookUpTakes;
+      return found;
     },
+    backgroundWork: only<AgentHandle["backgroundWork"]>("background work", {
+      list: (async () => find().backgroundWork) as unknown as AgentHandle["backgroundWork"]["list"],
+    }),
+    providerSubagents: only<AgentHandle["providerSubagents"]>("subagents of the provider", {
+      list: (async () => ({
+        subagents: find().providerSubagents,
+      })) as unknown as AgentHandle["providerSubagents"]["list"],
+    }),
+    queue: only<AgentHandle["queue"]>("queue", {
+      list: async () => find().queue,
+      subscribe: ((listener: (queue: Queue) => void) =>
+        find().followQueue(listener)) as AgentHandle["queue"]["subscribe"],
+    }),
   });
 }
 
@@ -343,7 +455,16 @@ async function create(paseo: Paseo, workspaceId: string, options: CreateOptions)
   const { modeId, thinkingOptionId } = created.config;
   // The agent it is for isn't known here: neither its id nor its labels.
   const { metadata } = await paseo.before("agent.create.before", {
-    config: { provider, model, modeId, thinkingOptionId, cwd: paseo.workspace(workspaceId).directory },
+    config: {
+      provider,
+      model,
+      modeId,
+      // Paseo puts this level in another form before it asks the plugin.
+      ...(thinkingOptionId === "ultracode"
+        ? { thinkingOptionId: "xhigh", providerOptions: { ultracode: true } }
+        : { thinkingOptionId }),
+      cwd: paseo.workspace(workspaceId).directory,
+    },
     metadata: created.metadata ?? {},
     workspaceId,
   });
@@ -358,9 +479,13 @@ async function create(paseo: Paseo, workspaceId: string, options: CreateOptions)
   // Paseo reads this name as "none", and takes the provider's own choice.
   agent.model = model === "default" ? undefined : model;
   paseo.agents.push(agent);
-  await paseo.untilRestart(paseo.promptTakes);
   paseo.emit("agent.create.after", { agent: agent.forHooks });
-  if (created.prompt) agent.startTurn(own);
+  paseo.tellOfAgent(agent);
+  if (created.prompt) {
+    agent.firstPrompt = "on its way";
+    await paseo.untilRestart(paseo.promptTakes);
+    if (!agent.hasLostItsPrompt) agent.startTurn(own);
+  }
   if (paseo.answerLost) throw new Error(paseo.answerLost);
   return agentHandle(paseo, agent.id, own);
 }

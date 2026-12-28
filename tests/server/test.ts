@@ -41,6 +41,14 @@ export function settings(rows: Partial<Settings["rows"]>, review?: Partial<Setti
   return { rows, ...(review && { review }) };
 }
 
+/** What an agent hears of its child agents that a continued run brings back. */
+export const agentsContinue = (...children: Agent[]) =>
+  [
+    "These of your agents were stopped with you and are continuing too:",
+    children.map(({ id, created }) => `- ${created.title}: \`${id}\``).join("\n"),
+    "Wait for them instead of starting new ones for the same work. Call `subscribe_agent` for each of them first, because Paseo may no longer wake you when it is done.",
+  ].join("\n\n");
+
 export function git(folder: string, ...args: string[]): string {
   return execFileSync("git", ["-C", folder, ...args], { encoding: "utf8" });
 }

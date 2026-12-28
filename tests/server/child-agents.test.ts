@@ -369,3 +369,27 @@ test("a permission prompt of a child, at any depth, makes its stage wait for the
   grandchild.allow();
   await shows("running", "running", "running");
 });
+
+// Paseo has put another level in its place before it asks the plugin.
+test("a child with the thinking level Ultra Code is created where its row has that, and only there", async ({
+  paseo,
+  startStage,
+}) => {
+  const [provider] = paseo.providers;
+  provider?.models?.[1]?.thinkingOptions?.push(
+    { id: "xhigh", label: "Extra high" },
+    { id: "ultracode", label: "Ultra Code" },
+  );
+  const withLevel = (thinkingOptionId: string) => ({
+    title: "Explore",
+    provider: "fake/small",
+    settings: { modeId: "auto", thinkingOptionId },
+  });
+  paseo.settings = settings({ default: { ...fake, model: "small", thinking: "ultracode" } });
+  const refine = await startStage("Refine");
+  await expect(refine.createChild(withLevel("xhigh"))).rejects.toThrow("not created");
+  const child = await refine.createChild(withLevel("ultracode"));
+  expect(paseo.agents).toEqual([refine, child]);
+  paseo.settings = settings({ default: { ...fake, model: "small", thinking: "xhigh" } });
+  await expect(refine.createChild(withLevel("ultracode"))).rejects.toThrow("not created");
+});

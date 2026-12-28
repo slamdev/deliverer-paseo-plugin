@@ -105,6 +105,8 @@ export class Paseo {
   ];
   // What the plugin waits for when it reads its settings.
   settingsTake: Promise<void> | undefined;
+  // What it waits for before it says so.
+  providersTake: Promise<void> | undefined;
   // Why it does not say so, for example because one of them did not answer in time.
   providersLate: string | undefined;
   // The parts of Paseo's own configuration that the plugin reads.
@@ -123,6 +125,14 @@ export class Paseo {
   answerLost: string | undefined;
   // Why no message reaches an agent.
   cannotSend: string | undefined;
+  // Whether it can't open an agent for a message that it has taken. It keeps that for the next one then.
+  cannotOpen = false;
+  // The agent that it can't look up, for example because its entry is damaged.
+  cannotLookUp: Agent | undefined;
+  // What it waits for between reading what it knows of an agent and answering with that.
+  lookUpTakes: Promise<void> | undefined;
+  // Whether what it tells of agents is late. The hooks come before that.
+  tellsLate = false;
   // Why no agent's turn can be cancelled.
   cannotStop: string | undefined;
   // Why Paseo gives no list of agents.
@@ -350,6 +360,7 @@ export class Paseo {
     }),
     providers: only<Api["providers"]>("providers", {
       waitForReady: async () => {
+        await this.providersTake;
         if (this.providersLate) throw new Error(this.providersLate);
         return {
           entries: structuredClone(this.providers),
@@ -374,7 +385,7 @@ export class Paseo {
 
   // Comes later than the hook that goes with it.
   tellOfAgent(agent: Agent): void {
-    if (!this.#tellsOfAgents) return;
+    if (!this.#tellsOfAgents || this.tellsLate) return;
     const agentSnapshot = agent.snapshot;
     queueMicrotask(() => {
       for (const listener of this.#agentListeners) {
@@ -424,15 +435,19 @@ export class Paseo {
   // Paseo itself starts again, and keeps its data. It continues the agents whose turn this cut off only if its own
   // setting says so.
   async restart(meanwhile?: () => unknown): Promise<void> {
+    // It goes by the setting that it has when it stops.
+    const continues = this.config.resumeOnStartup;
     const cutOff = this.agents.filter(({ isInTurn }) => isInTurn);
+    // It creates no agent any more, and says so to the plugin, which still runs.
+    this.#restarts.reject(new Error("Agent manager is shutting down"));
+    this.#restarts = failure();
     this.agents.forEach((agent) => agent.close());
     await this.stopPlugin();
-    this.#restarts.reject(new Error("agent_request_outcome_unknown"));
-    this.#restarts = failure();
     await meanwhile?.();
     await this.startPlugin();
     for (const agent of this.agents) await agent.open("resume");
-    if (this.config.resumeOnStartup) cutOff.forEach((agent) => agent.resume());
+    this.agents.forEach((agent) => agent.restoreWatches());
+    if (continues) cutOff.forEach((agent) => agent.resume());
   }
 
   async stopPlugin(): Promise<void> {

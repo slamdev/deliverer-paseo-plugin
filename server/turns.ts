@@ -1,5 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { isOtherPlugin } from "./messages";
+import type { Start } from "./catch-up";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import { findAnyAgent, isStageAgent, type RunStore, type StoredAgent, type StoredChild } from "./run-store";
 
@@ -39,6 +40,7 @@ export function noteTurns(
   server: PluginServerContext,
   runs: RunStore,
   agents: PaseoAgents,
+  start: Start,
   onEnd: (agentId: string) => void,
 ): Turns {
   const cancelledAt = new Map<string, number>();
@@ -86,11 +88,7 @@ export function noteTurns(
   server.addHook("agent.close.after", async ({ agent: { id } }) => {
     const agent = findAnyAgent(runs.findByAgent(id), id);
     if (!agent?.inTurn) return;
-    setTimeout(() => {
-      endClosed(id, agent.endedTurnId).catch((error: unknown) =>
-        console.error(`Could not end the turn of agent ${id}:`, error),
-      );
-    }, PASEO_STOPS_WITHIN_MS).unref();
+    start.later(PASEO_STOPS_WITHIN_MS, `end the turn of agent ${id}`, () => endClosed(id, agent.endedTurnId));
   });
 
   return { expectOneMore: (agentId) => void heardAt.set(agentId, null) };

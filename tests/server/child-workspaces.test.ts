@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { allRunsSubscription, continueRunRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo, Workspace } from "./stand-in/paseo";
-import { bothOn, commit, expect, fake, git, settings, test as base, write } from "./test";
+import { agentsContinue, bothOn, commit, expect, fake, git, settings, test as base, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
@@ -642,8 +642,6 @@ test.for(["Settle", "Review", "Ship"])(
 
 const STOPPED =
   "The user stopped this run and has now continued it. Carry on where you left off. A command that was cut off has to be started again.";
-const AGENTS_CONTINUE =
-  "Your agents were stopped with you and are continuing too. Wait for them instead of starting new ones.";
 const textsOf = (agent: Agent) => agent.messages.map(({ text: sent }) => sent);
 
 test("a restored run goes on without the agents whose workspaces are gone, and Implement hears of their branches once", async ({
@@ -663,8 +661,10 @@ test("a restored run goes on without the agents whose workspaces are gone, and I
   // Also while the workspaces are still being cleared.
   await paseo.plugin.call(continueRunRpc, { workspaceId });
   const branches =
-    "The workspaces of your agents are gone. Their work is on these branches: sign-up. Start new agents from them.";
-  await expect.poll(() => textsOf(play.implement)).toEqual([`${STOPPED}\n\n${branches}`]);
+    "Some of your agents have lost their workspaces. Their work is on these branches: sign-up. Start new agents from them.";
+  await expect
+    .poll(() => textsOf(play.implement))
+    .toEqual([`${STOPPED}\n\n${branches}\n\n${agentsContinue(reviewer)}`]);
   expect([agent, merged.agent, reviewer].map(textsOf)).toEqual([[], [], [STOPPED]]);
   expect(paseo.workspaces).toEqual([own]);
 
@@ -673,7 +673,9 @@ test("a restored run goes on without the agents whose workspaces are gone, and I
   await paseo.plugin.call(stopRunRpc, { workspaceId });
   await expect.poll(() => [play.implement.isInTurn, next.agent.isInTurn]).toEqual([false, false]);
   await paseo.plugin.call(continueRunRpc, { workspaceId });
-  await expect.poll(() => textsOf(play.implement).slice(1)).toEqual([`${STOPPED}\n\n${AGENTS_CONTINUE}`]);
+  await expect
+    .poll(() => textsOf(play.implement).slice(1))
+    .toEqual([`${STOPPED}\n\n${agentsContinue(reviewer, next.agent)}`]);
   expect(textsOf(next.agent)).toEqual([STOPPED]);
 });
 
@@ -723,7 +725,7 @@ test("an agent whose workspace could not be cleared goes on in it", async ({ pas
   paseo.restoreWorkspace(own);
 
   await paseo.plugin.call(continueRunRpc, { workspaceId });
-  await expect.poll(() => textsOf(play.implement)).toEqual([`${STOPPED}\n\n${AGENTS_CONTINUE}`]);
+  await expect.poll(() => textsOf(play.implement)).toEqual([`${STOPPED}\n\n${agentsContinue(agent)}`]);
   expect(textsOf(agent)).toEqual([STOPPED]);
   expect(play.leftovers()?.workspaces ?? []).toEqual([]);
 });
@@ -756,7 +758,7 @@ test("a run is refused in a child workspace, with the run it belongs to", async 
   const start = async () => (await paseo.plugin.call(startRunRpc, { workspaceId: workspace.id, work })).reasons;
   const refusal = {
     title: "This workspace belongs to the run “Newsletter”",
-    detail: "Its child agents work here. New work needs a new workspace.",
+    detail: "Its child agents work here. New work needs a new workspace with the isolation “New worktree”.",
     inSettings: false,
     run: workspaceId,
   };

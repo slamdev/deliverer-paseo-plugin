@@ -201,8 +201,9 @@ test("a refused change is said also after the human has left the chat", async ()
 
 // The chat outlives the run's file, for example when a newer version of the plugin has written it.
 test.for<{ how: string; view: Partial<AgentView> }>([
-  { how: "was replaced", view: { replaced: true } },
-  { how: "has its result set by hand", view: { setByHand: true } },
+  { how: "was replaced", view: { dismissed: true, replaced: true } },
+  { how: "has its result set by hand", view: { dismissed: true, setByHand: true } },
+  { how: "was stopped with the whole map", view: { dismissed: true } },
 ])("answers can't be changed any more once their agent $how", async ({ view }) => {
   tellOf(view, first, second);
   showMessage();
@@ -259,6 +260,7 @@ test("recognises the answers as the agent text puts them, and no change", () => 
     all: 1,
     answered: [{ question, answer }],
     missing: null,
+    wasStopped: false,
   });
   expect(drawMessage(client, answers)).not.toBeNull();
   expect(drawMessage(client, agentText("messages/changed-answer", { round: 2, question, answer }))).toBeNull();

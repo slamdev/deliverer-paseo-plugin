@@ -466,3 +466,28 @@ test("the folder has to be a Git repository", async ({ paseo }) => {
     },
   ]);
 });
+
+// Paseo offers the project's own folder first for a new workspace.
+test("a run is refused in the folder of an unfinished one, also of its child workspaces", async ({ paseo }) => {
+  paseo.workspace("wks_1").name = "Newsletter";
+  expect(await start(paseo)).toEqual([]);
+  const refine = await paseo.waitForAgent("Refine");
+  const child = refine.createWorkspace("sign-up");
+  await refine.createChild({ title: "Explore", provider: "fake/large", workspaceId: child.id });
+  paseo.workspaces.push({ id: "wks_2", directory: folderOf(paseo) }, { id: "wks_3", directory: child.directory });
+  const startIn = async (workspaceId: string) => (await paseo.plugin.call(startRunRpc, { workspaceId, work })).reasons;
+  const reason = {
+    title: "The run “Newsletter” works in this folder",
+    detail:
+      "Two runs would change the same files on the same branch. New work needs a new workspace with the isolation “New worktree”.",
+    inSettings: false,
+    run: "wks_1",
+  };
+  expect(await startIn("wks_2")).toEqual([reason]);
+  expect(await startIn("wks_3")).toEqual([reason]);
+  expect(paseo.agents).toHaveLength(2);
+
+  // Nobody works there any more once its workspace is archived.
+  await paseo.archiveWorkspace("wks_1", { force: true });
+  expect(await startIn("wks_2")).toEqual([]);
+});

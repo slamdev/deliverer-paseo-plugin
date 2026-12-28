@@ -20,9 +20,17 @@ export type Skills = Record<string, Record<string, string>>;
 
 function linkedFiles(markdown: string): string[] {
   const prose = markdown.replaceAll(/^[ \t]*(`{3,}|~{3,})[^]*?^[ \t]*\1[ \t]*$/gm, "").replaceAll(/`[^`\n]*`/g, "");
-  return Array.from(prose.matchAll(/\]\(([^)\s#]+)/g), ([, link = ""]) => link).filter(
-    (link) => !/^[a-z]+:/i.test(link),
-  );
+  return Array.from(prose.matchAll(/\]\((?:<([^>\n]*)>|([^)\s]+))/g), ([, bracketed, plain = ""]) =>
+    decode((bracketed ?? plain).replace(/#.*$/, "")),
+  ).filter((link) => link !== "" && !/^(?:[a-z][a-z+.-]*:|\/)/i.test(link));
+}
+
+function decode(link: string): string {
+  try {
+    return decodeURIComponent(link);
+  } catch {
+    return link;
+  }
 }
 
 // Written out, because Paseo allows no module of Node in this folder.
@@ -35,9 +43,10 @@ function follow(link: string, from: string): string {
   return place.join("/");
 }
 
-// `read` gives the text of a file in the folder `skills` of a checkout of that repository, or `null` when there is none.
+// `read` gives the text of a file in the folder `skills` of a checkout of that repository, `undefined` for a folder, or
+// `null` when there is neither.
 // `missing` names every file there that a run would need.
-export function readSkills(read: (file: string) => string | null): { skills: Skills; missing: string[] } {
+export function readSkills(read: (file: string) => string | null | undefined): { skills: Skills; missing: string[] } {
   const skills: Skills = {};
   // By file, with the one that links to it first.
   const missing = new Map<string, string | null>();
@@ -47,6 +56,7 @@ export function readSkills(read: (file: string) => string | null): { skills: Ski
       if (file in files) return;
       const place = `${group}/${name}/${file}`;
       const text = read(place);
+      if (text === undefined) return;
       if (text === null) {
         if (!missing.has(place)) missing.set(place, linkedFrom);
         return;

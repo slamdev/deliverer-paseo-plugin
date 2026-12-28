@@ -94,7 +94,9 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
   // Of the agents that were archived with the run's workspace.
   function endTurnsIn(run: StoredRun): void {
     for (const agent of run.agents.flatMap(withChildren)) {
-      if (agent.inTurn && isIn(agent, run.workspaceId)) endTurnUnheard(agent, agents.get(agent.id));
+      if (!agent.inTurn || !isIn(agent, run.workspaceId)) continue;
+      endTurnUnheard(agent, agents.get(agent.id));
+      agent.stoppedAtWork = true;
     }
   }
 

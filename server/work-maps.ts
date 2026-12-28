@@ -6,6 +6,8 @@ import { keepTriedSkills } from "./skills";
 import { createAgent, newAgent } from "./start-agents";
 import { findRowFaults } from "./start-checks";
 
+const isStarting = (agent: StoredAgent) => !agent.created && !agent.startFaults && !agent.dismissed;
+
 // On Work the map, starts an agent for each ticket as soon as that can start, and a map agent when no ticket is left.
 export function workMaps(parts: Parts): void {
   const { server, runs, copies, settings, agents, start } = parts;
@@ -27,6 +29,8 @@ export function workMaps(parts: Parts): void {
     const changed = runs.change(workspaceId, (current) => {
       // Anew, because another agent may have reported or failed meanwhile.
       const work = findWork(current);
+      // One that a retry has just added can be about to fail for the same reason.
+      if (faults.length > 0 && current.agents.some(isStarting)) return;
       // One is enough to show why none can start.
       for (const ticket of faults.length > 0 ? work.slice(0, 1) : work) {
         const agent = newAgent("workTheMap", current.skills ?? keepTriedSkills(copies), ticket);

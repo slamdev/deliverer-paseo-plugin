@@ -134,6 +134,7 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView
           startedWith: findStage(agent).startedWith(asOf(run, agent), agent),
           skills: agent.skills,
           created: agent.created,
+          ...(agent.dismissed && { dismissed: true }),
           ...(agent.setByHand && { setByHand: true }),
           ...toRounds(run, agent),
           children: toChildren(run, agent, seen),

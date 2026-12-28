@@ -1,5 +1,8 @@
+import { statSync } from "node:fs";
+import path from "node:path";
 import { changeAnswerRpc, saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import { allRunsSubscription, type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
+import { human, system } from "./stand-in/accounts";
 import type { Agent } from "./stand-in/agents";
 import { expect, test as base } from "./test";
 
@@ -194,9 +197,65 @@ test("a wake after the human cancelled an answer is stopped", async ({ refine, s
 
 // The human wrote it before they pressed Stop run.
 test("a message from before the stop does not keep a turn going", async ({ refine, stop }) => {
-  await refine.hear("Look at the footer too");
+  await refine.hear("Look at the menu");
+  refine.endTurn();
+  await refine.hear("Look at the footer too", { meanwhile: stop });
+  await expect.poll(() => refine.isInTurn).toBe(false);
+});
+
+// Then no turn begins with it, and the next one is a wake.
+test("a wake after the human took back a message that waited for its turn is stopped", async ({ refine, stop }) => {
   await stop();
   await expect.poll(() => refine.isInTurn).toBe(false);
+  await refine.hear("What is left?");
+  refine.unqueue(await refine.queueUp("And the footer?"));
+  refine.endTurn();
+  await new Promise((resolve) => setTimeout(resolve, 2300));
+  refine.startTurn();
+  await expect.poll(() => refine.isInTurn).toBe(false);
+});
+
+test("a message that waited for its turn is answered in a stopped run", async ({ paseo, refine, stop }) => {
+  await stop();
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  await refine.hear("What is left?");
+  const id = await refine.queueUp("And the footer?");
+  await paseo.reloadPlugin();
+  refine.endTurn();
+  refine.unqueue(id);
+  refine.startTurn(human);
+  await new Promise((resolve) => setTimeout(resolve, 2300));
+  expect(refine.isInTurn).toBe(true);
+});
+
+// Claude begins a turn of its own for it when it is already writing its last text.
+test("a message into an answer that is about to end is answered too", async ({ refine, stop }) => {
+  await stop();
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  await refine.hear("What were you doing?");
+  await refine.hear("And what is left?", { into: "running turn" });
+  refine.endTurn();
+  refine.startTurn(system, { byItself: true });
+  await aWhile();
+  expect(refine.isInTurn).toBe(true);
+
+  refine.endTurn();
+  refine.startTurn(system, { byItself: true });
+  await expect.poll(() => refine.isInTurn).toBe(false);
+});
+
+// Runs are kept for good, and each start of the plugin goes through all of them.
+test("a start of the plugin writes no stopped run again", async ({ paseo, workspaceId, refine, stop }) => {
+  await refine.createChild(explore);
+  await stop();
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  await aWhile();
+  // The store puts a new file in the place of the old one.
+  const fileOfRun = () => statSync(path.join(paseo.dataDir, "runs", `${workspaceId}.json`)).ino;
+  const before = fileOfRun();
+  await paseo.reloadPlugin();
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  expect(fileOfRun()).toBe(before);
 });
 
 test("a failed run can be stopped, and keeps saying why it failed", async ({ refine, stop, run, badge }) => {

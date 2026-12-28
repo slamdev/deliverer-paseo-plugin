@@ -27,6 +27,11 @@ const RETRY_MS = 6_000;
 // seconds in between.
 const LIMIT_MS = 120_000;
 
+// Paseo cuts the text of a notification after 500 characters, and the reason comes after the work.
+const WORK_LENGTH = 100;
+
+const shorten = (text: string) => (text.length > WORK_LENGTH ? `${text.slice(0, WORK_LENGTH - 1).trimEnd()}…` : text);
+
 // Something that an agent calls the human for.
 interface Call {
   key: string;
@@ -84,7 +89,7 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
 
   // Returns whether it reached Paseo.
   async function send({ workspaceId, work }: StoredRun, { title, why }: Call): Promise<boolean> {
-    const [firstLine = ""] = work.split("\n");
+    const firstLine = shorten(work.split("\n")[0] ?? "");
     const data: NotificationData = { workspaceId };
     const { status } = await server.notifications.send({
       title,
@@ -139,7 +144,11 @@ export function notifyHuman(server: PluginServerContext, runs: RunStore, agents:
     if (!isStopped) return;
     const onLasted = () => {
       limit.hasLasted = true;
-      check(stageAgentId);
+      try {
+        check(stageAgentId);
+      } catch (error) {
+        console.error(`Could not look what agent ${stageAgentId} calls for:`, error);
+      }
     };
     const limit = { timer: setTimeout(onLasted, LIMIT_MS), hasLasted: false };
     limits.set(agentId, limit);

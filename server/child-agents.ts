@@ -28,7 +28,9 @@ const CHOSEN = "deliverer/chosen";
 // agent carries the first along to the second.
 export function noteChosenSettings(server: PluginServerContext): void {
   server.addHook("agent.create.before", async ({ request }) => {
-    const { provider, model = null, thinkingOptionId: thinking = null, modeId: mode = null } = request.config;
+    const { provider, model = null, thinkingOptionId = null, modeId: mode = null, providerOptions } = request.config;
+    // Paseo has already put another level in the place of this one.
+    const thinking = providerOptions?.ultracode === true ? "ultracode" : thinkingOptionId;
     return { ...request, metadata: { ...request.metadata, [CHOSEN]: { provider, model, thinking, mode } } };
   });
 }
@@ -141,6 +143,9 @@ export async function admitChild(
     isStopped = currentRun.stopped ?? false;
     ({ dismissed } = current);
     if (!isStopped && !dismissed) add(current.children, currentRun);
+    // So that Continue tells it.
+    const parent = isStopped && !dismissed && findAnyAgent(currentRun, parentId);
+    if (parent) parent.stoppedAtWork = true;
   });
   if (dismissed) throw new Error(`This agent was not created: ${noLongerWaits(dismissed)}`);
   if (isStopped) {

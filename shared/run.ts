@@ -83,6 +83,8 @@ const agentSchema = z.object({
   skills: skillsSchema,
   // Whether Paseo has it, so that there is a chat to show.
   created: z.boolean(),
+  // Only if the run has gone on without it. Nothing more of it counts then.
+  dismissed: z.boolean().optional(),
   // Only if the human set its result by hand, or that of its whole stage.
   setByHand: z.boolean().optional(),
   // Why it has failed, if it has, also before the run was stopped.

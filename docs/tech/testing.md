@@ -77,9 +77,13 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   calls a tool that the agent was offered, and `startTurn` and `endTurn` tell the plugin of its turns. `askPermission`
   returns what the plugin answers to a permission prompt, which stays open until `allow` if the plugin leaves it to the
   human.
-- **What an agent's state depends on**: `waitFor` says how many child agents and background commands it waits for after
-  its turn. `hear` is a message that the human types in its chat, `archive` and `unarchive` what they do to it there.
-  `isInTurn` says whether it works or was stopped.
+- **What an agent's state depends on**: `waitFor` says how many child agents, background commands, watched pull requests
+  and subagents of its provider it waits for after its turn. `hear` is a message that the human types in its chat,
+  `archive` and `unarchive` what they do to it there. `isInTurn` says whether it works or was stopped. `close` ends its
+  program in the middle of whatever it does, which no hook tells of as the end of a turn.
+- **A message that waits for the end of a turn**: `queueUp` is one that the human writes. `unqueue` takes it out of the
+  queue, which is where Paseo tells of it before its turn begins, and also when the human takes it back. `startTurn(human)`
+  after it plays the first. With `paseo.cannotOpen`, Paseo keeps what the plugin sends in the queue.
 - **Whose message it is**: the hooks of a message, and of the turn that it starts, name the sender's account, as in Paseo.
   The accounts are in `tests/server/stand-in/accounts.ts`. `hear` is the human's unless `from` names another one, such as
   `pluginAccount("other")` for a message of another plugin. `startTurn` is Paseo's own news unless it is given an
@@ -109,8 +113,9 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
   test watches anew. What is done in its first argument happens without the plugin, and in its second one between the
   plugin's start and the first hook that Paseo calls.
-- **`paseo.restart()`** restarts Paseo itself: every agent is closed, and no hook tells of a turn that this cuts off. With
-  `config.resumeOnStartup`, Paseo then continues those agents, which their `resumed` counts. The plugin catches up in two
+- **`paseo.restart()`** restarts Paseo itself: every agent is closed, and no hook tells of a turn that this cuts off. If
+  `config.resumeOnStartup` was set when it stopped, Paseo then continues those agents, which their `resumed` counts.
+  Pull requests are watched again only after that. The plugin catches up in two
   steps, the second one half a second after its start, so a test waits longer than that for what must not happen.
 - **"The stand-in for Paseo has no …"** means that the plugin uses a part of Paseo for the first time. Add it in
   `tests/server/stand-in`, after looking up in Paseo's code what the real one does, in which order, and how it fails.
