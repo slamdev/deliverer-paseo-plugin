@@ -25,19 +25,24 @@ The skill covers only the PR's body. "PR" also means a GitLab merge request. The
 2. **Bring it up to date.** If it conflicts with the target branch, merge that and resolve the conflict.
 3. **Write the body** with the skill's template. Gather the evidence yourself, by running the change. Name the test seams that implementers added under Evidence.
 4. **Closing references**: keep those that are there, and make sure they cover the tickets, the spec, the briefing or map, and the submitted issue if this work is that issue. If the tracker doc has its own rule about closing issues, follow that and only mention them. If the target is not the default branch, say that the issues stay open after the merge.
-5. **Mark it ready for review**, at once unless the repository's own rules ask for more first, such as green checks. Then wait for that, and repair what is red.
+5. **Wait until every check is green on the latest commit**, also where the repository doesn't ask for it. Watch the PR with Paseo's tool `subscribe_change_request`. Its answer says how the checks stand now. End your turn while they run. If the tool fails, use the forge's CLI. Checks that may fail and manual jobs that block nothing don't count, but a check that the forge merely doesn't require for the merge does.
+   - **Red because of this PR**: repair it, commit and push. After three repairs that didn't turn it green, ask the user, and say what you tried.
+   - **Red for another reason**, such as a flaky test, a runner or a target branch that is red itself: have it run again once. If it is red again, ask the user whether to repair it here, to wait, or to mark the PR ready anyway.
+   - **No checks**: make sure that CI has nothing to run for this PR, then go on. Right after a push they may not be there yet, and a conflict with the target branch can keep them from starting.
+   - **A job that blocks until someone starts it by hand**: never start it. Ask the user.
+6. **Mark it ready for review**. If the repository's own rules ask for more first, do that before. Stop your watch before you report.
 
 Threads on the PR that begin with `ASSUMPTION` are choices that the spec left open, each with the user's verdict. A verdict counts like the spec: don't undo one.
 
 Threads that begin with `FINDING` are what a review of the code found, each with its answer. Don't undo a fix.
 
-Change code only for a conflict or for a check you have to wait for, and commit and push that. If a repair would change what the spec asks for, or the forge refuses you, ask the user.
+Change code only for a conflict or to repair a check, and commit and push that. If a repair would change what the spec asks for, or the forge refuses you, ask the user.
 
 Without a forge there is no PR: write the body as a message in this chat.
 
 ## Reporting
 
-When the PR is ready for review, report it as `pr`. Without a forge, report the `branch`. This ends the run, so do not watch checks or reviews afterwards.
+When the PR is ready for review, report it as `pr`. Without a forge, report the `branch`. This ends the run. Checks and reviews after that are the user's.
 
 Call the tool `deliverer_report` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
 
