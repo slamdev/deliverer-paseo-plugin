@@ -7,7 +7,7 @@ import {
 } from "@getpaseo/plugin/client/host";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
-import { type ComponentType, Profiler, type ReactElement, useState } from "react";
+import { type ComponentType, Profiler, type ReactNode, useState } from "react";
 import { afterEach } from "vitest";
 import { only } from "../only";
 import { Subscriptions } from "./subscriptions";
@@ -51,7 +51,7 @@ function rejectLooseText() {
 }
 
 // `server` plays the server's side of what the screen subscribes to. Without it, a subscription never hears a word.
-export function renderInPaseo(ui: ReactElement, answer: Answer, paseo = noPaseo, server = new Subscriptions()) {
+export function renderInPaseo(ui: ReactNode, answer: Answer, paseo = noPaseo, server = new Subscriptions()) {
   const { subscribe, observeEvents } = server;
   return render(
     <QueryClientProvider client={new QueryClient()}>

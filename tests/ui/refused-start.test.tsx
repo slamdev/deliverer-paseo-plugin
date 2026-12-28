@@ -52,8 +52,8 @@ let tests = 0;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  client = loadClientPart();
   server = new Subscriptions();
+  client = loadClientPart(server);
   // The plugin remembers a start for its workspace, also from one test to the next.
   workspaceId = `refused-${++tests}`;
 });

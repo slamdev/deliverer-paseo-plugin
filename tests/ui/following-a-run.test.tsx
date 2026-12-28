@@ -49,7 +49,7 @@ beforeEach(() => {
 const tell = (...stages: StageView[]) => server.send(runSubscription, { run: { work, stages, summary: null } });
 
 async function openRunTab(props: Partial<PluginWorkspacePanelProps> & { kept?: { state?: unknown } } = {}) {
-  const RunTab = loadClientPart().panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
+  const RunTab = loadClientPart(server).panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
   const answer = () => Promise.reject(new Error("The tab makes no calls"));
   await act(async () => renderInPaseo(<OpenPanel Component={RunTab} {...props} />, answer, noPaseo, server));
 }

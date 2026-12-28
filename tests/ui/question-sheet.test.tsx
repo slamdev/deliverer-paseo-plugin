@@ -91,7 +91,8 @@ beforeEach(() => {
 });
 
 async function openRunTab() {
-  const RunTab = loadClientPart().panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
+  const RunTab = loadClientPart(server.subscriptions).panels.get("run")
+    ?.Component as ComponentType<PluginWorkspacePanelProps>;
   renderInPaseo(<RunTab {...panelProps} />, server.answer, noPaseo, server.subscriptions);
   await screen.findByLabelText("Chat of agent-1");
 }

@@ -166,13 +166,15 @@ a panel and a settings screen. `OpenPanel` puts a panel in a tab that remembers 
 - **`useSettings`** is one of the hooks that the published package declares without code. Its stand-in in
   `tests/ui/paseo-client.ts` makes the calls that Paseo's own makes, `settings.<id>.read` and `settings.<id>.write`, so the
   answer plays the store too. "is not a function" means that another such hook is missing there.
-- **What the server pushes** comes from a `Subscriptions` in `tests/ui/subscriptions.ts`, passed as the fourth argument.
+- **What the server pushes** comes from a `Subscriptions` in `tests/ui/subscriptions.ts`. A test gives the same one to
+  `renderInPaseo`, as the fourth argument, and to `loadClientPart`.
   `send` gives a contract's event to every open subscription, and to later ones as their first. `fail` ends them with an
   error. As in Paseo, an event that breaks the contract ends the subscription too. `stopPlugin` and then `reconnect` play
   a restart of Paseo: what was open ends, what is new is refused, and then the page is connected again.
 - **What the client entry adds to Paseo**, such as a panel, a slash command or a card in the chat, comes from
   `loadClientPart` in `tests/ui/client-part.tsx`, which runs the real `index.client.tsx`. `submit` beside it types a
-  command. What the entry itself subscribes to, for the badges, comes from the `Subscriptions` that it is given.
+  command. What the entry itself subscribes to, for the badges and for the run that the Run tab and the cards show, comes
+  from the `Subscriptions` that it is given.
 - **`useWorkspace`** finds the workspaces that the test has put in `workspaceNames` from `tests/ui/render.tsx`, and only
   their names. Hooks for other parts of Paseo's state need more there.
 

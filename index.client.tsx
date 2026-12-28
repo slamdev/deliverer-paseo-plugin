@@ -5,8 +5,10 @@ import { followRuns, openRun } from "./client/follow-runs";
 import { RunTab } from "./client/run-tab";
 import { summarizeSentAnswers } from "./client/sent-answers";
 import { SettingsScreen } from "./client/settings";
+import { shareRuns } from "./client/use-run";
 
 export default function contribute(client: PluginClientContext) {
+  shareRuns(client);
   client.addWorkspacePanel({
     id: "run",
     title: "Deliverer",

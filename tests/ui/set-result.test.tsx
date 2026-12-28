@@ -48,7 +48,7 @@ const tell = (settable: Settable | undefined, { stages = [running], ...more }: P
   );
 
 async function openRunTab(props: Partial<PluginWorkspacePanelProps> = {}) {
-  const RunTab = loadClientPart().panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
+  const RunTab = loadClientPart(server).panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
   await act(async () => renderInPaseo(<OpenPanel Component={RunTab} {...props} />, answer, noPaseo, server));
 }
 

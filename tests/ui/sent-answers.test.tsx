@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { View } from "react-native";
 import { beforeEach, expect, test } from "vitest";
 import { agentText } from "../../server/agent-texts";
 import type { Answer, RoundView } from "../../shared/questions";
@@ -85,7 +86,7 @@ function tellOf(more: Partial<AgentView>, ...sentRounds: RoundView[]): void {
 }
 
 function showMessage(): void {
-  const drawn = drawMessage(loadClientPart(), message);
+  const drawn = drawMessage(loadClientPart(server), message);
   if (!drawn) throw new Error("The plugin leaves the message to Paseo");
   const answer = (method: string, input: unknown) => {
     calls.push({ method, input });
@@ -210,6 +211,21 @@ test.for<{ how: string; view: Partial<AgentView> }>([
     "2. Who gets a reminderGuests - But not the waiters",
     "3. The largest partynot answered",
   ]);
+});
+
+// Each would be sent the whole run after every letter of an answer.
+test("all cards of a workspace share one subscription, and end it with the last one", async () => {
+  tell(first, second);
+  const client = loadClientPart(server);
+  const drawn = [message, message].map((text, index) => <View key={index}>{drawMessage(client, text)}</View>);
+  const page = renderInPaseo(drawn, () => Promise.reject(new Error("The cards make no calls")), noPaseo, server);
+  expect(await screen.findAllByRole("list", { name: "Answers to round 2" })).toHaveLength(2);
+  expect(server.inputs(runSubscription)).toEqual([{ workspaceId: "workspace-1" }]);
+
+  tell(first, { ...second, answers: second.answers.with(0, { picks: ["Two hours before"], text: "" }) });
+  expect(screen.getAllByText("Two hours before")).toHaveLength(2);
+  page.unmount();
+  expect(server.inputs(runSubscription)).toEqual([]);
 });
 
 test("the message is shown as it is when the run doesn't have the round", async () => {

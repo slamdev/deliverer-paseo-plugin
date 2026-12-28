@@ -27,8 +27,8 @@ let workspaceId: string;
 let tests = 0;
 
 beforeEach(() => {
-  client = loadClientPart();
   server = new Subscriptions();
+  client = loadClientPart(server);
   // The plugin remembers a start for its workspace, also from one test to the next.
   workspaceId = `unreadable-${++tests}`;
 });
