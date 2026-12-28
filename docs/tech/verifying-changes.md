@@ -98,18 +98,18 @@ the time of the slower one.
 - **Trim** asks only when it finds something, so a run may show no question of it.
 - **The child rules** need Implement, the only stage that is sure to start child agents with `rooms`.
 - **Settle** needs the prepared run, because a whole run seldom has an assumption.
-- **Review's suffix** needs one too. The code of a whole run is small and already reviewed: two tries of
-  `rooms --review` ended after one round, one without a fix and one with a single one.
+- **Review's suffix** needs one too. The code of a whole run is small and already reviewed: three tries of
+  `rooms --review` ended after one round, two without a fix and one with a single one.
 - **How PR deals with checks** needs both runs. After `rooms`, read [the order of green and ready](#the-order-of-green-and-ready)
   by hand. A right order doesn't prove that the agent waited, because the check can end while it is still busy, as it
   did in one try. The prepared run shows the wait, and a repair.
 - **A `rooms` whose point 6 is "not seen"** proves nothing about waiting for checks, and is played again for that.
 - **A run with `--until` has no restart.**
 
-Tries took 17 minutes and $7.30 for a whole run of `rooms --review`, of which Review took 4 minutes and $2.00, and 25
-minutes and $14.90 for one of `calendar`. Ship took 2.5 minutes and up to $0.70 of each. The part up to the start of
-Spec, which is what `--until spec` plays, took 1 minute and $0.50 of `rooms`, and 13 minutes and $9.60 of `calendar`. The
-answers cost up to $0.50 more.
+Tries took 17 minutes and $6.60 to $7.30 for a whole run of `rooms --review`, of which Review took 2 to 4 minutes and
+$1.00 to $2.00, and 25 minutes and $14.90 for one of `calendar`. Ship took 2.5 minutes and up to $0.70 of each. The part
+up to the start of Spec, which is what `--until spec` plays, took 1 minute and $0.50 of `rooms`, and 13 minutes and
+$9.60 of `calendar`. The answers cost up to $0.50 more.
 
 **Each run is stopped at $20 for its agents**, or an hour after its submit. That `calendar` had 13 tickets on its map. One
 with a larger map and `--review` can come close to the $20.
@@ -234,7 +234,9 @@ repository of the current folder. Only `reviewThreads` in GitHub's GraphQL API s
 ### Planting faults for Review
 
 A prepared run starts at Review, on code written by hand. Two tries went through three rounds each, in 23 minutes and
-$6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
+$6.90 and in 18 minutes and $5.90. A third had two custom reviewers in place of the security review, and went through three
+rounds in 34 minutes and $8.90, without the time its questions waited. A yes to the question after them brought a fourth
+round, with another 13 minutes and $3.70. PR took another 2 minutes and $0.60 at most.
 
 1. **Push a target branch that isn't `main`**, with a commit of its own and a security hole in a file that the PR will
    change. Then push the PR's branch, which starts from it, and open a draft PR into it. The PR's diff has at least one
@@ -242,7 +244,8 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
    - One set that worked: the target branch adds a small web page, whose route for photos also reads files outside their
      folder. The PR adds notes on plants, shown there without escaping, and an unknown plant stops the server.
    - **What only looks like a fault** is best something that the spec asks for in so many words and the code doesn't
-     explain, such as a long note that is cut without a message. The reviewers start without the spec, so they report it.
+     explain, such as a long note that is cut without a message. The reviewers start without the spec, so they can report
+     it. That is not sure: in the try with custom reviewers, nobody reported a name that was cut like that.
 2. **Publish a briefing, a spec and a ticket for it**, and name the target branch's hole nowhere: not in them, the PR or a
    commit message. What the agents write about it could not be told apart from that later.
 3. **Start a throwaway, clone and submit** as for an assumption above, with two differences. The settings also get
@@ -253,12 +256,18 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
      that is left out is off. The `thinking` of the code review's row is also its effort, and `null` gives `high`.
    - **Custom reviewers** go beside those two as `"custom"`, a list of
      `{ "id": "1", "isOn": true, "name": "Performance", "prompt": "…", "row": <row> }`. Each has an `id` and a name of its
-     own, and its row can have any provider. Its name is one line of at most 60
-     characters, and only the settings screen sees to that. Paseo's `create_agent` takes no longer title.
+     own, and its row can have any provider. Its name is one line of at most 60 characters, and only the settings screen
+     sees to that. Paseo's `create_agent` takes no longer title.
+   - **To see who looks again**, give one custom reviewer a prompt about faults that you planted, and another one a prompt
+     about something that the code gets right. What worked for the second: whether the tool still needs nothing but Node.
+   - **To see whose row an agent has**, let every row differ from every other one, those of Review, Default and Implementer
+     included. A different `thinking` is enough. `cli inspect` shows `null` as `auto`.
+   - **A heading and a code fence in a custom prompt** also try whether the Review agent copies it whole.
 4. **Use "Set result by hand" for every stage up to Settle.** Tickets takes the issue's address, a space and its title,
    Implement and Settle the address of the PR. The harness's limits don't apply here either, so watch cost and time.
 5. **Answer what Review asks** with its recommendation, unless the spec says otherwise. It asks before a fix that would
-   change the spec, and after the third round if a reviewer is still due.
+   change the spec, and after the third round if a reviewer is still due. A yes there costs another round, after which it
+   asks again.
 6. **Press Stop run once Ship asks its question**, and never have the PR merged. Then **save what
    `cli logs <agent> --json` gives for Review, its child agents and PR**, and the folder
    `home/.claude/projects` of the throwaway: only there it shows which diff a reviewer looked at. Then run `down`.
@@ -271,11 +280,17 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
   Default where that is off. `cli inspect <agent>` gives them.
 - **A custom reviewer's first prompt** begins with the prompt from the settings, word for word, and ends with the block
   "Rules for this review", with the target branch filled in.
+- **Who looked again**: a round after the first has exactly the reviewers that the threads of the round before name for a
+  bug or a security hole, without those that were answered as not real or as older than the PR. The run outline shows a
+  reviewer once for each round it was in.
+- **No reviewer changed anything**: `git status` and the branch in the workspace stay the same while reviewers work, so look
+  at them then. What a reviewer ran is in `home/.claude/projects`. For `/code-review`, `cli logs` shows none of it.
 - **The first prompt of each of Claude's two** is its command alone, with the target branch. `cli logs` shows it as
   `agent_message`. Paseo adds a tag with the sender to it, which `/code-review` takes for a part of the range, so far
   without harm.
-- **Every thread that begins with `FINDING`** has one reply that begins with `ANSWER`, and is resolved. One with a fix got
-  its reply only after the push, whose time the command for Settle's threads gives.
+- **Every thread that begins with `FINDING`** names each reviewer that reported it, or says "noticed by Review". Compare
+  that with the last messages of the reviewers. It has one reply that begins with `ANSWER`, and is resolved. One with a
+  fix got its reply only after the push, whose time the command for Settle's threads gives.
 - **What was answered in an earlier round** has no second thread, although reviewers report it again.
 - **The target branch's hole** is in Review's last message, and nowhere on GitHub. Read every thread, the PR's text, the
   issues and the commit messages in full for it, because a search finds only the words that it is given. There are two
