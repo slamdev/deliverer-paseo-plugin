@@ -35,14 +35,17 @@ jobs:
       # Shorter than the job's limit, which would count as cancelled and keep nothing.
       - run: npm run ${{ matrix.script }}
         timeout-minutes: 8
-      # A check stopped at its limit never reaches the end-to-end teardown, which otherwise copies these logs.
+      # A check stopped at its limit never reaches the end of the end-to-end tests, which otherwise copies these logs. What
+      # is still there are the shared Paseo and those that a spec file has for itself.
       - if: failure() && startsWith(matrix.part, 'e2e')
         run: |
-          state="$(node -p 'require("./dev/state-folder.ts").stateFolderOf("e2e")')"
-          if [ -d "$state" ]; then
-            mkdir -p test-results/paseo
-            cp "$state/keeper.log" "$state/paseo/daemon.log" test-results/paseo/
-          fi
+          for state in /tmp/paseo-dev-*; do
+            if [ ! -d "$state" ]; then continue; fi
+            logs="test-results/$(basename "$state")"
+            mkdir -p "$logs"
+            # One that was still starting has no log of Paseo yet.
+            cp "$state/keeper.log" "$state/paseo/daemon.log" "$logs/" || true
+          done
       - if: failure() && startsWith(matrix.part, 'e2e')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

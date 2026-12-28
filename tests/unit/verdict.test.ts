@@ -666,6 +666,19 @@ test.each(["rooms", "calendar"] as const)("%s without a report of its first stag
   expect(verdict.findings).toEqual([]);
 });
 
+test("a PR that closes one more issue has a finding and the same results", () => {
+  const unchanged = judge("rooms");
+  const verdict = judge("rooms", (files) => {
+    const pr = files["pull-request.json"];
+    pr.body += "\nFixes #1\nCloses #1";
+    // Counts the closing words.
+    unchanged.points[0]!.shown = unchanged.points[0]!.shown.map((what) => what.replace("closes 5", "closes 7"));
+  });
+  const other = "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/1";
+  const finding = `The PR also closes ${other}, which is not the briefing, map, spec or a ticket`;
+  expect(verdict).toEqual({ ...unchanged, findings: [finding] });
+});
+
 // The verdict finds these messages by their words, and a changed one would go unnoticed.
 test.each([
   ["agent-texts/messages/after-continue.md", "The user stopped this run and has now continued it."],

@@ -433,6 +433,18 @@ function findWrongEnding({ facts: { work }, storedRun }: SavedEvidence): string[
   return [`${STAGE_NAMES.refine} ended in a ${ending.kind}, but ${work} is made to end it in a ${wanted}`];
 }
 
+// The PR stage is told to keep the references that were in the text already, so one of these can be right.
+function findOtherClosed({ storedRun, pullRequest }: SavedEvidence): string[] {
+  if (!storedRun || !pullRequest || pullRequest.url !== findPr(storedRun)) return [];
+  const expected = issuesToClose(storedRun).map(({ url }) => url?.toLowerCase());
+  // Then one of the closed issues can be the one that was not reported.
+  if (expected.includes(undefined)) return [];
+  const others = closedBy(pullRequest).filter((url) => !expected.includes(url.toLowerCase()));
+  return [...new Set(others)].map(
+    (url) => `The PR also closes ${url}, which is not the briefing, map, spec or a ticket`,
+  );
+}
+
 /** Says of each of the eight points what the evidence shows. Asks neither Paseo nor GitHub. */
 export function giveVerdict(evidence: SavedEvidence): Verdict {
   const { facts } = evidence;
@@ -452,7 +464,7 @@ export function giveVerdict(evidence: SavedEvidence): Verdict {
   const unseen = points.filter(({ outcome }) => outcome === "not seen");
   return {
     points,
-    findings: findWrongEnding(evidence),
+    findings: [...findWrongEnding(evidence), ...findOtherClosed(evidence)],
     exitCode: reachedItsEnd && points.every(({ outcome }) => outcome !== "failed") ? 0 : 1,
     lastLine:
       unseen.length === 0

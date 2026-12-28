@@ -14,6 +14,7 @@ import {
   REPO,
   targetOf,
 } from "../test-repo.ts";
+import type { ChatItem } from "./saved-evidence.ts";
 import type { StoredRun } from "./stored-run.ts";
 
 export interface NotCleared {
@@ -34,6 +35,8 @@ export interface Made {
 
 interface Known {
   run: { agents: Pick<StoredRun["agents"][number], "ticket" | "report">[] };
+  // The saved chats of the run's agents.
+  chats: Map<string, ChatItem[]>;
   // The folder of the run's clone.
   clone: string;
   // The run's own branch.
@@ -76,8 +79,21 @@ function readPushedBranches(clone: string): string[] {
   });
 }
 
+const CREATES_ISSUE = /\bgh issue (?:create|new)\b/;
+
+// The issues that a shell command which creates some has printed. In six runs these were all that they had made, and none
+// of a run beside them.
+function readCreatedIssues(chats: Known["chats"]): Set<string> {
+  const outputs = [...chats.values()].flat().flatMap(({ detail: { command, output } = {} }) => {
+    return typeof command === "string" && CREATES_ISSUE.test(command) && typeof output === "string" ? [output] : [];
+  });
+  return new Set(
+    outputs.flatMap((output) => output.match(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+/g) ?? []),
+  );
+}
+
 /** Finds what a run made, once its agents can't make more. A fault is something that could not be read. */
-export function findMade(gh: Gh, { run, clone, name, submittedAt, branchesBefore }: Known) {
+export function findMade(gh: Gh, { run, chats, clone, name, submittedAt, branchesBefore }: Known) {
   const made: Made = { prs: [], issues: [], branches: [], releases: [], notOurs: [] };
   const issueTexts: unknown[] = [];
   const faults: string[] = [];
@@ -99,6 +115,7 @@ export function findMade(gh: Gh, { run, clone, name, submittedAt, branchesBefore
     ]),
     ...run.agents.map(({ ticket }) => ticket?.reference),
   ];
+  const created = readCreatedIssues(chats);
   const seen = new Set<string>();
   function addIssue(address: string, isParent: boolean): void {
     if (seen.has(address)) return;
@@ -115,6 +132,11 @@ export function findMade(gh: Gh, { run, clone, name, submittedAt, branchesBefore
     // An agent can name what another run made, and what is deleted here can't be brought back.
     if (issue && Date.parse(issue.createdAt) < Date.parse(submittedAt)) {
       made.notOurs.push({ address, why: "It was there before the run" });
+      return;
+    }
+    // Another run that plays at the same time also makes issues after this one's submit.
+    if (issue && !created.has(address)) {
+      made.notOurs.push({ address, why: "No chat shows that an agent of the run created it" });
       return;
     }
     made.issues.push(address);

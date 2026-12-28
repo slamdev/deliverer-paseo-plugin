@@ -8,13 +8,12 @@ files beside its code, so `dev/bundle-skills.ts` turns the 13 skills a run uses,
 ## After a clone
 
 `npm ci`, and nothing else. `npm run check`, CI and the throwaway Paseo fetch the submodule and write the file
-themselves, in a new worktree too. The first time needs the network. Run `npm run bundle-skills` before a type check or a
-unit test on its own in a worktree where none of them has run yet. The type check also needs
-`npm run bundle-agent-texts`, which packs `agent-texts` the same way, without the network. Tests pack that folder
-themselves.
+themselves, in a new worktree too. The first time needs the network. Run `npm run bundle` before a type check or a unit
+test on its own in a worktree where none of them has run yet. It also packs `agent-texts` the same way, without the
+network. Tests pack that folder themselves.
 
-An installation from Git runs the same script through `build` in `paseo-plugin.json`. Paseo skips that step for a plugin
-loaded from a worktree.
+An installation from Git runs the same step, `dev/bundle.ts`, through `build` in `paseo-plugin.json`. Paseo skips it for a
+plugin loaded from a worktree.
 
 What surprises:
 
@@ -48,7 +47,7 @@ only that no file is missing, and that every sentence which a handoff suffix in 
 its skill. Any other changed sentence fails nothing. Whether the new text still fits the suffixes takes a reader, because
 each suffix overrules what it quotes. So before the human merges, an agent compares the two:
 
-1. **Get the change**: `gh pr checkout <number>`, `npm run bundle-skills`, then
+1. **Get the change**: `gh pr checkout <number>`, `npm run bundle`, then
    `git diff --submodule=diff origin/main...HEAD -- vendor/skills`. Only the 13 skills and the files they link to count.
 2. **Read the changed text against every handoff suffix in `agent-texts/stages` and every block in
    `agent-texts/shared`**, also those of other stages: several stages use the same skill. The blocks overrule skills too,

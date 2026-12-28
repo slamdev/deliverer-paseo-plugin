@@ -92,10 +92,9 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   Child agents in other workspaces go on. With `force` it plays a human who archives in spite of the warnings. The
   plugin itself must never force one, so the stand-in throws when it does. **`paseo.restoreWorkspace`** brings a
   workspace back with its agents.
-- **What the outside does** is a field to set before the call: `settings`, `settingsTake`, `providers`, `providersLate`, `config`,
-  `cannotStart`, `createTakes`, `promptTakes`, `answerLost`, `cannotList`, `cannotSend`, `sendTakes`,
-  `sendAnswerTakes`, `cannotStop`, `archiveTakes`, `tooManyNotifications`. `afterCancel` and `duringArchive` are functions that Paseo
-  calls at that moment, for what comes in between or breaks off there.
+- **What the outside does**, such as a provider that can't start or a message that takes long, is a field of the class
+  `Paseo` in `tests/server/stand-in/paseo.ts`, to set before the call. Two of them are functions that Paseo calls at that
+  moment, for what comes in between or breaks off there.
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
   none has to wait longer than that. That of a usage limit, a turn that fails with the code `rate_limit`, waits two
   minutes, which `pass` in `notifications.test.ts` lets go by on a fake clock.

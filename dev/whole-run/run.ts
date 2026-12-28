@@ -14,9 +14,9 @@ import { findChange, noteWorktree, type WorktreeNote } from "./look-at-files.ts"
 import { openNotes, say } from "./notes.ts";
 import { openRunPage, type RunPage } from "./page.ts";
 import { play } from "./play.ts";
-import { waitForLongLogin } from "./renew-login.ts";
+import { keepGitHubLogin, waitForLongLogin } from "./renew-login.ts";
 import { writeReport } from "./report.ts";
-import { readEvidence } from "./saved-evidence.ts";
+import { readEvidence, readForReport } from "./saved-evidence.ts";
 import { cloneOf, openDraft, readSheet, ROWS, setUp } from "./set-up.ts";
 import { agentsOf } from "./stored-run.ts";
 import { openThrowaway, type Throwaway } from "./throwaway.ts";
@@ -85,6 +85,7 @@ export async function playRun(work: Work, { until, review }: RunOptions): Promis
     worktreeBefore = await noteWorktree(worktree);
   });
 
+  const stopKeepingLogin = keepGitHubLogin();
   try {
     const { workspaceId, cwd } = await setUp(throwaway, name, review);
     facts.workspaceId = workspaceId;
@@ -110,6 +111,7 @@ export async function playRun(work: Work, { until, review }: RunOptions): Promis
   await end("Closing the browser", () => page?.close());
   // Also after a finished or stopped run, where a child agent can still be at work.
   const isStopped = await end("Stopping the throwaway's Paseo", () => throwaway.cli("daemon", "stop"));
+  stopKeepingLogin();
   await end("Looking for changes in the plugin's worktree", async () => {
     // Then it is a finding already that the state before the run is not known.
     if (worktreeBefore === undefined) return;
@@ -125,7 +127,8 @@ export async function playRun(work: Work, { until, review }: RunOptions): Promis
     // Without a run there can still be the draft PR and its two branches.
     const run = throwaway.readRun(workspaceId) ?? { agents: [] };
     const since = submittedAt ?? startedAt;
-    const all = findMade(runGh, { run, clone: cloneOf(throwaway), name, submittedAt: since, branchesBefore });
+    const { chats } = readForReport(evidence);
+    const all = findMade(runGh, { run, chats, clone: cloneOf(throwaway), name, submittedAt: since, branchesBefore });
     found.push(all.made);
     saveMade(evidence, all);
   });

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Script } from "../../dev/fake-script";
-import { answerRound, ask, askReviewers, deliver, NOBODY, publish, report, REVIEWERS } from "./play-run";
+import { answerRound, ask, askPrReviewers, deliver, NOBODY, publish, report, PR_REVIEWERS } from "./play-run";
 import { expect, goOn, test, writeScript } from "./test";
 
 const folder = ".scratch/booking";
@@ -99,15 +99,15 @@ const script: Script = [
   },
   { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
   {
-    prompt: `**${REVIEWERS}**\n${NOBODY}`,
+    prompt: `**${PR_REVIEWERS}**\n${NOBODY}`,
     steps: [{ say: "The release is there" }, report({ ending: "shipped" })],
   },
-  { prompt: 'source-agent-title="Early comment" event="finished"', steps: [askReviewers(nothingOpen)] },
+  { prompt: 'source-agent-title="Early comment" event="finished"', steps: [askPrReviewers(nothingOpen)] },
   { prompt: "Name the table in the reply", steps: [{ wait: "fix the comment" }, publish("reply.txt")] },
   {
     prompt: `PR handed on ${pr}, ready for review`,
     steps: [
-      askReviewers(openComment),
+      askPrReviewers(openComment),
       {
         tool: "create_agent",
         input: {

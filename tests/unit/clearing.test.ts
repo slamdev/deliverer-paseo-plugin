@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { REPO } from "../../dev/test-repo";
 import { clearMade, findMade, type Made } from "../../dev/whole-run/clearing";
+import type { ChatItem } from "../../dev/whole-run/saved-evidence";
 import { type Contents, madeUpGitHub } from "./made-up-github";
 
 const web = `https://github.com/${REPO}`;
@@ -34,6 +35,18 @@ const made = (part: Partial<Made>): Made => ({
   notOurs: [],
   ...part,
 });
+
+// The chats of two agents, of which the second created these issues with one command.
+const chatsCreating = (...numbers: number[]): Map<string, ChatItem[]> => {
+  const output = numbers.map((number) => `${issue(number)}\n`).join("");
+  return new Map([
+    ["agent-1", [{ type: "user_message", text: "Publish the spec" }]],
+    [
+      "agent-2",
+      [{ type: "tool_call", detail: { command: 'for t in *.md; do gh issue create -F "$t"; done', output } }],
+    ],
+  ]);
+};
 
 let folder = "";
 beforeEach(() => {
@@ -84,6 +97,7 @@ test("clears all that a run made, and nothing of another run", () => {
         { report: { pr: `${web}/pull/20` } },
       ],
     },
+    chats: chatsCreating(11, 12, 13, 14, 17, 18, 19),
     clone: clonePushing("main", "own", "research/ical#uid"),
     name: "own",
     submittedAt: SUBMITTED,
@@ -105,6 +119,7 @@ test("clears the target branch and the releases of a run whose PR is merged, and
   const github = madeUpGitHub(contents);
   const { made, faults } = findMade(github, {
     run: { agents: [{ report: { pr: `${web}/pull/20` } }] },
+    chats: new Map(),
     clone: clonePushing("own"),
     name: "own",
     submittedAt: SUBMITTED,
@@ -130,6 +145,7 @@ test("leaves alone and lists what was there before the run, and what is in anoth
         { report: { spec: "docs/spec.md" } },
       ],
     },
+    chats: new Map(),
     clone: clonePushing("prototype/other"),
     name: "own",
     submittedAt: SUBMITTED,
@@ -142,6 +158,30 @@ test("leaves alone and lists what was there before the run, and what is in anoth
     [issue(1), elsewhere, `${web}/pull/2`, "docs/spec.md", `${web}/tree/prototype/other`].toSorted(),
   );
   expect(contents).toEqual(others());
+});
+
+// Its agent looked at the map, and it was made after the submit of this run too.
+test("leaves alone and lists the map of a run that plays at the same time", () => {
+  const contents = others();
+  contents.issues.push({ number: 11, createdAt: LATER, subIssues: [issue(12)] }, { number: 12, createdAt: LATER });
+  contents.issues.push({ number: 110, createdAt: LATER });
+  const chats = chatsCreating(110);
+  chats.set("agent-3", [{ type: "tool_call", detail: { command: "gh issue view 11", output: `url: ${issue(11)}` } }]);
+  const { made, faults } = findMade(madeUpGitHub(contents), {
+    run: { agents: [{ report: { map: issue(11), workable: [{ reference: issue(12) }], spec: issue(110) } }] },
+    chats,
+    clone: clonePushing(),
+    name: "own",
+    submittedAt: SUBMITTED,
+    branchesBefore: contents.branches,
+  });
+  expect(faults).toEqual([]);
+  expect(made.issues).toEqual([issue(110)]);
+  const why = "No chat shows that an agent of the run created it";
+  expect(made.notOurs).toEqual([
+    { address: issue(11), why },
+    { address: issue(12), why },
+  ]);
 });
 
 test("never deletes main or anything of another repository, whatever was noted", () => {
@@ -193,6 +233,7 @@ test("says which text of an issue could not be read, and still knows what the ru
   const contents = { ...others(), branches: [...others().branches, "own"] };
   const { made, faults } = findMade(madeUpGitHub(contents), {
     run: { agents: [{ report: { spec: issue(99) } }] },
+    chats: new Map(),
     clone: clonePushing("own"),
     name: "own",
     submittedAt: SUBMITTED,

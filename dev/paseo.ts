@@ -21,7 +21,9 @@ import { stateFolderOf, worktree } from "./state-folder.ts";
 
 const IDLE_MS = 60 * 60_000;
 const START_TIMEOUT_MS = 30_000;
-const STOP_TIMEOUT_MS = 10_000;
+// Longer than the 10 seconds after which Paseo's supervisor ends its hung worker. The worker has a process group of its
+// own, so it would outlive a supervisor that is killed first.
+const STOP_TIMEOUT_MS = 15_000;
 const KEEP = "_keep";
 // Off from the start, because Paseo launches an enabled provider's program as soon as it runs.
 const KNOWN_PROVIDERS = ["claude", "codex", "copilot", "opencode", "pi", "omp", "antigravity", "mistral-vibe", "muse"];

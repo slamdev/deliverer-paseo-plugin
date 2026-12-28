@@ -27,5 +27,3 @@ export function bundleSkills(): void {
   // The client part shows the commit, and has no use for the texts.
   writeGenerated("shared/tried-commit.generated.json", { commit, date });
 }
-
-if (import.meta.main) bundleSkills();

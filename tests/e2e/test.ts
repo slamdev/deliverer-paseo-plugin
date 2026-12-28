@@ -108,9 +108,13 @@ export function testWithOwnPaseo(name: string, options?: Parameters<typeof start
     instance: [async ({}, use, { parallelIndex }) => use(`${SHARED}-${name}-${parallelIndex}`), { scope: "worker" }],
     ownPaseo: [
       async ({ instance }, use) => {
-        startPaseo(instance, options);
-        await use();
-        stopPaseo(instance);
+        try {
+          startPaseo(instance, options);
+          await use();
+        } finally {
+          // Also after a failed start, which can leave a Paseo without the plugin.
+          stopPaseo(instance);
+        }
       },
       { scope: "worker", auto: true },
     ],

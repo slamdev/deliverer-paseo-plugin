@@ -20,7 +20,7 @@ const pressSchema = z.object({
 });
 
 // `paseo logs`. Only messages have a text, and only tool calls the rest. What another agent wrote counts as a tool call,
-// so the prompt of a child agent does too.
+// so the prompt of a child agent does too. In the detail of a shell command both fields are texts.
 const chatSchema = z.object({
   items: z.array(
     z.object({
@@ -29,6 +29,7 @@ const chatSchema = z.object({
       name: z.string().optional(),
       status: z.string().optional(),
       error: z.unknown().optional(),
+      detail: z.object({ command: z.unknown().optional(), output: z.unknown().optional() }).optional(),
       agentMessage: z.object({ text: z.string() }).optional(),
     }),
   ),
@@ -165,27 +166,20 @@ export type ChatItem = z.infer<typeof chatSchema>["items"][number];
 export interface SavedEvidence {
   facts: Facts;
   storedRun?: StoredRun;
-  // presses.jsonl
   presses?: Press[];
-  // rounds.jsonl
   roundTimes?: RoundTime[];
-  // chats/<agent id>.json
+  // By the agent's id.
   chats: Map<string, ChatItem[]>;
-  // agent-details.json, of all agents that Paseo has.
+  // Of all agents that Paseo has.
   agentDetails?: AgentDetails[];
-  // code-looks.jsonl, one for each time that a stage ended or Implement started.
+  // One for each time that a stage ended or Implement started.
   codeLooks?: CodeLook[];
-  // leftovers.json
   leftovers?: Leftovers;
-  // pull-request.json
   pullRequest?: PullRequest;
-  // releases.json
   releases?: Release[];
-  // restart.json, unless Paseo was not restarted.
+  // Missing too if Paseo was not restarted.
   restart?: Restart;
-  // pr-readings.jsonl
   prReadings?: PrReading[];
-  // costs.json
   sessions?: Session[];
 }
 

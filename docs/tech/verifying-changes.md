@@ -175,6 +175,9 @@ while another one works, or two implementers work.
 **A Refine that ended the other way** than its work is made for, `rooms` in a map or `calendar` in a briefing, is a
 finding in the report. It fails nothing, but such a run doesn't prove what its work was chosen for.
 
+**A PR that closes another issue too** is also a finding that fails nothing, because the PR stage keeps the references
+that were there.
+
 ### When it was killed
 
 A run that ends by itself, also by a failure, clears what it made and names what it could not. A killed one clears
@@ -439,7 +442,9 @@ no run is going, on any machine: every run fails if `main` moves meanwhile.
 **Its `CLAUDE.md` must not ask for green checks** before a pull request is marked ready. With such a rule a run passes
 also if the plugin's own text no longer makes the PR agent wait.
 
-Any number of runs can use it at the same time, also from other worktrees. Each clears only its own things.
+Any number of runs can use it at the same time, also from other worktrees. Each clears only its own things. An issue counts
+as its own only if a saved chat shows that `gh issue create` printed its address, so one that an agent made another way
+stays, and the harness names it.
 
 **`node dev/test-repo.ts clear` is for when no run is going**, on any machine: it takes the issues and branches of every
 run. `pgrep -af dev/whole-run.ts` lists the runs on this one. It deletes every issue, release and tag and every branch but
@@ -478,7 +483,7 @@ reaches all your repositories, and Claude's commands can use it and could print 
   token too. It is written nowhere.
 - **"HTTP 401" or "Bad credentials"**: the access token lasts hours, and the throwaway never renews it, because a renewal
   that is killed halfway signs you out everywhere. Any `gh` command outside the throwaway renews it, and the next command
-  inside picks it up.
+  inside picks it up. The harness runs one every five minutes while it plays.
 
 ## Sharing it with the human
 

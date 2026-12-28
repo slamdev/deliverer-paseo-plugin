@@ -1,5 +1,6 @@
 import path from "node:path";
 import { defineConfig } from "vitest/config";
+import "./tests/without-outer-git.ts";
 
 export default defineConfig({
   test: {

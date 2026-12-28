@@ -1,6 +1,6 @@
 import { readAgentText } from "../../dev/bundle-agent-texts";
 import type { Script, Step } from "../../dev/fake-script";
-import { askReviewers, deliver, publish, report } from "./play-run";
+import { askPrReviewers, deliver, publish, report } from "./play-run";
 import { cliOf, expect, goOn, testWithOwnPaseo, writeScript } from "./test";
 
 const wording = {
@@ -78,7 +78,7 @@ const script: Script = [
     steps: [
       { ...child("Slow comment", "fake/small", "Reword every message"), save: "slow" },
       child("Quick comment", "fake/small", "Correct one word"),
-      askReviewers(shipBody),
+      askPrReviewers(shipBody),
     ],
   },
   { prompt: "Reword every message", steps: [{ wait: "never" }] },

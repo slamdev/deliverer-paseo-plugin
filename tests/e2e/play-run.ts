@@ -2,23 +2,21 @@ import type { Locator, Page } from "@playwright/test";
 import type { Step } from "../../dev/fake-script";
 import { expect } from "./test";
 
-// Steps of an agent of a run, and what the human does. The whole runs are played with them.
-
 // The answers are recognised by the question's title, which their message repeats.
 export const ask = (...titles: string[]): Step => ({
   tool: "deliverer_ask",
   input: { questions: titles.map((title) => ({ title, body: `Settle this: ${title}`, recommended: "Yes" })) },
 });
 
-export const REVIEWERS = "Who should review?";
+export const PR_REVIEWERS = "Who should review?";
 export const NOBODY = "Nobody, merge it";
 
 // Ship's round. The body tells one from the next.
-export const askReviewers = (body: string): Step => ({
+export const askPrReviewers = (body: string): Step => ({
   tool: "deliverer_ask",
   input: {
     questions: [
-      { title: REVIEWERS, body, options: [{ label: NOBODY }, { label: "I left comments" }], recommended: NOBODY },
+      { title: PR_REVIEWERS, body, options: [{ label: NOBODY }, { label: "I left comments" }], recommended: NOBODY },
     ],
   },
 });
