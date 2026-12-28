@@ -199,9 +199,10 @@ test("on the map, all of it can be complete, and all its agents are named", asyn
   expect(sent()).toMatchObject([{ field: "complete", value: "" }]);
 });
 
-test("a map without open tickets can only be complete", async () => {
+test("a map without open tickets can only be complete, and the form says so", async () => {
   await openForm(only("workTheMap", ["Map agent"]));
   expect(form().queryByRole("radio")).toBeNull();
+  expect(form().getByText("The whole map is complete")).toBeTruthy();
   expect(canSend()).toBe(true);
 });
 

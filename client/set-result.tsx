@@ -106,7 +106,8 @@ function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
   const [values, setValues] = useState<Partial<Record<ResultField, string>>>({});
 
   const value = (field && values[field]) ?? "";
-  const needsValue = field === "ticket" || (field && ENTRIES[field].hint !== undefined);
+  const hint = field && ENTRIES[field].hint;
+  const needsValue = field === "ticket" || hint !== undefined;
   const stopped = field === "ticket" ? (tickets.find(({ reference }) => reference === value)?.working ?? []) : working;
   const enter = (entered: string) => {
     if (field) setValues({ ...values, [field]: entered });
@@ -143,25 +144,29 @@ function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
           onChoose={enter}
         />
       )}
-      {field && ENTRIES[field].hint && (
+      {field && (!needsChoice || hint) && (
         <View style={{ gap: 4 }}>
           {!needsChoice && <Text style={styles.text}>{ENTRIES[field].choice}</Text>}
-          <TextInput
-            key={field}
-            accessibilityLabel={ENTRIES[field].choice}
-            value={value}
-            multiline={field === "tickets"}
-            autoCapitalize="none"
-            autoCorrect={false}
-            onChangeText={enter}
-            style={{
-              ...styles.text,
-              ...styles.field,
-              backgroundColor: styles.colors.surface0,
-              ...(field === "tickets" && { minHeight: 120, textAlignVertical: "top" }),
-            }}
-          />
-          <Text style={styles.detail}>{ENTRIES[field].hint}</Text>
+          {hint && (
+            <>
+              <TextInput
+                key={field}
+                accessibilityLabel={ENTRIES[field].choice}
+                value={value}
+                multiline={field === "tickets"}
+                autoCapitalize="none"
+                autoCorrect={false}
+                onChangeText={enter}
+                style={{
+                  ...styles.text,
+                  ...styles.field,
+                  backgroundColor: styles.colors.surface0,
+                  ...(field === "tickets" && { minHeight: 120, textAlignVertical: "top" }),
+                }}
+              />
+              <Text style={styles.detail}>{hint}</Text>
+            </>
+          )}
         </View>
       )}
       {stopped.length > 0 && (
