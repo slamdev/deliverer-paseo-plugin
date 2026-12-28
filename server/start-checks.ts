@@ -31,7 +31,14 @@ const FIELD_NAMES: Record<Field, string> = {
 };
 
 // Paseo's own tools that the handoff suffixes tell agents to use.
-const TOOLS_FOR_CHILD_AGENTS = ["create_agent", "create_workspace", "archive_workspace", "send_agent_prompt"];
+const TOOLS_FOR_CHILD_AGENTS = [
+  "create_agent",
+  "create_workspace",
+  "archive_workspace",
+  "send_agent_prompt",
+  "archive_agent",
+  "cancel_agent",
+];
 // Paseo cuts a long result of a reviewer in the message that wakes the Review agent, which reads the rest with this.
 const TOOL_FOR_LONG_RESULTS = "get_agent_activity";
 

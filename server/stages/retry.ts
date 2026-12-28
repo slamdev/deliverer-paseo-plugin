@@ -34,10 +34,11 @@ export function retryValues(run: StoredRun, agent: StoredAgent) {
     isReplacement: replaced.length > 0,
     unmergedBranches: branchesLeft(run, replaced).join(", "),
     hasAnswers: answers.length > 0,
-    answers: answers.map(({ question: { title, body }, answer }) => ({
+    answers: answers.map(({ question: { title, body, options = [] }, answer }) => ({
       question: title,
       body,
       answer: answerText(answer),
+      details: options.filter(({ label, detail }) => detail && answer.picks.includes(label)),
     })),
   };
 }

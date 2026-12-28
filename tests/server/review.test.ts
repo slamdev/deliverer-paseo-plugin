@@ -135,6 +135,8 @@ function partsOf(prompt: string) {
 
 const FIRST_STEP =
   "1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this, and the highest round in them is the one it was in. Finish that round first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then start the next round with all reviewers, whatever that one found, and go on counting from there. This holds also if it comes after the third, or if the user agreed with the earlier agent to stop or to go on without a reviewer that had failed.";
+const OTHER_REMOTE =
+  "**If the PR merges into a repository that is another remote here than `origin`**, as in a clone of a fork, `origin/<target>` is not what it is compared with. `git remote -v` shows it. Then put that remote's name in place of `origin` in every prompt, and in the fetch below. If that repository is no remote here, ask the user.";
 const howToStart = (places: string) => `## Reviewers
 
 A reviewer is a subagent too, but four things from the section above are different for it:
@@ -144,7 +146,7 @@ A reviewer is a subagent too, but four things from the section above are differe
 - **Its settings** are its own, and stand below.
 - **It may use subagents of its own kind.**
 
-Put the PR's target branch in place of \`<target>\` in ${places}. Change nothing else in a prompt.
+Put the PR's target branch in place of \`<target>\` in ${places}. Change nothing else in a prompt, except the remote, where \`Before the first round\` says so.
 `;
 
 test("with only the code review on, Review hears nothing of the security review", async ({ paseo, settle, finish }) => {
@@ -166,6 +168,8 @@ Always give a command its target, because it compares with the default branch ot
 ${FIRST_STEP}
 2. **Look for a skill or command with the name \`code-review\`** that would run in place of Claude's: a folder \`skills/<name>\` or a file \`<name>.md\` anywhere under \`commands\`, in the folder \`.claude\` of this repository and in \`~/.claude\`, or in \`$CLAUDE_CONFIG_DIR\` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
 3. **Without a remote called \`origin\`**, leave out \`origin/\` before the target in every prompt.
+
+${OTHER_REMOTE}
 
 If every reviewer is left out, report, and say so in your last message.
 
@@ -192,6 +196,8 @@ Always give a command its target, because it compares with the default branch ot
 ${FIRST_STEP}
 2. **Look for a skill or command with the name \`security-review\`** that would run in place of Claude's: a folder \`skills/<name>\` or a file \`<name>.md\` anywhere under \`commands\`, in the folder \`.claude\` of this repository and in \`~/.claude\`, or in \`$CLAUDE_CONFIG_DIR\` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
 3. **Without a remote called \`origin\`**, \`/security-review\` can't run, so leave that reviewer out.
+
+${OTHER_REMOTE}
 
 If every reviewer is left out, report, and say so in your last message.
 
@@ -239,6 +245,8 @@ Look for code that gets slow with many readers.
 
 ${FIRST_STEP}
 2. **Without a remote called \`origin\`**, leave out \`origin/\` before the target in every prompt.
+
+${OTHER_REMOTE}
 
 If every reviewer is left out, report, and say so in your last message.
 

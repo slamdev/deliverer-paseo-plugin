@@ -8,6 +8,10 @@ values:
   # With the title alone the agent would not know what was asked, because it saw none of these questions.
   body: The question itself, in Markdown
   answer: "What the human answered: the options they chose, their own words, or both"
+  # A label alone can leave out what the human agreed to, such as how Trim would simplify a part.
+  details: The chosen options that say more than their label
+  label: Label of the option
+  detail: What the option said below its label
 usedIn:
   - shared/run
 ---
@@ -27,4 +31,8 @@ The user already answered these questions. Do not ask them again:
 {{body}}
 
 Answer: {{answer}}
+{{#details}}
+
+What "{{label}}" stands for: {{detail}}
+{{/details}}
 {{/answers}}

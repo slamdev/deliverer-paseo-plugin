@@ -27,6 +27,8 @@ Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agen
 - **Settings**: create every agent with provider `fake/small` and settings `{"modeId":"default","thinkingOptionId":"high"}`, and never detached. With other settings it is refused, and the refusal names the right ones.
 - **Waiting**: when only your agents have work left, end your turn. Paseo wakes you when one of them is done.
 - **A usage limit**: if one of your agents stops with the error of a usage or rate limit, its work is not lost, and it is continued without you. Start no other agent in its place, don't write to it and don't archive it. The same holds for an agent whose last message says that it waits for one like that. When nothing else is left to do, end your turn. Paseo wakes you when there is news.
+- **A failed one**: if one of your agents stopped with any other error and you want another one in its place, archive it with `archive_agent` first. Otherwise it goes on beside that one once the user continues the run.
+- **A permission prompt** of one of your agents is the user's to answer, and they see it already. When Paseo tells you of one, never answer it with `respond_to_permission` and don't ask the user about it. If nothing else is left to do, end your turn.
 - **Its questions** come to you as its last message. Answer from your input where that settles it. Otherwise ask the user, then send the answer on with `send_agent_prompt`.
 
 ```markdown
@@ -36,8 +38,11 @@ Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agen
 - **Subagents**: whatever a skill calls a subagent is a Paseo agent. Create it with Paseo's `create_agent` tool, not with a subagent tool of your own, and copy this block word for word to the end of its prompt.
 - **Settings**: create every agent with provider `fake/small` and settings `{"modeId":"default","thinkingOptionId":"high"}`, and never detached. With other settings it is refused, and the refusal names the right ones.
 - **A usage limit**: if an agent that you started stops with the error of a usage or rate limit, its work is not lost, and it is continued without you. Start no other agent in its place, don't write to it and don't archive it. The same holds for an agent whose last message says that it waits for one like that. When nothing else is left to do, end your turn. Your last message then says that you are not done, and that you wait for an agent at its usage limit.
+- **A failed agent**: if an agent that you started stopped with any other error and you want another one in its place, archive it with `archive_agent` first. Otherwise both go on later.
+- **A permission prompt** of an agent that you started is the user's to answer, and they see it already. When Paseo tells you of one, never answer it with `respond_to_permission`. If nothing else is left to do, end your turn.
 - **Questions**: you do not talk to the user, also where a skill says to ask them or to confirm with them. When only they can decide something, end your turn with the question as your last message. The answer arrives as your next message.
 - **Branch**: stay on the branch you start on.
+- **Commands**: before you end your turn with your result, stop every command that you left running, such as a server. As long as one runs, the agent who started you hears nothing.
 - **Result**: your last message is all that the agent who started you gets.
 ```
 
@@ -50,7 +55,7 @@ A reviewer is a subagent too, but four things from the section above are differe
 - **Its settings** are its own, and stand below.
 - **It may use subagents of its own kind.**
 
-Put the PR's target branch in place of `<target>` in the commands and in the block "Rules for this review". Change nothing else in a prompt.
+Put the PR's target branch in place of `<target>` in the commands and in the block "Rules for this review". Change nothing else in a prompt, except the remote, where `Before the first round` says so.
 
 ### Code review
 
@@ -104,13 +109,15 @@ Only what a reader sees.
 2. **Look for a skill or command with the name `code-review` or `security-review`** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
 3. **Without a remote called `origin`**, `/security-review` can't run, so leave that reviewer out. In every other prompt, leave out `origin/` before the target.
 
+**If the PR merges into a repository that is another remote here than `origin`**, as in a clone of a fork, `origin/<target>` is not what it is compared with. `git remote -v` shows it. Then put that remote's name in place of `origin` in every prompt, and in the fetch below. If that repository is no remote here, ask the user.
+
 If every reviewer is left out, report, and say so in your last message.
 
 ## A round
 
 1. **Fetch the target branch**: `git fetch origin <target>`. If `git rev-parse origin/HEAD` fails, run `git remote set-head origin --auto`.
 2. **Start all reviewers that are due at once**, in this workspace, and end your turn. In the first round all are due. Each is a fresh subagent, also one that has reviewed before. Go on when all are done.
-3. **Look whether each really reviewed.** Paseo cuts a long last message and says so at its end. Read such a one in full first, with `get_agent_activity` and a small `limit`. A reviewer failed if its turn failed for another reason than a usage limit, if its last message is an error or a question, or if it compared with something other than the target. Start a fresh one in its place, once. If that fails too, ask the user whether to go on without it. If they agree, it is not due again.
+3. **Look whether each really reviewed.** Paseo cuts a long last message and says so at its end. Read such a one in full first, with `get_agent_activity` and a small `limit`. A reviewer failed if its turn failed for another reason than a usage limit, if its last message is an error or a question, or if it compared with something other than the target. Archive it with `archive_agent`, then start a fresh one in its place, once. If that fails too, ask the user whether to go on without it. If they agree, it is not due again.
 4. **Check every finding**, as described below.
 5. **Post them all**, before anything is fixed. Then answer and resolve those that need no fix.
 6. **Have the rest fixed**, push, and answer those.
@@ -205,4 +212,4 @@ Call the tool `deliverer_report` once. The run moves on at that moment, so never
 
 - **References**: an issue or PR is its full web address, a file is its path from the repository root, a branch is its name. Add nothing to them.
 - **A refused report** says why. Put it right and call again.
-- **After an accepted report**, you can still talk with the user and change what you published. Do not report again. Tell the user that the next stage has already started and does not know of the change.
+- **After an accepted report**, you can still talk with the user and change what you published. Do not report again. But change no code and start no agent that does, because the next stage has already started and may work in the same files. It does not know of what you change or hear now: tell the user that, and what they should pass on to it.

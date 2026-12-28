@@ -27,11 +27,11 @@ The skill covers only the PR's body. "PR" also means a GitLab merge request. The
 2. **Bring it up to date.** If it conflicts with the target branch, merge that and resolve the conflict.
 3. **Write the body** with the skill's template. Gather the evidence yourself, by running the change. Name the test seams that implementers added under Evidence.
 4. **Closing references**: keep those that are there, and make sure they cover the tickets, the spec, the briefing or map, and the submitted issue if this work is that issue. If the tracker doc has its own rule about closing issues, follow that and only mention them. If the target is not the default branch, say that the issues stay open after the merge.
-5. **Wait until every check is green on the latest commit**, also where the repository doesn't ask for it. Watch the PR with Paseo's tool `subscribe_change_request`. Its answer says how the checks stand now. End your turn while they run. If the tool fails, use the forge's CLI. Checks that may fail and manual jobs that block nothing don't count, but a check that the forge merely doesn't require for the merge does.
+5. **Wait until every check is green on the latest commit**, also where the repository doesn't ask for it. Watch the PR with Paseo's tool `subscribe_change_request`. Its answer says how the checks stand now. The watch brings news only when a check fails or when all have ended, so it stays silent about a check that waits for a person, such as a job that blocks until someone starts it, an environment that needs an approval, or an unsigned CLA. So look with the forge's CLI at what every pending check waits for before you end your turn. If the tool fails, use the forge's CLI alone. Checks that may fail and manual jobs that block nothing don't count, but a check that the forge merely doesn't require for the merge does.
    - **Red because of this PR**: repair it, commit and push. After three repairs that didn't turn it green, ask the user, and say what you tried.
    - **Red for another reason**, such as a flaky test, a runner or a target branch that is red itself: have it run again once. If it is red again, ask the user whether to repair it here, to wait, or to mark the PR ready anyway.
    - **No checks**: make sure that CI has nothing to run for this PR, then go on. Right after a push they may not be there yet, and a conflict with the target branch can keep them from starting.
-   - **A job that blocks until someone starts it by hand**: never start it. Ask the user.
+   - **One that waits for a person**: never start, approve or sign it yourself. Wait for the others with the forge's CLI in a background command, because the watch doesn't tell when they have ended. Then ask the user.
 6. **Mark it ready for review**. If the repository's own rules ask for more first, do that before. Stop your watch before you report.
 
 Threads on the PR that begin with `ASSUMPTION` are choices that the spec left open, each with the user's verdict. A verdict counts like the spec: don't undo one.
@@ -50,4 +50,4 @@ Call the tool `deliverer_report` once. The run moves on at that moment, so never
 
 - **References**: an issue or PR is its full web address, a file is its path from the repository root, a branch is its name. Add nothing to them.
 - **A refused report** says why. Put it right and call again.
-- **After an accepted report**, you can still talk with the user and change what you published. Do not report again. Tell the user that the next stage has already started and does not know of the change.
+- **After an accepted report**, you can still talk with the user and change what you published. Do not report again. But change no code and start no agent that does, because the next stage has already started and may work in the same files. It does not know of what you change or hear now: tell the user that, and what they should pass on to it.

@@ -487,6 +487,29 @@ test("the fresh agent gets the answers that were sent, if the human hands them o
   expect((await freshAfter(second)).created.prompt).toBe(retried(refine.created.prompt));
 });
 
+// The label alone can leave out what the human agreed to, such as how Trim would simplify a part.
+test("a handed over answer says what the chosen options stand for", async ({ paseo, refine, retry, freshAfter }) => {
+  const options = [
+    { label: "Simplify it", detail: "One list for all addresses" },
+    { label: "Drop it", detail: "No list at all" },
+    { label: "Ask the office" },
+  ];
+  await refine.callTool("deliverer_ask", {
+    questions: [{ ...question("Two lists?"), options, multiple: true, recommended: "Simplify it" }],
+  });
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId: refine.workspaceId });
+  const target = { agentId: refine.id, roundId: events[0]?.run?.stages[0]?.agents[0]?.round?.id ?? "" };
+  const answers = [{ picks: ["Simplify it", "Ask the office"], text: "" }];
+  await paseo.plugin.call(saveAnswersRpc, { ...target, answers });
+  await paseo.plugin.call(sendAnswersRpc, target);
+  await retry(refine, { withAnswers: true });
+  const { prompt } = (await freshAfter(refine)).created;
+  expect(prompt).toMatch(
+    /Answer: Simplify it.*Ask the office.*\n\nWhat "Simplify it" stands for: One list for all addresses\n/,
+  );
+  expect(prompt).not.toContain("No list at all");
+});
+
 test("a fresh agent hears of several branches that aren't merged, and then of the answers", async ({
   paseo,
   implement,

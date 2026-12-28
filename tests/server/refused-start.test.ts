@@ -321,21 +321,26 @@ test("Paseo's tools have to be on for each provider that a row uses", async ({ p
   ]);
 });
 
-test.for(["create_agent", "create_workspace", "archive_workspace", "send_agent_prompt", "deliverer_skill"])(
-  "a provider has to have the tool %s",
-  async (tool, { paseo }) => {
-    paseo.config.providers = { fake: { paseoTools: { disabledTools: ["create_schedule", tool] } } };
-    const reasons = await start(paseo);
-    expect(reasons).toEqual([
-      {
-        title: "Some of Paseo's tools are off for Fake agent",
-        detail: expect.stringContaining(tool),
-        inSettings: false,
-      },
-    ]);
-    expect(reasons[0]?.detail).not.toContain("create_schedule");
-  },
-);
+test.for([
+  "create_agent",
+  "create_workspace",
+  "archive_workspace",
+  "send_agent_prompt",
+  "archive_agent",
+  "cancel_agent",
+  "deliverer_skill",
+])("a provider has to have the tool %s", async (tool, { paseo }) => {
+  paseo.config.providers = { fake: { paseoTools: { disabledTools: ["create_schedule", tool] } } };
+  const reasons = await start(paseo);
+  expect(reasons).toEqual([
+    {
+      title: "Some of Paseo's tools are off for Fake agent",
+      detail: expect.stringContaining(tool),
+      inSettings: false,
+    },
+  ]);
+  expect(reasons[0]?.detail).not.toContain("create_schedule");
+});
 
 // The Review agent reads a reviewer's long result with it, because Paseo cuts the message that brings it.
 test.for([
