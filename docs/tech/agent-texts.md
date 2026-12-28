@@ -84,5 +84,5 @@ A tag for a condition or a list that is alone on its line leaves no line behind.
   passes after its last use goes unnoticed too.
 - **All words in quotation marks in a handoff suffix are taken for a quote from the stage's skill**, by
   `tests/unit/skills.test.ts`, which fails when the skill doesn't have them. Words of your own go into its lists.
-- **After a file is added, `npm run bundle-agent-texts` comes before a lone `tsc -b`**, which knows the names only from
+- **After a file is added, `npm run bundle` comes before a lone `tsc -b`**, which knows the names only from
   the packed file. `npm run check`, a test run and the throwaway Paseo pack the folder themselves.

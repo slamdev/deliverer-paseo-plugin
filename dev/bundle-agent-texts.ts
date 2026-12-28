@@ -26,5 +26,3 @@ export const readAgentTextFiles = () => readAll(readAgentTextFile);
 export function bundleAgentTexts(): void {
   writeGenerated("server/agent-texts.generated.json", readAll(readAgentText));
 }
-
-if (import.meta.main) bundleAgentTexts();
