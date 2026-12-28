@@ -17,6 +17,8 @@ The human waters houseplants with `plant-care`, the made-up command-line tool in
 - **An approval**, such as of a shared understanding, test seams or a list of tickets, is given if nothing in it
   contradicts the sheet. Otherwise name what does.
 - **Whether to go on with the review of the code** after its third round is answered with no.
+- **Who should review the PR** is answered with nobody, merge it.
+- **What "rolled out" means** is a GitHub release of the merged commit.
 
 ## Rooms
 

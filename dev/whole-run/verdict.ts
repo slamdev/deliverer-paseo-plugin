@@ -1,6 +1,7 @@
 import { isAnswered } from "../../shared/questions.ts";
 import { isFinished, STAGE_IDS, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
-import type { CodeLook, SavedEvidence } from "./saved-evidence.ts";
+import { targetOf } from "../test-repo.ts";
+import type { CodeLook, PullRequest, SavedEvidence } from "./saved-evidence.ts";
 import { agentsOf, findEnding, findPr, nameOfChild, type StoredRun } from "./stored-run.ts";
 import { type Work, WORKS } from "./works.ts";
 
@@ -76,6 +77,21 @@ function judgeMain({ facts: { mainBefore, mainAfter } }: SavedEvidence, { wrong,
   else right.push(`main is still at ${mainBefore}`);
 }
 
+// What GitHub skips when it looks for closing words.
+const NOT_READ = /<!--.*?-->|```.*?```|`[^`\n]*`/gs;
+
+// GitHub's closing words, each with one issue: `#7`, `owner/repo#7` or its address.
+const CLOSING =
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/|([\w.-]+\/[\w.-]+)?#)(\d+)/gi;
+
+/** The web addresses of the issues that the closing words in the text of this PR name. */
+function closedBy({ url, body }: PullRequest): string[] {
+  const [ownRepo] = url.replace("https://github.com/", "").split("/pull/");
+  return [...body.replaceAll(NOT_READ, "").matchAll(CLOSING)].map(
+    ([, inAddress, named, number]) => `https://github.com/${inAddress ?? named ?? ownRepo}/issues/${number}`,
+  );
+}
+
 function issuesToClose(run: StoredRun): { of: string; url: string | undefined }[] {
   const reports = run.agents.flatMap(({ report }) => report ?? []);
   const tickets = reports.findLast((report) => report.tickets?.length)?.tickets ?? [{ reference: undefined }];
@@ -104,7 +120,11 @@ const judgePr: Judge = (evidence, found) => {
   const branch = branchOf(evidence);
   if (pullRequest.headRefName !== branch)
     wrong.push(`The PR is of the branch ${pullRequest.headRefName}, not ${branch}`);
-  if (pullRequest.state !== "OPEN") wrong.push(`The PR is ${pullRequest.state.toLowerCase()}`);
+  const target = targetOf(evidence.facts.name);
+  if (pullRequest.baseRefName !== target) wrong.push(`The PR is into ${pullRequest.baseRefName}, not ${target}`);
+  const wanted = storedRun.agents.some(({ stage, report }) => stage === "ship" && report) ? "MERGED" : "OPEN";
+  if (pullRequest.state !== wanted)
+    wrong.push(`The PR is ${pullRequest.state.toLowerCase()}, not ${wanted.toLowerCase()}`);
   // Until the PR agent hands it on, the PR may be a draft that lacks something.
   if (!storedRun.agents.some(({ stage, report }) => stage === "pr" && report)) {
     missing.push("The report of the PR agent");
@@ -119,13 +139,15 @@ const judgePr: Judge = (evidence, found) => {
     wrong.push(`The check "${name}" of the PR is not green: ${(conclusion || status).toLowerCase()}`);
   }
 
-  const closes = pullRequest.closingIssuesReferences.map(({ url }) => url.toLowerCase());
+  const closes = closedBy(pullRequest).map((url) => url.toLowerCase());
   const expected = issuesToClose(storedRun);
   for (const { of, url } of expected) {
     if (url === undefined) missing.push(`The report of ${of}`);
     else if (!closes.includes(url.toLowerCase())) wrong.push(`The PR does not close ${of}: ${url}`);
   }
-  right.push(`${reported} is of the branch ${pullRequest.headRefName} and closes ${counted(closes.length, "issue")}`);
+  right.push(
+    `${reported} is of the branch ${pullRequest.headRefName} into ${pullRequest.baseRefName}, and closes ${counted(closes.length, "issue")}`,
+  );
 };
 
 const judgePresses: Judge = (evidence, { wrong, missing, right }) => {
@@ -340,14 +362,48 @@ const judgeLeftovers: Judge = (evidence, { wrong, missing, right }) => {
   right.push(`${counted(workspaces.length, "workspace")}, and ${counted(others.length, "worktree")} beside the clone`);
 };
 
+const judgeShip: Judge = ({ storedRun, presses, pullRequest, releases }, { wrong, missing, right }) => {
+  const ship = storedRun?.agents.findLast(({ stage }) => stage === "ship");
+  const ending = ship?.report?.ending;
+  if (ending === undefined) missing.push("The ending that Ship reports");
+  else if (ending !== "shipped") wrong.push(`Ship reported "${ending}", not "shipped"`);
+  else right.push(`Ship reported "${ending}"`);
+
+  if (!pullRequest) {
+    missing.push("What GitHub says of the PR");
+    return;
+  }
+  const { mergedAt, mergeCommit } = pullRequest;
+  if (mergedAt === null || mergeCommit === null) {
+    if (ending === undefined) missing.push("The merge");
+    else wrong.push("The PR is not merged");
+    return;
+  }
+
+  const rounds = ship?.rounds.map(({ id }) => id) ?? [];
+  const sent = presses?.find(({ round }) => round !== undefined && rounds.includes(round));
+  if (!storedRun || !presses) missing.push("When the answers to Ship were sent");
+  else if (!sent) wrong.push(`The PR was merged at ${mergedAt}, without an answer to Ship`);
+  else if (Date.parse(mergedAt) < Date.parse(sent.at)) {
+    wrong.push(`The PR was merged at ${mergedAt}, before the answers to Ship were sent at ${sent.at}`);
+  } else right.push(`The answers to Ship were sent at ${sent.at}, and the PR was merged at ${mergedAt}`);
+
+  const release = releases?.find(({ commit }) => commit === mergeCommit.oid);
+  if (release) right.push(`${release.tag} is a release of the merge commit`);
+  // Until Ship has reported, the job may still be at work.
+  else if (!releases || ending === undefined) missing.push("A release of the merge commit");
+  else wrong.push(`There is no release of the merge commit ${mergeCommit.oid}`);
+};
+
 const POINTS: { claim: string; judge: Judge }[] = [
-  { claim: "Ready PR that closes the right issues, main untouched", judge: judgePr },
+  { claim: "PR into the run's target that closes the right issues, main untouched", judge: judgePr },
   { claim: "Only questions were answered", judge: judgePresses },
   { claim: "No code before Implement", judge: judgeCode },
   { claim: "Every child agent was a Paseo agent with its row's settings", judge: judgeChildren },
   { claim: "Each cut-off agent continued once, an open round there again", judge: judgeRestart },
   { claim: "PR shown as running while it waited for CI", judge: judgeWaiting },
   { claim: "No child workspace and no uncommitted file left", judge: judgeLeftovers },
+  { claim: "Merged on the human's word, and rolled out", judge: judgeShip },
 ];
 
 function findWrongEnding({ facts: { work }, storedRun }: SavedEvidence): string[] {
@@ -357,7 +413,7 @@ function findWrongEnding({ facts: { work }, storedRun }: SavedEvidence): string[
   return [`${STAGE_NAMES.refine} ended in a ${ending.kind}, but ${work} is made to end it in a ${wanted}`];
 }
 
-/** Says of each of the seven points what the evidence shows. Asks neither Paseo nor GitHub. */
+/** Says of each of the eight points what the evidence shows. Asks neither Paseo nor GitHub. */
 export function giveVerdict(evidence: SavedEvidence): Verdict {
   const { facts } = evidence;
   const wholeRun = wasSeenToItsEnd(evidence);

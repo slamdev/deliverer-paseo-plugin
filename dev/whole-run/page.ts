@@ -33,7 +33,8 @@ export interface RunPage {
   readFirstAnswer(questions: Question[]): Promise<Answer>;
   // Goes from the last question to the review of the answers, and then sends them.
   review(): Promise<void>;
-  sendAnswers(): Promise<void>;
+  // Notes the id of the round that they answer.
+  sendAnswers(round: string): Promise<void>;
   // Allows the permission prompt that this agent shows.
   allow(agent: Shown): Promise<void>;
   stopRun(): Promise<void>;
@@ -61,7 +62,12 @@ export async function openRunPage(
   const outline = runTab.getByRole("list", { name: "Run outline" });
   const button = (name: string) => runTab.getByRole("button", { name, exact: true });
 
-  async function press(kind: Parameters<Notes["press"]>[0], did: string, act: () => Promise<unknown>): Promise<void> {
+  async function press(
+    kind: Parameters<Notes["press"]>[0],
+    did: string,
+    act: () => Promise<unknown>,
+    round?: string,
+  ): Promise<void> {
     try {
       await act();
     } catch (error) {
@@ -69,7 +75,7 @@ export async function openRunPage(
       const [why] = reasonOf(error).split("\n");
       throw new Error(`This could not be done in the page: ${did}. ${why}`, { cause: error });
     }
-    notes.press(kind, did);
+    notes.press(kind, did, round);
   }
 
   const takePicture = async (name: string) => {
@@ -183,7 +189,7 @@ export async function openRunPage(
       await press("answer", 'Pressed "Review"', () => button("Review").click());
       await button("Send answers").waitFor();
     },
-    sendAnswers: () => press("answer", 'Pressed "Send answers"', () => button("Send answers").click()),
+    sendAnswers: (round) => press("answer", 'Pressed "Send answers"', () => button("Send answers").click(), round),
     async allow(agent) {
       const accept = runTab.getByTestId("permission-request-accept").first();
       await showChat(agent, accept);

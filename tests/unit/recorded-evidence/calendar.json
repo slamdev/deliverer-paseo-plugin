@@ -1125,6 +1125,7 @@
   "pull-request.json": {
     "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/20",
     "headRefName": "calendar",
+    "baseRefName": "target/calendar",
     "state": "OPEN",
     "isDraft": false,
     "statusCheckRollup": [
@@ -1134,20 +1135,9 @@
         "conclusion": "SUCCESS"
       }
     ],
-    "closingIssuesReferences": [
-      {
-        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/11"
-      },
-      {
-        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/17"
-      },
-      {
-        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/18"
-      },
-      {
-        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/19"
-      }
-    ]
+    "body": "Made-up text.\nCloses https://github.com/slamdev/deliverer-paseo-plugin-test/issues/11\nCloses https://github.com/slamdev/deliverer-paseo-plugin-test/issues/17\nCloses https://github.com/slamdev/deliverer-paseo-plugin-test/issues/18\nCloses https://github.com/slamdev/deliverer-paseo-plugin-test/issues/19",
+    "mergedAt": null,
+    "mergeCommit": null
   },
   "restart.json": {
     "at": "2026-12-26T22:01:31.885Z",
