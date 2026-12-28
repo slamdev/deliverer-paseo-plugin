@@ -34,6 +34,9 @@ const LONGEST_WAIT_MS = 20_000;
 // Paseo ends a call after 30 seconds. What the run still needs goes on without it.
 const ANSWER_MS = 25_000;
 
+// What a chat holds from an agent that has begun to work.
+const WORK = ["reasoning", "assistant_message", "tool_call"];
+
 const NOTHING: OfItsAgents = { workspacesGone: false, branches: [], agentsContinue: [], unstarted: [] };
 
 const isNews = ({ workspacesGone, agentsContinue, unstarted }: OfItsAgents) =>
@@ -103,6 +106,25 @@ export function continueRuns(
     return new Set(found.flat());
   }
 
+  // The agents that were stopped before they said or did anything. Claude keeps no prompt that is cancelled just after it
+  // got it, although Paseo shows it. Nothing tells, but nothing is lost with a fresh one either.
+  async function findSilent(run: StoredRun): Promise<Set<string>> {
+    const stopped = run.agents.flatMap(withChildren).filter(({ created, stoppedAtWork }) => created && stoppedAtWork);
+    const found = await Promise.all(
+      stopped.map(async ({ id }) => {
+        if (agents.get(id).isGone) return [];
+        try {
+          const { entries } = await paseo.agents.ref(id).timeline.refetch({ direction: "tail" });
+          return entries.some(({ item }) => WORK.includes(item.type)) ? [] : [id];
+        } catch (error) {
+          console.error(`Could not read what agent ${id} has done:`, error);
+          return [];
+        }
+      }),
+    );
+    return new Set(found.flat());
+  }
+
   async function continueRun(workspaceId: string): Promise<void> {
     const stopsBefore = countStops(workspaceId);
     // An agent that is started sooner lacks the plugin's tools.
@@ -113,6 +135,7 @@ export function continueRuns(
     // Only then is it known what is left of the workspaces that went with an archived run.
     await clear(workspaceId);
     const gone = await findGone(before);
+    const silent = await findSilent(before);
     const stored = await settings.read();
     const faults = new Map<StageId, Awaited<ReturnType<typeof findRowFaults>>>();
     for (const { stage, startFaults } of before.agents) {
@@ -142,8 +165,9 @@ export function continueRuns(
       delete agent.byHuman;
     }
 
-    // Whether Paseo has it although its first prompt never reached it, which nobody but its parent can repeat.
-    const isUnstarted = (agent: StoredAgent | StoredChild) => isWithoutPrompt(agent, agents.get(agent.id));
+    // Whether Paseo has it although it may not know its first prompt, which nobody but its parent can repeat.
+    const isUnstarted = (agent: StoredAgent | StoredChild) =>
+      silent.has(agent.id) || isWithoutPrompt(agent, agents.get(agent.id));
 
     function mayContinue({ report }: StoredAgent, child: StoredChild): boolean {
       const { id, created, stoppedAtWork, notStopped, workspaceId: where } = child;

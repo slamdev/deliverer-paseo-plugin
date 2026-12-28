@@ -61,6 +61,8 @@ export class Agent {
   #wasHeard = false;
   // Whether its first prompt is on its way to its provider, or was cancelled before it got there.
   firstPrompt: "none" | "on its way" | "lost" | "arrived" = "none";
+  // Whether it has not said or done anything yet.
+  isSilent = false;
   // Whether Paseo lacks its provider at the moment.
   providerUnavailable = false;
   #queue: Queued[] = [];
@@ -200,6 +202,11 @@ export class Agent {
   get #wasWrittenTo(): boolean {
     const wasPrompted = this.firstPrompt === "arrived" || this.firstPrompt === "lost";
     return this.#wasHeard || this.messages.length > 0 || (wasPrompted && !this.created.labels?.[PARENT]);
+  }
+
+  get timeline(): { item: { type: string } }[] {
+    const prompt = { item: { type: "user_message" } };
+    return this.isSilent ? [prompt] : [prompt, { item: { type: "assistant_message" } }];
   }
 
   get backgroundWork(): { id: string }[] {
@@ -431,6 +438,9 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
       list: (async () => ({
         subagents: find().providerSubagents,
       })) as unknown as AgentHandle["providerSubagents"]["list"],
+    }),
+    timeline: only<AgentHandle["timeline"]>("timeline", {
+      refetch: (async () => ({ entries: find().timeline })) as unknown as AgentHandle["timeline"]["refetch"],
     }),
     queue: only<AgentHandle["queue"]>("queue", {
       list: async () => find().queue,

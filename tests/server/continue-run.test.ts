@@ -1004,6 +1004,24 @@ test("an agent that was stopped before it got its first prompt is started anew",
   expect(run()?.stages[0]?.agents).toMatchObject([{ id: refine.id, state: "running" }]);
 });
 
+// Claude keeps no prompt that is cancelled a moment after it got it.
+test("an agent that was stopped before it said or did anything is started anew", async ({
+  paseo,
+  refine,
+  stop,
+  goOn,
+}) => {
+  refine.isSilent = true;
+  await stop();
+  await goOn();
+  await expect.poll(() => paseo.agents).toHaveLength(2);
+  const fresh = await paseo.waitForAgent("Refine");
+  expect(fresh.id).not.toBe(refine.id);
+  expect(fresh.created.prompt).toBe(refine.created.prompt);
+  await expect.poll(() => refine.snapshot.archivedAt).not.toBeNull();
+  expect(textsOf(refine)).toEqual([]);
+});
+
 // Only the agent that started it knows what it was to do.
 test("an agent hears which child agents were stopped before they got their task", async ({
   paseo,
