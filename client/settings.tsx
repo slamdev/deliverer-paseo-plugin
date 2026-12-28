@@ -1,4 +1,4 @@
-import { type PluginSurfaceProps, usePaseo } from "@getpaseo/plugin/client";
+import { type PluginSurfaceProps, usePaseo, useRpc } from "@getpaseo/plugin/client";
 import {
   Modal,
   SettingsAction,
@@ -23,6 +23,8 @@ import {
   readRow,
   startingClaudeRow,
 } from "../shared/choices";
+import { reasonOf } from "../shared/reason-of";
+import { reviewRulesRpc } from "../shared/review-rules";
 import {
   activeReviewers,
   type CustomReviewer,
@@ -202,6 +204,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
           onLeave={leave}
           input={{ multiline: true }}
         />
+        {isOn && <ReviewRules theme={theme} layout={layout} />}
         {isOn &&
           rowFields({
             row,
@@ -384,6 +387,34 @@ function TextField({ label, hint, error, value, theme, layout, onType, onLeave, 
           marginTop: 0,
         }}
       />
+    </View>
+  );
+}
+
+function ReviewRules(look: Pick<PluginSurfaceProps, "theme" | "layout">) {
+  const { card, detail } = useStyles(look);
+  const load = useRpc(reviewRulesRpc);
+  const { data, error } = useQuery({
+    queryKey: ["review rules"],
+    queryFn: () => load({}),
+    retry: false,
+    refetchOnWindowFocus: false,
+    networkMode: "always",
+  });
+  return (
+    <View>
+      <SettingsLine
+        label="The plugin adds this to the prompt"
+        hint={data || error ? undefined : "Loading…"}
+        error={error && !data ? reasonOf(error) : null}
+      />
+      {data && (
+        <View style={{ ...card, padding: 12, margin: 16, marginTop: 0 }}>
+          <Text style={detail} selectable>
+            {data.text}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
