@@ -69,10 +69,12 @@ export class Subscriptions {
   // A subscription to Paseo's own events, which tells of each connection.
   readonly observeEvents: ObserveEvents = () => {
     const ready = Promise.resolve(connected);
+    const { promise: closed, resolve: close } = Promise.withResolvers<void>();
     const own = new Set<() => void>();
     return {
       subscriptionId: connected.subscriptionId,
       ready,
+      closed,
       subscribe: (observer) => {
         this.#watching.add(observer);
         void ready.then(() => observer.snapshot(connected));
@@ -80,7 +82,10 @@ export class Subscriptions {
         own.add(stop);
         return stop;
       },
-      release: async () => own.forEach((stop) => stop()),
+      release: async () => {
+        own.forEach((stop) => stop());
+        close();
+      },
     };
   };
 
