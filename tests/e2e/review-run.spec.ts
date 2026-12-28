@@ -1,5 +1,5 @@
 import type { Script, Step } from "../../dev/fake-script";
-import { deliver, publish, report } from "./play-run";
+import { askReviewers, deliver, publish, report } from "./play-run";
 import { cliOf, expect, goOn, testWithOwnPaseo, writeScript } from "./test";
 
 const test = testWithOwnPaseo("review-run", { review: true });
@@ -12,8 +12,9 @@ const securityReview = "/security-review Compare with origin/main, not with orig
 const bug = "A table can be booked twice";
 const hole = "Anyone can cancel";
 const fix = "Refuse a second booking";
+const shipBody = "Rolled out means a release. Two comments are being fixed.";
 
-const child = (title: string, provider: string, initialPrompt: string): Step => ({
+const child = (title: string, provider: string, initialPrompt: string) => ({
   tool: "create_agent",
   input: { title, provider, settings: { modeId: "auto" }, initialPrompt },
 });
@@ -55,7 +56,29 @@ const script: Script = [
   { prompt: `The spec is ${spec}. Its tickets are:`, steps: [report({ pr })] },
   { prompt: `Implement handed on the draft PR ${pr}.`, steps: [report({ pr })] },
   { prompt: `Settle handed on the draft PR ${pr}.`, steps: startRound(1) },
-  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr }), { say: "The PR is ready" }] },
+  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
+  {
+    prompt: `PR handed on ${pr}, ready for review`,
+    steps: [
+      { ...child("Slow comment", "fake/small", "Reword every message"), save: "slow" },
+      child("Quick comment", "fake/small", "Correct one word"),
+      askReviewers(shipBody),
+    ],
+  },
+  { prompt: "Reword every message", steps: [{ wait: "never" }] },
+  { prompt: "Correct one word", steps: [{ wait: "merge" }] },
+  // Stands for the news of the merge, because no real PR is watched here.
+  {
+    prompt: finished("Quick comment"),
+    steps: [
+      { tool: "cancel_agent", input: { agentId: "{{slow.agentId}}" } },
+      { tool: "deliverer_ask", input: { questions: [] } },
+      report({ ending: "shipped" }),
+      { say: "The release is there" },
+    ],
+  },
+  // Paseo also tells Ship of the one that it stopped itself.
+  { prompt: 'source-agent-title="Slow comment"', steps: [{ say: "I stopped that one" }] },
   {
     prompt: "Take bookings for tables",
     steps: [{ shell: "git commit --quiet --allow-empty --message Start" }, report({ briefing: issue(1) })],
@@ -98,7 +121,7 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   await expect(runTab.getByText("Review started with")).toBeVisible({ timeout: 40_000 });
   await expect(agent("Code review 1")).toHaveText("Code review 1running");
   await expect(agent("Security review 1")).toHaveText("Security review 1running");
-  await expect(outline.last()).toHaveText("PRnot started");
+  await expect(outline.last()).toHaveText("Shipnot started");
   goOn(workspace, "review");
 
   await expect(agent("Fixes of round 1")).toHaveText("Fixes of round 1running", { timeout: 20_000 });
@@ -107,10 +130,29 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   await expect(agent("Code review 2")).toHaveCount(0);
   goOn(workspace, "fix");
 
-  await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 40_000 });
-  await expect(runTab.getByText("PR started with")).toBeVisible();
-  await expect(runTab.getByText("The PR is ready")).toBeVisible();
-  await expect(outline).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "Review", "PR"]);
+  await expect(runTab.getByText("Ship started with")).toBeVisible({ timeout: 40_000 });
+  await expect(runTab.getByText(shipBody)).toBeVisible();
+  await expect(agent("Slow comment")).toHaveText("Slow commentrunning");
+  await expect(agent("Quick comment")).toHaveText("Quick commentrunning");
+  await expect(runTab.getByText("Shipped", { exact: true })).toHaveCount(0);
+  goOn(workspace, "merge");
+
+  // The human has answered nothing.
+  await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible();
+  await expect(runTab.getByText(shipBody)).toHaveCount(0);
+  await expect(agent("Slow comment")).toHaveText("Slow commentstopped");
+  await expect(runTab.getByText("The release is there")).toBeVisible();
+  await expect(outline).toContainText([
+    "Refine",
+    "Spec",
+    "Trim",
+    "Tickets",
+    "Implement",
+    "Settle",
+    "Review",
+    "PR",
+    "Ship",
+  ]);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
 
   const reviewer = "fake-claude/large, auto";

@@ -1,6 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { countQuestions } from "../shared/questions";
-import type { NotificationData } from "../shared/run";
+import { nameOfEnd, type NotificationData } from "../shared/run";
+import { endsRun } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
@@ -13,7 +14,7 @@ import {
   type StoredRun,
   withChildren,
 } from "./run-store";
-import { childrenAtUsageLimit, endsRun, hitUsageLimit, isAtUsageLimit, promptsOf, readState } from "./states";
+import { childrenAtUsageLimit, hitUsageLimit, isAtUsageLimit, promptsOf, readState } from "./states";
 
 // When a background command ends, Paseo says that the agent waits for nothing, and begins its next turn within the same
 // millisecond.
@@ -58,7 +59,7 @@ function callsOf(run: StoredRun, agent: StoredAgent, agents: PaseoAgents, lastin
     // Once told it stays so while the stage agent has failed, because the child agent was stopped all the time.
     calls.push({ key: "usage limit", title, why: first?.lastTurn?.message, waits: !first || state === "failed" });
   }
-  if (endsRun(agent)) calls.push({ key: "finished", title: "PR ready" });
+  if (endsRun(agent)) calls.push({ key: "finished", title: nameOfEnd(agent.report?.ending) });
   return calls;
 }
 

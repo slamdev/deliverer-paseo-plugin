@@ -13,6 +13,7 @@ usedIn:
   - stages/refine
   - stages/review
   - stages/settle
+  - stages/ship
   - stages/ticket-agent
   - stages/trim
 ---

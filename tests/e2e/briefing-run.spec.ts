@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Script } from "../../dev/fake-script";
-import { answerRound, ask, deliver, publish, report } from "./play-run";
+import { answerRound, ask, askReviewers, deliver, NOBODY, publish, report, REVIEWERS } from "./play-run";
 import { expect, goOn, test, writeScript } from "./test";
 
 const folder = ".scratch/booking";
@@ -25,6 +25,9 @@ const assumptions = [
     recommended: "Accept",
   },
 ];
+
+const openComment = "Rolled out means a release. One comment is being fixed.";
+const nothingOpen = "Rolled out means a release. Every comment is fixed.";
 
 const createChild = (settings: object) => ({
   tool: "create_agent",
@@ -94,7 +97,28 @@ const script: Script = [
     prompt: `Implement handed on the draft PR ${pr}.`,
     steps: [{ tool: "deliverer_ask", input: { questions: assumptions } }],
   },
-  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [{ say: "The PR has its body" }, report({ pr })] },
+  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
+  {
+    prompt: `**${REVIEWERS}**\n${NOBODY}`,
+    steps: [{ say: "The release is there" }, report({ ending: "shipped" })],
+  },
+  { prompt: 'source-agent-title="Early comment" event="finished"', steps: [askReviewers(nothingOpen)] },
+  { prompt: "Name the table in the reply", steps: [{ wait: "fix the comment" }, publish("reply.txt")] },
+  {
+    prompt: `PR handed on ${pr}, ready for review`,
+    steps: [
+      askReviewers(openComment),
+      {
+        tool: "create_agent",
+        input: {
+          title: "Early comment",
+          provider: "fake/small",
+          settings: { modeId: "auto" },
+          initialPrompt: "Name the table in the reply",
+        },
+      },
+    ],
+  },
   { prompt: "Why is there a deposit?", steps: [{ say: "You wanted one" }] },
   { prompt: "Take bookings for tables", steps: [ask("Do visitors pay a deposit?", "Can they cancel?")] },
 ];
@@ -105,7 +129,7 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
-  const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR"];
+  const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Ship"];
   await expect(outline).toContainText(stages);
   await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await answerRound(runTab, "Do visitors pay a deposit?", "Can they cancel?");
@@ -153,20 +177,34 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   const overruled = outline.filter({ hasText: "Overruled" });
   await expect(overruled).toHaveText("Overruledrunning");
   await expect(outline.nth(6)).toHaveText(/^Settlerunning/);
-  await expect(outline.last()).toHaveText("PRnot started");
+  await expect(outline.last()).toHaveText("Shipnot started");
   goOn(workspace, "change it");
 
-  // Nothing is asked from here on, so the last stage may be over before the test looks.
-  await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 20_000 });
-  await expect(runTab.getByText("PR started with")).toBeVisible();
-  await expect(runTab.getByText("The PR has its body")).toBeVisible();
+  await expect(runTab.getByText("Ship started with")).toBeVisible({ timeout: 20_000 });
+  const comment = outline.filter({ hasText: "Early comment" });
+  await expect(comment).toHaveText("Early commentrunning");
+  await expect(runTab.getByText(openComment)).toBeVisible();
+  await expect(outline.filter({ hasText: /^Ship/ })).toHaveText(/^Ship1 question/);
+  goOn(workspace, "fix the comment");
+
+  // The end of its implementer wakes Ship, whose new round takes the place of the open one.
+  await expect(runTab.getByText(nothingOpen)).toBeVisible();
+  await expect(runTab.getByText(openComment)).toHaveCount(0);
+  await expect(comment).toHaveText("Early commentfinished");
+  await expect(runTab.getByText("Shipped", { exact: true })).toHaveCount(0);
+  await runTab.getByRole("radio", { name: NOBODY }).click();
+  await runTab.getByRole("button", { name: "Review", exact: true }).click();
+  await runTab.getByRole("button", { name: "Send answers" }).click();
+
+  await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible();
+  await expect(runTab.getByText("The release is there")).toBeVisible();
   await expect(outline).toContainText(stages);
   await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
   await expect(child).toHaveText("Booking formfinished");
   await expect(overruled).toHaveText("Overruledfinished");
-  // It worked in the run's workspace, so nobody had to merge this.
-  expect(existsSync(path.join(workspace.path, "refused.txt"))).toBe(true);
+  // They worked in the run's workspace, so nobody had to merge this.
+  for (const file of ["refused.txt", "reply.txt"]) expect(existsSync(path.join(workspace.path, file))).toBe(true);
 
   await runTab.getByRole("textbox", { name: "Message agent..." }).fill("Why is there a deposit?");
   await page.keyboard.press("Enter");

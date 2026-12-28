@@ -4,7 +4,7 @@ import { readPr, runGh } from "../test-repo.ts";
 import { type Notes, say } from "./notes.ts";
 import type { RunPage } from "./page.ts";
 import type { PullRequest } from "./saved-evidence.ts";
-import { findPr, type StoredRun } from "./stored-run.ts";
+import { endedStages, findPr, type StoredRun } from "./stored-run.ts";
 
 const LOOK_MS = 3_000;
 
@@ -25,7 +25,7 @@ export function followCheck(page: RunPage, notes: Notes): (run: StoredRun) => Pr
       if (shown === undefined) return;
       const { statusCheckRollup } = readPr<Pick<PullRequest, "statusCheckRollup">>(runGh, pr, ["statusCheckRollup"]);
       const checks = statusCheckRollup.map(({ name, status }) => ({ name, status }));
-      notes.prReading({ checks, shownAs: shown.slice(start.length) });
+      notes.prReading({ ended: endedStages(run), checks, shownAs: shown.slice(start.length) });
     } catch (error) {
       say(`Could not look at the check of the PR: ${reasonOf(error)}`);
     }

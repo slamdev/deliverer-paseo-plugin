@@ -1,3 +1,4 @@
+import { endsRun } from "../shared/stages";
 import { markForClearing } from "./child-workspaces";
 import { queueTickets } from "./map-tickets";
 import type { Parts } from "./parts";
@@ -7,7 +8,7 @@ import { keepTriedSkills } from "./skills";
 import { stageAfter } from "./stages";
 import { createAgent, newAgent } from "./start-agents";
 import { findRowFaults } from "./start-checks";
-import { endsRun, isOver } from "./states";
+import { isOver } from "./states";
 
 export interface Moving {
   // To be called after a report, because the end of a turn that was cancelled during the call comes before the report.

@@ -24,6 +24,7 @@ test("/deliver leads to Refine's chat in the Run tab", async ({ page, runTab, wo
     "Implement",
     "Settle",
     "PR",
+    "Ship",
   ]);
   await expect(runTab.getByText(/Interview the user relentlessly/)).toBeVisible();
   await expect(runTab.getByText(/What time do you open\?/)).toBeVisible();

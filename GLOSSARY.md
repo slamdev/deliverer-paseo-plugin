@@ -9,7 +9,7 @@ One pass of the skills flow for one piece of work, bound to one workspace.
 _Avoid_: Job, pipeline, session
 
 **Stage**:
-One step of a run: Refine, Work the map, Spec, Trim, Tickets, Implement, Settle, Review or PR.
+One step of a run: Refine, Work the map, Spec, Trim, Tickets, Implement, Settle, Review, PR or Ship.
 _Avoid_: Phase, step
 
 **Trim**:
@@ -23,6 +23,10 @@ _Avoid_: Assumption review, adjudication
 **Review**:
 The optional stage that has Claude's own review commands look at the finished code, and has what they find fixed.
 _Avoid_: Code review, which is a part of Implement, and Harden
+
+**Ship**:
+The last stage of a run with a PR. It takes the PR through its reviews and the merge to a verified rollout.
+_Avoid_: Land, and Merge or Rollout, which are parts of it
 
 **Stage agent**:
 An agent that the plugin itself starts to do a stage. On Work the map these are the ticket agents and the map agent.
@@ -61,12 +65,20 @@ An agent started by a stage agent, or by one of its child agents, for what a ski
 _Avoid_: Subagent, helper
 
 **Implementer**:
-Any child agent under Implement, Settle or Review that is not a reviewer: one that builds a ticket, changes what was overruled, fixes a finding, merges, explores or reviews.
+Any child agent under Implement, Settle, Review or Ship that is not a reviewer: one that builds a ticket, changes what was overruled, fixes a finding or a comment, merges, explores or reviews.
 _Avoid_: Worker, coder
 
 **Reviewer**:
 A child agent that runs one of the two review commands for Review.
-_Avoid_: Implementer, which covers the agents that review under Implement
+_Avoid_: Implementer, which covers the agents that review under Implement, and PR reviewer
+
+**PR reviewer**:
+A person or bot whom the human names to review the PR on the forge.
+_Avoid_: Reviewer, which is a child agent under Review
+
+**Green light**:
+A PR reviewer's word that nothing is left to change, as an approval on the forge or as a comment.
+_Avoid_: Approval, which is only one of its forms
 
 **Child workspace**:
 A workspace that a run's agent created and a child agent works in. It belongs to the run, but is not the run's workspace.

@@ -552,14 +552,14 @@ test.for([
       expect(await agent.callTool("deliverer_report", report)).not.toHaveProperty("isError");
       agent.endTurn();
     }
-    await expect.poll(titles).toEqual(["PR ready"]);
+    await expect.poll(titles).toEqual(["Branch ready"]);
     // The human may still talk to its agents.
     const last = await paseo.waitForAgent("PR");
     await last.hear("Why no pull request?");
     last.endTurn();
     await paseo.reloadPlugin();
     await aWhile();
-    expect(titles()).toEqual(["PR ready"]);
+    expect(titles()).toEqual(["Branch ready"]);
   },
 );
 

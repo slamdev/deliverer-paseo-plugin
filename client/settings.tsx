@@ -42,7 +42,8 @@ const FIELDS: [Field, string][] = [
 
 const SAME_AS_DEFAULT = "Same as Default";
 const REVIEWS = "Applies to the agent of Review and its reviewers.";
-const IMPLEMENTS = "Applies to every child agent under Implement and Settle, and to those that fix what Review finds.";
+const IMPLEMENTS =
+  "Applies to every child agent under Implement, Settle and Ship, and to those that fix what Review finds.";
 
 interface OptionalRow {
   name: RowName;
@@ -60,6 +61,7 @@ const OPTIONAL_ROWS: OptionalRow[] = [
   { name: "implement", off: SAME_AS_DEFAULT },
   { name: "settle", off: SAME_AS_DEFAULT },
   { name: "pr", off: SAME_AS_DEFAULT },
+  { name: "ship", off: SAME_AS_DEFAULT },
   { name: "implementer", off: `Same as Implement. ${IMPLEMENTS}`, on: IMPLEMENTS },
 ];
 const REVIEW_ROW: OptionalRow = { name: "review", off: `${SAME_AS_DEFAULT}. ${REVIEWS}`, on: REVIEWS };

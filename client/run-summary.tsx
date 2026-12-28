@@ -1,7 +1,8 @@
-import { Markdown, ScrollView } from "@getpaseo/plugin/client/ui";
+import { Icon, Markdown, ScrollView } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
-import type { Leftovers, Summary } from "../shared/run";
+import { ENDING_NAMES, type Leftovers, type Summary } from "../shared/run";
 import { type Look, useStyles } from "./look";
+import { lookOfEnd } from "./state-words";
 
 // Titles and references come from agents, and may hold what means something in Markdown.
 const plain = (text: string) => text.replace(/[!-/:-@[-`{-~]/g, "\\$&");
@@ -39,13 +40,18 @@ interface Props {
   leftovers?: Leftovers | undefined;
 }
 
-// Above a finished run: where everything is that it produced.
+// Above a finished run: how it ended, and where everything is that it produced.
 export function RunSummary({ look, workspaceId, summary, leftovers }: Props) {
   const { colors, padding, title } = useStyles(look);
+  const { ending } = summary;
+  const { icon, color } = lookOfEnd(ending);
   return (
     <View style={{ maxHeight: "35%", borderBottomWidth: 1, borderColor: colors.border }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: padding, paddingVertical: 12, gap: 8 }}>
-        <Text style={title}>The run is finished</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Icon name={icon} size={16} color={colors[color]} />
+          <Text style={{ ...title, flex: 1 }}>{ending ? ENDING_NAMES[ending] : "The run is finished"}</Text>
+        </View>
         {/* Paseo's own, because it opens a file of the workspace too. */}
         <Markdown workspace={workspaceId}>{toMarkdown(summary, leftovers)}</Markdown>
       </ScrollView>

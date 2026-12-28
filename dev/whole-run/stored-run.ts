@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { answerSchema, countQuestions, questionSchema } from "../../shared/questions.ts";
 import { STAGE_IDS, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
-import type { Ending } from "./works.ts";
+import type { RefineEnding } from "./works.ts";
 
 // What the harness reads of the file in which the plugin keeps a run.
 
@@ -25,6 +25,10 @@ const reportSchema = z.object({
   spec: z.string().optional(),
   tickets: z.array(referenceSchema).optional(),
   pr: z.string().optional(),
+  // Without a forge.
+  branch: z.string().optional(),
+  // How Ship ended the run.
+  ending: z.string().optional(),
 });
 
 const storedRunSchema = z.object({
@@ -147,14 +151,11 @@ export const findRound = ({ agents }: StoredRun, roundId: string) =>
 export const findPr = ({ agents }: StoredRun) => agents.findLast(({ report }) => report?.pr)?.report?.pr;
 
 /** The last report of a briefing or a map, which only Refine hands on. */
-export function findEnding({ agents }: StoredRun): { kind: Ending; url?: string } | undefined {
+export function findRefineEnding({ agents }: StoredRun): { kind: RefineEnding; url?: string } | undefined {
   const report = agents.findLast((agent) => agent.report?.briefing ?? agent.report?.map)?.report;
   if (!report) return undefined;
   return report.briefing === undefined ? { kind: "map", url: report.map } : { kind: "briefing", url: report.briefing };
 }
-
-export const isFinished = ({ agents }: StoredRun) =>
-  agents.some(({ stage, finished }) => finished && stage === STAGE_IDS.at(-1));
 
 /** The stages that have ended. Work the map has once another stage has started, because its tickets end one by one. */
 export const endedStages = ({ agents }: StoredRun): StageId[] => {

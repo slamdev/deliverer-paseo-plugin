@@ -8,12 +8,15 @@ import {
 import { WorkspaceRowBadge, type WorkspaceRowBadgeProps } from "@getpaseo/plugin/client/ui";
 import { useEffect, useSyncExternalStore } from "react";
 import { countQuestions } from "../shared/questions";
-import { allRunsSubscription, notificationDataSchema, type Standing } from "../shared/run";
+import { allRunsSubscription, nameOfEnd, notificationDataSchema, type Standing } from "../shared/run";
 import { onReconnect } from "./plugin-away";
-import { STATES } from "./state-words";
+import { lookOfEnd, STATES } from "./state-words";
 
-function badgeOf({ stage, state, questions }: Standing): WorkspaceRowBadgeProps {
-  if (state === "finished") return { label: "PR ready", icon: STATES.finished.icon, tone: "success" };
+function badgeOf({ stage, state, ending, questions }: Standing): WorkspaceRowBadgeProps {
+  if (state === "finished") {
+    const { icon, tone } = lookOfEnd(ending);
+    return { label: nameOfEnd(ending), icon, tone };
+  }
   if (state === "stopped") return { label: `${stage} stopped`, icon: STATES.stopped.icon, tone: "muted" };
   const open = questions > 0 ? ` · ${countQuestions(questions)}` : "";
   if (state === "failed") return { label: `${stage} failed${open}`, icon: STATES.failed.icon, tone: "danger" };

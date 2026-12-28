@@ -1,5 +1,5 @@
 import { countQuestions } from "../shared/questions";
-import type { AgentView, StageState, StageView } from "../shared/run";
+import type { AgentView, Ending, StageState, StageView } from "../shared/run";
 
 interface Shown {
   words: string;
@@ -16,6 +16,22 @@ export const STATES: Record<StageState, Shown> = {
   finished: { words: "finished", icon: "CircleCheck", color: "statusSuccess", needsHuman: false },
   "not started": { words: "not started", icon: "Circle", color: "foregroundMuted", needsHuman: false },
 };
+
+// How a finished run looks, by its ending.
+type EndLook = Pick<Shown, "icon" | "color"> & { tone: "success" | "muted" | "warning" };
+
+const SUCCESS: EndLook = { tone: "success", icon: STATES.finished.icon, color: "statusSuccess" };
+const MUTED: EndLook = { tone: "muted", icon: "CircleMinus", color: "foregroundMuted" };
+
+const ENDINGS: Record<Ending, EndLook> = {
+  shipped: SUCCESS,
+  reverted: MUTED,
+  closed: MUTED,
+  unverified: { tone: "warning", icon: "TriangleAlert", color: "statusWarning" },
+};
+
+// Without a forge, a run has no ending and is a success.
+export const lookOfEnd = (ending: Ending | null | undefined) => (ending ? ENDINGS[ending] : SUCCESS);
 
 // What the outline says of an agent.
 export function describeAgent(agent: AgentView): string {

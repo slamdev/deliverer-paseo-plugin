@@ -37,7 +37,7 @@ test repository in `dev/test-repo.ts` and of one run in `dev/whole-run/clearing.
 lent login of `dev/github-login.ts` against a made-up `gh`, the check in `dev/made-up-human.ts` of what Claude answers to
 a question round, with the rounds of two recorded runs, the counting of what a run costs in `dev/whole-run/cost.ts`,
 which its limit relies on, what `dev/whole-run/look-at-files.ts` finds changed in the plugin's worktree, and the verdict of
-`dev/whole-run/verdict.ts` on a whole run, with the evidence of the same two runs, and on both works side by side.
+`dev/whole-run/verdict.ts` on a whole run, with the evidence of two later ones, and on both works side by side.
 
 The verdict's tests change one thing at a time in that evidence, `tests/unit/recorded-evidence`, and name the point that
 then fails or is not seen, or the finding that then appears. A new kind of evidence gets its fields in
@@ -185,11 +185,18 @@ import in this one file.
 ## End-to-end tests
 
 They prove in a real Paseo, in headless Chrome, that a connection between the plugin and Paseo works. Each connection
-gets one, and its variations go into faster tests. Besides, three tests play whole runs, from `/deliver` to the finished
-run's summary, with child agents. In `briefing-run.spec.ts` Refine ends in a briefing, and in `map-run.spec.ts` in a map,
-both with question rounds and without Review. `review-run.spec.ts` hurries to Review and plays two rounds of it. A change
-of the stages goes into them. Each has a script of its own, and what they share, the agents' steps and what the
-human does, is in `play-run.ts`.
+gets one, and its variations go into faster tests. Besides, four tests play whole runs, from `/deliver` to the finished
+run's summary. Each stands for one way through Ship, and a change of the stages goes into them:
+
+- **`briefing-run.spec.ts`**: Refine ends in a briefing. Ship takes the ordinary way: a question round, an early comment
+  that an implementer fixes meanwhile, a new round, and the merge on the human's answer.
+- **`review-run.spec.ts`** hurries to Review and plays two rounds of it. The PR is merged during Ship, with a round open
+  and an implementer at work. No real PR is watched, so the end of another implementer stands for that news.
+- **`map-run.spec.ts`**: Refine ends in a map. This is the run without a forge: it hands on a branch from Implement on
+  and ends at PR, without Ship.
+- **`early-merge-run.spec.ts`** is set by hand up to PR. The PR was merged before Ship started, so Ship reports at once.
+
+Each has a script of its own, and what they share, the agents' steps and what the human does, is in `play-run.ts`.
 
 A run starts one throwaway Paseo for all its tests, the instance `e2e`, and deletes it at the end, also when a test
 fails. It leaves an agent's own throwaway in the same worktree alone. Two runs at once in one worktree stop each other.
@@ -210,9 +217,9 @@ its own workspace, and one that restarts Paseo or reloads the plugin starts its 
 The run begins with the Default row set to the fake agent, so that `/deliver` works, and the settings test changes its
 model at some point: a test must not count on a particular model or mode, and never make the settings such that a start
 is refused. A test that wants one brings about a reason of its own workspace, such as its branch. The Implementer row
-has the model `small` and the mode `auto`, and no test changes it, because a child agent under Implement or Settle must
-be created with exactly that. One under Review must match one of two rows: Review's for a reviewer, or the Implementer
-row for any other.
+has the model `small` and the mode `auto`, and no test changes it, because a child agent under Implement, Settle or
+Ship must be created with exactly that. One under Review must match one of two rows: Review's for a reviewer, or the
+Implementer row for any other.
 
 **`testWithOwnPaseo`** gives the tests of one file a Paseo of their own, which costs about five seconds. Notifications
 need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many. So does

@@ -302,8 +302,12 @@ for (const [what, state, happen] of comesFirst) {
   });
 }
 
-// A child agent has no question rounds.
-for (const [what, state, happen] of comesFirst.slice(1)) {
+// A child agent has no question rounds. A cancelled one doesn't wait for the human, because its parent hears of it.
+const childComesFirst = comesFirst
+  .slice(1)
+  .map(([what, state, happen]) => [what, what === "a cancelled turn" ? "stopped" : state, happen] as const);
+
+for (const [what, state, happen] of childComesFirst) {
   test(`${what} of a child agent comes before its own one at a usage limit`, async ({ refine, stage }) => {
     const child = await refine.createChild(explore);
     hitLimit(await child.createChild({ ...explore, title: "Look" }));
@@ -313,7 +317,7 @@ for (const [what, state, happen] of comesFirst.slice(1)) {
 }
 
 // Refine doesn't wait for a child agent that has stopped by itself, whatever goes on below that one.
-for (const [what, state, happen] of comesFirst.slice(2)) {
+for (const [what, state, happen] of childComesFirst.slice(1)) {
   test(`${what} of a child agent comes before a chain that waits for a usage limit below it`, async ({
     refine,
     stage,

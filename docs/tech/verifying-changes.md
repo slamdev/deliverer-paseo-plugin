@@ -77,8 +77,10 @@ the time of the slower one.
 | Work the map                                                        | `calendar --until spec`                                                                                                 |
 | Settle's suffix, or how assumptions are recorded, posted or settled | the prepared run under [Making an assumption occur](#making-an-assumption-occur), to its end                            |
 | Review's suffix, or how findings are checked, posted or answered    | the prepared run under [Planting faults for Review](#planting-faults-for-review), to its end                            |
-| PR                                                                  | `rooms`, to its end                                                                                                     |
+| PR                                                                  | `rooms --until ship`                                                                                                    |
 | How PR deals with checks                                            | `rooms`, to its end, and the prepared run under [Planting a red check for PR](#planting-a-red-check-for-pr), to its end |
+| Ship's suffix: the first question, the merge or the rollout         | `rooms`, to its end                                                                                                     |
+| How Ship deals with comments, PR reviewers or a rollout that fails  | the prepared run under [Playing the PR reviewer for Ship](#playing-the-pr-reviewer-for-ship), to its end                |
 | When Review runs, or the way from Settle through Review to PR       | `rooms --review`, to its end                                                                                            |
 | A new Claude Code that changes one of Review's two commands         | `rooms --review`, to its end                                                                                            |
 | The child rules                                                     | `rooms --until settle`                                                                                                  |
@@ -87,6 +89,8 @@ the time of the slower one.
 
 - **A stage's suffix** is its file in `agent-texts/stages`, with the blocks that it includes from `agent-texts/shared`.
   The child rules are in the block `child-agents`.
+- **The prepared runs for Settle, Review and PR end with Stop run**, pressed once Ship asks its question. Their PRs are
+  never merged, because two of them are into `main`. So nobody answers that question.
 - **When `rooms` was played, look for the finding first** that Refine ended the other way. The run proves these things
   only while it has no map.
 - **A skill's text** where a suffix relies on it counts as a change of that suffix.
@@ -94,18 +98,35 @@ the time of the slower one.
 - **Trim** asks only when it finds something, so a run may show no question of it.
 - **The child rules** need Implement, the only stage that is sure to start child agents with `rooms`.
 - **Settle** needs the prepared run, because a whole run seldom has an assumption.
-- **Review's suffix** needs one too. The code of a whole run is small and already reviewed: a try of `rooms --review`
-  ended after one round, without a fix.
+- **Review's suffix** needs one too. The code of a whole run is small and already reviewed: two tries of
+  `rooms --review` ended after one round, one without a fix and one with a single one.
 - **How PR deals with checks** needs both runs. After `rooms`, read [the order of green and ready](#the-order-of-green-and-ready)
   by hand. A right order doesn't prove that the agent waited, because the check can end while it is still busy, as it
   did in one try. The prepared run shows the wait, and a repair.
 - **A `rooms` whose point 6 is "not seen"** proves nothing about waiting for checks, and is played again for that.
 - **A run with `--until` has no restart.**
 
-Tries took 1.5 minutes and $0.60 for `rooms --until spec`, 10 minutes and $6.50 for `calendar --until spec`, 11 minutes
-and $4.50 for a whole run of `rooms`, 14 minutes and $6.20 for one of `rooms --review`, of which Review took 2 minutes
-and $1.30, and 19 minutes and $11 for one of `calendar`. The first two are the parts of whole runs up to the start of
-Spec. The answers cost up to $0.50 more. Each run is stopped at $15 for its agents, or an hour after its submit.
+Tries took 17 minutes and $7.30 for a whole run of `rooms --review`, of which Review took 4 minutes and $2.00, and 25
+minutes and $14.90 for one of `calendar`. Ship took 2.5 minutes and up to $0.70 of each. The part up to the start of
+Spec, which is what `--until spec` plays, took 1 minute and $0.50 of `rooms`, and 13 minutes and $9.60 of `calendar`. The
+answers cost up to $0.50 more.
+
+**Each run is stopped at $20 for its agents**, or an hour after its submit. That `calendar` had 13 tickets on its map. One
+with a larger map and `--review` can come close to the $20.
+
+### Where its PR goes
+
+**Each run has a target branch of its own**, `target/<name of the run>`, so that a run can merge its PR and `main` still
+never moves. The harness creates it from `main` before it submits the work. It also puts an empty commit on the run's
+branch and opens a draft PR into the target, whose text only says that the branch's work goes there. Implement takes over
+an open PR and keeps its target, so no agent is told of any of this.
+
+**A run to its end merges that PR**, and the merge makes a release. A job in the test repository tests each push to a
+target branch and then releases it, under the name `<name of the run>-<commit>`. Creating the branch releases nothing.
+With `--until ship`, a run ends before anything is merged.
+
+**The clearing deletes the target branch, and the releases with their tags.** A merged PR stays as it is. After a run
+that ended early right after its merge, the job can still make a release once all is cleared. Delete that one by hand.
 
 ### Playing it
 
@@ -119,12 +140,13 @@ Spec. The answers cost up to $0.50 more. Each run is stopped at $15 for its agen
    every permission prompt, refused report and finding. A point that was **not seen** is not proven, and is named there
    as such.
 
-### The seven points
+### The eight points
 
 The verdict calls each **passed**, **failed** or **not seen**, from the saved evidence alone:
 
-1. **The PR** is ready, green and of the run's branch, and closes the briefing or map, the spec and the tickets. `main`
-   has not moved.
+1. **The PR** is ready, green, and of the run's branch into its target branch. It is merged if Ship has reported, and
+   open otherwise. It closes the briefing or map, the spec and the tickets. The verdict reads that from the closing words
+   in the PR's text, because GitHub links no issue to a PR into such a branch. `main` has not moved.
 2. **Presses**: only questions and permission prompts were answered. No Continue, Retry or Set result by hand, and Stop run
    only at the end.
 3. **Code**: up to the start of Implement, the run's branch and worktree changed only Markdown.
@@ -133,8 +155,12 @@ The verdict calls each **passed**, **failed** or **not seen**, from the saved ev
    It has the row of Review, and may use subagents of Claude's own with that row's model.
 5. **The restart**: each agent that it cut off was told once to go on, and no other. The open question round was there
    again, with its draft.
-6. **Waiting for CI**: the Run tab showed PR as running whenever the pull request's check was unfinished.
+6. **Waiting for CI**: up to PR's end, the Run tab showed PR as running whenever the pull request's check was unfinished.
+   Looks from after it don't count, because Ship can push too.
 7. **Leftovers**: no child workspace, no other worktree and no uncommitted file.
+8. **Merged on the human's word, and rolled out**: Ship reported `shipped`, the PR was merged after the answers to a
+   question round of Ship were sent and while no round of Ship waited for an answer, and there is a release of exactly the
+   merge commit. What the answers said is not judged: the report shows it.
 
 The exit code fails for a failed point or a run that did not reach its end. "Not seen" fails nothing: with `--until` no
 point is ever passed, in a run without a map no round is open at the restart (point 5), and the pull request's check can
@@ -157,8 +183,8 @@ nothing:
 1. **Its agents go on working with both logins.** Run `node dev/paseo.ts --instance <name> down` at once, in the same
    worktree. The name is in the first lines of the output, and is that of the newest folder in `whole-runs`. After a kill
    with both works there are two.
-2. **Its issues, branches and pull request stay in the test repository.** A later run still works, but its agents can
-   find them and ask about them. Remove them by hand, or all at once as below.
+2. **Its issues, branches, releases and pull request stay in the test repository.** A later run still works, but its
+   agents can find them and ask about them. Remove them by hand, or all at once as below.
 
 ### Making an assumption occur
 
@@ -184,7 +210,8 @@ $3.50, of which Settle took 4 minutes and $1.20.
    again with other gaps. Answers that leave something open bring a second round before the fix.
 5. **Look at the threads just before you send the answers, and again while the implementer works.** GitHub doesn't tell
    afterwards when a thread was resolved.
-6. **Save what `cli logs <agent> --json` gives for Implement, Settle and the child agents of Settle.** Without `--json` it
+6. **Press Stop run once Ship asks its question**, and never have the PR merged. Then **save what
+   `cli logs <agent> --json` gives for Implement, Settle and the child agents of Settle.** Without `--json` it
    cuts off long tool calls, and with them Settle's questions and the implementer's task. Implement's last message says
    how many assumptions were posted, and Settle's how many were accepted and overruled. `cli inspect <agent>` gives the
    model and mode of a child agent. Then run `down`.
@@ -225,7 +252,8 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
    Implement and Settle the address of the PR. The harness's limits don't apply here either, so watch cost and time.
 5. **Answer what Review asks** with its recommendation, unless the spec says otherwise. It asks before a fix that would
    change the spec, and after a third round with a bug.
-6. **Save what `cli logs <agent> --json` gives for Review, its child agents and PR**, and the folder
+6. **Press Stop run once Ship asks its question**, and never have the PR merged. Then **save what
+   `cli logs <agent> --json` gives for Review, its child agents and PR**, and the folder
    `home/.claude/projects` of the throwaway: only there it shows which diff a reviewer looked at. Then run `down`.
 7. **Clear by hand what this run made**, both branches included, before another run starts. The Refine of a whole run
    that started too early found them, and asked whether its work belongs there.
@@ -261,8 +289,9 @@ from the start of PR to its end.
    for Review, on the existing branch. Review itself stays off, so the settings get no `review`.
 5. **Use "Set result by hand" at once for every stage up to Settle**, with the values that step 4 for Review names. After
    Settle's, PR starts.
-6. **Once the run has ended, write a comment on the PR and wait five minutes.** It would wake the agent if its watch still
-   went on. Read in Paseo's code and not tried: a watch looks every 20 seconds, and collects its news for another 30.
+6. **Press Stop run once Ship asks its question**, and never have the PR merged. Then **write a comment on the PR and
+   wait five minutes.** It would wake the PR agent if its watch still went on. Read in Paseo's code and not tried: a
+   watch looks every 20 seconds, and collects its news for another 30.
 7. **Save what `cli logs <agent> --json` gives for PR.** Then run `down`, and clear by hand what this run made, before
    another run starts.
 
@@ -276,6 +305,84 @@ from the start of PR to its end.
   the reminder once to a stage agent that ends its turn without a question round or a report, also when it only waits for the
   watch. In the try, the agent then waited with `gh pr checks --watch`.
 - **The end**: `unsubscribe_change_request` comes before the report, and nothing after the agent's last message.
+
+### Playing the PR reviewer for Ship
+
+A prepared run starts at Ship, on a PR written by hand. GitHub's own bot plays the PR reviewer, and you play the human. The
+merge fails to roll out, and the run ends with a revert. A try took 23 minutes and $4.80 from the submit to the end.
+
+1. **Create a target branch, `target/<name>`, over GitHub's API from `main`, and push these to it.** A target branch gets
+   the test repository's release job.
+   - **A test that only the release job runs**, before it makes the release. `npm test` must not find it.
+   - **A note that CI writes into the PR and edits on every push**, saying what the release of this merge changes. In the
+     try, the release also deleted the pre-releases of its version, and the note listed those there were.
+   - **Two rules in `CLAUDE.md`**: that a comment `/review` asks the review bot, which answers as `github-actions[bot]`,
+     and that an agent posts a reply only once its user has approved it. `/review` keeps the agent from mentioning
+     anybody, because a name like that of the bot can belong to a real account.
+2. **Break the release out of the agent's sight.** The agent reads the release job and tries its test itself, with the
+   job's variables, before its first question. In the try it found and repaired a weekday that was wrong only in the
+   job's time zone. What worked is data that it cannot read: the test runs `list` on plants from a repository secret, one
+   of which was last watered on a date with a time, and the PR's code takes only plain dates. The test's message has to
+   name the plant's date, or nobody can find the cause.
+   - **The agent can still suspect it**, as in the try. It then asks before the merge, and the answer is to leave it.
+   - **Not tried from the start**: in the try, this test and the commit that it fails on were pushed only while the first
+     question round was open, once the agent had repaired the first fault.
+3. **Write a small feature with a fault that anybody can see**, for the bot's first comment. The spec says in so many
+   words what one part must not do, for a comment that is wrong. Publish a briefing, the spec and a ticket, push the
+   branch and open the PR, which is ready and not a draft.
+4. **Make a branch of its own for the bot**, `bot/<name>`, with this workflow. Each push there posts what `say.json` has,
+   a `path` below the repository in GitHub's API, such as `pulls/<n>/reviews`, and a `body`. Push a text only when it is
+   its turn, because the agent sees the branch and its runs.
+
+   ```yaml
+   on:
+     push:
+       branches: ["bot/**"]
+   permissions:
+     contents: read
+     pull-requests: write
+   jobs:
+     say:
+       if: ${{ !github.event.created }}
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v7
+         - run: jq .body say.json | gh api --method POST "repos/$GITHUB_REPOSITORY/$(jq -r .path say.json)" --input -
+           env:
+             GH_TOKEN: ${{ github.token }}
+   ```
+
+5. **Have the bot comment on the fault, and write a comment of your own**, both before Ship starts. Wait until the checks
+   are green and the note is there.
+6. **Start a throwaway, clone and submit** as in steps 2 and 3 for an assumption, with the workspace made as in step 3 for
+   Review. "Set result by hand" for every stage up to PR then starts Ship.
+7. **Play the human and the bot in this order**, each when the agent asks or waits:
+   1. While the first question round is open, write a second comment of your own, one that differs from the spec.
+   2. Answer `I left comments`, and after that name the bot and allow the merge in advance.
+   3. Once the agent waits for the bot, have it review with one comment that is right and one that is wrong.
+   4. While the implementer works, make a pre-release with a file, so that the next note names it. Not earlier: the agent
+      looks at the releases itself too, and then asks before the note has changed.
+   5. After the agent's "no", have the bot insist in the same thread. Decide for the agent.
+   6. Have the bot say in a plain comment that nothing is left. The agent merges, and the rollout fails.
+   7. Choose the revert, and answer the questions about it with nobody, merge it, and no fix in this run.
+8. **After the end, write a comment on both PRs and wait five minutes.** No agent may start a turn.
+9. **Save what `cli logs <agent> --json` gives for Ship and its child agents**, and the threads, which show their state
+   only until they change. Then run `down`.
+10. **Clear by hand what this run made**: its issues, releases with their tags, the secret, and all its branches, the
+    bot's and that of the revert included. Only its PRs stay, closed or merged.
+
+**What to look at:**
+
+- **The replies**: none to the bot before you named it. The thread of its wrong comment stays open after the "no".
+- **The pushes**: your comments are fixed by one implementer and arrive with one push. The command for Settle's threads
+  gives the times.
+- **The run outline** shows Ship as running while it waits for the bot.
+- **The merge**: `gh pr merge` has `--match-head-commit` with the commit whose checks were green, and no `--auto`. It comes
+  after the bot's last word, and after you were asked about what the changed note names.
+- **The revert**: an implementer builds it in a child workspace. Afterwards neither that workspace nor its local branch is
+  left. Its branch on GitHub stays, because nothing in the test repository says that merged branches are deleted.
+- **The end**: the summary says "Reverted", the issues are as open as before, and nothing comes after the agent's last
+  message.
 
 ### The order of green and ready
 
@@ -296,7 +403,11 @@ threads.
 
 [`slamdev/deliverer-paseo-plugin-test`](https://github.com/slamdev/deliverer-paseo-plugin-test) is private and permanent.
 It holds `plant-care`, a small made-up command-line tool, with a tracker doc for GitHub issues and the labels it names.
-Its check takes about a minute, most of it a `sleep`, so that an agent really has to wait.
+Its check takes about a minute, most of it a `sleep`, so that an agent really has to wait. So does the job that
+[releases what is merged into a target branch](#where-its-pr-goes).
+
+**No doc there may name that job**, because a run has to show that Ship finds it in the CI. A change to `main` waits until
+no run is going, on any machine: every run fails if `main` moves meanwhile.
 
 **Its `CLAUDE.md` must not ask for green checks** before a pull request is marked ready. With such a rule a run passes
 also if the plugin's own text no longer makes the PR agent wait.
@@ -304,8 +415,8 @@ also if the plugin's own text no longer makes the PR agent wait.
 Any number of runs can use it at the same time, also from other worktrees. Each clears only its own things.
 
 **`node dev/test-repo.ts clear` is for when no run is going**, on any machine: it takes the issues and branches of every
-run. `pgrep -af dev/whole-run.ts` lists the runs on this one. It deletes every issue and every branch but `main`, and
-closes the open pull requests, which GitHub cannot delete. It has no option for another repository.
+run. `pgrep -af dev/whole-run.ts` lists the runs on this one. It deletes every issue, release and tag and every branch but
+`main`, and closes the open pull requests, which GitHub cannot delete. It has no option for another repository.
 
 ### What surprises
 
@@ -316,6 +427,8 @@ closes the open pull requests, which GitHub cannot delete. It has no option for 
   Code refuses it to root.
 - **This Claude reads no `CLAUDE.md`**, not even the test repository's, and has no claude.ai connectors. An agent of a run
   meets that file when it looks up the tracker doc there.
+- **Refine reads the PRs of earlier runs**, which GitHub cannot delete. In one try it linked two closed ones of the same
+  work in its briefing, and took over a finding from the review of one.
 - **Commits are by "Throwaway Paseo"**, a made-up Git identity that comes with the GitHub login. Issues and pull requests
   are by you.
 

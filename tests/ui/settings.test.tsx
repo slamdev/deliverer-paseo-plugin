@@ -275,6 +275,7 @@ const optionalRows = [
   ["implement", "Implement"],
   ["settle", "Settle"],
   ["pr", "PR"],
+  ["ship", "Ship"],
   ["implementer", "Implementer"],
 ] as const;
 
@@ -303,7 +304,8 @@ test("the rows stand in the order of the stages", async () => {
 test("the Implementer row says which child agents it applies to, on or off", async () => {
   const saved = store({ rows: { default: onClaude } });
   renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
-  const hint = "Applies to every child agent under Implement and Settle, and to those that fix what Review finds.";
+  const hint =
+    "Applies to every child agent under Implement, Settle and Ship, and to those that fix what Review finds.";
 
   expect((await row("implementer")).getByText(`Same as Implement. ${hint}`)).toBeTruthy();
   await turn("implementer");

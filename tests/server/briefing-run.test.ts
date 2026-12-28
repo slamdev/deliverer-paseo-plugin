@@ -163,7 +163,7 @@ test("PR starts with the branch where there is no PR, as in its stored prompt", 
   await expect(suffixOf(agent)).toMatchFileSnapshot("prompts/pr-without-forge.txt");
 });
 
-// The three last stages hand on the same.
+// These hand on the same.
 for (const stage of ["Implement", "Settle", "PR"]) {
   test(`${stage} reports a PR, or a branch that exists`, async ({ play, ticketsAgent }) => {
     const implement = await play(ticketsAgent, { tickets }, "Implement");
@@ -203,30 +203,37 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   const all = paseo.plugin.watch(allRunsSubscription, {});
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const prAgent = await play(await play(implement, { pr }, "Settle"), { pr }, "PR");
-  expect(await report(prAgent, { pr })).toEqual(ACCEPTED);
+  const ship = await play(prAgent, { pr }, "Ship");
+  expect(await report(ship, { ending: "shipped" })).toEqual(ACCEPTED);
   expect(events.at(-1)?.run?.summary).toBeNull();
 
-  prAgent.endTurn();
+  ship.endTurn();
   const root = realpathSync(paseo.workspace(workspaceId).directory);
-  const summary = { root, pr, branch: null, briefing, map: null, spec, tickets };
+  const summary = { root, ending: "shipped", pr, branch: null, briefing, map: null, spec, tickets };
   await expect.poll(() => events.at(-1)?.run?.summary).toEqual(summary);
   const finished = events.at(-1);
-  expect(finished?.run?.stages.map(({ agents }) => agents.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
+  expect(finished?.run?.stages.map(({ agents }) => agents.length)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
 
-  expect(finished?.run?.stages.map(({ state }) => state)).toEqual(Array(7).fill("finished"));
+  expect(finished?.run?.stages.map(({ state }) => state)).toEqual(Array(8).fill("finished"));
   // There was no map to work.
-  const names = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR"];
+  const names = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Ship"];
   expect(finished?.run?.stages.map(({ name }) => name)).toEqual(names);
 
+  const lateReports = new Map<Agent, object>([
+    [prAgent, { branch: "newsletter" }],
+    [ship, { ending: "closed" }],
+  ]);
   for (const agent of paseo.agents) {
     await agent.hear("Why?");
-    expect(await report(agent, agent === prAgent ? { branch: "newsletter" } : { pr })).not.toEqual(ACCEPTED);
+    expect(await report(agent, lateReports.get(agent) ?? { pr })).not.toEqual(ACCEPTED);
     agent.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
   }
   await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(paseo.agents).toHaveLength(7);
+  expect(paseo.agents).toHaveLength(8);
   expect(events.at(-1)).toEqual(finished);
-  expect(all.events.at(-1)).toEqual({ runs: [{ workspaceId, stage: "PR", state: "finished", questions: 0 }] });
+  expect(all.events.at(-1)).toEqual({
+    runs: [{ workspaceId, stage: "Ship", state: "finished", ending: "shipped", questions: 0 }],
+  });
 
   await paseo.reloadPlugin();
   expect(paseo.plugin.watch(runSubscription, { workspaceId }).events).toEqual([finished]);
@@ -243,7 +250,8 @@ test("a run whose last agent has reported finishes in spite of a stop, and can't
   const all = paseo.plugin.watch(allRunsSubscription, {});
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const prAgent = await play(await play(implement, { pr }, "Settle"), { pr }, "PR");
-  await report(prAgent, { pr });
+  const ship = await play(prAgent, { pr }, "Ship");
+  await report(ship, { ending: "shipped" });
   await paseo.plugin.call(stopRunRpc, { workspaceId });
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr });
 
@@ -251,7 +259,7 @@ test("a run whose last agent has reported finishes in spite of a stop, and can't
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(events.at(-1)?.run).not.toHaveProperty("stopped");
-  expect(all.events.at(-1)).toMatchObject({ runs: [{ stage: "PR", state: "finished" }] });
+  expect(all.events.at(-1)).toMatchObject({ runs: [{ stage: "Ship", state: "finished" }] });
 });
 
 // What a stage started with stays, whatever it reports itself.
@@ -260,9 +268,7 @@ test("the Run tab shows what each stage started with", async ({ paseo, workspace
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const settle = await play(implement, { branch: "newsletter" }, "Settle");
   const prAgent = await play(settle, { branch: "newsletter" }, "PR");
-  await report(prAgent, { pr });
-  prAgent.endTurn();
-  await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, branch: null });
+  await play(prAgent, { pr }, "Ship");
   expect(events.at(-1)?.run?.stages.map(({ agents }) => agents[0]?.startedWith)).toEqual([
     work,
     briefing,
@@ -271,6 +277,7 @@ test("the Run tab shows what each stage started with", async ({ paseo, workspace
     `${spec}\n${folder}/issues/01-sign-up.md: Visitors sign up\n${folder}/issues/02-leave.md: Visitors leave again`,
     `newsletter\n${spec}`,
     `newsletter\n${spec}`,
+    `${pr}\n${spec}`,
   ]);
 });
 
@@ -298,7 +305,8 @@ test("the summary says where paths start when the workspace is a folder below", 
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const prAgent = await play(await play(implement, { pr }, "Settle"), { pr }, "PR");
-  await report(prAgent, { pr });
-  prAgent.endTurn();
+  const ship = await play(prAgent, { pr }, "Ship");
+  await report(ship, { ending: "shipped" });
+  ship.endTurn();
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ root, spec });
 });

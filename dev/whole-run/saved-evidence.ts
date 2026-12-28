@@ -11,7 +11,13 @@ import { parseStoredRun, stageIdSchema, type StoredRun } from "./stored-run.ts";
 // The files in the evidence folder of a run that its verdict and its report are made from, besides facts.json and
 // stored-run.json.
 
-const pressSchema = z.object({ kind: z.string(), did: z.string() });
+const pressSchema = z.object({
+  at: z.string(),
+  kind: z.string(),
+  did: z.string(),
+  // The id of the question round whose answers it sent.
+  round: z.string().optional(),
+});
 
 // `paseo logs`. Only messages have a text, and only tool calls the rest. What another agent wrote counts as a tool call,
 // so the prompt of a child agent does too.
@@ -64,16 +70,23 @@ const leftoversSchema = z.object({
   ),
 });
 
-// `gh pr view <the reported PR> --json` with these fields, once the run has ended. GitHub forgets the closing references of
-// deleted issues, so before the clearing.
+// `gh pr view <the reported PR> --json` with these fields, once the run has ended.
 const pullRequestSchema = z.object({
   url: z.string(),
   headRefName: z.string(),
+  baseRefName: z.string(),
   state: z.string(),
   isDraft: z.boolean(),
   statusCheckRollup: z.array(z.object({ name: z.string(), status: z.string(), conclusion: z.string() })),
-  closingIssuesReferences: z.array(z.object({ url: z.string() })),
+  // GitHub links an issue only to a PR into the default branch, so its closing words are read from here.
+  body: z.string(),
+  // Both `null` until it is merged.
+  mergedAt: z.string().nullable(),
+  mergeCommit: z.object({ oid: z.string() }).nullable(),
 });
+
+// A release of the run, once that has ended, with the commit that its tag is on.
+const releaseSchema = z.object({ tag: z.string(), commit: z.string() });
 
 const roundStateSchema = z.object({ id: z.string(), sent: z.boolean(), answers: z.array(answerSchema) });
 
@@ -98,6 +111,8 @@ const restartSchema = z.object({
 // One look at GitHub's check and one at the Run tab, side by side. Only from the PR stage, and only if both succeeded.
 const prReadingSchema = z.object({
   at: z.string(),
+  // The stages that had ended by then. The two recorded runs of the tests are older and lack it.
+  ended: z.array(stageIdSchema).optional(),
   checks: z.array(z.object({ name: z.string(), status: z.string() })),
   // The state of PR in the run outline, such as "running" or "finished".
   shownAs: z.string(),
@@ -113,6 +128,8 @@ const sessionSchema = agentCostSchema.pick({ agentId: true, models: true, fromSu
 
 // A question round, and how the made-up human answered it.
 const askedRoundSchema = z.object({
+  // When it had its answers, and `milliseconds` after the harness first saw it.
+  at: z.string(),
   // The name of the agent that asked, and the round's id in the stored run.
   agent: z.string(),
   id: z.string(),
@@ -124,6 +141,9 @@ const askedRoundSchema = z.object({
   milliseconds: z.number(),
 });
 
+// What the verdict needs of it.
+const roundTimeSchema = askedRoundSchema.pick({ at: true, agent: true, id: true, milliseconds: true });
+
 const allowedPromptSchema = z.object({ agent: z.string(), tool: z.string(), description: z.string() });
 
 export type Press = z.infer<typeof pressSchema>;
@@ -131,11 +151,13 @@ export type AgentDetails = z.infer<typeof agentDetailsSchema>;
 export type CodeLook = z.infer<typeof codeLookSchema>;
 export type Leftovers = z.infer<typeof leftoversSchema>;
 export type PullRequest = z.infer<typeof pullRequestSchema>;
+export type Release = z.infer<typeof releaseSchema>;
 export type Restart = z.infer<typeof restartSchema>;
 export type PrReading = z.infer<typeof prReadingSchema>;
 export type AgentCost = z.infer<typeof agentCostSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 export type AskedRound = z.infer<typeof askedRoundSchema>;
+export type RoundTime = z.infer<typeof roundTimeSchema>;
 export type AllowedPrompt = z.infer<typeof allowedPromptSchema>;
 export type ChatItem = z.infer<typeof chatSchema>["items"][number];
 
@@ -145,6 +167,8 @@ export interface SavedEvidence {
   storedRun?: StoredRun;
   // presses.jsonl
   presses?: Press[];
+  // rounds.jsonl
+  roundTimes?: RoundTime[];
   // chats/<agent id>.json
   chats: Map<string, ChatItem[]>;
   // agent-details.json, of all agents that Paseo has.
@@ -155,6 +179,8 @@ export interface SavedEvidence {
   leftovers?: Leftovers;
   // pull-request.json
   pullRequest?: PullRequest;
+  // releases.json
+  releases?: Release[];
   // restart.json, unless Paseo was not restarted.
   restart?: Restart;
   // pr-readings.jsonl
@@ -215,11 +241,13 @@ export function readEvidence(folder: string): SavedEvidence {
   const evidence = {
     storedRun: read("stored-run.json", parseStoredRun),
     presses: readLines("presses.jsonl", pressSchema),
+    roundTimes: readLines("rounds.jsonl", roundTimeSchema),
     chats: readChats(),
     agentDetails: readJson("agent-details.json", z.array(agentDetailsSchema)),
     codeLooks: readLines("code-looks.jsonl", codeLookSchema),
     leftovers: readJson("leftovers.json", leftoversSchema),
     pullRequest: readJson("pull-request.json", pullRequestSchema),
+    releases: readJson("releases.json", z.array(releaseSchema)),
     restart: readJson("restart.json", restartSchema),
     prReadings: readLines("pr-readings.jsonl", prReadingSchema),
     sessions: readJson("costs.json", z.array(sessionSchema)),

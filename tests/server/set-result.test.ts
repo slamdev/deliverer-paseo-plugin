@@ -99,6 +99,7 @@ test("each stage can be set by hand, and the next one starts with the result", a
       root: directory,
       pr: null,
       branch: "newsletter",
+      ending: null,
       briefing: issue(1),
       map: null,
       spec: "docs/trimmed.md",
@@ -109,7 +110,7 @@ test("each stage can be set by hand, and the next one starts with the result", a
     });
   expect(run()).not.toHaveProperty("settable");
   await expect.poll(() => paseo.agents.some(({ isInTurn }) => isInTurn)).toBe(false);
-  await expect.poll(() => paseo.notifications.map(({ title }) => title)).toEqual(["PR ready"]);
+  await expect.poll(() => paseo.notifications.map(({ title }) => title)).toEqual(["Branch ready"]);
 });
 
 test("setting Settle starts Review where that is on, and setting Review starts PR", async ({
@@ -160,6 +161,7 @@ test("Refine can be set to a briefing, which leads to Spec without a map", async
     "Implement",
     "Settle",
     "PR",
+    "Ship",
   ]);
 });
 
