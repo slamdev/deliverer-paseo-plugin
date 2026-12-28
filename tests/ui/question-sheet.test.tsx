@@ -270,6 +270,24 @@ test("an answer that could not be saved or sent stays, with the reason", async (
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("an answer that could not be saved is saved once the page is connected again", async () => {
+  server.ask("round-1");
+  await openRunTab();
+  server.refused = "Paseo is not reachable";
+  type("Until noon");
+  await screen.findByRole("alert");
+
+  server.refused = null;
+  server.subscriptions.reconnect();
+  await saved({ picks: [], text: "Until noon" }, nothing, nothing);
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+
+  // With nothing left to save, a later one asks for nothing.
+  const { calls } = server;
+  server.subscriptions.reconnect();
+  expect(server.calls).toBe(calls);
+});
+
 // The round is closed for a moment then, and opens again with its answers.
 test("a round that did not reach the agent comes back with the reason", async () => {
   const answers = [{ picks: ["Ten"], text: "" }];

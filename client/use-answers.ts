@@ -1,7 +1,8 @@
-import { useRpc } from "@getpaseo/plugin/client";
-import { useRef, useState } from "react";
+import { usePaseo, useRpc } from "@getpaseo/plugin/client";
+import { useEffect, useRef, useState } from "react";
 import { type Answer, isAnswered, type RoundView, saveAnswersRpc, sendAnswersRpc } from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
+import { onReconnect } from "./plugin-away";
 
 type Changes = (Answer | null)[];
 
@@ -54,6 +55,15 @@ export function useAnswers(agentId: string, round: RoundView, onProblem: (proble
       (error: unknown) => onProblem(reasonOf(error)),
     );
   }
+
+  const paseo = usePaseo();
+  const saveAgain = useRef(() => {});
+  useEffect(() => {
+    saveAgain.current = () => {
+      if (latest.current.some(Boolean)) void report(saveAll());
+    };
+  });
+  useEffect(() => onReconnect(paseo, () => saveAgain.current()), [paseo]);
 
   function change(changes: Changes) {
     setChanges(latest.current.map((old, index) => changes[index] ?? old));
