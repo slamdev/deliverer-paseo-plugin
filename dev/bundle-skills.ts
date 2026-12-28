@@ -10,8 +10,12 @@ export function bundleSkills(): void {
   const root = path.resolve(import.meta.dirname, "..");
   const submodule = path.join(root, "vendor/skills");
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
-  // Also when it is there already, because a pull or a switch of branches leaves the old commit checked out.
-  git("submodule", "--quiet", "update", "--init", "--", "vendor/skills");
+  // A pull or a switch of branches leaves the old commit checked out. The status begins with a space only if that is
+  // not so. An update locks the submodule's configuration even then, so the test run's Paseos, which start at the same
+  // time, would fail on each other's lock.
+  if (!git("submodule", "status", "--", "vendor/skills").startsWith(" ")) {
+    git("submodule", "--quiet", "update", "--init", "--", "vendor/skills");
+  }
   const [commit, date] = git("-C", submodule, "log", "-1", "--format=%H %cs").trim().split(" ");
   const { skills, missing } = readSkills((file) => {
     const source = path.join(submodule, "skills", file);

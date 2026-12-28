@@ -11,7 +11,7 @@ import {
 import { setResultRpc } from "../../shared/set-result";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
-import { claude, commit, expect, fake, git, settings, storedPrompt, suffixOf, test as base, write } from "./test";
+import { bothOn, commit, expect, fake, git, settings, storedPrompt, suffixOf, test as base, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter/issues";
@@ -663,7 +663,7 @@ test("Review starts again from the PR and the spec with the human's answers", as
   freshAfter,
   shown,
 }) => {
-  paseo.settings = settings({ default: fake, review: claude }, { isOn: true });
+  paseo.settings = settings({ default: fake }, bothOn());
   const pr = `${pulls}/8`;
   await finish(implement, { pr });
   await finish(await paseo.waitForAgent("Settle"), { pr });
@@ -702,7 +702,7 @@ test("Review starts again from a corrected branch where there is no PR", async (
   freshAfter,
   shown,
 }) => {
-  paseo.settings = settings({ default: fake, review: claude }, { isOn: true });
+  paseo.settings = settings({ default: fake }, bothOn());
   git(paseo.workspace(workspaceId).directory, "branch", "letters");
   await finish(implement, { branch: "letters" });
   await finish(await paseo.waitForAgent("Settle"), { branch: "letters" });

@@ -15,6 +15,7 @@ import { closeAnswers } from "./server/open-answers";
 import { watchPaseoAgents } from "./server/paseo-agents";
 import { remindAgents } from "./server/reminder";
 import { retryAgents } from "./server/retry-run";
+import { handleReviewRules } from "./server/review-rules";
 import { followReviewSwitch } from "./server/review-switch";
 import { openRunStore } from "./server/run-store";
 import { handleSetResult } from "./server/set-result";
@@ -61,6 +62,7 @@ export default async function contribute(server: PluginServerContext) {
   closeAnswers(runs, agents, start);
   handleStartRun(parts);
   handleAnswers(server, runs, messages);
+  handleReviewRules(server);
   handleWatchRun(server, runs, agents, review);
   handleWatchAllRuns(server, runs, agents);
   await noteArchives(server.paseo, runs, (workspaceId) => {

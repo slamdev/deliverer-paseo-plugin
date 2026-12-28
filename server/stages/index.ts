@@ -49,7 +49,7 @@ export interface Stage {
   };
   // The handoff suffix: a file in `agent-texts`, and what is filled in there beside what `handoffSuffix` adds.
   text: Extract<AgentTextName, `stages/${string}`>;
-  // Its child agents have to be created with `rows.children`, and the reviewers under Review with `rows.agent`.
+  // Its child agents have to be created with `rows.children`, and each reviewer under Review with its row in `rows.reviewers`.
   values(run: StoredRun, rows: Rows, agent: StoredAgent): Values;
 }
 

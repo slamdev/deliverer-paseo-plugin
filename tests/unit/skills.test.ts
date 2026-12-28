@@ -56,8 +56,8 @@ test("the server part has the tried skills with their commit and its date", () =
   expect(triedSkills.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });
 
-// Quotation marks in a suffix that quote no skill: the block of child rules, and words of the briefing template.
-const OWN_WORDS = ["Rules for this agent", "submitted as text", "None"];
+// Quotation marks in a suffix that quote no skill: the blocks of rules, and words of the briefing template.
+const OWN_WORDS = ["Rules for this agent", "Rules for this review", "submitted as text", "None"];
 // The JSON in the command for a thread on GitLab.
 const GITLAB_THREAD = ["position_type", "file"];
 // For Implement also the spec's heading and the input of a tool, and for Ship such an input alone.
@@ -97,7 +97,15 @@ const run: StoredRun = {
 };
 
 const row = { provider: "claude", model: null, thinking: null, mode: null };
-const rows: Rows = { agent: row, children: row, effort: "high" };
+const rows: Rows = {
+  agent: row,
+  children: row,
+  reviewers: [
+    { kind: "codeReview", name: "Code review", row },
+    { kind: "securityReview", name: "Security review", row },
+    { kind: "custom", name: "Performance", prompt: "Look for slow code", row },
+  ],
+};
 
 // `[...]` stands for words that the suffix leaves out.
 function quotes(stage: Stage): string[] {

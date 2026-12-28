@@ -81,32 +81,80 @@ test.for(["Implement", "Settle", "Ship"] as const)(
   },
 );
 
-// A reviewer gets the row of the stage itself, and may start any agent that the stage's agent may start.
-test("a child under Review gets the Review row or the Implementer row, in whatever workspace and at any depth", async ({
+// The plugin doesn't look which child agent is a reviewer, and each may start any agent that the stage's agent may start.
+test("a child under Review gets the row of a reviewer that is on or the Implementer row, in whatever workspace and at any depth", async ({
   paseo,
   startStage,
 }) => {
-  paseo.settings = settings({ ...rows, review: { ...claude, mode: "default" } }, { isOn: true });
-  const review = await startStage("Review");
+  const review = { ...fake, mode: "default" };
+  const code = { ...claude, mode: "default" };
+  const security = { provider: "claude", model: "claude-opus-5-6", thinking: "medium", mode: "auto" };
+  paseo.settings = settings(
+    { ...rows, review },
+    { codeReview: { isOn: true, row: code }, securityReview: { isOn: true, row: security } },
+  );
+  const agent = await startStage("Review");
   paseo.workspaces.push({ id: "wks_2", directory: paseo.workspace("wks_1").directory });
-  const reviewer = { provider: "claude-work/large", settings: { modeId: "default" } };
+  const codeReviewer = { provider: "claude-work/large", settings: { modeId: "default" } };
+  const securityReviewer = {
+    provider: "claude/claude-opus-5-6",
+    settings: { modeId: "auto", thinkingOptionId: "medium" },
+  };
   const refused =
-    'This agent was not created. A reviewer uses provider `claude-work/large` with settings `{"modeId":"default"}`. Every other agent here uses provider `fake/small` with settings `{"modeId":"auto"}`. Create it again with exactly these.';
+    'This agent was not created. The reviewer “Code review” uses provider `claude-work/large` with settings `{"modeId":"default"}`. The reviewer “Security review” uses provider `claude/claude-opus-5-6` with settings `{"modeId":"auto","thinkingOptionId":"medium"}`. Every other agent here uses provider `fake/small` with settings `{"modeId":"auto"}`. Create it again with exactly these.';
   const wrong = [
     { title: "Fix", provider: "claude-work/large", settings: { modeId: "auto" } },
-    { title: "Fix", provider: "fake/small", settings: { modeId: "default" } },
+    { title: "Fix", provider: "claude/claude-opus-5-6", settings: { modeId: "auto" } },
+    // The row of Review itself, which is its agent's alone.
+    { title: "Fix", provider: "fake/large", settings: { modeId: "default" } },
   ];
   const parents = [
-    review,
-    await review.createChild({ title: "Look for bugs", ...reviewer }),
-    await review.createChild({ title: "Fix", ...implementer, workspaceId: "wks_2" }),
+    agent,
+    await agent.createChild({ title: "Code review", ...codeReviewer }),
+    await agent.createChild({ title: "Fix", ...implementer, workspaceId: "wks_2" }),
   ];
   for (const parent of parents) {
     for (const options of wrong) await expect(parent.createChild(options)).rejects.toThrow(refused);
-    await parent.createChild({ title: "Look", ...reviewer });
+    await parent.createChild({ title: "Look for bugs", ...codeReviewer });
+    await parent.createChild({ title: "Look for holes", ...securityReviewer });
     await parent.createChild({ title: "Explore", ...implementer });
   }
 });
+
+const codeRow = { ...claude, mode: "default" };
+const securityRow = { ...claude, model: "small" };
+const asCode = { title: "Code review", provider: "claude-work/large", settings: { modeId: "default" } };
+const asSecurity = { title: "Security review", provider: "claude-work/small", settings: { modeId: "auto" } };
+const codeAlone = {
+  codeReview: { isOn: true, row: codeRow },
+  securityReview: { isOn: false, row: securityRow },
+};
+const otherRow = { ...codeRow, model: "small" };
+
+test.for([
+  ["has another row", { ...codeAlone, codeReview: { isOn: true, row: otherRow } }],
+  ["is switched off", { ...codeAlone, codeReview: { isOn: false, row: codeRow } }],
+  ["gets another one beside it", { ...codeAlone, securityReview: { isOn: true, row: securityRow } }],
+] as const)(
+  "a Review that has started keeps its reviewer when that one %s in the settings, also after a reload of the plugin",
+  async ([, changed], { paseo, startStage }) => {
+    paseo.settings = settings(rows, codeAlone);
+    const review = await startStage("Review");
+    // The Implementer row counts as it is when the agent is created.
+    paseo.settings = settings({ ...rows, implementer: { ...fake, model: "medium" } }, changed);
+    const refused =
+      'This agent was not created. The reviewer “Code review” uses provider `claude-work/large` with settings `{"modeId":"default"}`. Every other agent here uses provider `fake/medium` with settings `{"modeId":"auto"}`. Create it again with exactly these.';
+    const wrong = [asSecurity, { ...asCode, provider: "claude-work/small" }, { title: "Fix", ...implementer }];
+    const look = async () => {
+      for (const options of wrong) await expect(review.createChild(options)).rejects.toThrow(refused);
+      await review.createChild(asCode);
+      await review.createChild({ ...implementer, title: "Fix", provider: "fake/medium" });
+    };
+    await look();
+    await paseo.reloadPlugin();
+    await look();
+  },
+);
 
 for (const [stage, row] of [
   ["Refine", "refine"],

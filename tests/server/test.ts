@@ -4,13 +4,37 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test as base, expect } from "vitest";
 import { triedSkills, withoutFrontmatter } from "../../server/skills";
-import type { Settings, SettingsRow } from "../../shared/settings";
+import type { CustomReviewer, Settings, SettingsRow } from "../../shared/settings";
 import type { Agent } from "./stand-in/agents";
 import { Paseo } from "./stand-in/paseo";
 
 export const fake: SettingsRow = { provider: "fake", model: "large", thinking: null, mode: "auto" };
-// Of Claude's type, which the stage Review needs.
+// Of Claude's type, which Claude's two reviewers need.
 export const claude: SettingsRow = { ...fake, provider: "claude-work" };
+
+/** Review's part of the settings with both of Claude's reviewers on, each with this row. */
+export const bothOn = (row: SettingsRow = claude): Settings["review"] => ({
+  codeReview: { isOn: true, row },
+  securityReview: { isOn: true, row },
+  custom: [],
+});
+
+/** The same with both off, which keeps their rows. */
+export const bothOff = (row: SettingsRow = claude): Settings["review"] => ({
+  codeReview: { isOn: false, row },
+  securityReview: { isOn: false, row },
+  custom: [],
+});
+
+/** A custom reviewer that is on, for the list `custom` in Review's part of the settings. */
+export const customReviewer = (part: Partial<CustomReviewer> = {}): CustomReviewer => ({
+  id: part.name ?? "performance",
+  isOn: true,
+  name: "Performance",
+  prompt: "Look for code that gets slow with many readers.",
+  row: { ...fake, model: "small" },
+  ...part,
+});
 
 // Without `review`, as a version without Review has stored them.
 export function settings(rows: Partial<Settings["rows"]>, review?: Partial<Settings["review"]>): unknown {

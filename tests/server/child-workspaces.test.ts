@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { allRunsSubscription, continueRunRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo, Workspace } from "./stand-in/paseo";
-import { claude, commit, expect, fake, git, settings, test as base, write } from "./test";
+import { bothOn, commit, expect, fake, git, settings, test as base, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
@@ -475,7 +475,7 @@ test("a child agent at a usage limit is not in that warning, nor the one that wa
 test.for(["Settle", "Review", "Ship"])(
   "a child agent under %s is an implementer in that warning too",
   async (stage, { paseo, workspaceId, play }) => {
-    paseo.settings = settings({ default: fake, review: claude }, { isOn: stage === "Review" });
+    paseo.settings = settings({ default: fake }, stage === "Review" ? bothOn() : undefined);
     await play.startChild("sign-up");
     await play.report();
     let agent = await paseo.waitForAgent("Settle");

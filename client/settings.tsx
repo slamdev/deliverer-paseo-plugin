@@ -1,5 +1,6 @@
-import { type PluginSurfaceProps, usePaseo, useSettings } from "@getpaseo/plugin/client";
+import { type PluginSurfaceProps, usePaseo, useRpc } from "@getpaseo/plugin/client";
 import {
+  Modal,
   SettingsAction,
   SettingsCard,
   SettingsRow as SettingsLine,
@@ -10,28 +11,37 @@ import {
 } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, type TextInputProps, View } from "react-native";
 import {
   choose,
   type Field,
   type FieldState,
-  findWrongReviewRow,
   mayAskForPermission,
   offeredProviders,
+  onlyClaude,
   type Provider,
   readRow,
+  startingClaudeRow,
 } from "../shared/choices";
+import { reasonOf } from "../shared/reason-of";
+import { reviewRulesRpc } from "../shared/review-rules";
 import {
-  EFFORTS,
+  activeReviewers,
+  type CustomReviewer,
+  customReviewerFaults,
+  REVIEWER_IDS,
+  REVIEWER_NAMES,
+  type ReviewerId,
   ROW_LABELS,
   type RowName,
   rowInEffect,
   type Settings,
-  settingsDocument,
   type SettingsRow,
+  shownName,
 } from "../shared/settings";
 import shipped from "../shared/tried-commit.generated.json";
-import { useStyles } from "./look";
+import { Button, useStyles } from "./look";
+import { useChanges } from "./use-changes";
 
 const FIELDS: [Field, string][] = [
   ["provider", "Provider"],
@@ -41,7 +51,7 @@ const FIELDS: [Field, string][] = [
 ];
 
 const SAME_AS_DEFAULT = "Same as Default";
-const REVIEWS = "Applies to the agent of Review and its reviewers.";
+const REVIEWS = "Applies to the agent that checks the findings, not to the reviewers.";
 const IMPLEMENTS =
   "Applies to every child agent under Implement, Settle and Ship, and to those that fix what Review finds.";
 
@@ -66,9 +76,20 @@ const OPTIONAL_ROWS: OptionalRow[] = [
 ];
 const REVIEW_ROW: OptionalRow = { name: "review", off: `${SAME_AS_DEFAULT}. ${REVIEWS}`, on: REVIEWS };
 
+const REVIEWER_HINTS: Record<ReviewerId, string> = {
+  codeReview:
+    "Claude's /code-review looks at the draft PR after Settle, and what it finds is fixed. The thinking level is also the effort of the command.",
+  securityReview: "Claude's /security-review looks at the draft PR after Settle, and what it finds is fixed.",
+};
+// It becomes the title of an agent, for which Paseo's `create_agent` takes no more.
+const REVIEWER_NAME_LENGTH = 60;
+const NEEDS_CLAUDE = "Needs Claude, and Paseo has no Claude provider that is switched on and works.";
+
 export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   const paseo = usePaseo();
-  const settings = useSettings(settingsDocument);
+  const { settings, shown, saving, type, leave, press } = useChanges();
+  // The id of the custom reviewer that the human is asked about.
+  const [removing, setRemoving] = useState<string | null>(null);
   const providers = useQuery({
     queryKey: ["providers"],
     queryFn: () => paseo.providers.waitForReady(),
@@ -118,63 +139,147 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
     );
   }
 
-  const { values, revision, saving, saveError, save, reload } = settings;
-  const { rows, review, parallelConversations, skillsDirectory } = values;
-  // Every save carries the whole document, so a second one must not start from what the first replaces.
-  const change = (part: Partial<Settings>) => save({ ...values, ...part }, revision);
+  const { saveError, reload } = settings;
+  const { rows, review, parallelConversations, skillsDirectory } = shown(settings.values);
+  const change = (part: (now: Settings) => Partial<Settings>) => press((now) => ({ ...now, ...part(now) }));
+  const changeRow = (name: RowName, row: SettingsRow | null) =>
+    change((now) => ({ rows: { ...now.rows, [name]: row } }));
   const fieldsOf = (name: RowName) =>
     rowFields({
       row: rows[name],
       providers: providers.data.entries,
       disabled: saving,
       theme,
-      onChange: (row) => void change({ rows: { ...rows, [name]: row } }),
+      onChange: (row) => changeRow(name, row),
     });
-  const wrong = findWrongReviewRow(rows, providers.data.entries);
-  const place = wrong?.name === "review" ? "this row" : `the ${ROW_LABELS.default} row`;
-  const needsClaude = wrong && `Review needs Claude, but ${place} is set to “${wrong.provider}”.`;
-  const optionalRow = ({ name, off, on }: OptionalRow, error?: string | null) => (
+  const optionalRow = ({ name, off, on }: OptionalRow) => (
     <SettingsCard key={name} testID={`settings-row-${name}`}>
       <SettingsSwitch
         label={ROW_LABELS[name]}
         hint={rows[name] ? on : off}
-        error={error}
         value={rows[name] !== null}
         disabled={saving || rows.default === null}
-        onValueChange={(isOn) => void change({ rows: { ...rows, [name]: isOn ? rowInEffect(rows, name) : null } })}
+        onValueChange={(isOn) => changeRow(name, isOn ? rowInEffect(rows, name) : null)}
       />
       {rows[name] && fieldsOf(name)}
     </SettingsCard>
   );
+  const customCard = (reviewer: CustomReviewer) => {
+    const { id, isOn, name, prompt, row } = reviewer;
+    const { hasNoName, sharedName, hasNoPrompt } = customReviewerFaults(review, reviewer);
+    const nameError = hasNoName ? "Give it a name." : sharedName !== null ? "Another reviewer has this name." : null;
+    const update = (part: Partial<CustomReviewer>) => (now: Settings) => ({
+      ...now,
+      review: {
+        ...now.review,
+        custom: now.review.custom.map((one) => (one.id === id ? { ...one, ...part } : one)),
+      },
+    });
+    return (
+      <SettingsCard key={id} testID={`settings-row-${id}`}>
+        <SettingsSwitch
+          label={shownName(reviewer)}
+          value={isOn}
+          disabled={saving || (!isOn && rows.default === null)}
+          onValueChange={(next) => press(update({ isOn: next, row: row ?? (next ? rows.default : null) }))}
+        />
+        <TextField
+          label="Name"
+          hint="It also appears on the PR."
+          error={isOn ? nameError : null}
+          value={name}
+          theme={theme}
+          layout={layout}
+          onType={(text) => type(`${id} name`, update({ name: text }))}
+          onLeave={leave}
+          input={{ maxLength: REVIEWER_NAME_LENGTH }}
+        />
+        <TextField
+          label="Prompt"
+          error={isOn && hasNoPrompt ? "Write a prompt." : null}
+          value={prompt}
+          theme={theme}
+          layout={layout}
+          onType={(text) => type(`${id} prompt`, update({ prompt: text }))}
+          onLeave={leave}
+          input={{ multiline: true }}
+        />
+        {isOn && <ReviewRules theme={theme} layout={layout} />}
+        {isOn &&
+          rowFields({
+            row,
+            providers: providers.data.entries,
+            disabled: saving,
+            theme,
+            onChange: (chosen) => press(update({ row: chosen })),
+          })}
+        <View style={{ padding: 16 }}>
+          <Button
+            look={{ theme, layout }}
+            label="Remove this reviewer"
+            disabled={saving}
+            onPress={() => setRemoving(id)}
+          />
+        </View>
+      </SettingsCard>
+    );
+  };
+  const addReviewer = () =>
+    change(({ review: { custom, ...others } }) => ({
+      // A phone has no `crypto.randomUUID`, and neither has a browser that opened Paseo over plain HTTP.
+      review: { ...others, custom: [...custom, { id: `${Date.now()}`, isOn: false, name: "", prompt: "", row: null }] },
+    }));
+  const removed = review.custom.find(({ id }) => id === removing);
+  const claudes = onlyClaude(providers.data.entries);
+  const hasClaude = offeredProviders(claudes).length > 0;
+  const reviewerCard = (id: ReviewerId) => {
+    const { isOn, row } = review[id];
+    const changeReviewer = (part: Partial<Settings["review"][ReviewerId]>) =>
+      change((now) => ({ review: { ...now.review, [id]: { ...now.review[id], ...part } } }));
+    return (
+      <SettingsCard key={id} testID={`settings-row-${id}`}>
+        <SettingsSwitch
+          label={REVIEWER_NAMES[id]}
+          hint={hasClaude ? REVIEWER_HINTS[id] : NEEDS_CLAUDE}
+          value={isOn}
+          disabled={saving || (!isOn && (rows.default === null || !hasClaude))}
+          onValueChange={(next) =>
+            changeReviewer({
+              isOn: next,
+              row: row ?? (next && rows.default ? startingClaudeRow(rows.default, providers.data.entries) : null),
+            })
+          }
+        />
+        {isOn &&
+          rowFields({
+            row,
+            providers: claudes,
+            disabled: saving,
+            theme,
+            onChange: (chosen) => changeReviewer({ row: chosen }),
+          })}
+      </SettingsCard>
+    );
+  };
   return (
     <>
       {saveError !== null && (
-        <Problem title="The last change was not saved" reason={saveError} action="Reload" onPress={reload} />
+        <Problem
+          title="The last change was not saved"
+          reason={saveError}
+          action="Reload"
+          onPress={() => reload().then(leave)}
+        />
       )}
       <SettingsSection title={ROW_LABELS.default}>
         <SettingsCard testID="settings-row-default">{fieldsOf("default")}</SettingsCard>
       </SettingsSection>
-      <SettingsSection title="Stages and implementers">{OPTIONAL_ROWS.map((row) => optionalRow(row))}</SettingsSection>
+      <SettingsSection title="Stages and implementers">{OPTIONAL_ROWS.map(optionalRow)}</SettingsSection>
       <SettingsSection title="Review">
-        <SettingsCard>
-          <SettingsSwitch
-            label="Review the code before the PR is ready"
-            hint="After Settle, Claude's /code-review and /security-review look at the draft PR, and what they find is fixed. Needs Claude."
-            value={review.isOn}
-            disabled={saving}
-            onValueChange={(isOn) => void change({ review: { ...review, isOn } })}
-          />
-          {review.isOn && (
-            <SettingsSelect
-              label="Effort of /code-review"
-              value={review.effort}
-              options={EFFORTS.map((effort) => ({ value: effort, label: effort }))}
-              disabled={saving}
-              onValueChange={(effort) => void change({ review: { ...review, effort } })}
-            />
-          )}
-        </SettingsCard>
-        {review.isOn && optionalRow(REVIEW_ROW, needsClaude)}
+        {REVIEWER_IDS.map(reviewerCard)}
+        {review.custom.map(customCard)}
+        <Button look={{ theme, layout }} label="Add a custom reviewer" disabled={saving} onPress={addReviewer} />
+        {activeReviewers(review).length > 0 && optionalRow(REVIEW_ROW)}
       </SettingsSection>
       <SettingsSection title="Map">
         <SettingsCard testID="settings-row-cap">
@@ -187,7 +292,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
               disabled={saving}
               theme={theme}
               layout={layout}
-              onChange={(cap) => void change({ parallelConversations: cap })}
+              onChange={(cap) => change(() => ({ parallelConversations: cap }))}
             />
           </SettingsLine>
         </SettingsCard>
@@ -198,54 +303,118 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
             label="Shipped with the plugin"
             hint={`mattpocock/skills at ${shipped.commit.slice(0, 7)}, ${shipped.date}`}
           />
-          <SkillsDirectory
-            directory={skillsDirectory}
-            disabled={saving}
+          <TextField
+            label="Directory of your own"
+            hint="The full path of a checkout of mattpocock/skills, on the machine that runs Paseo. Its skills are used from the next run on. Leave it empty to use the shipped ones."
+            value={skillsDirectory ?? ""}
             theme={theme}
             layout={layout}
-            onChange={(directory) => change({ skillsDirectory: directory })}
+            onType={(text) => type("skillsDirectory", (now) => ({ ...now, skillsDirectory: text }))}
+            onLeave={leave}
+            input={{ placeholder: "/path/to/skills", autoCapitalize: "none", autoCorrect: false }}
           />
         </SettingsCard>
       </SettingsSection>
+      {removed && (
+        <RemoveDialog
+          name={shownName(removed)}
+          theme={theme}
+          layout={layout}
+          onRemove={() => {
+            setRemoving(null);
+            change(({ review: { custom, ...others } }) => ({
+              review: { ...others, custom: custom.filter(({ id }) => id !== removing) },
+            }));
+          }}
+          onClose={() => setRemoving(null)}
+        />
+      )}
     </>
   );
 }
 
-interface SkillsDirectoryProps extends Pick<PluginSurfaceProps, "theme" | "layout"> {
-  directory: string | null;
-  disabled: boolean;
-  onChange(directory: string | null): Promise<unknown>;
+interface RemoveDialogProps extends Pick<PluginSurfaceProps, "theme" | "layout"> {
+  name: string;
+  onRemove(): void;
+  onClose(): void;
 }
 
-// Paseo's own SettingsInput doesn't tell when the human is done, and half a path must not be saved.
-function SkillsDirectory({ directory, disabled, theme, layout, onChange }: SkillsDirectoryProps) {
+function RemoveDialog({ name, theme, layout, onRemove, onClose }: RemoveDialogProps) {
+  const look = { theme, layout };
+  const { text } = useStyles(look);
+  return (
+    <Modal title={`Remove “${name}”?`} open onOpenChange={(open) => !open && onClose()}>
+      <Modal.Content>
+        <Text style={text}>Its name, prompt and settings are deleted. A Review that has started keeps it.</Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button look={look} main label="Remove" onPress={onRemove} />
+          <Button look={look} label="Cancel" onPress={onClose} />
+        </View>
+      </Modal.Content>
+    </Modal>
+  );
+}
+
+interface TextFieldProps extends Pick<PluginSurfaceProps, "theme" | "layout"> {
+  label: string;
+  hint?: string;
+  error?: string | null;
+  value: string;
+  onType(text: string): void;
+  onLeave(): void;
+  input?: Pick<TextInputProps, "placeholder" | "autoCapitalize" | "autoCorrect" | "maxLength" | "multiline">;
+}
+
+// Paseo's own SettingsInput doesn't tell when the human is done, and half a text must not be saved.
+function TextField({ label, hint, error, value, theme, layout, onType, onLeave, input }: TextFieldProps) {
   const { colors, text, field } = useStyles({ theme, layout });
-  // What is typed and not saved yet.
-  const [typed, setTyped] = useState<string | null>(null);
-  const label = "Directory of your own";
-  async function save() {
-    const next = typed?.trim() || null;
-    if (typed !== null && next !== directory) await onChange(next);
-    setTyped(null);
-  }
+  return (
+    <View>
+      <SettingsLine label={label} hint={hint} error={error} />
+      <TextInput
+        {...input}
+        accessibilityLabel={label}
+        placeholderTextColor={colors.foregroundMuted}
+        value={value}
+        onChangeText={onType}
+        onBlur={onLeave}
+        style={{
+          ...text,
+          ...field,
+          ...(input?.multiline && { minHeight: 160, textAlignVertical: "top" }),
+          backgroundColor: colors.surface0,
+          margin: 16,
+          marginTop: 0,
+        }}
+      />
+    </View>
+  );
+}
+
+function ReviewRules(look: Pick<PluginSurfaceProps, "theme" | "layout">) {
+  const { card, detail } = useStyles(look);
+  const load = useRpc(reviewRulesRpc);
+  const { data, error } = useQuery({
+    queryKey: ["review rules"],
+    queryFn: () => load({}),
+    retry: false,
+    refetchOnWindowFocus: false,
+    networkMode: "always",
+  });
   return (
     <View>
       <SettingsLine
-        label={label}
-        hint="The full path of a checkout of mattpocock/skills, on the machine that runs Paseo. Its skills are used from the next run on. Leave it empty to use the shipped ones."
+        label="The plugin adds this to the prompt"
+        hint={data || error ? undefined : "Loading…"}
+        error={error && !data ? reasonOf(error) : null}
       />
-      <TextInput
-        accessibilityLabel={label}
-        placeholder="/path/to/skills"
-        placeholderTextColor={colors.foregroundMuted}
-        value={typed ?? directory ?? ""}
-        editable={!disabled}
-        autoCapitalize="none"
-        autoCorrect={false}
-        onChangeText={setTyped}
-        onBlur={() => void save()}
-        style={{ ...text, ...field, backgroundColor: colors.surface0, margin: 16, marginTop: 0 }}
-      />
+      {data && (
+        <View style={{ ...card, padding: 12, margin: 16, marginTop: 0 }}>
+          <Text style={detail} selectable>
+            {data.text}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

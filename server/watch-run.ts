@@ -109,7 +109,7 @@ function isShown(run: StoredRun, stage: StageId, reviewIsOn: boolean): boolean {
   if (stage === "ship") return findCode(run)?.branch === undefined;
   if (stage !== "review") return true;
   const has = (started: StageId) => run.agents.some((agent) => agent.stage === started);
-  // The switch counts until the run moves on from Settle, to one of these two.
+  // Whether a reviewer is on counts until the run moves on from Settle, to one of these two.
   return has("review") || (reviewIsOn && !has("pr"));
 }
 

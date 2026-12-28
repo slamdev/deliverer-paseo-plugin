@@ -1,4 +1,4 @@
-import { type RowName, rowNameInEffect, type Settings, type SettingsRow } from "./settings";
+import type { SettingsRow } from "./settings";
 
 export interface Choice {
   id: string;
@@ -139,15 +139,15 @@ export function mayAskForPermission(row: SettingsRow, providers: Provider[]): bo
   return provider !== undefined && mode !== undefined && !mode.isUnattended && !isClaudeAuto(provider, mode.id);
 }
 
-// The row that applies to Review and the name of its provider, if that is not Claude.
-export function findWrongReviewRow(
-  rows: Settings["rows"],
-  providers: Provider[],
-): { name: RowName; provider: string } | null {
-  const name = rowNameInEffect(rows, "review");
-  const id = rows[name]?.provider;
-  if (id === undefined) return null;
+// Claude's two reviewers choose from these. Any other provider counts as switched off for them, and keeps its label.
+export const onlyClaude = (providers: Provider[]): Provider[] =>
+  providers.map((provider) => (isClaude(provider) ? provider : { ...provider, enabled: false }));
+
+// What the row of one of Claude's two reviewers starts with. `null` if that needs a Claude provider and none works.
+export function startingClaudeRow(byDefault: SettingsRow, providers: Provider[]): SettingsRow | null {
+  const { provider: id } = byDefault;
   // One that is gone from Paseo's list has nothing but its ID.
-  const provider = providers.find((entry) => entry.provider === id) ?? { provider: id, label: id };
-  return isClaude(provider) ? null : { name, provider: provider.label ?? id };
+  if (isClaude(providers.find(({ provider }) => provider === id) ?? { provider: id })) return byDefault;
+  const [first] = offeredProviders(onlyClaude(providers));
+  return first ? choose(null, "provider", first.id, providers) : null;
 }

@@ -5,7 +5,7 @@ import { continueRunRpc, type RunView, runSubscription, startRunRpc, stopRunRpc 
 import { type ResultField, setResultRpc, uncommittedFilesRpc } from "../../shared/set-result";
 import type { StageId } from "../../shared/stages";
 import type { Agent } from "./stand-in/agents";
-import { claude, commit, expect, fake, git, settings, test as base, write } from "./test";
+import { bothOn, commit, expect, fake, git, settings, test as base, write } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
@@ -121,7 +121,7 @@ test("setting Settle starts Review where that is on, and setting Review starts P
   run,
   stage,
 }) => {
-  paseo.settings = settings({ default: fake, review: claude }, { isOn: true });
+  paseo.settings = settings({ default: fake }, bothOn());
   git(directory, "branch", "letters");
   await start();
   await set("refine", "briefing", issue(1));

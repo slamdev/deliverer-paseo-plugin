@@ -1,8 +1,19 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { type Field, findWrongReviewRow, type Provider, readRow } from "../shared/choices";
+import { type Field, onlyClaude, type Provider, readRow } from "../shared/choices";
 import { reasonOf } from "../shared/reason-of";
 import type { Reason } from "../shared/run";
-import { ROW_LABELS, type RowName, rowNameInEffect, type SettingsRow } from "../shared/settings";
+import {
+  activeReviewers,
+  type CustomReviewer,
+  customReviewerFaults,
+  ROW_LABELS,
+  rowInEffect,
+  type RowName,
+  rowNameInEffect,
+  type Settings,
+  type SettingsRow,
+  shownName,
+} from "../shared/settings";
 import { STAGE_IDS, type StageId } from "../shared/stages";
 import { currentBranch, defaultBranches, git } from "./git";
 import type { StoredSettings } from "./parts";
@@ -21,6 +32,8 @@ const FIELD_NAMES: Record<Field, string> = {
 
 // Paseo's own tools that the handoff suffixes tell agents to use.
 const TOOLS_FOR_CHILD_AGENTS = ["create_agent", "create_workspace", "archive_workspace", "send_agent_prompt"];
+// Paseo cuts a long result of a reviewer in the message that wakes the Review agent, which reads the rest with this.
+const TOOL_FOR_LONG_RESULTS = "get_agent_activity";
 
 const quoted = (names: string[]) => names.map((name) => `“${name}”`).join(", ");
 
@@ -52,40 +65,82 @@ function usedRows(settings: StoredSettings, stages: readonly StageId[]): Map<Row
   return new Map(names.map((name) => [name, rows?.[name] ?? null]));
 }
 
-function rowReasons(name: RowName, row: SettingsRow, providers: Provider[]): Reason[] {
+// `label` is what the settings screen calls the row.
+function rowReasons(label: string, row: SettingsRow, providers: Provider[]): Reason[] {
   const states = readRow(row, providers);
   const fields = Object.keys(FIELD_NAMES) as Field[];
   return fields
     .filter((field) => !states[field].offered)
     .map((field) => ({
-      title: `${ROW_LABELS[name]}: this ${FIELD_NAMES[field]} is no longer offered`,
-      detail: `The ${ROW_LABELS[name]} row is set to “${states[field].label}”. Choose another ${FIELD_NAMES[field]}.`,
+      title: `${label}: this ${FIELD_NAMES[field]} is no longer offered`,
+      detail: `The ${label} row is set to “${states[field].label}”. Choose another ${FIELD_NAMES[field]}.`,
       inSettings: true,
     }));
 }
 
-function reviewReasons(settings: StoredSettings, stages: readonly StageId[], providers: Provider[]): Reason[] {
-  if (settings.status !== "ready" || !stages.includes("review")) return [];
-  const wrong = findWrongReviewRow(settings.values.rows, providers);
-  if (!wrong) return [];
+// What is wrong with a custom reviewer beside its row. Its name can be missing.
+function customReasons(review: Settings["review"], reviewer: Pick<CustomReviewer, "name" | "prompt">): Reason[] {
+  const { hasNoName, sharedName, hasNoPrompt } = customReviewerFaults(review, reviewer);
+  const reasons: Omit<Reason, "inSettings">[] = [];
+  if (hasNoName) reasons.push({ title: "A custom reviewer has no name", detail: "Give it one, or switch it off." });
+  if (sharedName !== null) {
+    reasons.push({
+      title: `Two reviewers are called “${sharedName}”`,
+      detail: "Give the custom one another name, or switch it off.",
+    });
+  }
+  if (hasNoPrompt) {
+    reasons.push({
+      title: `The reviewer “${shownName(reviewer)}” has no prompt`,
+      detail: "Write one, or switch it off.",
+    });
+  }
+  return reasons.map((reason) => ({ ...reason, inSettings: true }));
+}
+
+// `name` stands in place of a settings row's label.
+function reviewerRowReasons(name: string, row: SettingsRow | null, providers: Provider[]): Reason[] {
+  if (row) return rowReasons(name, row, providers);
   return [
     {
-      title: "Review needs Claude",
-      detail: `Its two commands exist only there, but the ${ROW_LABELS[wrong.name]} row is set to “${wrong.provider}”. Choose Claude in the Review row.`,
+      title: `${name}: this provider is no longer offered`,
+      detail: `The ${name} row is not set. Choose a provider.`,
       inSettings: true,
     },
   ];
 }
 
-// For one stage, just before it starts: why its agent or its child agents cannot get the settings of their rows.
+// Why the reviewers that are on cannot work, or cannot get the settings of their rows.
+function reviewerReasons(settings: StoredSettings, providers: Provider[]): Reason[] {
+  if (settings.status !== "ready") return [];
+  const { review } = settings.values;
+  const claudes = onlyClaude(providers);
+  const reasons = activeReviewers(review).flatMap((reviewer) =>
+    reviewer.kind === "custom"
+      ? [...customReasons(review, reviewer), ...reviewerRowReasons(shownName(reviewer), reviewer.row, providers)]
+      : reviewerRowReasons(reviewer.name, reviewer.row, claudes),
+  );
+  // Two reviewers can have the same fault in the same words.
+  return [...new Map(reasons.map((reason) => [`${reason.title} ${reason.detail}`, reason])).values()];
+}
+
+const NO_REVIEWER: Reason = {
+  title: "No reviewer is on",
+  detail: "Switch one on and press Continue, or set the result of Review by hand to go on without it.",
+  inSettings: true,
+};
+
+// For one stage, just before it starts: why its agent or its child agents cannot get the settings of their rows, or
+// why Review has nobody to review.
 export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stage: StageId): Promise<Reason[]> {
   const used = usedRows(settings, [stage]);
   if ([...used.values()].includes(null)) return defaultRowReasons(settings);
   try {
     const { entries } = await paseo.providers.waitForReady();
     return [
-      ...[...used].flatMap(([name, row]) => (row ? rowReasons(name, row, entries) : [])),
-      ...reviewReasons(settings, [stage], entries),
+      ...[...used].flatMap(([name, row]) => (row ? rowReasons(ROW_LABELS[name], row, entries) : [])),
+      ...(stage === "review" ? reviewerReasons(settings, entries) : []),
+      ...(stage === "review" && !isReviewOn(settings) ? [NO_REVIEWER] : []),
     ];
   } catch (error) {
     const detail = reasonOf(error);
@@ -93,7 +148,13 @@ export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stag
   }
 }
 
-function toolReasons({ tools, providers: configs }: PaseoConfig, used: string[], providers: Provider[]): Reason[] {
+function toolReasons(
+  { tools, providers: configs }: PaseoConfig,
+  used: string[],
+  // Of the Review agent. None while no reviewer is on.
+  reviewProvider: string | undefined,
+  providers: Provider[],
+): Reason[] {
   if (tools?.enabled === false) {
     return [
       {
@@ -119,7 +180,10 @@ function toolReasons({ tools, providers: configs }: PaseoConfig, used: string[],
     // Paseo's screens don't show these switches.
     const place = `at agents.providers.${id}.paseoTools in Paseo's config.json, and run “paseo daemon reload”.`;
     const missing = disabledTools.filter(
-      (tool) => TOOLS_FOR_CHILD_AGENTS.includes(tool) || tool.startsWith("deliverer_"),
+      (tool) =>
+        TOOLS_FOR_CHILD_AGENTS.includes(tool) ||
+        (tool === TOOL_FOR_LONG_RESULTS && id === reviewProvider) ||
+        tool.startsWith("deliverer_"),
     );
     if (enabled === false) {
       reasons.push({
@@ -179,12 +243,14 @@ export async function findReasons(
   ]);
   const stages = STAGE_IDS.filter((stage) => stage !== "review" || isReviewOn(settings));
   const used = usedRows(settings, stages);
+  const reviewRow =
+    settings.status === "ready" && stages.includes("review") ? rowInEffect(settings.values.rows, "review") : null;
   const usedProviders = new Set([...used.values()].flatMap((row) => row?.provider ?? []));
   return [
     ...defaultRowReasons(settings),
-    ...[...used].flatMap(([name, row]) => (row ? rowReasons(name, row, providers) : [])),
-    ...reviewReasons(settings, stages, providers),
-    ...toolReasons(config, [...usedProviders], providers),
+    ...[...used].flatMap(([name, row]) => (row ? rowReasons(ROW_LABELS[name], row, providers) : [])),
+    ...reviewerReasons(settings, providers),
+    ...toolReasons(config, [...usedProviders], reviewRow?.provider, providers),
     ...skillReasons,
     ...branch,
   ];

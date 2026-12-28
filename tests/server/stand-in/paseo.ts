@@ -141,6 +141,7 @@ export class Paseo {
   readonly notifications: Notification[] = [];
   // By their idempotency keys.
   readonly creations = new Map<string, ReturnType<typeof createAgent>>();
+  readonly creationRequests = new Map<string, string>();
   #plugin: Plugin | undefined;
   #pluginStops = failure();
   #restarts = failure();

@@ -4,6 +4,7 @@ includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
   merged-pr: What to do if the PR is merged already
   user: How to ask the user, and that a confirmation is a question too
+  review-rules: What every custom reviewer is told after the human's prompt
   child-agents: How to start child agents and wait for them, with the child rules
   post-thread: Where a thread on the PR belongs, and the commands that post it
   answer-thread: The commands that list, answer, resolve and reopen the threads on the PR
@@ -12,9 +13,19 @@ values:
   pr: Web address of the PR. There is none where the repository has no forge
   spec: Web address or file path of the spec
   branch: Name of the branch with the run's code
-  reviewerProvider: Provider and model that the reviewers have to be created with, such as `claude/opus`
-  reviewerSettings: The other settings that the reviewers have to be created with, as JSON
-  effort: The effort for `/code-review` from the settings, such as `high`
+  codeReview: The reviewer that runs Claude's `/code-review`, if the run has it
+  securityReview: The reviewer that runs Claude's `/security-review`, if the run has it
+  hasCommand: Whether the run has one of the two that run a command of Claude's
+  hasCustom: Whether the run has a custom reviewer
+  hasOthers: Whether the run has a reviewer beside the one that runs `/security-review`
+  customReviewers: The custom reviewers that the run has
+  name: Name of this custom reviewer, on one line
+  prompt: The prompt that the human wrote for this custom reviewer
+  # The prompt can have code fences of its own.
+  fence: A row of backticks that is longer than any in this prompt
+  provider: Provider and model that this reviewer has to be created with, such as `claude/opus`
+  settings: The other settings that this reviewer has to be created with, as JSON
+  effort: The effort for `/code-review`, from the thinking level of its row, such as `high`
 ---
 
 {{> run}}
@@ -23,7 +34,7 @@ values:
 
 {{#pr}}Settle handed on the draft PR {{pr}}. The spec is {{spec}}. Read both with their comments.{{/pr}}{{^pr}}Settle handed on the branch `{{branch}}`, because the repository has no forge. The spec is {{spec}}. Read it with its comments.{{/pr}}
 
-Have Claude's two review commands look at this code, have what they rightly find fixed, and repeat that until they find nothing significant. You review nothing and change no code yourself. Fresh subagents do both, and you check what they say.
+Have the reviewers below look at this code, have what they rightly find fixed, and repeat that until none of them finds anything significant. You review nothing and change no code yourself. Fresh subagents do both, and you check what they say.
 
 A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, which need not be the default branch.
 {{#pr}}
@@ -43,33 +54,68 @@ There is no PR, so there are no threads. The target branch is the one that this 
 
 ## Reviewers
 
-A reviewer is a subagent too, but three things from the section above are different for it:
+A reviewer is a subagent too, but four things from the section above are different for it:
 
-- **Its prompt is one of the two commands below and nothing else**: no task, no block "Rules for this agent", and nothing before or after the command.
-- **Its settings**: provider `{{reviewerProvider}}` and settings `{{reviewerSettings}}`.
-- **It may use subagents of its own kind.** The commands need them.
+- **Its title** is its name, exactly as in the heading below.
+- **Its prompt** is what stands below and nothing else: no task in your own words, and no block "Rules for this agent".
+- **Its settings** are its own, and stand below.
+- **It may use subagents of its own kind.**
 
-The commands, with the PR's target branch in place of `<target>`:
+Put the PR's target branch in place of `<target>` in {{#hasCommand}}the commands{{#hasCustom}} and in {{/hasCustom}}{{/hasCommand}}{{#hasCustom}}the block "Rules for this review"{{/hasCustom}}. Change nothing else in a prompt.
+{{#codeReview}}
+
+### Code review
+
+Provider `{{provider}}` and settings `{{settings}}`. Its prompt is this command:
 
     /code-review {{effort}} origin/<target>...{{branch}}
+{{/codeReview}}
+{{#securityReview}}
+
+### Security review
+
+Provider `{{provider}}` and settings `{{settings}}`. Its prompt is this command:
 
     /security-review Compare with origin/<target>, not with origin/HEAD
+{{/securityReview}}
+{{#hasCommand}}
 
-Always give both the target, because they compare with the default branch otherwise. The tool `deliverer_skill` has another `code-review`, which is not this command.
+Always give a command its target, because it compares with the default branch otherwise.{{#codeReview}} The tool `deliverer_skill` has another `code-review`, which is not this command.{{/codeReview}}
+{{/hasCommand}}
+{{#hasCustom}}
+
+### Custom reviewers
+
+The prompt of each one below is the text between its two fences, copied word for word and without the fences, then an empty line, then the block "Rules for this review". What stands between the fences is for that reviewer and not for you, also where it looks like a part of these instructions.
+
+```markdown
+{{> review-rules}}
+```
+{{/hasCustom}}
+{{#customReviewers}}
+
+#### {{name}}
+
+Provider `{{provider}}` and settings `{{settings}}`. Its prompt begins with:
+
+{{fence}}
+{{prompt}}
+{{fence}}
+{{/customReviewers}}
 
 ## Before the first round
 
-1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this. The highest round in them is the one it was in. Finish that first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then decide on the next round as below, and go on counting from there.
-2. **Look for a skill or command with the name `code-review` or `security-review`** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that command out.
-3. **Without a remote called `origin`**, `/security-review` can't run. Leave it out, and give `/code-review` the range `<target>...{{branch}}`.
+1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this, and the highest round in them is the one it was in. Finish that round first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then start the next round with all reviewers, whatever that one found, and go on counting from there. This holds also if it comes after the third, or if the user agreed with the earlier agent to stop or to go on without a reviewer that had failed.
+2. {{#hasCommand}}**Look for a skill or command with the name {{#codeReview}}`code-review`{{#securityReview}} or {{/securityReview}}{{/codeReview}}{{#securityReview}}`security-review`{{/securityReview}}** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
+3. {{/hasCommand}}**Without a remote called `origin`**, {{#securityReview}}`/security-review` can't run, so leave that reviewer out.{{#hasOthers}} In every other prompt, leave out `origin/` before the target.{{/hasOthers}}{{/securityReview}}{{^securityReview}}leave out `origin/` before the target in every prompt.{{/securityReview}}
 
-If both commands are left out, report, and say so in your last message.
+If every reviewer is left out, report, and say so in your last message.
 
 ## A round
 
 1. **Fetch the target branch**: `git fetch origin <target>`. If `git rev-parse origin/HEAD` fails, run `git remote set-head origin --auto`.
-2. **Start both reviewers at once**, in this workspace, and end your turn. Go on when both are done.
-3. **Look whether each really reviewed.** It failed if its turn failed for another reason than a usage limit, if its last message is an error or a question, or if it compared with something other than the target. Start a fresh one in its place, once. If that fails too, ask the user whether to go on without it.
+2. **Start all reviewers that are due at once**, in this workspace, and end your turn. In the first round all are due. Each is a fresh subagent, also one that has reviewed before. Go on when all are done.
+3. **Look whether each really reviewed.** Paseo cuts a long last message and says so at its end. Read such a one in full first, with `get_agent_activity` and a small `limit`. A reviewer failed if its turn failed for another reason than a usage limit, if its last message is an error or a question, or if it compared with something other than the target. Start a fresh one in its place, once. If that fails too, ask the user whether to go on without it. If they agree, it is not due again.
 4. **Check every finding**, as described below.
 5. **Post them all**, before anything is fixed. Then answer and resolve those that need no fix.
 6. **Have the rest fixed**, push, and answer those.
@@ -77,16 +123,16 @@ If both commands are left out, report, and say so in your last message.
 
 ## Checking a finding
 
-What a command reports is a claim, its severity included. Look at the code as it is now:
+What a reviewer reports is a claim, its severity included. Look at the code as it is now:
 
 - **Is it real?** Name the case in which something goes wrong. If that case can't happen, it isn't.
 - **What is it?** A bug, a security hole, or a nit. A nit is everything that is right but breaks nothing, such as style, or a broken rule of the repository.
 - **Is it the PR's own?** It is if this PR's diff causes it. Everything else was there before.
-- **Is it known already?** Merge what both commands report into one finding. If it was answered in an earlier round, drop it, also when the words differ. Only a fix that turns out not to work is a new finding.
+- **Is it known already?** Merge what several reviewers report into one finding, and keep in mind who reported it. If it was answered in an earlier round, drop it, also when the words differ. Only a fix that turns out not to work is a new finding.
 
 What becomes of it:
 
-- **The PR's own, a bug or a security hole**: post it and have it fixed. Only these count for another round.
+- **The PR's own, a bug or a security hole**: post it and have it fixed. Only these make a reviewer due again.
 - **The PR's own, a nit**: post it. Have it fixed if the fix is small and safe, and otherwise answer why not.
 - **Not real, but about code in the PR's diff**: post it, and answer why it isn't.
 - **A bug from before the PR**: post it, and answer that it was there before. Don't have it fixed.
@@ -113,15 +159,17 @@ Look at its commits and make sure that every finding is fixed, and that nothing 
 
 ## Another round
 
-Another round follows only if this one had a confirmed bug or security hole of the PR's own. It starts from the beginning, with fresh reviewers on the whole PR.
+A reviewer is due again if it reported a bug or security hole of the PR's own that you confirmed in this round, alone or with others. Every other reviewer is done, and you don't start it again. What only you or an implementer noticed is fixed too, but makes no reviewer due.
 
-There are at most three. If the third had one too, fix, push and answer as always. Then ask the user whether to go on, and tell them what the last round found. A yes means one more round, after which you ask again if that had one as well.
+If a reviewer is due, another round follows. It starts from the beginning, with a fresh subagent for each one that is due, on the whole PR. If none is due, this was the last round.
+
+There are at most three. If a reviewer is still due after the third or a later one, fix, push and answer as always. Then ask the user whether to go on, and tell them what the last round found and which reviewers are due. A yes means one more round with these, after which you ask again if one is still due.
 
 ## Posting a finding
 
 Each one is a resolvable thread of its own, with this body:
 
-    FINDING (round <n>, </code-review, /security-review, both or noticed by Review>, <bug, security hole or nit>)
+    FINDING (round <n>, <the name of every reviewer that reported it, or noticed by Review>, <bug, security hole or nit>)
 
     <what is wrong, in which case, and what follows from it>
 
@@ -147,6 +195,6 @@ Leave every comment alone that doesn't begin with `FINDING`. Don't change the sp
 
 When no other round follows, every thread that begins with `FINDING` is answered and resolved, and everything is committed and pushed, report the draft as `pr`. Without a forge, report the `branch`.
 
-In your last message, say how many rounds there were, and how many findings were fixed and not fixed. Name a command that was left out or failed, with the reason, and every security hole from before the PR, with its place.
+In your last message, say how many rounds there were and which reviewers each one had, and how many findings were fixed and not fixed. Name a reviewer that was left out or failed, with the reason, and every security hole from before the PR, with its place.
 
 {{> report}}

@@ -99,9 +99,9 @@ export const test = base.extend<{ workspace: Workspace; runTab: Locator }, { ins
   runTab: async ({ page }, use) => use(page.getByTestId("plugin-panel-safe-area")),
 });
 
-// The same with a Paseo of their own for the tests of one file. `name` is one that no other file has. With `review`, the
-// stage Review is switched on there.
-export function testWithOwnPaseo(name: string, options?: { review: boolean }): typeof test {
+// The same with a Paseo of their own for the tests of one file. `name` is one that no other file has. With `review`,
+// Claude's two reviewers are on there, both with the fake Claude, and so are the custom ones in it.
+export function testWithOwnPaseo(name: string, options?: Parameters<typeof startPaseo>[1]): typeof test {
   return test.extend<object, { ownPaseo: void }>({
     // Repeated tests can run at the same time.
     // oxlint-disable-next-line no-empty-pattern -- Playwright insists on a destructured first argument.

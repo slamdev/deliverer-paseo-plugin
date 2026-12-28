@@ -1,16 +1,29 @@
+import { readAgentText } from "../../dev/bundle-agent-texts";
 import type { Script, Step } from "../../dev/fake-script";
 import { askReviewers, deliver, publish, report } from "./play-run";
 import { cliOf, expect, goOn, testWithOwnPaseo, writeScript } from "./test";
 
-const test = testWithOwnPaseo("review-run", { review: true });
+const wording = {
+  id: "wording",
+  isOn: true,
+  name: "Wording",
+  prompt:
+    "Look at every message that a visitor sees.\n\n## What counts\n\nOnly words that a visitor can misunderstand.",
+  // No other settings row has these values, so nothing else lets this reviewer in.
+  row: { provider: "fake", model: "large", thinking: null, mode: "auto" },
+};
+
+const test = testWithOwnPaseo("review-run", { review: { custom: [wording] } });
 
 const issue = (number: number) => `https://github.com/slamdev/booking/issues/${number}`;
 const spec = issue(2);
 const pr = "https://github.com/slamdev/booking/pull/7";
 const codeReview = "/code-review high origin/main...work";
 const securityReview = "/security-review Compare with origin/main, not with origin/HEAD";
+const rules = readAgentText("shared/review-rules").replaceAll("{{branch}}", "work").replaceAll("<target>", "main");
+const wordingReview = `${wording.prompt}\n\n${rules.trimEnd()}`;
 const bug = "A table can be booked twice";
-const hole = "Anyone can cancel";
+const nit = "“Full” can mean the room or the day";
 const fix = "Refuse a second booking";
 const shipBody = "Rolled out means a release. Two comments are being fixed.";
 
@@ -18,34 +31,37 @@ const child = (title: string, provider: string, initialPrompt: string) => ({
   tool: "create_agent",
   input: { title, provider, settings: { modeId: "auto" }, initialPrompt },
 });
-const startRound = (round: number): Step[] => [
-  child(`Code review ${round}`, "fake-claude/large", codeReview),
-  child(`Security review ${round}`, "fake-claude/large", securityReview),
+const startCodeReview = child("Code review", "fake-claude/large", codeReview);
+const startFirstRound = [
+  startCodeReview,
+  child("Security review", "fake-claude/large", securityReview),
+  child(wording.name, "fake/large", wordingReview),
 ];
 const finished = (title: string) => `source-agent-title="${title}" event="finished"`;
-
-// Both rounds have the same prompts, so what a reviewer finds has to come from the code.
-const find = (fault: string): Step => ({ shell: `test -e fixed.txt && echo "No findings" || echo "${fault}"` });
+// Lets every wait for this name end, as `goOn` does for a test.
+const tell = (name: string): Step => ({
+  shell: `go="$(git rev-parse --git-common-dir)/fake-agent/go" && mkdir -p "$go" && touch "$go/${name}"`,
+});
 
 const script: Script = [
-  // The code review ends only once this was heard, so its end is the end of the round. The commit tells the rounds apart.
-  ...[1, 2].map((round) => ({
-    prompt: finished(`Security review ${round}`),
-    steps: [
-      {
-        shell:
-          'go="$(git rev-parse --git-common-dir)/fake-agent/go" && mkdir -p "$go" && touch "$go/heard at $(git rev-parse HEAD)"',
-      },
-    ],
-  })),
-  { prompt: finished("Code review 1"), steps: [child("Fixes of round 1", "fake/small", fix)] },
-  { prompt: finished("Fixes of round 1"), steps: startRound(2) },
-  { prompt: finished("Code review 2"), steps: [report({ pr }), { say: "Two rounds, one finding fixed" }] },
+  // The code review ends only once both were heard, so its end is the end of the first round.
+  { prompt: finished("Security review"), steps: [tell("security review heard")] },
+  { prompt: finished(wording.name), steps: [tell("wording heard")] },
+  // The news of a reviewer's end holds its last message, which tells the two rounds apart.
+  { prompt: bug, steps: [child("Fixes of round 1", "fake/small", fix)] },
+  { prompt: finished("Fixes of round 1"), steps: [startCodeReview] },
+  { prompt: finished("Code review"), steps: [report({ pr }), { say: "Two rounds, one finding fixed" }] },
   {
     prompt: codeReview,
-    steps: [{ shell: "git rev-parse HEAD", save: "commit" }, { wait: "heard at {{commit}}" }, find(bug)],
+    steps: [
+      { wait: "security review heard" },
+      { wait: "wording heard" },
+      // Both rounds have the same prompt, so what it finds has to come from the code.
+      { shell: `test -e fixed.txt && echo "No findings" || echo "${bug}"` },
+    ],
   },
-  { prompt: securityReview, steps: [{ wait: "review" }, find(hole)] },
+  { prompt: securityReview, steps: [{ wait: "review" }, { say: "No findings" }] },
+  { prompt: wordingReview, steps: [{ wait: "review" }, { say: nit }] },
   { prompt: fix, steps: [{ wait: "fix" }, publish("fixed.txt")] },
   { prompt: `## Your input\n\n${issue(1)}`, steps: [report({ spec })] },
   { prompt: `The spec to check is ${spec}.`, steps: [report({ spec })] },
@@ -55,7 +71,7 @@ const script: Script = [
   },
   { prompt: `The spec is ${spec}. Its tickets are:`, steps: [report({ pr })] },
   { prompt: `Implement handed on the draft PR ${pr}.`, steps: [report({ pr })] },
-  { prompt: `Settle handed on the draft PR ${pr}.`, steps: startRound(1) },
+  { prompt: `Settle handed on the draft PR ${pr}.`, steps: startFirstRound },
   { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
   {
     prompt: `PR handed on ${pr}, ready for review`,
@@ -91,24 +107,28 @@ interface ChatItem {
   agentMessage?: { text: string };
 }
 
-// Every agent of the run that Review started: its settings, all it was told and the last it said.
+// Every agent that Review started, in that order: its settings, all it was told and the last it said.
 async function readChildren(instance: string, workspaceId: string) {
-  const agents = await cliOf<{ id: string; name: string; workspaceId: string }[]>(
+  const agents = await cliOf<{ id: string; name: string; createdAt: string; workspaceId: string }[]>(
     instance,
     "ls",
     "--global",
     "--background",
   );
-  const children = agents.filter((agent) => agent.workspaceId === workspaceId && / \d$/.test(agent.name));
-  return Promise.all(
-    children.map(async ({ id, name }) => {
-      const { Provider, Model, Mode } = await cliOf<Record<string, string>>(instance, "inspect", id);
+  const ofRun = agents
+    .filter((agent) => agent.workspaceId === workspaceId)
+    .toSorted((one, other) => one.createdAt.localeCompare(other.createdAt));
+  const review = ofRun.find(({ name }) => name === "Review");
+  const all = await Promise.all(
+    ofRun.map(async ({ id, name }) => {
+      const { Provider, Model, Mode, ParentAgentId } = await cliOf<Record<string, string>>(instance, "inspect", id);
       const { items } = await cliOf<{ items: ChatItem[] }>(instance, "logs", id);
       const told = items.flatMap(({ agentMessage }) => agentMessage?.text ?? []);
-      const said = items.findLast(({ type }) => type === "assistant_message")?.text;
-      return { name, settings: `${Provider}/${Model}, ${Mode}`, told, said };
+      const said = items.findLast(({ type }) => type === "assistant_message")?.text?.trim();
+      return { parent: ParentAgentId, child: { name, settings: `${Provider}/${Model}, ${Mode}`, told, said } };
     }),
   );
+  return all.filter(({ parent }) => parent === review?.id).map(({ child }) => child);
 }
 
 // Refine to Settle ask nothing here, so that Review comes soon.
@@ -119,15 +139,16 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
   const agent = (title: string) => outline.filter({ hasText: title });
   await expect(runTab.getByText("Review started with")).toBeVisible({ timeout: 40_000 });
-  await expect(agent("Code review 1")).toHaveText("Code review 1running");
-  await expect(agent("Security review 1")).toHaveText("Security review 1running");
+  await expect(agent("Code review")).toHaveText("Code reviewrunning");
+  await expect(agent("Security review")).toHaveText("Security reviewrunning");
+  await expect(agent("Wording")).toHaveText("Wordingrunning");
   await expect(outline.last()).toHaveText("Shipnot started");
   goOn(workspace, "review");
 
   await expect(agent("Fixes of round 1")).toHaveText("Fixes of round 1running", { timeout: 20_000 });
-  await expect(agent("Code review 1")).toHaveText("Code review 1finished");
-  await expect(agent("Security review 1")).toHaveText("Security review 1finished");
-  await expect(agent("Code review 2")).toHaveCount(0);
+  await expect(agent("Code review")).toHaveText("Code reviewfinished");
+  await expect(agent("Security review")).toHaveText("Security reviewfinished");
+  await expect(agent("Wording")).toHaveText("Wordingfinished");
   goOn(workspace, "fix");
 
   await expect(runTab.getByText("Ship started with")).toBeVisible({ timeout: 40_000 });
@@ -155,13 +176,12 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   ]);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
 
-  const reviewer = "fake-claude/large, auto";
-  const children = await readChildren(instance, workspace.id);
-  expect(children.toSorted((one, other) => one.name.localeCompare(other.name))).toEqual([
-    { name: "Code review 1", settings: reviewer, told: [codeReview], said: bug },
-    { name: "Code review 2", settings: reviewer, told: [codeReview], said: "No findings" },
+  const claude = "fake-claude/large, auto";
+  expect(await readChildren(instance, workspace.id)).toEqual([
+    { name: "Code review", settings: claude, told: [codeReview], said: bug },
+    { name: "Security review", settings: claude, told: [securityReview], said: "No findings" },
+    { name: "Wording", settings: "fake/large, auto", told: [wordingReview], said: nit },
     { name: "Fixes of round 1", settings: "fake/small, auto", told: [fix], said: undefined },
-    { name: "Security review 1", settings: reviewer, told: [securityReview], said: hole },
-    { name: "Security review 2", settings: reviewer, told: [securityReview], said: "No findings" },
+    { name: "Code review", settings: claude, told: [codeReview], said: "No findings" },
   ]);
 });

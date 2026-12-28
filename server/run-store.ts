@@ -4,6 +4,7 @@ import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
 import { endingSchema, type Reason, reasonSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
+import { REVIEWER_IDS, rowSchema } from "../shared/settings";
 import { STAGE_NAMES } from "../shared/stages";
 
 // Every object here is loose, so that a field which only a newer version of the plugin knows survives when this one
@@ -148,6 +149,12 @@ const storedTicketSchema = z.looseObject({
   needsHuman: z.boolean(),
 });
 
+const reviewerFields = { name: z.string(), row: rowSchema.loose() };
+const storedReviewerSchema = z.discriminatedUnion("kind", [
+  z.looseObject({ kind: z.enum(REVIEWER_IDS), ...reviewerFields }),
+  z.looseObject({ kind: z.literal("custom"), ...reviewerFields, prompt: z.string() }),
+]);
+
 export const FORMAT = 1;
 
 const storedRunSchema = z.looseObject({
@@ -167,6 +174,9 @@ const storedRunSchema = z.looseObject({
   // Workable tickets of the map that wait for their start, in the order they were reported.
   waitingTickets: z.array(storedTicketSchema).optional(),
   childWorkspaces: z.array(storedChildWorkspaceSchema).optional(),
+  // Ids of agents that another one took the place of before Paseo had them. Paseo can still have been creating one, and
+  // it is archived when it turns up.
+  givenUp: z.array(z.string()).optional(),
   // Stage agents, in the order they were started. A stage without one has not started.
   agents: z.array(
     z.looseObject({
@@ -186,6 +196,9 @@ const storedRunSchema = z.looseObject({
       setByHand: z.boolean().optional(),
       // What it started with, and works with until its end.
       skills: storedSkillsSchema,
+      // Only for Review: the reviewers that were on when it started. They hold until its end, whatever the settings say
+      // then.
+      reviewers: z.array(storedReviewerSchema).optional(),
       // Why it could not be started.
       startFaults: z.array(reasonSchema.loose()).optional(),
       // Its question rounds, in order. The last one is open if it isn't sent. An earlier one that isn't sent never
