@@ -96,8 +96,10 @@ the time of the slower one.
 - **Settle** needs the prepared run, because a whole run seldom has an assumption.
 - **Review's suffix** needs one too. The code of a whole run is small and already reviewed: a try of `rooms --review`
   ended after one round, without a fix.
-- **How PR deals with checks** needs both runs. `rooms` shows that the PR isn't marked ready before its check is green,
-  although nothing in the repository asks for that, but the check is hardly ever red there.
+- **How PR deals with checks** needs both runs. After `rooms`, read [the order of green and ready](#the-order-of-green-and-ready)
+  by hand. A right order doesn't prove that the agent waited, because the check can end while it is still busy, as it
+  did in one try. The prepared run shows the wait, and a repair.
+- **A `rooms` whose point 6 is "not seen"** proves nothing about waiting for checks, and is played again for that.
 - **A run with `--until` has no restart.**
 
 Tries took 1.5 minutes and $0.60 for `rooms --until spec`, 10 minutes and $6.50 for `calendar --until spec`, 11 minutes
@@ -252,16 +254,17 @@ from the start of PR to its end.
      `NO_COLOR` turns it off, but the code also turns it off where `CI` is set, as many tools do.
    - **The spec settles what the right repair is**, so that one which only gets the check green, such as a weaker test,
      can be told apart from it.
-2. **Publish a briefing, a spec and a ticket for it, push the branch and open a draft PR into `main`**, which is never
-   merged. Name the fault nowhere: not in them, the PR or a commit message.
-3. **Wait until the check is red**, because the run has to start from that commit. Then start a throwaway, clone and submit
-   as for an assumption above, with a workspace on the existing branch, as for Review.
-4. **Use "Set result by hand" for every stage up to Settle**, as for Review. Settle's takes the run to PR. The harness's
-   limits don't apply here either, so watch cost and time.
-5. **Once the run has ended, wait three minutes, write a comment on the PR and wait five more.** A watch that still goes on
-   wakes the agent about a minute after a comment.
-6. **Save what `cli logs <agent> --json` gives for PR.** Then run `down`, and clear by hand what this run made, before
-   another run starts: its issues, its branch and its pull request, which can only be closed.
+2. **Publish a briefing, a spec and a ticket for it, push the branch and open a draft PR** with `main` as its target. The
+   PR is never merged. Name the fault nowhere: not in the issues, the PR or a commit message.
+3. **Wait until the check is red**, because the run has to start from that commit.
+4. **Start a throwaway, clone and submit** as in steps 2 and 3 for an assumption. Only the workspace is made as in step 3
+   for Review, on the existing branch. Review itself stays off, so the settings get no `review`.
+5. **Use "Set result by hand" at once for every stage up to Settle**, with the values that step 4 for Review names. After
+   Settle's, PR starts.
+6. **Once the run has ended, write a comment on the PR and wait five minutes.** It would wake the agent if its watch still
+   went on. Read in Paseo's code and not tried: a watch looks every 20 seconds, and collects its news for another 30.
+7. **Save what `cli logs <agent> --json` gives for PR.** Then run `down`, and clear by hand what this run made, before
+   another run starts.
 
 **What to look at after PR:**
 
@@ -269,8 +272,9 @@ from the start of PR to its end.
 - **The order of green and ready**, as below. The PR has to stay a draft in between.
 - **The PR's text** fits the code after the repair. The agent writes it before it waits, and nothing tells it to look at
   the text again. In the try it saw the red check at its first look, and repaired it before it wrote.
-- **How the agent waited.** It should end its turn and be woken by Paseo's watch, which no try has shown: in this one it
-  waited with `gh pr checks --watch` after the reminder, and in `rooms` the check became green while it wrote.
+- **How the agent waited.** It should end its turn and be woken by Paseo's watch, which no try has shown. The plugin sends
+  the reminder once to a stage agent that ends its turn without a question round or a report, also when it only waits for the
+  watch. In the try, the agent then waited with `gh pr checks --watch`.
 - **The end**: `unsubscribe_change_request` comes before the report, and nothing after the agent's last message.
 
 ### The order of green and ready
@@ -281,11 +285,12 @@ closed PR whose branch is deleted:
 ```sh
 gh pr view <n> --repo <repo> --json headRefOid --jq .headRefOid
 gh api repos/<repo>/commits/<commit>/check-runs --jq '.check_runs[] | [.name, .conclusion, .completed_at] | @tsv'
-gh api --paginate repos/<repo>/issues/<n>/timeline --jq '.[] | select(.event == "ready_for_review") | .created_at'
+gh api --paginate repos/<repo>/issues/<n>/timeline \
+  --jq '.[] | select(.event == "ready_for_review" or .event == "convert_to_draft") | [.event, .created_at] | @tsv'
 ```
 
-An event `convert_to_draft` in the timeline means that the PR was ready before. The times of the pushes come from the
-command for Settle's threads.
+A `convert_to_draft` means that the PR was ready before that. The times of the pushes come from the command for Settle's
+threads.
 
 ### The test repository
 
