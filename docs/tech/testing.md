@@ -195,8 +195,11 @@ run's summary. Each stands for one way through Ship, and a change of the stages 
 
 - **`briefing-run.spec.ts`**: Refine ends in a briefing. Ship takes the ordinary way: a question round, an early comment
   that an implementer fixes meanwhile, a new round, and the merge on the human's answer.
-- **`review-run.spec.ts`** hurries to Review and plays two rounds of it. The PR is merged during Ship, with a round open
-  and an implementer at work. No real PR is watched, so the end of another implementer stands for that news.
+- **`review-run.spec.ts`** hurries to Review and plays two rounds of it. Claude's two reviewers and a custom one, which
+  has a settings row that nothing else has, start the first round together, and the code review alone the second. The
+  script says who looks again, so the run doesn't prove that a Review agent would choose the same. The PR is merged
+  during Ship, with a round open and an implementer at work. No real PR is watched, so the end of another implementer
+  stands for that news.
 - **`map-run.spec.ts`**: Refine ends in a map. This is the run without a forge: it hands on a branch from Implement on
   and ends at PR, without Ship.
 - **`early-merge-run.spec.ts`** is set by hand up to PR. The PR was merged before Ship started, so Ship reports at once.
@@ -230,8 +233,8 @@ Review started, or the Implementer row. The Review row is that of its agent alon
 need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many. So does
 a test that calls `reloadPlugin` or `restartPaseo`, and one whose Refine starts child agents, which have to match the
 Default row. A run with Review needs it too, because the reviewers are among the shared settings: with
-`{ review: true }` as the second argument Claude's two are on, both with the fake Claude, and the Review agent has the
-Default row.
+`{ review: { custom: [] } }` as the second argument Claude's two are on, both with the fake Claude, and so are the custom
+ones in that list. The Review agent has the Default row.
 
 **The second plugin**, in `tests/e2e/second-plugin`, stands for any other plugin that writes to the agents of a run. From
 inside its hook, it tells every agent whose turn failed to continue. `other-plugins.spec.ts` installs it in a Paseo of its

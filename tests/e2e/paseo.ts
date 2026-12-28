@@ -15,7 +15,7 @@ export function devPaseo(instance: string, ...command: string[]): string[] {
 const run = (instance: string, ...command: string[]) =>
   execFileSync(process.execPath, devPaseo(instance, ...command), { stdio: "inherit" });
 
-export function startPaseo(instance: string, { review = false } = {}): void {
+export function startPaseo(instance: string, { review }: { review?: Pick<Settings["review"], "custom"> } = {}): void {
   // An interrupted run can have left its Paseo behind.
   run(instance, "down");
   run(instance, "up", "--with", "fake", "--with", "fake-claude");
@@ -26,10 +26,14 @@ export function startPaseo(instance: string, { review = false } = {}): void {
   const fake = { provider: "fake", model: "large", thinking: null, mode: "default" };
   const implementer = { ...fake, model: "small", mode: "auto" };
   // Claude's two reviewers need a provider of Claude's type.
-  const reviewer = { isOn: review, row: { ...fake, provider: "fake-claude", mode: "auto" } };
+  const reviewer = { isOn: review !== undefined, row: { ...fake, provider: "fake-claude", mode: "auto" } };
   const values = {
     rows: { default: fake, implementer },
-    review: { codeReview: reviewer, securityReview: reviewer, custom: [] } satisfies Settings["review"],
+    review: {
+      codeReview: reviewer,
+      securityReview: reviewer,
+      custom: review?.custom ?? [],
+    } satisfies Settings["review"],
   };
   writeFileSync(settings, JSON.stringify({ version: 1, values }));
 }
