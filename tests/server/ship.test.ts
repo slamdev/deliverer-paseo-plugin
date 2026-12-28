@@ -318,6 +318,61 @@ test("after a stop, Continue wakes a Ship agent that was waiting for its watch",
   expect(stage("Ship")?.state).toBe("running");
 });
 
+const UNFINISHED = "This run has not finished Ship: its PR may not be merged, or its rollout not verified.";
+
+test("archiving the run's workspace warns from Ship's start to its end, also in a stopped run", async ({
+  paseo,
+  workspaceId,
+  startPr,
+  finish,
+  run,
+}) => {
+  const warnings = async () => {
+    const { warnings: all = [] } = await paseo.archiveWorkspace(workspaceId);
+    // Paseo's own.
+    return all.filter(({ code }) => code !== "agents.running").map(({ message }) => message);
+  };
+  const prAgent = await startPr({ pr });
+  expect(await warnings()).toEqual([]);
+  await finish(prAgent, { pr });
+  const ship = await paseo.waitForAgent("Ship");
+  expect(await warnings()).toEqual([UNFINISHED]);
+
+  const { id } = ship.createWorkspace("no-double-sign-up");
+  const implementer = { provider: "fake/small", settings: { modeId: "default", thinkingOptionId: "high" } };
+  const child = await ship.createChild({ title: "Fix", ...implementer, workspaceId: id });
+  expect(await warnings()).toEqual([
+    "1 implementer of this run is still working in a workspace of its own and will be stopped.",
+    UNFINISHED,
+  ]);
+  child.endTurn();
+  await expect.poll(warnings).toEqual([UNFINISHED]);
+
+  // Paseo then counts no agent, so nothing else holds an archive back.
+  ship.endTurn();
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => run()?.stopped).toEqual({ notStopped: [] });
+  expect(await paseo.archiveWorkspace(workspaceId)).toMatchObject({ archivedAt: null, error: UNFINISHED });
+
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => run()?.stopped).toBeUndefined();
+  await finish(ship, { ending: "shipped" });
+  await expect.poll(() => run()?.summary).toMatchObject({ pr });
+  expect(await paseo.archiveWorkspace(workspaceId)).toMatchObject({ archivedAt: expect.any(String), error: null });
+});
+
+test("archiving the workspace of a run that ended at a branch warns of nothing", async ({
+  paseo,
+  workspaceId,
+  startPr,
+  finish,
+  run,
+}) => {
+  await finish(await startPr({ branch: "newsletter" }), { branch: "newsletter" });
+  await expect.poll(() => run()?.summary).toMatchObject({ branch: "newsletter" });
+  expect(await paseo.archiveWorkspace(workspaceId)).toMatchObject({ archivedAt: expect.any(String), error: null });
+});
+
 // The report of PR counts, and what follows from it waits.
 test("a run that was stopped after PR's report goes on to Ship once it is continued", async ({
   paseo,

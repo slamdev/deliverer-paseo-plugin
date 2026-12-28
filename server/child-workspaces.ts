@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { Reason } from "../shared/run";
+import { isFinished } from "../shared/stages";
 import {
   type Branches,
   branchesSeenIn,
@@ -184,7 +185,7 @@ export async function childWorkspaceReasons(paseo: Paseo, runs: RunStore, worksp
   ];
 }
 
-function archiveWarnings(run: StoredRun, agents: PaseoAgents) {
+function childrenWarnings(run: StoredRun, agents: PaseoAgents) {
   // Paseo itself counts those in the run's own workspace.
   const working = run.agents.flatMap(({ stage, children }) =>
     children
@@ -200,6 +201,17 @@ function archiveWarnings(run: StoredRun, agents: PaseoAgents) {
       : `${count} ${name}s of this run are still working in workspaces of their own and will be stopped.`;
   return [{ code: "children.running", message }];
 }
+
+// Paseo can be set to archive a worktree once its PR is merged. A warning keeps it from doing so before Ship's end.
+const shipWarnings = (run: StoredRun) =>
+  run.agents.some(({ stage }) => stage === "ship") && !isFinished(run)
+    ? [
+        {
+          code: "ship.unfinished",
+          message: "This run has not finished Ship: its PR may not be merged, or its rollout not verified.",
+        },
+      ]
+    : [];
 
 // `clear` clears the marked workspaces of a run. Returns what to call for a run whose workspace was archived while the
 // plugin was away.
@@ -227,7 +239,7 @@ export function followArchives(
   server.addHook("workspace.archive.before", async ({ workspace }) => {
     await note(workspace.id, true);
     const run = runs.get(workspace.id);
-    return { warnings: run ? archiveWarnings(run, agents) : [] };
+    return { warnings: run ? [...childrenWarnings(run, agents), ...shipWarnings(run)] : [] };
   });
   server.addHook("workspace.archive.after", ({ workspace }) => clearAll(workspace.id));
   return (workspaceId) => {
