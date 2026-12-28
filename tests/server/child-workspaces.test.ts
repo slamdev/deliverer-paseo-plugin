@@ -1036,6 +1036,44 @@ test("a branch of the human is named only if a child agent has committed to it",
   expect(play.branches()).toEqual(["idea", "later", "main", "newsletter", "plan"]);
 });
 
+// In another repository, the run's branch doesn't exist, so nothing there is merged into it.
+test("a branch in a folder that was there before is named only if a child agent has committed to it", async ({
+  paseo,
+  workspaceId,
+  play,
+}) => {
+  const open = async (name: string, directory: string) => {
+    paseo.workspaces.push({ id: `wks_${name}`, directory, parentWorkspaceId: workspaceId });
+    return play.implement.createChild({ title: name, provider: "fake/large", workspaceId: `wks_${name}` });
+  };
+  const clone = (name: string) => {
+    const folder = path.join(paseo.dataDir, name);
+    initRepository(folder);
+    vi.stubEnv("GIT_COMMITTER_DATE", "2026-01-01T12:00:00Z");
+    commit(folder, "form.txt");
+    git(folder, "branch", "--move", name);
+    vi.unstubAllEnvs();
+    return folder;
+  };
+  const own = path.join(paseo.dataDir, "own");
+  addOldBranch(play.root, "main");
+  git(play.root, "worktree", "add", "--quiet", own, "main");
+  vi.stubEnv("GIT_COMMITTER_DATE", "2026-01-01T12:00:00Z");
+  commit(own, "later.txt");
+  vi.unstubAllEnvs();
+  const [read, changed] = [clone("read"), clone("changed")];
+  for (const [name, folder] of [
+    ["read", read],
+    ["changed", changed],
+    ["own", own],
+  ] as const) {
+    await open(name, folder);
+  }
+  commit(changed, "list.txt");
+  await play.report();
+  await expect.poll(play.leftovers).toEqual({ workspaces: [], branches: ["changed"] });
+});
+
 // Paseo counts it as its own worktree for each workspace in it.
 test("a worktree of the human keeps its branches, and is not named", async ({ paseo, workspaceId, play }) => {
   vi.stubEnv("GIT_COMMITTER_DATE", "2026-01-01T12:00:00Z");

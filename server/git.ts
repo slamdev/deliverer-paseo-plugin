@@ -193,8 +193,8 @@ async function holdsWorkOfItsOwn(root: string, outer: string[]): Promise<boolean
   return hasInnerWork(root, outer);
 }
 
-// The commits that Git has only fetched into a repository, although no branch of the remote may have them. A submodule can be
-// pinned to such a one.
+// The commits that Git has only fetched into a repository, although no branch of the remote may have them. A submodule can
+// be pinned to such a one.
 async function fetchedCommits(root: string): Promise<string[]> {
   const shallow = await git(root, "rev-parse", "--path-format=absolute", "--git-path", "shallow");
   const fetched = new Set((shallow && (await readIfThere(shallow)))?.split("\n") ?? []);
