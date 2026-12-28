@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { RowName } from "../../shared/settings";
 import type { Skills } from "../../shared/skills";
-import { STAGE_IDS, type StageId } from "../../shared/stages";
+import { reportsLast, STAGE_IDS, type StageId } from "../../shared/stages";
 import { agentText, type AgentTextName, type Values } from "../agent-texts";
 import type { Reference } from "../references";
 import type { Report, StoredAgent, StoredRun } from "../run-store";
@@ -89,7 +89,7 @@ export function handoffSuffix(stage: Stage, run: StoredRun, rows: Rows, agent: S
   return agentText(stage.text, {
     hasSkill: stage.skill !== undefined,
     isFirstStage: stage === refine,
-    isLastStage: stage === pr,
+    isLastStage: reportsLast(agent),
     recordAssumptions: stage === implement || stage === settle,
     threadsAreFindings: stage === review,
     ...retryValues(run, agent),

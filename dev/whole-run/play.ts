@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
-import { type StageId, STAGE_NAMES } from "../../shared/stages.ts";
+import { endsRun, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
 import { followCode } from "./look-at-files.ts";
 import { answerRound, type CallCost, type HumanAnswer } from "../made-up-human.ts";
 import { costOf, totalOf } from "./cost.ts";
@@ -13,7 +13,6 @@ import {
   agentsOf,
   findRound,
   findStarted,
-  isFinished,
   type OpenRound,
   openRounds,
   roundsBesideWork,
@@ -247,11 +246,13 @@ export async function play(playing: Playing): Promise<void> {
     }
     await lookAtCheck(run);
     await lookAtPage?.(run);
-    if (isFinished(run)) {
+    const last = run.agents.find(endsRun);
+    if (last) {
+      const name = STAGE_NAMES[last.stage];
       // For the last screenshot, too.
-      const isShown = async () => (await page.readOutline()).includes(`${STAGE_NAMES.pr}, finished`);
+      const isShown = async () => (await page.readOutline()).includes(`${name}, finished`);
       await waitUntil(isShown, "The end of the run").catch(() =>
-        tell("The page did not show that PR has finished, although the stored run says so"),
+        tell(`The page did not show that ${name} has finished, although the stored run says so`),
       );
       return;
     }

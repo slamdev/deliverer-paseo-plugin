@@ -1,7 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { Settable } from "../shared/run";
 import { RESULT_FIELDS, type ResultField, setResultRpc, uncommittedFilesRpc } from "../shared/set-result";
-import type { StageId } from "../shared/stages";
+import { isFinished, type StageId } from "../shared/stages";
 import type { Dismiss } from "./dismiss";
 import { uncommittedFiles } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
@@ -19,7 +19,7 @@ import {
 import { newAgent } from "./start-agents";
 import { keepTriedSkills, type SkillCopies } from "./skills";
 import { findStage } from "./stages";
-import { isFinished, readChildState, readState, seenWithChildren } from "./states";
+import { readChildState, readState, seenWithChildren } from "./states";
 
 const refuse = (refused: string) => ({ refused });
 

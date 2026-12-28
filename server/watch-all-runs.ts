@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { allRunsSubscription, type Standing } from "../shared/run";
-import { STAGE_NAMES } from "../shared/stages";
+import { isFinished, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import { openRound, type RunStore, type StoredRun } from "./run-store";
-import { isFinished, stageState } from "./states";
+import { stageState } from "./states";
 
 function toStanding(run: StoredRun, seen: PaseoAgents): Standing[] {
   // The stage that began last.

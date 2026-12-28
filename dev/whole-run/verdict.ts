@@ -1,7 +1,7 @@
 import { isAnswered } from "../../shared/questions.ts";
-import { STAGE_IDS, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
+import { isFinished, STAGE_IDS, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
 import type { CodeLook, SavedEvidence } from "./saved-evidence.ts";
-import { agentsOf, findEnding, findPr, isFinished, nameOfChild, type StoredRun } from "./stored-run.ts";
+import { agentsOf, findEnding, findPr, nameOfChild, type StoredRun } from "./stored-run.ts";
 import { type Work, WORKS } from "./works.ts";
 
 export type Outcome = "passed" | "failed" | "not seen";

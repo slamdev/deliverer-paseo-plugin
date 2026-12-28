@@ -153,9 +153,6 @@ export function findEnding({ agents }: StoredRun): { kind: Ending; url?: string 
   return report.briefing === undefined ? { kind: "map", url: report.map } : { kind: "briefing", url: report.briefing };
 }
 
-export const isFinished = ({ agents }: StoredRun) =>
-  agents.some(({ stage, finished }) => finished && stage === STAGE_IDS.at(-1));
-
 /** The stages that have ended. Work the map has once another stage has started, because its tickets end one by one. */
 export const endedStages = ({ agents }: StoredRun): StageId[] => {
   const latest = Math.max(...agents.map(({ stage }) => STAGE_IDS.indexOf(stage)));

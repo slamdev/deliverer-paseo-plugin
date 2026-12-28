@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { stopRunRpc } from "../shared/run";
+import { isFinished } from "../shared/stages";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
   findAnyAgent,
@@ -13,7 +14,7 @@ import {
   type StoredRun,
   withChildren,
 } from "./run-store";
-import { isAtWork, isFinished } from "./states";
+import { isAtWork } from "./states";
 
 // An agent that hangs takes Paseo long to stop, and Paseo refuses the human's message if a hook takes 30 seconds.
 const LONGEST_WAIT_MS = 25_000;
