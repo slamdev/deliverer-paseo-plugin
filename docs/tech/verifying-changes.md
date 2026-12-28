@@ -77,7 +77,7 @@ the time of the slower one.
 | Work the map                                                        | `calendar --until spec`                                                                                                 |
 | Settle's suffix, or how assumptions are recorded, posted or settled | the prepared run under [Making an assumption occur](#making-an-assumption-occur), to its end                            |
 | Review's suffix, or how findings are checked, posted or answered    | the prepared run under [Planting faults for Review](#planting-faults-for-review), to its end                            |
-| PR                                                                  | `rooms`, to its end                                                                                                     |
+| PR                                                                  | `rooms --until ship`                                                                                                    |
 | How PR deals with checks                                            | `rooms`, to its end, and the prepared run under [Planting a red check for PR](#planting-a-red-check-for-pr), to its end |
 | When Review runs, or the way from Settle through Review to PR       | `rooms --review`, to its end                                                                                            |
 | A new Claude Code that changes one of Review's two commands         | `rooms --review`, to its end                                                                                            |
@@ -107,7 +107,22 @@ the time of the slower one.
 Tries took 1.5 minutes and $0.60 for `rooms --until spec`, 10 minutes and $6.50 for `calendar --until spec`, 11 minutes
 and $4.50 for a whole run of `rooms`, 14 minutes and $6.20 for one of `rooms --review`, of which Review took 2 minutes
 and $1.30, and 19 minutes and $11 for one of `calendar`. The first two are the parts of whole runs up to the start of
-Spec. The answers cost up to $0.50 more. Each run is stopped at $15 for its agents, or an hour after its submit.
+Spec, and the whole runs were from before Ship. The answers cost up to $0.50 more. Each run is stopped at $15 for its
+agents, or an hour after its submit.
+
+### Where its PR goes
+
+**Each run has a target branch of its own**, `target/<name of the run>`, so that a run can merge its PR and `main` still
+never moves. The harness creates it from `main` before it submits the work. It also puts an empty commit on the run's
+branch and opens a draft PR into the target, whose text only says that the branch's work goes there. Implement takes over
+an open PR and keeps its target, so no agent is told of any of this.
+
+**A run to its end merges that PR**, and the merge makes a release. A job in the test repository tests each push to a
+target branch and then releases it, under the name `<name of the run>-<commit>`. Creating the branch releases nothing.
+With `--until ship`, a run ends before anything is merged.
+
+**The clearing deletes the target branch, and the releases with their tags.** A merged PR stays as it is. After a run
+that ended early right after its merge, the job can still make a release once all is cleared. Delete that one by hand.
 
 ### Playing it
 
@@ -121,12 +136,13 @@ Spec. The answers cost up to $0.50 more. Each run is stopped at $15 for its agen
    every permission prompt, refused report and finding. A point that was **not seen** is not proven, and is named there
    as such.
 
-### The seven points
+### The eight points
 
 The verdict calls each **passed**, **failed** or **not seen**, from the saved evidence alone:
 
-1. **The PR** is ready, green and of the run's branch, and closes the briefing or map, the spec and the tickets. `main`
-   has not moved.
+1. **The PR** is ready, green, and of the run's branch into its target branch. It is merged if Ship has reported, and
+   open otherwise. It closes the briefing or map, the spec and the tickets. The verdict reads that from the closing words
+   in the PR's text, because GitHub links no issue to a PR into such a branch. `main` has not moved.
 2. **Presses**: only questions and permission prompts were answered. No Continue, Retry or Set result by hand, and Stop run
    only at the end.
 3. **Code**: up to the start of Implement, the run's branch and worktree changed only Markdown.
@@ -137,6 +153,9 @@ The verdict calls each **passed**, **failed** or **not seen**, from the saved ev
    again, with its draft.
 6. **Waiting for CI**: the Run tab showed PR as running whenever the pull request's check was unfinished.
 7. **Leftovers**: no child workspace, no other worktree and no uncommitted file.
+8. **Merged on the human's word, and rolled out**: Ship reported `shipped`, the PR was merged after the answers to a
+   question round of Ship were sent, and there is a release of exactly the merge commit. What the answers said is not
+   judged: the report shows it.
 
 The exit code fails for a failed point or a run that did not reach its end. "Not seen" fails nothing: with `--until` no
 point is ever passed, in a run without a map no round is open at the restart (point 5), and the pull request's check can
@@ -159,8 +178,8 @@ nothing:
 1. **Its agents go on working with both logins.** Run `node dev/paseo.ts --instance <name> down` at once, in the same
    worktree. The name is in the first lines of the output, and is that of the newest folder in `whole-runs`. After a kill
    with both works there are two.
-2. **Its issues, branches and pull request stay in the test repository.** A later run still works, but its agents can
-   find them and ask about them. Remove them by hand, or all at once as below.
+2. **Its issues, branches, releases and pull request stay in the test repository.** A later run still works, but its
+   agents can find them and ask about them. Remove them by hand, or all at once as below.
 
 ### Making an assumption occur
 
@@ -301,7 +320,11 @@ threads.
 
 [`slamdev/deliverer-paseo-plugin-test`](https://github.com/slamdev/deliverer-paseo-plugin-test) is private and permanent.
 It holds `plant-care`, a small made-up command-line tool, with a tracker doc for GitHub issues and the labels it names.
-Its check takes about a minute, most of it a `sleep`, so that an agent really has to wait.
+Its check takes about a minute, most of it a `sleep`, so that an agent really has to wait. So does the job that
+[releases what is merged into a target branch](#where-its-pr-goes).
+
+**No doc there may name that job**, because a run has to show that Ship finds it in the CI. A change to `main` waits until
+no run is going, on any machine: every run fails if `main` moves meanwhile.
 
 **Its `CLAUDE.md` must not ask for green checks** before a pull request is marked ready. With such a rule a run passes
 also if the plugin's own text no longer makes the PR agent wait.
@@ -309,8 +332,8 @@ also if the plugin's own text no longer makes the PR agent wait.
 Any number of runs can use it at the same time, also from other worktrees. Each clears only its own things.
 
 **`node dev/test-repo.ts clear` is for when no run is going**, on any machine: it takes the issues and branches of every
-run. `pgrep -af dev/whole-run.ts` lists the runs on this one. It deletes every issue and every branch but `main`, and
-closes the open pull requests, which GitHub cannot delete. It has no option for another repository.
+run. `pgrep -af dev/whole-run.ts` lists the runs on this one. It deletes every issue, release and tag and every branch but
+`main`, and closes the open pull requests, which GitHub cannot delete. It has no option for another repository.
 
 ### What surprises
 

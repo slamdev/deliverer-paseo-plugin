@@ -1,7 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { worktree } from "../state-folder.ts";
-import { REPO } from "../test-repo.ts";
+import { createTarget, IN_REPO, REPO, runGh, targetOf } from "../test-repo.ts";
 import { say } from "./notes.ts";
 import type { Throwaway } from "./throwaway.ts";
 import type { Work } from "./works.ts";
@@ -32,11 +33,17 @@ const projectsOf = ({ folder }: Throwaway) => path.join(folder, "home/projects")
 /** The folder of the run's clone of the test repository. */
 export const cloneOf = (throwaway: Throwaway) => path.join(projectsOf(throwaway), path.basename(REPO));
 
+interface Workspace {
+  workspaceId: string;
+  // The folder of its worktree.
+  cwd: string;
+}
+
 /**
- * Starts the throwaway Paseo, with the switch of Review on or off, and returns the id of a workspace on a branch of the
- * test repository's clone.
+ * Starts the throwaway Paseo, with the switch of Review on or off, and returns a workspace on a branch of the test
+ * repository's clone.
  */
-export async function setUp(throwaway: Throwaway, name: string, review: boolean): Promise<string> {
+export async function setUp(throwaway: Throwaway, name: string, review: boolean): Promise<Workspace> {
   say("Starting the throwaway Paseo, with your Claude and GitHub logins");
   await throwaway.dev("up", "--with", "claude", "--github");
 
@@ -54,6 +61,23 @@ export async function setUp(throwaway: Throwaway, name: string, review: boolean)
   await throwaway.cli("clone", REPO, "--protocol", "https", "--dir", projects);
   const source = ["--isolation", "worktree", "--path", cloneOf(throwaway)];
   const branch = ["--title", name, "--new-branch", name];
-  const { workspaceId } = await throwaway.cli<{ workspaceId: string }>("workspace", "create", ...source, ...branch);
-  return workspaceId;
+  return throwaway.cli<Workspace>("workspace", "create", ...source, ...branch);
+}
+
+/**
+ * Opens a draft PR from the run's branch into a target branch of its own. Implement takes an open PR over and keeps its
+ * target, so no agent has to be told of it.
+ */
+export function openDraft({ folder }: Throwaway, name: string, worktreeOfRun: string): void {
+  say(`Opening a draft PR into ${targetOf(name)}`);
+  createTarget(runGh, name);
+  // With the throwaway's made-up Git identity.
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(folder, "home/.gitconfig") };
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: worktreeOfRun, env, timeout: 60_000, stdio: ["ignore", "pipe", "pipe"] });
+  // GitHub refuses a PR without a commit of its own.
+  git("commit", "--quiet", "--allow-empty", "--message", "Start this branch");
+  git("push", "--quiet", "--set-upstream", "origin", name);
+  const text = ["--title", name, "--body", "The work of this branch goes here."];
+  runGh(["pr", "create", ...IN_REPO, "--draft", "--base", targetOf(name), "--head", name, ...text]);
 }

@@ -27,6 +27,8 @@ const reportSchema = z.object({
   pr: z.string().optional(),
   // Without a forge.
   branch: z.string().optional(),
+  // How Ship ended the run.
+  ending: z.string().optional(),
 });
 
 const storedRunSchema = z.object({
