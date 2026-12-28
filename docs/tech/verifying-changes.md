@@ -537,14 +537,14 @@ replaces them.
 
 ## Reading a failed CI run
 
-CI runs the two parts of `npm run check` side by side: the end-to-end tests are `check:e2e`, all the rest is
-`check:quick`. The run's log names the step that failed. Format, lint, type and unit errors are complete there. For an
-end-to-end test the run also keeps an artifact for a while:
+CI runs the parts of `npm run check` side by side: the end-to-end tests are `check:e2e`, split over two machines, and
+all the rest is `check:quick`. The run's log names the step that failed. Format, lint, type and unit errors are complete
+there. For an end-to-end test the run also keeps an artifact for a while, one per machine:
 
 1. **`gh run view <run id> --log-failed`** shows which test failed and what it expected.
-2. **`gh run download <run id> --name test-results --dir <empty folder>`** fetches the artifact. A folder per failed test
-   holds a screenshot of the last moment, the page as text in `error-context.md`, and the trace. The folder `paseo` holds
-   Paseo's logs, with the plugin's server output in them.
+2. **`gh run download <run id> --dir <empty folder>`** fetches the artifacts, each into a folder of its own. A folder per
+   failed test holds a screenshot of the last moment, the page as text in `error-context.md`, and the trace. The folder
+   `paseo` holds Paseo's logs, with the plugin's server output in them.
 3. **`npx playwright trace open <trace.zip>`** unpacks a trace for reading without a display. Then `trace actions` lists
    what the test did, `trace console` shows the browser's messages, and `trace snapshot <action>` shows the page at that
    moment. `trace close` cleans up.

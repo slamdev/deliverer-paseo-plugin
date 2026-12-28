@@ -18,10 +18,13 @@ jobs:
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      # The parts of `npm run check`, each on a machine of its own. More end-to-end workers save nothing, because one
-      # already keeps both cores of a machine busy.
+      # The parts of `npm run check`, each on a machine of its own. The end-to-end tests take two, because more workers
+      # save nothing on one: a single worker already keeps both its cores busy.
       matrix:
-        part: [quick, e2e]
+        include:
+          - { part: quick, script: "check:quick" }
+          - { part: e2e-1, script: "check:e2e -- --shard=1/2" }
+          - { part: e2e-2, script: "check:e2e -- --shard=2/2" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -30,20 +33,20 @@ jobs:
           cache: npm
       - run: npm ci
       # Shorter than the job's limit, which would count as cancelled and keep nothing.
-      - run: npm run check:${{ matrix.part }}
+      - run: npm run ${{ matrix.script }}
         timeout-minutes: 8
       # A check stopped at its limit never reaches the end-to-end teardown, which otherwise copies these logs.
-      - if: failure() && matrix.part == 'e2e'
+      - if: failure() && startsWith(matrix.part, 'e2e')
         run: |
           state="$(node -p 'require("./dev/state-folder.ts").stateFolderOf("e2e")')"
           if [ -d "$state" ]; then
             mkdir -p test-results/paseo
             cp "$state/keeper.log" "$state/paseo/daemon.log" test-results/paseo/
           fi
-      - if: failure() && matrix.part == 'e2e'
+      - if: failure() && startsWith(matrix.part, 'e2e')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results
+          name: test-results-${{ matrix.part }}
           path: test-results
           retention-days: 7
           if-no-files-found: ignore
