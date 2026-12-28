@@ -121,7 +121,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       </Notice>
     );
   }
-  if (providers.error && !providers.isFetching) {
+  if (providers.error && !providers.isFetching && !providers.data) {
     return (
       <Problem
         title="Could not load the providers"

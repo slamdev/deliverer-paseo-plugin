@@ -1,5 +1,7 @@
 import type { PluginPaseoApi } from "@getpaseo/plugin/client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { Pressable, Text } from "react-native";
 import { expect, test, vi } from "vitest";
 import { SettingsScreen } from "../../client/settings";
 import bundled from "../../server/skills.generated.json";
@@ -116,6 +118,19 @@ async function shows(name: string, fields: Record<string, string>) {
   for (const [field, value] of Object.entries(fields)) {
     await (await row(name)).findByRole("button", { name: `${field}: ${value}` });
   }
+}
+
+// The screen, which the human leaves and opens again.
+function Leavable() {
+  const [isOpen, setIsOpen] = useState(true);
+  return (
+    <>
+      <Pressable role="button" onPress={() => setIsOpen(!isOpen)}>
+        <Text>{isOpen ? "Leave" : "Open"}</Text>
+      </Pressable>
+      {isOpen && <SettingsScreen {...surfaceProps} />}
+    </>
+  );
 }
 
 // For Claude the mode is Auto, although Paseo marks only Bypass as unattended.
@@ -810,6 +825,21 @@ test("shows why the providers could not be loaded, and tries again", async () =>
   expect(screen.queryByText(gone)).toBeNull();
   await press("Try again");
   await shows("default", { Model: "Opus" });
+});
+
+// Opened again, the screen asks anew. The last list is still there, and so is what the human types meanwhile.
+test("goes on with the last providers when they can't be loaded again", async () => {
+  const waitForReady = vi.fn(offering(claude).providers.waitForReady);
+  renderInPaseo(<Leavable />, store({ rows: { default: onClaude } }).answer, { providers: { waitForReady } });
+  await shows("default", { Model: "Opus" });
+  await press("Leave");
+  const again = Promise.withResolvers<Snapshot>();
+  waitForReady.mockReturnValueOnce(again.promise);
+  await press("Open");
+  await typeIn("skills", "Directory of your own", "/home/ada");
+  await act(async () => again.reject(new Error("Timed out after 60 seconds")));
+  expect((await textField("skills", "Directory of your own")).value).toBe("/home/ada");
+  expect(screen.queryByText("Could not load the providers")).toBeNull();
 });
 
 test("says when Paseo offers no provider at all", async () => {
