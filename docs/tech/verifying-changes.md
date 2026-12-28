@@ -344,6 +344,8 @@ run. `pgrep -af dev/whole-run.ts` lists the runs on this one. It deletes every i
   Code refuses it to root.
 - **This Claude reads no `CLAUDE.md`**, not even the test repository's, and has no claude.ai connectors. An agent of a run
   meets that file when it looks up the tracker doc there.
+- **Refine reads the PRs of earlier runs**, which GitHub cannot delete. In one try it linked two closed ones of the same
+  work in its briefing, and took over a finding from the review of one.
 - **Commits are by "Throwaway Paseo"**, a made-up Git identity that comes with the GitHub login. Issues and pull requests
   are by you.
 
