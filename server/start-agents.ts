@@ -45,8 +45,10 @@ const ASKED_OTHERWISE = "agent_request_key_conflict";
 // The ids of the agents that Paseo is creating.
 const starting = new Set<string>();
 
+type RefusedId = typeof OUTCOME_UNKNOWN | typeof ASKED_OTHERWISE;
+
 interface Retake {
-  after: string[];
+  ifRefused: RefusedId[];
   underNewId(): void;
 }
 
@@ -88,7 +90,9 @@ export function createAgent(
     () => noteCreated(runs, id),
     (error: unknown) => {
       const detail = reasonOf(error);
-      if (retake?.after.includes(detail)) return retake.underNewId();
+      // The agent of the earlier try can have turned up since.
+      const isThere = findAgent(runs.get(run.workspaceId), id)?.created;
+      if (retake?.ifRefused.some((code) => code === detail) && !isThere) return retake.underNewId();
       runs.changeAgent(id, (failed) => {
         // Paseo can still be creating the agent of the earlier try, whose prompt has the reviewers of that time.
         if (detail === ASKED_OTHERWISE) failed.reviewers = agent.reviewers;
@@ -105,9 +109,28 @@ const noteCreated = (runs: RunStore, agentId: string) =>
     delete created.startFaults;
   });
 
+// Archives an agent whose id was given up, if Paseo has it by now.
+async function archiveGivenUp({ paseo }: PluginServerContext, runs: RunStore, agentId: string): Promise<void> {
+  const run = runs.all().find(({ givenUp }) => givenUp?.includes(agentId));
+  if (!run) return;
+  try {
+    const agent = paseo.agents.ref(agentId);
+    if (!(await agent.refresh())) return;
+    await agent.archive();
+    runs.change(run.workspaceId, (current) => {
+      current.givenUp = current.givenUp?.filter((id) => id !== agentId);
+    });
+  } catch (error) {
+    console.error(`Could not archive agent ${agentId}:`, error);
+  }
+}
+
 // Paseo's call returns only once the agent's first turn has begun, which can take much longer.
 export function noteCreatedAgents(server: PluginServerContext, runs: RunStore): void {
-  server.addHook("agent.create.after", async ({ agent }) => noteCreated(runs, agent.id));
+  server.addHook("agent.create.after", async ({ agent }) => {
+    noteCreated(runs, agent.id);
+    await archiveGivenUp(server, runs, agent.id);
+  });
 }
 
 // Returns what starts an agent that has none in Paseo yet, with today's settings. Those whose start was cut off when the
@@ -115,25 +138,26 @@ export function noteCreatedAgents(server: PluginServerContext, runs: RunStore): 
 export function startAgentsAgain(parts: Parts): (workspaceId: string, agentId: string) => void {
   const { server, runs, settings, clear, start } = parts;
 
-  async function startAgain(workspaceId: string, agentId: string, after: string[]): Promise<void> {
+  async function startAgain(workspaceId: string, agentId: string, ifRefused: RefusedId[]): Promise<void> {
     if (starting.has(agentId)) return;
-    const earlier = server.paseo.agents.ref(agentId);
-    const found = await earlier.refresh();
+    const found = await server.paseo.agents.ref(agentId).refresh();
     const agent = findAgent(runs.get(workspaceId), agentId);
     if (!agent || agent.created || agent.dismissed) return;
-    if (found) {
-      // It never got its first prompt, and Paseo cannot give that again.
-      earlier.archive().catch((error: unknown) => console.error(`Could not archive agent ${agentId}:`, error));
-      return startUnderNewId(workspaceId, agentId);
-    }
-    await startStored(workspaceId, agentId, { after, underNewId: () => void startUnderNewId(workspaceId, agentId) });
+    // It never got its first prompt, and Paseo cannot give that again.
+    if (found) return startUnderNewId(workspaceId, agentId);
+    await startStored(workspaceId, agentId, {
+      ifRefused,
+      underNewId: () => void startUnderNewId(workspaceId, agentId),
+    });
   }
 
   async function startUnderNewId(workspaceId: string, agentId: string): Promise<void> {
     const id = randomUUID();
-    runs.changeAgent(agentId, (agent) => {
+    runs.changeAgent(agentId, (agent, run) => {
       agent.id = id;
+      run.givenUp = [...(run.givenUp ?? []), agentId];
     });
+    void archiveGivenUp(server, runs, agentId);
     await startStored(workspaceId, id);
   }
 
@@ -154,8 +178,12 @@ export function startAgentsAgain(parts: Parts): (workspaceId: string, agentId: s
     });
   }
 
-  const startOne = (workspaceId: string, agentId: string, after = [OUTCOME_UNKNOWN, ASKED_OTHERWISE]) => {
-    startAgain(workspaceId, agentId, after).catch((error: unknown) =>
+  const startOne = (
+    workspaceId: string,
+    agentId: string,
+    ifRefused: RefusedId[] = [OUTCOME_UNKNOWN, ASKED_OTHERWISE],
+  ) => {
+    startAgain(workspaceId, agentId, ifRefused).catch((error: unknown) =>
       console.error(`Could not start agent ${agentId}:`, error),
     );
   };
@@ -168,6 +196,8 @@ export function startAgentsAgain(parts: Parts): (workspaceId: string, agentId: s
         .map(({ id }) => ({ id, workspaceId })),
     );
   void start.caughtUp.then(() => {
+    // Those that turned up while the plugin was away.
+    for (const id of runs.all().flatMap(({ givenUp = [] }) => givenUp)) void archiveGivenUp(server, runs, id);
     // After a mere reload of the plugin, Paseo is still creating what it was asked for otherwise, and a new id would bring
     // a second agent.
     for (const { id, workspaceId } of cutOffStarts) startOne(workspaceId, id, [OUTCOME_UNKNOWN]);

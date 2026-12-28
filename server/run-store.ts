@@ -174,6 +174,9 @@ const storedRunSchema = z.looseObject({
   // Workable tickets of the map that wait for their start, in the order they were reported.
   waitingTickets: z.array(storedTicketSchema).optional(),
   childWorkspaces: z.array(storedChildWorkspaceSchema).optional(),
+  // Ids of agents that another one took the place of before Paseo had them. Paseo can still have been creating one, and
+  // it is archived when it turns up.
+  givenUp: z.array(z.string()).optional(),
   // Stage agents, in the order they were started. A stage without one has not started.
   agents: z.array(
     z.looseObject({

@@ -534,7 +534,6 @@ test("a Review with a choice that is gone fails to start and says why, until Con
   await expect.poll(outline).toEqual(["Settle: finished", "Review: running", "PR: not started", "Ship: not started"]);
 });
 
-// The run has moved on to Review, so it is not skipped any more.
 const asCode = {
   title: "Code review",
   provider: "claude/claude-opus-5-6",
@@ -655,6 +654,83 @@ test("a Review that Paseo was creating during a reload of the plugin keeps the r
   await expect.poll(failure).toEqual([]);
   expect(titlesAfter(paseo.agents, settle)).toEqual(["Review"]);
   expect(review.created.prompt).toContain("### Code review");
+  await review.createChild(asCode);
+  await expect(review.createChild(asSecurity)).rejects.toThrow("The reviewer “Code review” uses");
+});
+
+// Continue starts another one, because nothing tells that Paseo is still creating the first.
+test.for(["later", "during another reload of the plugin"])(
+  "of two Reviews, the one that Paseo was still creating is archived when it turns up %s",
+  async (when, { paseo, settle, finish, failure, goOn }) => {
+    paseo.settings = codeAlone;
+    let start = () => {};
+    paseo.createTakes = new Promise((resolve) => (start = resolve));
+    const asked = paseo.creations.size;
+    await finish(settle, { pr });
+    await expect.poll(() => paseo.creations.size).toBe(asked + 1);
+    paseo.createTakes = undefined;
+    await paseo.reloadPlugin(() => (paseo.settings = securityAlone));
+    await expect.poll(failure).toMatchObject([{ title: "Its start failed" }]);
+    await goOn();
+    const review = await paseo.waitForAgent("Review");
+    const bothThere = () => expect.poll(() => titlesAfter(paseo.agents, settle)).toEqual(["Review", "Review"]);
+    if (when === "later") {
+      start();
+      await bothThere();
+    } else {
+      await paseo.reloadPlugin(async () => {
+        start();
+        await bothThere();
+      });
+    }
+    const first = await paseo.waitForAgent("Review");
+    expect(first.created.prompt).toContain("### Code review");
+    await expect.poll(() => first.snapshot.archivedAt).not.toBeNull();
+    expect(first.isInTurn).toBe(false);
+    expect(review.snapshot.archivedAt).toBeNull();
+    expect(review.created.prompt).toContain("### Security review");
+    await finish(review, { pr });
+    await paseo.waitForAgent("PR");
+
+    // From then on it is the human's.
+    first.unarchive();
+    await paseo.reloadPlugin();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(first.snapshot.archivedAt).toBeNull();
+  },
+);
+
+test("a Review that turns up while Continue starts it again stays the only one, with the reviewers of its prompt", async ({
+  paseo,
+  settle,
+  finish,
+  failure,
+  goOn,
+}) => {
+  paseo.settings = codeAlone;
+  let start = () => {};
+  paseo.createTakes = new Promise((resolve) => (start = resolve));
+  const asked = paseo.creations.size;
+  await finish(settle, { pr });
+  await expect.poll(() => paseo.creations.size).toBe(asked + 1);
+  await paseo.reloadPlugin(() => (paseo.settings = securityAlone));
+  await expect.poll(failure).toMatchObject([{ title: "Its start failed" }]);
+  // Continue reads the settings before it looks for the agent, and once more after that.
+  const [beforeLook, afterLook] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  paseo.settingsTake = beforeLook.promise;
+  const continued = goOn();
+  await aWhile();
+  paseo.settingsTake = afterLook.promise;
+  beforeLook.resolve();
+  await continued;
+  await aWhile();
+  start();
+  const review = await paseo.waitForAgent("Review");
+  afterLook.resolve();
+  await aWhile();
+  expect(titlesAfter(paseo.agents, settle)).toEqual(["Review"]);
+  expect(review.snapshot.archivedAt).toBeNull();
+  expect(failure()).toEqual([]);
   await review.createChild(asCode);
   await expect(review.createChild(asSecurity)).rejects.toThrow("The reviewer “Code review” uses");
 });
