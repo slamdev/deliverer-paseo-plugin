@@ -320,9 +320,13 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
   });
 }
 
-// Goes on without the plugin. The same key again gives the same agent, unless a restart of Paseo came in between.
+// Goes on without the plugin. The same key again gives the same agent, unless a restart of Paseo came in between. Paseo
+// remembers what it was asked for with a key, also after a failure or a restart, and takes nothing else with it.
 export async function createAgent(paseo: Paseo, workspaceId: string, options: CreateOptions): Promise<AgentHandle> {
   const key = options.idempotencyKey ?? crypto.randomUUID();
+  const request = JSON.stringify([workspaceId, options]);
+  if ((paseo.creationRequests.get(key) ?? request) !== request) throw new Error("agent_request_key_conflict");
+  paseo.creationRequests.set(key, request);
   const creation = paseo.creations.get(key) ?? create(paseo, workspaceId, options);
   paseo.creations.set(key, creation);
   // A failed start can be tried again.

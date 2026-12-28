@@ -72,16 +72,12 @@ const test = base.extend<{
       run?.stages.slice(run.stages.findIndex(({ name }) => name === "Settle"));
     await use(() => from(events.at(-1)?.run)?.map(({ name, state }) => `${name}: ${state}`));
   },
-  failure: async ({ paseo, workspaceId }, use) => {
-    const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
-    await use(
-      () =>
-        events
-          .at(-1)
-          ?.run?.stages.find(({ name }) => name === "Review")
-          ?.agents.at(-1)?.failure,
-    );
-  },
+  failure: async ({ paseo, workspaceId }, use) =>
+    use(() => {
+      const { events, close } = paseo.plugin.watch(runSubscription, { workspaceId });
+      close();
+      return events[0]?.run?.stages.find(({ name }) => name === "Review")?.agents.at(-1)?.failure;
+    }),
   stop: async ({ paseo, workspaceId }, use) =>
     use(async () => {
       await paseo.plugin.call(stopRunRpc, { workspaceId });
@@ -458,6 +454,53 @@ test("a Review whose start is tried again by Continue has the reviewers of today
   expect(review.created.prompt).not.toContain("### Code review");
   await review.createChild(asSecurity);
   await expect(review.createChild(asCode)).rejects.toThrow("The reviewer “Security review” uses");
+});
+
+// Paseo takes nothing else for an agent that it was asked for already.
+test("a Review whose start a restart of Paseo cut off has the reviewers of today once it is continued", async ({
+  paseo,
+  settle,
+  finish,
+  failure,
+  goOn,
+}) => {
+  paseo.settings = codeAlone;
+  paseo.createTakes = new Promise(() => {});
+  const asked = paseo.creations.size;
+  await finish(settle, { pr });
+  await expect.poll(() => paseo.creations.size).toBe(asked + 1);
+  paseo.createTakes = undefined;
+  await paseo.restart(() => (paseo.settings = securityAlone));
+  await expect.poll(failure).toMatchObject([{ title: "Its start failed" }]);
+  await goOn();
+  const review = await paseo.waitForAgent("Review");
+  expect(review.created.prompt).not.toContain("### Code review");
+  await review.createChild(asSecurity);
+  await expect(review.createChild(asCode)).rejects.toThrow("The reviewer “Security review” uses");
+});
+
+// Paseo goes on creating it, with the prompt that it was given before.
+test("a Review that Paseo was creating during a reload of the plugin keeps the reviewers of its prompt", async ({
+  paseo,
+  settle,
+  finish,
+  failure,
+}) => {
+  paseo.settings = codeAlone;
+  let start = () => {};
+  paseo.createTakes = new Promise((resolve) => (start = resolve));
+  const asked = paseo.creations.size;
+  await finish(settle, { pr });
+  await expect.poll(() => paseo.creations.size).toBe(asked + 1);
+  await paseo.reloadPlugin(() => (paseo.settings = securityAlone));
+  await expect.poll(failure).toMatchObject([{ title: "Its start failed" }]);
+  start();
+  const review = await paseo.waitForAgent("Review");
+  await expect.poll(failure).toEqual([]);
+  expect(titlesAfter(paseo.agents, settle)).toEqual(["Review"]);
+  expect(review.created.prompt).toContain("### Code review");
+  await review.createChild(asCode);
+  await expect(review.createChild(asSecurity)).rejects.toThrow("The reviewer “Code review” uses");
 });
 
 test("a Review that Continue finds without a reviewer says so, and starts once one is on", async ({
