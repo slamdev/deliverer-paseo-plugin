@@ -5,6 +5,7 @@ import { expect, onTestFinished, test } from "vitest";
 import type { Facts } from "../../dev/whole-run/evidence.ts";
 import {
   type AgentDetails,
+  type AskedRound,
   type ChatItem,
   type CodeLook,
   type Leftovers,
@@ -17,7 +18,7 @@ import {
   type Session,
 } from "../../dev/whole-run/saved-evidence.ts";
 import type { StoredRun } from "../../dev/whole-run/stored-run.ts";
-import { giveVerdict, joinEnds } from "../../dev/whole-run/verdict.ts";
+import { giveVerdict, joinEnds, type Outcome } from "../../dev/whole-run/verdict.ts";
 import type { Work } from "../../dev/whole-run/works.ts";
 
 // The evidence of a run, by file.
@@ -25,6 +26,8 @@ interface Files {
   "facts.json": Facts;
   "stored-run.json": StoredRun;
   "presses.jsonl": Press[];
+  // Not in the recordings.
+  "rounds.jsonl"?: AskedRound[];
   chats: Record<string, { items: ChatItem[] }>;
   "agent-details.json": AgentDetails[];
   "code-looks.jsonl": CodeLook[];
@@ -238,6 +241,85 @@ test.each(
   const verdict = judge(work, change);
   expect(withOutcome(verdict, "failed")).toEqual([point]);
   expect(verdict.exitCode).toBe(1);
+});
+
+// Seconds after the merge, or before it if negative.
+const aroundMerge = (files: Files, seconds: number) =>
+  new Date(Date.parse(files["pull-request.json"].mergedAt!) + seconds * 1000).toISOString();
+
+// Ship asks one more round, which the harness sees at once and answers 5 seconds later.
+function askAgain(files: Files, seconds: number): void {
+  const { rounds } = stageAgent(files, "ship");
+  const id = `round-${rounds.length + 1}`;
+  const at = aroundMerge(files, seconds + 5);
+  rounds.push({ id, questions: [], answers: [], sent: true });
+  files["presses.jsonl"].push({ ...press("answer"), at, round: id });
+  (files["rounds.jsonl"] ??= []).push({ at, agent: "Ship", id, questions: [], calls: [], milliseconds: 5_000 });
+}
+
+test.each<[string, Outcome, (files: Files) => unknown]>([
+  ["is answered before the merge", "passed", (files) => askAgain(files, -8)],
+  ["is answered only after the merge", "failed", (files) => askAgain(files, -3)],
+  [
+    "is never answered",
+    "failed",
+    (files) => {
+      askAgain(files, -3);
+      files["presses.jsonl"].pop();
+    },
+  ],
+  [
+    "is taken back after the merge",
+    "failed",
+    (files) => {
+      askAgain(files, -3);
+      files["presses.jsonl"].pop();
+      stageAgent(files, "ship").rounds.pop();
+    },
+  ],
+  [
+    "is asked anew and then answered before the merge",
+    "passed",
+    (files) => {
+      askAgain(files, -12);
+      files["presses.jsonl"].pop();
+      stageAgent(files, "ship").rounds.pop();
+      askAgain(files, -6);
+    },
+  ],
+  ["comes after the merge", "passed", (files) => askAgain(files, 60)],
+  // Nobody knows then whether it came before the merge.
+  [
+    "is answered after the merge, and nothing says when it was asked",
+    "not seen",
+    (files) => {
+      askAgain(files, -3);
+      delete files["rounds.jsonl"];
+    },
+  ],
+])("a second round of Ship that %s: point 8 is %s", (_, outcome, change) => {
+  for (const work of ["rooms", "calendar"] as const) expect(judge(work, change).points[7]!.outcome).toBe(outcome);
+});
+
+// A look at the check after Ship has pushed something.
+const afterShipsPush: PrReading = {
+  at: "2026-12-28T03:30:00Z",
+  ended: ["implement", "settle", "pr"],
+  checks: [{ name: "check", status: "IN_PROGRESS" }],
+  shownAs: "finished",
+};
+
+test("an unfinished check after PR's end fails nothing, and doesn't show how PR waited", () => {
+  const added = judge("calendar", (files) => files["pr-readings.jsonl"].push(afterShipsPush));
+  expect(added.points[5]!.outcome).toBe("passed");
+  const alone = judge("calendar", (files) => (files["pr-readings.jsonl"] = [afterShipsPush]));
+  expect(alone.points[5]!.outcome).toBe("not seen");
+});
+
+test("a PR that is shown as finished before its end fails point 6", () => {
+  const early = { ...afterShipsPush, ended: ["implement", "settle"] } satisfies PrReading;
+  const verdict = judge("calendar", (files) => files["pr-readings.jsonl"].push(early));
+  expect(withOutcome(verdict, "failed")).toEqual([6]);
 });
 
 // The run as it was before Ship had merged anything.

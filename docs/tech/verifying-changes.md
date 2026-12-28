@@ -155,11 +155,12 @@ The verdict calls each **passed**, **failed** or **not seen**, from the saved ev
    It has the row of Review, and may use subagents of Claude's own with that row's model.
 5. **The restart**: each agent that it cut off was told once to go on, and no other. The open question round was there
    again, with its draft.
-6. **Waiting for CI**: the Run tab showed PR as running whenever the pull request's check was unfinished.
+6. **Waiting for CI**: up to PR's end, the Run tab showed PR as running whenever the pull request's check was unfinished.
+   Looks from after it don't count, because Ship can push too.
 7. **Leftovers**: no child workspace, no other worktree and no uncommitted file.
 8. **Merged on the human's word, and rolled out**: Ship reported `shipped`, the PR was merged after the answers to a
-   question round of Ship were sent, and there is a release of exactly the merge commit. What the answers said is not
-   judged: the report shows it.
+   question round of Ship were sent and while no round of Ship waited for an answer, and there is a release of exactly the
+   merge commit. What the answers said is not judged: the report shows it.
 
 The exit code fails for a failed point or a run that did not reach its end. "Not seen" fails nothing: with `--until` no
 point is ever passed, in a run without a map no round is open at the restart (point 5), and the pull request's check can

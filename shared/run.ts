@@ -49,7 +49,8 @@ export const ENDING_NAMES: Record<Ending, string> = {
   unverified: "Merged, rollout not verified",
 };
 
-// What the human reads of a finished run. Without a forge it has no ending.
+// What the badge and the notification of a finished run say. The summary has words of its own for a run without an ending,
+// which is one without a forge.
 export const nameOfEnd = (ending: Ending | null | undefined) => (ending ? ENDING_NAMES[ending] : "Branch ready");
 
 export const ticketTypeSchema = z.enum(["research", "prototype", "grilling", "task"]);

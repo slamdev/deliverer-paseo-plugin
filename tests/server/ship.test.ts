@@ -339,7 +339,6 @@ test("archiving the run's workspace warns from Ship's start to its end, also in 
   expect(await warnings()).toEqual([UNFINISHED]);
 
   const { id } = ship.createWorkspace("no-double-sign-up");
-  const implementer = { provider: "fake/small", settings: { modeId: "default", thinkingOptionId: "high" } };
   const child = await ship.createChild({ title: "Fix", ...implementer, workspaceId: id });
   expect(await warnings()).toEqual([
     "1 implementer of this run is still working in a workspace of its own and will be stopped.",

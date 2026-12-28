@@ -8,7 +8,7 @@ export interface Notes {
   press(kind: "submit" | "open chat" | "answer" | "allow" | "stop", did: string, round?: string): void;
   prompt(prompt: AllowedPrompt): void;
   code(look: Omit<CodeLook, "at">): void;
-  round(round: AskedRound): void;
+  round(round: Omit<AskedRound, "at">): void;
   // The one restart of the run.
   restart(restart: Restart): void;
   prReading(reading: Omit<PrReading, "at">): void;

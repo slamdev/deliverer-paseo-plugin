@@ -219,14 +219,13 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   const names = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Ship"];
   expect(finished?.run?.stages.map(({ name }) => name)).toEqual(names);
 
+  const lateReports = new Map<Agent, object>([
+    [prAgent, { branch: "newsletter" }],
+    [ship, { ending: "closed" }],
+  ]);
   for (const agent of paseo.agents) {
     await agent.hear("Why?");
-    expect(
-      await report(
-        agent,
-        agent === ship ? { ending: "closed" } : agent === prAgent ? { branch: "newsletter" } : { pr },
-      ),
-    ).not.toEqual(ACCEPTED);
+    expect(await report(agent, lateReports.get(agent) ?? { pr })).not.toEqual(ACCEPTED);
     agent.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
   }
   await new Promise((resolve) => setTimeout(resolve, 50));

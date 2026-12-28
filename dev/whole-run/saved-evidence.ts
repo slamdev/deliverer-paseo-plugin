@@ -111,6 +111,8 @@ const restartSchema = z.object({
 // One look at GitHub's check and one at the Run tab, side by side. Only from the PR stage, and only if both succeeded.
 const prReadingSchema = z.object({
   at: z.string(),
+  // The stages that had ended by then. The two recorded runs of the tests are older and lack it.
+  ended: z.array(stageIdSchema).optional(),
   checks: z.array(z.object({ name: z.string(), status: z.string() })),
   // The state of PR in the run outline, such as "running" or "finished".
   shownAs: z.string(),
@@ -126,6 +128,8 @@ const sessionSchema = agentCostSchema.pick({ agentId: true, models: true, fromSu
 
 // A question round, and how the made-up human answered it.
 const askedRoundSchema = z.object({
+  // When it had its answers, and `milliseconds` after the harness first saw it.
+  at: z.string(),
   // The name of the agent that asked, and the round's id in the stored run.
   agent: z.string(),
   id: z.string(),
@@ -136,6 +140,9 @@ const askedRoundSchema = z.object({
   calls: z.array(callCostSchema),
   milliseconds: z.number(),
 });
+
+// What the verdict needs of it.
+const roundTimeSchema = askedRoundSchema.pick({ at: true, agent: true, id: true, milliseconds: true });
 
 const allowedPromptSchema = z.object({ agent: z.string(), tool: z.string(), description: z.string() });
 
@@ -150,6 +157,7 @@ export type PrReading = z.infer<typeof prReadingSchema>;
 export type AgentCost = z.infer<typeof agentCostSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 export type AskedRound = z.infer<typeof askedRoundSchema>;
+export type RoundTime = z.infer<typeof roundTimeSchema>;
 export type AllowedPrompt = z.infer<typeof allowedPromptSchema>;
 export type ChatItem = z.infer<typeof chatSchema>["items"][number];
 
@@ -159,6 +167,8 @@ export interface SavedEvidence {
   storedRun?: StoredRun;
   // presses.jsonl
   presses?: Press[];
+  // rounds.jsonl
+  roundTimes?: RoundTime[];
   // chats/<agent id>.json
   chats: Map<string, ChatItem[]>;
   // agent-details.json, of all agents that Paseo has.
@@ -231,6 +241,7 @@ export function readEvidence(folder: string): SavedEvidence {
   const evidence = {
     storedRun: read("stored-run.json", parseStoredRun),
     presses: readLines("presses.jsonl", pressSchema),
+    roundTimes: readLines("rounds.jsonl", roundTimeSchema),
     chats: readChats(),
     agentDetails: readJson("agent-details.json", z.array(agentDetailsSchema)),
     codeLooks: readLines("code-looks.jsonl", codeLookSchema),

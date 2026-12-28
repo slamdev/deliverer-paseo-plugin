@@ -2,7 +2,7 @@ import { isAnswered } from "../../shared/questions.ts";
 import { isFinished, STAGE_IDS, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
 import { targetOf } from "../test-repo.ts";
 import type { CodeLook, PullRequest, SavedEvidence } from "./saved-evidence.ts";
-import { agentsOf, findEnding, findPr, nameOfChild, type StoredRun } from "./stored-run.ts";
+import { agentsOf, findRefineEnding, findPr, nameOfChild, type StoredRun } from "./stored-run.ts";
 import { type Work, WORKS } from "./works.ts";
 
 export type Outcome = "passed" | "failed" | "not seen";
@@ -96,7 +96,7 @@ function issuesToClose(run: StoredRun): { of: string; url: string | undefined }[
   const reports = run.agents.flatMap(({ report }) => report ?? []);
   const tickets = reports.findLast((report) => report.tickets?.length)?.tickets ?? [{ reference: undefined }];
   return [
-    { of: "the briefing or map", url: findEnding(run)?.url },
+    { of: "the briefing or map", url: findRefineEnding(run)?.url },
     { of: "the spec", url: reports.findLast(({ spec }) => spec)?.spec },
     ...tickets.map(({ reference }) => ({ of: "a ticket", url: reference })),
   ];
@@ -332,12 +332,16 @@ const judgeRestart: Judge = (evidence, { wrong, missing, right }) => {
 };
 
 const judgeWaiting: Judge = ({ prReadings = [] }, { wrong, missing, right }) => {
-  const waiting = prReadings.filter(({ checks }) => checks.some(({ status }) => status !== "COMPLETED"));
+  // After PR's end a check can be unfinished again, because Ship pushes too.
+  const duringPr = prReadings.filter(({ ended }) => !ended?.includes("pr"));
+  const waiting = duringPr.filter(({ checks }) => checks.some(({ status }) => status !== "COMPLETED"));
   if (waiting.length === 0) missing.push("A look at the Run tab while a check of the PR was unfinished");
   for (const { at, shownAs } of waiting) {
     if (shownAs !== "running") wrong.push(`PR was shown as ${shownAs} at ${at}, while its check was unfinished`);
   }
-  right.push(`${counted(waiting.length, "look")} with an unfinished check, out of ${prReadings.length}`);
+  right.push(
+    `${counted(waiting.length, "look")} with an unfinished check, out of ${duringPr.length} before the end of PR`,
+  );
 };
 
 const judgeLeftovers: Judge = (evidence, { wrong, missing, right }) => {
@@ -362,7 +366,8 @@ const judgeLeftovers: Judge = (evidence, { wrong, missing, right }) => {
   right.push(`${counted(workspaces.length, "workspace")}, and ${counted(others.length, "worktree")} beside the clone`);
 };
 
-const judgeShip: Judge = ({ storedRun, presses, pullRequest, releases }, { wrong, missing, right }) => {
+const judgeShip: Judge = (evidence, { wrong, missing, right }) => {
+  const { storedRun, presses, roundTimes = [], pullRequest, releases } = evidence;
   const ship = storedRun?.agents.findLast(({ stage }) => stage === "ship");
   const ending = ship?.report?.ending;
   if (ending === undefined) missing.push("The ending that Ship reports");
@@ -386,7 +391,22 @@ const judgeShip: Judge = ({ storedRun, presses, pullRequest, releases }, { wrong
   else if (!sent) wrong.push(`The PR was merged at ${mergedAt}, without an answer to Ship`);
   else if (Date.parse(mergedAt) < Date.parse(sent.at)) {
     wrong.push(`The PR was merged at ${mergedAt}, before the answers to Ship were sent at ${sent.at}`);
-  } else right.push(`The answers to Ship were sent at ${sent.at}, and the PR was merged at ${mergedAt}`);
+  } else {
+    right.push(`The answers to Ship were sent at ${sent.at}, and the PR was merged at ${mergedAt}`);
+    const wasAnswered = (id: string) =>
+      presses.some(({ round, at }) => round === id && Date.parse(at) <= Date.parse(mergedAt));
+    // Only the last one can have been open at the merge: a new round takes the place of an open one.
+    const last = roundTimes.findLast(
+      ({ agent, at, milliseconds }) =>
+        agent === STAGE_NAMES.ship && Date.parse(at) - milliseconds <= Date.parse(mergedAt),
+    );
+    if (last && !wasAnswered(last.id)) {
+      wrong.push(`The PR was merged at ${mergedAt}, while a later round of Ship had no answer`);
+    }
+    if (rounds.some((id) => !wasAnswered(id) && !roundTimes.some((one) => one.id === id))) {
+      missing.push("When Ship asked a round that had no answer before the merge");
+    }
+  }
 
   const release = releases?.find(({ commit }) => commit === mergeCommit.oid);
   if (release) right.push(`${release.tag} is a release of the merge commit`);
@@ -407,7 +427,7 @@ const POINTS: { claim: string; judge: Judge }[] = [
 ];
 
 function findWrongEnding({ facts: { work }, storedRun }: SavedEvidence): string[] {
-  const ending = storedRun && findEnding(storedRun);
+  const ending = storedRun && findRefineEnding(storedRun);
   const wanted = WORKS[work];
   if (!ending || ending.kind === wanted) return [];
   return [`${STAGE_NAMES.refine} ended in a ${ending.kind}, but ${work} is made to end it in a ${wanted}`];

@@ -68,8 +68,6 @@ export function deleteBranch(gh: Gh, branch: string) {
   deleteRef(gh, "heads", branch);
 }
 
-const deleteRelease = (gh: Gh, tag: string) => gh(["release", "delete", tag, ...IN_REPO, "--yes"]);
-
 export const deleteReleaseWithTag = (gh: Gh, tag: string) =>
   gh(["release", "delete", tag, ...IN_REPO, "--yes", "--cleanup-tag"]);
 
@@ -86,11 +84,10 @@ export function clearTestRepo(gh: Gh) {
   for (const branch of branches) deleteBranch(gh, branch);
 
   const releases = listReleases(gh);
-  for (const tag of releases) deleteRelease(gh, tag);
-
-  // Only now, because a tag can also be there without a release.
   const tags = listRefs(gh, "tags");
-  for (const tag of tags) deleteRef(gh, "tags", tag);
+  for (const tag of releases) deleteReleaseWithTag(gh, tag);
+  // A tag can also be there without a release.
+  for (const tag of tags.filter((one) => !releases.includes(one))) deleteRef(gh, "tags", tag);
 
   return {
     issues: issues.length,
