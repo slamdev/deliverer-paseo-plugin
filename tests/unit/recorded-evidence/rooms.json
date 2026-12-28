@@ -653,6 +653,7 @@
   "pull-request.json": {
     "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/10",
     "headRefName": "rooms",
+    "baseRefName": "target/rooms",
     "state": "OPEN",
     "isDraft": false,
     "statusCheckRollup": [
@@ -662,23 +663,9 @@
         "conclusion": "SUCCESS"
       }
     ],
-    "closingIssuesReferences": [
-      {
-        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/5"
-      },
-      {
-        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/6"
-      },
-      {
-        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/7"
-      },
-      {
-        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/8"
-      },
-      {
-        "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/9"
-      }
-    ]
+    "body": "Made-up text.\nCloses #5\nCloses #6\nCloses #7\nCloses #8\nCloses #9",
+    "mergedAt": null,
+    "mergeCommit": null
   },
   "restart.json": {
     "at": "2026-12-26T21:45:33.973Z",

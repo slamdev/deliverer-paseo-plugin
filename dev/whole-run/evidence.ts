@@ -2,11 +2,11 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { reasonOf } from "../../shared/reason-of.ts";
 import type { StageId } from "../../shared/stages.ts";
-import { readCommitOfMain, readPr, runGh } from "../test-repo.ts";
+import { listReleasesOf, readCommitOf, readCommitOfMain, readPr, runGh } from "../test-repo.ts";
 import type { findMade } from "./clearing.ts";
 import { costOf } from "./cost.ts";
 import { lookAtWorktrees } from "./look-at-files.ts";
-import type { AgentCost, PullRequest } from "./saved-evidence.ts";
+import type { AgentCost, PullRequest, Release } from "./saved-evidence.ts";
 import { cloneOf, type Rows } from "./set-up.ts";
 import { findPr } from "./stored-run.ts";
 import type { Throwaway } from "./throwaway.ts";
@@ -80,12 +80,23 @@ export async function saveEvidence(throwaway: Throwaway, folder: string, facts: 
       readPr<PullRequest>(runGh, pr, [
         "url",
         "headRefName",
+        "baseRefName",
         "state",
         "isDraft",
         "statusCheckRollup",
-        "closingIssuesReferences",
+        "body",
+        "mergedAt",
+        "mergeCommit",
       ]),
     );
+  });
+
+  await save("releases", () => {
+    const releases: Release[] = listReleasesOf(runGh, facts.name).map((tag) => ({
+      tag,
+      commit: readCommitOf(runGh, tag),
+    }));
+    write("releases.json", releases);
   });
 
   const chats = path.join(folder, "chats");

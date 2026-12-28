@@ -4,12 +4,15 @@ import {
   closePr,
   deleteBranch,
   deleteIssue,
+  deleteReleaseWithTag,
   type Gh,
   IN_REPO,
   listBranches,
+  listReleasesOf,
   listSubIssues,
   readLines,
   REPO,
+  targetOf,
 } from "../test-repo.ts";
 import type { StoredRun } from "./stored-run.ts";
 
@@ -24,6 +27,7 @@ export interface Made {
   prs: string[];
   issues: string[];
   branches: string[];
+  releases: string[];
   // What an agent of the run reported or pushed to, although the run didn't make it.
   notOurs: NotCleared[];
 }
@@ -40,7 +44,7 @@ interface Known {
 }
 
 const ADDRESS = `https://github.com/${REPO}`;
-const FORMS = { pull: /^\d+$/, issues: /^\d+$/, tree: /^.+$/ };
+const FORMS = { pull: /^\d+$/, issues: /^\d+$/, tree: /^.+$/, "releases/tag": /^.+$/ };
 
 // The number or the branch, or `undefined` for what is not in the test repository.
 function idOf(address: string, kind: keyof typeof FORMS): string | undefined {
@@ -74,7 +78,7 @@ function readPushedBranches(clone: string): string[] {
 
 /** Finds what a run made, once its agents can't make more. A fault is something that could not be read. */
 export function findMade(gh: Gh, { run, clone, name, submittedAt, branchesBefore }: Known) {
-  const made: Made = { prs: [], issues: [], branches: [], notOurs: [] };
+  const made: Made = { prs: [], issues: [], branches: [], releases: [], notOurs: [] };
   const issueTexts: unknown[] = [];
   const faults: string[] = [];
   function read<Value>(what: string, act: () => Value): Value | undefined {
@@ -135,25 +139,40 @@ export function findMade(gh: Gh, { run, clone, name, submittedAt, branchesBefore
 
   const pushed = read("pushed branches", () => readPushedBranches(clone)) ?? [];
   const there = read("branches", () => listBranches(gh));
-  for (const address of new Set([`${ADDRESS}/tree/${name}`, ...pushed])) {
+  for (const address of new Set([`${ADDRESS}/tree/${name}`, ...pushed, `${ADDRESS}/tree/${targetOf(name)}`])) {
     const branch = idOf(address, "tree");
     if (branch !== undefined && branchesBefore.includes(branch)) {
       made.notOurs.push({ address, why: "It was there before the run" });
     } else if (branch === undefined || !there || there.includes(branch)) made.branches.push(address);
   }
 
+  const releases = read("releases", () => listReleasesOf(gh, name)) ?? [];
+  made.releases.push(...releases.map((tag) => `${ADDRESS}/releases/tag/${tag}`));
+
   return { made, issueTexts, faults };
 }
 
-/** Closes the PR and deletes the issues and branches of a run. Tries everything, and says what stays and why. */
-export function clearMade(gh: Gh, { prs, issues, branches, notOurs }: Made) {
+const isMerged = (gh: Gh, pr: string) =>
+  gh(["pr", "view", pr, ...IN_REPO, "--json", "state", "--jq", ".state"]).trim() === "MERGED";
+
+/**
+ * Closes the PR of a run, unless it is merged, and deletes its issues, releases and branches. Tries everything, and says
+ * what stays and why.
+ */
+export function clearMade(gh: Gh, { prs, issues, branches, releases, notOurs }: Made) {
   const cleared: string[] = [];
   const left: NotCleared[] = [...notOurs];
-  function clear(addresses: string[], kind: keyof typeof FORMS, act: (gh: Gh, id: string) => unknown): void {
+  function clear(
+    addresses: string[],
+    kind: keyof typeof FORMS,
+    act: (gh: Gh, id: string) => unknown,
+    isDone: (gh: Gh, id: string) => boolean = () => false,
+  ): void {
     for (const address of addresses) {
       const id = idOf(address, kind);
       try {
         if (id === undefined) throw new Error("It is not in the test repository");
+        if (isDone(gh, id)) continue;
         act(gh, id);
         cleared.push(address);
       } catch (error) {
@@ -161,14 +180,16 @@ export function clearMade(gh: Gh, { prs, issues, branches, notOurs }: Made) {
       }
     }
   }
-  clear(prs, "pull", closePr);
+  // GitHub refuses to close a merged one.
+  clear(prs, "pull", closePr, isMerged);
   clear(issues, "issues", deleteIssue);
+  clear(releases, "releases/tag", deleteReleaseWithTag);
   clear(branches, "tree", deleteBranch);
   return { cleared, left };
 }
 
 /** All that stays if a run is not cleared. */
-export const leaveMade = ({ prs, issues, branches, notOurs }: Made, why: string): NotCleared[] => [
+export const leaveMade = ({ prs, issues, branches, releases, notOurs }: Made, why: string): NotCleared[] => [
   ...notOurs,
-  ...[...prs, ...issues, ...branches].map((address) => ({ address, why })),
+  ...[...prs, ...issues, ...releases, ...branches].map((address) => ({ address, why })),
 ];

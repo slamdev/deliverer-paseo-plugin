@@ -17,7 +17,7 @@ import { play } from "./play.ts";
 import { waitForLongLogin } from "./renew-login.ts";
 import { writeReport } from "./report.ts";
 import { readEvidence } from "./saved-evidence.ts";
-import { cloneOf, readSheet, ROWS, setUp } from "./set-up.ts";
+import { cloneOf, openDraft, readSheet, ROWS, setUp } from "./set-up.ts";
 import { agentsOf } from "./stored-run.ts";
 import { openThrowaway, type Throwaway } from "./throwaway.ts";
 import { giveVerdict, type Verdict } from "./verdict.ts";
@@ -86,11 +86,12 @@ export async function playRun(work: Work, { until, review }: RunOptions): Promis
   });
 
   try {
-    const workspaceId = await setUp(throwaway, name, review);
+    const { workspaceId, cwd } = await setUp(throwaway, name, review);
     facts.workspaceId = workspaceId;
     page = await openRunPage(throwaway.url(), { id: workspaceId, title: name }, notes, pictures);
     facts.mainBefore = readCommitOfMain(runGh);
     facts.branchesBefore = listBranches(runGh);
+    openDraft(throwaway, name, cwd);
     say(`Submitting: ${sheet.command}`);
     submittedAt = new Date().toISOString();
     await page.submit(sheet.command);
@@ -119,10 +120,12 @@ export async function playRun(work: Work, { until, review }: RunOptions): Promis
   const found: Made[] = [];
   const isNoted = await end("Noting what the run made on GitHub", async () => {
     const { workspaceId, branchesBefore } = facts;
-    const run = workspaceId === undefined ? undefined : throwaway.readRun(workspaceId);
-    // Then no agent has started.
-    if (!run || !branchesBefore || submittedAt === undefined) return;
-    const all = findMade(runGh, { run, clone: cloneOf(throwaway), name, submittedAt, branchesBefore });
+    // Then nothing was made there yet.
+    if (workspaceId === undefined || !branchesBefore) return;
+    // Without a run there can still be the draft PR and its two branches.
+    const run = throwaway.readRun(workspaceId) ?? { agents: [] };
+    const since = submittedAt ?? startedAt;
+    const all = findMade(runGh, { run, clone: cloneOf(throwaway), name, submittedAt: since, branchesBefore });
     found.push(all.made);
     saveMade(evidence, all);
   });

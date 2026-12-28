@@ -167,7 +167,7 @@ export async function play(playing: Playing): Promise<void> {
       await fillIn(open, round.questions.length);
       await page.review();
       await page.tryPicture(`${prepared.get(round.id)!.picture}-answered`);
-      await page.sendAnswers();
+      await page.sendAnswers(round.id);
       await waitUntil(() => findRound(read(), round.id)?.sent === true, `The answers to ${name}`);
     });
     if (isAnswered) say(`Sent to ${name}`);

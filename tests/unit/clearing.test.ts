@@ -13,14 +13,27 @@ const BEFORE = "2026-12-26T20:00:00Z";
 const SUBMITTED = "2026-12-26T21:00:00Z";
 const LATER = "2026-12-26T22:00:00Z";
 
-// What another run has there: issue 1, PR 2 and two branches.
+const COMMIT = "cfcbc0973ba4373a1cebbfcd16b13689da96781c";
+const release = (run: string) => `${run}-${COMMIT}`;
+
+// What other runs have there. The name of one begins with that of the run that is cleared.
 const others = (): Contents => ({
   issues: [{ number: 1, createdAt: BEFORE }],
   openPrs: [{ number: 2, branch: "other-run" }],
-  branches: ["main", "other-run", "prototype/other"],
+  mergedPrs: [{ number: 3, branch: "own-2" }],
+  branches: ["main", "other-run", "target/other-run", "target/own-2", "prototype/other"],
+  releases: [release("other-run"), release("own-2")],
+  tags: [release("other-run"), release("own-2")],
 });
 
-const made = (part: Partial<Made>): Made => ({ prs: [], issues: [], branches: [], notOurs: [], ...part });
+const made = (part: Partial<Made>): Made => ({
+  prs: [],
+  issues: [],
+  branches: [],
+  releases: [],
+  notOurs: [],
+  ...part,
+});
 
 let folder = "";
 beforeEach(() => {
@@ -59,7 +72,7 @@ test("clears all that a run made, and nothing of another run", () => {
     })),
   );
   contents.openPrs.push({ number: 20, branch: "own" });
-  contents.branches.push("own", "research/ical#uid");
+  contents.branches.push("own", "target/own", "research/ical#uid");
   const github = madeUpGitHub(contents);
   const { made, issueTexts, faults } = findMade(github, {
     run: {
@@ -80,6 +93,29 @@ test("clears all that a run made, and nothing of another run", () => {
   expect(issueTexts).toHaveLength(7);
   expect(clearMade(github, made).left).toEqual([{ address: `${web}/tree/main`, why: "It was there before the run" }]);
   expect(contents).toEqual(others());
+});
+
+test("clears the target branch and the releases of a run whose PR is merged, and leaves the PR alone", () => {
+  const contents = others();
+  const before = [...contents.branches];
+  contents.mergedPrs.push({ number: 20, branch: "own" });
+  contents.branches.push("own", "target/own");
+  contents.releases.push(release("own"));
+  contents.tags.push(release("own"));
+  const github = madeUpGitHub(contents);
+  const { made, faults } = findMade(github, {
+    run: { agents: [{ report: { pr: `${web}/pull/20` } }] },
+    clone: clonePushing("own"),
+    name: "own",
+    submittedAt: SUBMITTED,
+    branchesBefore: before,
+  });
+  expect(faults).toEqual([]);
+  expect(clearMade(github, made)).toEqual({
+    cleared: [`${web}/releases/tag/${release("own")}`, `${web}/tree/own`, `${web}/tree/target/own`],
+    left: [],
+  });
+  expect(contents).toEqual({ ...others(), mergedPrs: [...others().mergedPrs, { number: 20, branch: "own" }] });
 });
 
 // An agent named what it only read, or used a tracker elsewhere.
@@ -118,10 +154,16 @@ test("never deletes main or anything of another repository, whatever was noted",
       `${issue(1)}/../2`,
     ],
     branches: [`${web}/tree/main`, "https://github.com/slamdev/other/tree/other-run"],
+    releases: [`https://github.com/slamdev/other/releases/tag/${release("other-run")}`],
   };
   const { cleared, left } = clearMade(madeUpGitHub(contents), made(noted));
   expect(cleared).toEqual([]);
-  expect(left.map(({ address }) => address)).toEqual([...noted.prs, ...noted.issues, ...noted.branches]);
+  expect(left.map(({ address }) => address)).toEqual([
+    ...noted.prs,
+    ...noted.issues,
+    ...noted.releases,
+    ...noted.branches,
+  ]);
   expect(contents).toEqual(others());
 });
 
@@ -132,10 +174,10 @@ test("goes on after something that can't be cleared, and lists it", () => {
   contents.branches.push("own");
   const github = madeUpGitHub(contents);
   const failing = (args: string[]) => {
-    if (args[0] === "pr" || args[2] === "11") throw new Error("GitHub is down");
+    if (args[1] === "close" || args[2] === "11") throw new Error("GitHub is down");
     return github(args);
   };
-  const noted = { prs: [`${web}/pull/20`], issues: [issue(11), issue(12)], branches: [`${web}/tree/own`] };
+  const noted = { ...made({}), prs: [`${web}/pull/20`], issues: [issue(11), issue(12)], branches: [`${web}/tree/own`] };
   expect(clearMade(failing, made(noted))).toEqual({
     cleared: [issue(12), `${web}/tree/own`],
     left: [
