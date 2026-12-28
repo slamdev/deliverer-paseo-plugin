@@ -7,6 +7,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { SettingsScreen } from "../../client/settings";
 import bundled from "../../server/skills.generated.json";
 import { settingsDocument } from "../../shared/settings";
+import { toast } from "./paseo-ui";
 import { renderInPaseo, surfaceProps } from "./render";
 
 type Snapshot = Awaited<ReturnType<PluginPaseoApi["providers"]["waitForReady"]>>;
@@ -1081,4 +1082,55 @@ test("what is typed is saved with the next field that is left, after its own sav
   const typed = { ...lens, name: "Speed", prompt: "Look for slow loops." };
   await waitFor(() => expect(saved.values.review.custom).toEqual([{ ...typed, isOn: false, row: null }]));
   expect(screen.queryByText("The last change was not saved")).toBeNull();
+});
+
+// React tells no field that it is left when the whole screen goes away.
+test("what is typed is saved when the human leaves the settings from the field", async () => {
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens] } });
+  renderInPaseo(<Leavable />, saved.answer, offering(claude));
+  await typeIn("lens", "Prompt", "Look for slow loops.");
+  await press("Leave");
+  await waitFor(() => expect(saved.values.review.custom[0]?.prompt).toBe("Look for slow loops."));
+  await press("Open");
+  expect((await textField("lens", "Prompt")).value).toBe("Look for slow loops.");
+});
+
+test("leaving the settings with nothing new saves nothing", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<Leavable />, saved.answer, offering(claude));
+  await row("skills");
+  await press("Leave");
+  await act(async () => {});
+  expect(saved.answer).toHaveBeenCalledExactlyOnceWith("settings.settings.read", {});
+});
+
+// The press waits for the save before it, and what was typed since for none.
+test("what waits for a save is saved after it, also when the human has left the settings", async () => {
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens] } });
+  const { answer, waiting, letThrough } = slowly(saved);
+  renderInPaseo(<Leavable />, answer, offering(claude));
+  await press("Add a custom reviewer");
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  await typeIn("lens", "Name", "Speed");
+  await nameDirectory("/home/ada/skills");
+  await press("Leave");
+  await letThrough();
+  await letThrough();
+  await waitFor(() => expect(saved.values.skillsDirectory).toBe("/home/ada/skills"));
+  expect(saved.values.review.custom).toMatchObject([{ name: "Speed" }, { name: "" }]);
+});
+
+test("says so when what was typed could not be saved after the human had left the settings", async () => {
+  toast.error.mockClear();
+  const saved = store({ rows: { default: onClaude } });
+  const answer = async (method: string, input: unknown) => {
+    if (method === "settings.settings.write") throw new Error("The disk is full");
+    return saved.answer(method, input);
+  };
+  renderInPaseo(<Leavable />, answer, offering(claude));
+  await typeIn("skills", "Directory of your own", "/home/ada/skills");
+  await press("Leave");
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Your last change to the settings was not saved."),
+  );
 });

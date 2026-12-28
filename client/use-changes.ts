@@ -1,4 +1,6 @@
-import { useSettings } from "@getpaseo/plugin/client";
+import { settingsRpc } from "@getpaseo/plugin";
+import { useRpc, useSettings } from "@getpaseo/plugin/client";
+import { useToast } from "@getpaseo/plugin/client/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { type Settings, settingsDocument } from "../shared/settings";
@@ -13,6 +15,15 @@ interface Typed {
   // Whether it could not be saved. It stays in its field, and only something else to save has it tried again.
   isRefused: boolean;
 }
+
+// What a save that is under way will have stored.
+interface Batch {
+  typed: Typed[];
+  pressed: Change[];
+  saved: Promise<boolean>;
+}
+
+const readSettings = settingsRpc(settingsDocument.id).read;
 
 const applied = (changes: Change[], values: Settings) => changes.reduce((now, change) => change(now), values);
 
@@ -30,25 +41,53 @@ export function useChanges() {
   const settings = useSettings(settingsDocument);
   const [typed, setTyped] = useState<Typed[]>([]);
   const [pressed, setPressed] = useState<Change[]>([]);
-  const isStoring = useRef(false);
+  const storing = useRef<Batch>(null);
 
   useEffect(() => {
     const left = typed.filter(({ isLeft }) => isLeft);
     const isWaiting = pressed.length > 0 || left.some(({ isRefused }) => !isRefused);
-    if (settings.status !== "ready" || isStoring.current || !isWaiting) return;
+    if (settings.status !== "ready" || storing.current || !isWaiting) return;
     const { values, revision, save } = settings;
     const next = tidy(applied([...left.map(({ change }) => change), ...pressed], values));
-    isStoring.current = true;
     const done = (saved: boolean) => {
-      isStoring.current = false;
+      storing.current = null;
       setTyped((now) =>
         now.flatMap((entry) => (left.includes(entry) ? (saved ? [] : { ...entry, isRefused: true }) : entry)),
       );
       setPressed((now) => now.slice(pressed.length));
     };
     const isSame = JSON.stringify(next) === JSON.stringify(values);
-    void (isSame ? Promise.resolve(true) : save(next, revision)).then(done);
+    const saved = isSame ? Promise.resolve(true) : save(next, revision);
+    storing.current = { typed: left, pressed, saved };
+    void saved.then(done);
   }, [settings, typed, pressed]);
+
+  const read = useRpc(readSettings);
+  const toast = useToast();
+  // What is not stored yet when the screen goes away. It has no other place, and React doesn't tell a field that it is
+  // left then.
+  async function saveTheRest() {
+    const batch = storing.current;
+    const isStored = await batch?.saved;
+    const rest = [
+      ...typed.filter((entry) => !isStored || !batch?.typed.includes(entry)).map(({ change }) => change),
+      ...pressed.slice(isStored ? batch?.pressed.length : 0),
+    ];
+    if (rest.length === 0 || settings.status !== "ready") return;
+    // The save before it has changed the revision.
+    const now = await read({});
+    if (now.status !== "ready") throw new Error(now.error);
+    const values = settingsDocument.schema.parse(now.values);
+    const next = tidy(applied(rest, values));
+    if (JSON.stringify(next) === JSON.stringify(values)) return;
+    if (!(await settings.save(next, now.revision))) throw new Error("Paseo did not save the settings");
+  }
+  const onGone = useRef(() => {});
+  useEffect(() => {
+    onGone.current = () =>
+      void saveTheRest().catch(() => toast.error("Your last change to the settings was not saved."));
+  });
+  useEffect(() => () => onGone.current(), []);
 
   const leave = () =>
     setTyped((now) =>
