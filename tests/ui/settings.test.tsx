@@ -710,3 +710,71 @@ test("saves nothing when the directory stays the same", async () => {
   expect((await directoryField()).value).toBe("/home/ada/skills");
   expect(saved.answer).toHaveBeenCalledExactlyOnceWith("settings.settings.read", {});
 });
+
+// Holds back the writes until each is let through, as a slow connection does.
+function slowly(saved: ReturnType<typeof store>) {
+  const waiting: (() => void)[] = [];
+  const answer = async (method: string, input: unknown) => {
+    if (method === "settings.settings.write") await new Promise<void>((resolve) => waiting.push(resolve));
+    return saved.answer(method, input);
+  };
+  const letThrough = async () => {
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    waiting.pop()?.();
+  };
+  return { answer, waiting, letThrough };
+}
+
+// A mouse leaves the field before it presses, and the field is still being saved then.
+test("a press that ends the typing counts too, while what was typed is being saved", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  const { answer, waiting, letThrough } = slowly(saved);
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, answer, offering(claude));
+
+  await nameDirectory("/home/ada/skills");
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  await turn("refine");
+  await letThrough();
+  await letThrough();
+  await shows("refine", { Model: "Opus" });
+  expect(saved.values).toMatchObject({ rows: { refine: onClaude }, skillsDirectory: "/home/ada/skills" });
+});
+
+// On a phone, a press doesn't leave the field.
+test("a press saves what is typed also when the field is not left", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  fireEvent.change(await directoryField(), { target: { value: "/home/ada/skills" } });
+  await turn("refine");
+  await shows("refine", { Model: "Opus" });
+  expect(saved.values).toMatchObject({ rows: { refine: onClaude }, skillsDirectory: "/home/ada/skills" });
+});
+
+test("what is typed during a save stays, and is saved after it", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  const { answer, letThrough } = slowly(saved);
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, answer, offering(claude));
+  await nameDirectory("/home/ada");
+  fireEvent.change(await directoryField(), { target: { value: "/home/ada/skills" } });
+  await letThrough();
+  await waitFor(() => expect(saved.values.skillsDirectory).toBe("/home/ada"));
+  expect((await directoryField()).value).toBe("/home/ada/skills");
+  fireEvent.blur(await directoryField());
+  await letThrough();
+  await waitFor(() => expect(saved.values.skillsDirectory).toBe("/home/ada/skills"));
+});
+
+// Another device changed the settings meanwhile.
+test("what is typed survives a save that failed, and is saved after the reload", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  await row("default");
+  await saved.answer("settings.settings.write", { revision: "0", values: { rows: { default: onCodex } } });
+
+  await nameDirectory("/home/ada/skills");
+  expect(await screen.findByText("The last change was not saved")).toBeTruthy();
+  expect((await directoryField()).value).toBe("/home/ada/skills");
+  await press("Reload");
+  await waitFor(() => expect(saved.values.skillsDirectory).toBe("/home/ada/skills"));
+  expect(saved.values.rows.default).toEqual(onCodex);
+});

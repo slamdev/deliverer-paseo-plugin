@@ -1,4 +1,4 @@
-import { type PluginSurfaceProps, usePaseo, useSettings } from "@getpaseo/plugin/client";
+import { type PluginSurfaceProps, usePaseo } from "@getpaseo/plugin/client";
 import {
   SettingsAction,
   SettingsCard,
@@ -9,8 +9,8 @@ import {
   TextInput,
 } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { Pressable, Text, type TextInputProps, View } from "react-native";
 import {
   choose,
   type Field,
@@ -31,11 +31,11 @@ import {
   type RowName,
   rowInEffect,
   type Settings,
-  settingsDocument,
   type SettingsRow,
 } from "../shared/settings";
 import shipped from "../shared/tried-commit.generated.json";
 import { useStyles } from "./look";
+import { useChanges } from "./use-changes";
 
 const FIELDS: [Field, string][] = [
   ["provider", "Provider"],
@@ -79,7 +79,7 @@ const NEEDS_CLAUDE = "Needs Claude, and Paseo has no Claude provider that is swi
 
 export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   const paseo = usePaseo();
-  const settings = useSettings(settingsDocument);
+  const { settings, shown, saving, type, leave, press } = useChanges();
   const providers = useQuery({
     queryKey: ["providers"],
     queryFn: () => paseo.providers.waitForReady(),
@@ -129,17 +129,18 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
     );
   }
 
-  const { values, revision, saving, saveError, save, reload } = settings;
-  const { rows, review, parallelConversations, skillsDirectory } = values;
-  // Every save carries the whole document, so a second one must not start from what the first replaces.
-  const change = (part: Partial<Settings>) => save({ ...values, ...part }, revision);
+  const { saveError, reload } = settings;
+  const { rows, review, parallelConversations, skillsDirectory } = shown(settings.values);
+  const change = (part: (now: Settings) => Partial<Settings>) => press((now) => ({ ...now, ...part(now) }));
+  const changeRow = (name: RowName, row: SettingsRow | null) =>
+    change((now) => ({ rows: { ...now.rows, [name]: row } }));
   const fieldsOf = (name: RowName) =>
     rowFields({
       row: rows[name],
       providers: providers.data.entries,
       disabled: saving,
       theme,
-      onChange: (row) => void change({ rows: { ...rows, [name]: row } }),
+      onChange: (row) => changeRow(name, row),
     });
   const optionalRow = ({ name, off, on }: OptionalRow) => (
     <SettingsCard key={name} testID={`settings-row-${name}`}>
@@ -148,7 +149,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
         hint={rows[name] ? on : off}
         value={rows[name] !== null}
         disabled={saving || rows.default === null}
-        onValueChange={(isOn) => void change({ rows: { ...rows, [name]: isOn ? rowInEffect(rows, name) : null } })}
+        onValueChange={(isOn) => changeRow(name, isOn ? rowInEffect(rows, name) : null)}
       />
       {rows[name] && fieldsOf(name)}
     </SettingsCard>
@@ -158,7 +159,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   const reviewerCard = (id: ReviewerId) => {
     const { isOn, row } = review[id];
     const changeReviewer = (part: Partial<Settings["review"][ReviewerId]>) =>
-      void change({ review: { ...review, [id]: { ...review[id], ...part } } });
+      change((now) => ({ review: { ...now.review, [id]: { ...now.review[id], ...part } } }));
     return (
       <SettingsCard key={id} testID={`settings-row-${id}`}>
         <SettingsSwitch
@@ -187,7 +188,12 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   return (
     <>
       {saveError !== null && (
-        <Problem title="The last change was not saved" reason={saveError} action="Reload" onPress={reload} />
+        <Problem
+          title="The last change was not saved"
+          reason={saveError}
+          action="Reload"
+          onPress={() => reload().then(leave)}
+        />
       )}
       <SettingsSection title={ROW_LABELS.default}>
         <SettingsCard testID="settings-row-default">{fieldsOf("default")}</SettingsCard>
@@ -208,7 +214,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
               disabled={saving}
               theme={theme}
               layout={layout}
-              onChange={(cap) => void change({ parallelConversations: cap })}
+              onChange={(cap) => change(() => ({ parallelConversations: cap }))}
             />
           </SettingsLine>
         </SettingsCard>
@@ -219,12 +225,15 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
             label="Shipped with the plugin"
             hint={`mattpocock/skills at ${shipped.commit.slice(0, 7)}, ${shipped.date}`}
           />
-          <SkillsDirectory
-            directory={skillsDirectory}
-            disabled={saving}
+          <TextField
+            label="Directory of your own"
+            hint="The full path of a checkout of mattpocock/skills, on the machine that runs Paseo. Its skills are used from the next run on. Leave it empty to use the shipped ones."
+            value={skillsDirectory ?? ""}
             theme={theme}
             layout={layout}
-            onChange={(directory) => change({ skillsDirectory: directory })}
+            onType={(text) => type("skillsDirectory", (now) => ({ ...now, skillsDirectory: text }))}
+            onLeave={leave}
+            input={{ placeholder: "/path/to/skills", autoCapitalize: "none", autoCorrect: false }}
           />
         </SettingsCard>
       </SettingsSection>
@@ -232,39 +241,28 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   );
 }
 
-interface SkillsDirectoryProps extends Pick<PluginSurfaceProps, "theme" | "layout"> {
-  directory: string | null;
-  disabled: boolean;
-  onChange(directory: string | null): Promise<unknown>;
+interface TextFieldProps extends Pick<PluginSurfaceProps, "theme" | "layout"> {
+  label: string;
+  hint?: string;
+  value: string;
+  onType(text: string): void;
+  onLeave(): void;
+  input?: Pick<TextInputProps, "placeholder" | "autoCapitalize" | "autoCorrect">;
 }
 
-// Paseo's own SettingsInput doesn't tell when the human is done, and half a path must not be saved.
-function SkillsDirectory({ directory, disabled, theme, layout, onChange }: SkillsDirectoryProps) {
+// Paseo's own SettingsInput doesn't tell when the human is done, and half a text must not be saved.
+function TextField({ label, hint, value, theme, layout, onType, onLeave, input }: TextFieldProps) {
   const { colors, text, field } = useStyles({ theme, layout });
-  // What is typed and not saved yet.
-  const [typed, setTyped] = useState<string | null>(null);
-  const label = "Directory of your own";
-  async function save() {
-    const next = typed?.trim() || null;
-    if (typed !== null && next !== directory) await onChange(next);
-    setTyped(null);
-  }
   return (
     <View>
-      <SettingsLine
-        label={label}
-        hint="The full path of a checkout of mattpocock/skills, on the machine that runs Paseo. Its skills are used from the next run on. Leave it empty to use the shipped ones."
-      />
+      <SettingsLine label={label} hint={hint} />
       <TextInput
+        {...input}
         accessibilityLabel={label}
-        placeholder="/path/to/skills"
         placeholderTextColor={colors.foregroundMuted}
-        value={typed ?? directory ?? ""}
-        editable={!disabled}
-        autoCapitalize="none"
-        autoCorrect={false}
-        onChangeText={setTyped}
-        onBlur={() => void save()}
+        value={value}
+        onChangeText={onType}
+        onBlur={onLeave}
         style={{ ...text, ...field, backgroundColor: colors.surface0, margin: 16, marginTop: 0 }}
       />
     </View>
