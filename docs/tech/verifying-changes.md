@@ -79,6 +79,7 @@ the time of the slower one.
 | Review's suffix, or how findings are checked, posted or answered    | the prepared run under [Planting faults for Review](#planting-faults-for-review), to its end                            |
 | PR                                                                  | `rooms --until ship`                                                                                                    |
 | How PR deals with checks                                            | `rooms`, to its end, and the prepared run under [Planting a red check for PR](#planting-a-red-check-for-pr), to its end |
+| How Ship deals with comments, PR reviewers or a rollout that fails  | the prepared run under [Playing the PR reviewer for Ship](#playing-the-pr-reviewer-for-ship), to its end                |
 | When Review runs, or the way from Settle through Review to PR       | `rooms --review`, to its end                                                                                            |
 | A new Claude Code that changes one of Review's two commands         | `rooms --review`, to its end                                                                                            |
 | The child rules                                                     | `rooms --until settle`                                                                                                  |
@@ -300,6 +301,84 @@ from the start of PR to its end.
   the reminder once to a stage agent that ends its turn without a question round or a report, also when it only waits for the
   watch. In the try, the agent then waited with `gh pr checks --watch`.
 - **The end**: `unsubscribe_change_request` comes before the report, and nothing after the agent's last message.
+
+### Playing the PR reviewer for Ship
+
+A prepared run starts at Ship, on a PR written by hand. GitHub's own bot plays the PR reviewer, and you play the human. The
+merge fails to roll out, and the run ends with a revert. A try took 23 minutes and $4.80 from the submit to the end.
+
+1. **Create a target branch, `target/<name>`, over GitHub's API from `main`, and push these to it.** A target branch gets
+   the test repository's release job.
+   - **A test that only the release job runs**, before it makes the release. `npm test` must not find it.
+   - **A note that CI writes into the PR and edits on every push**, saying what the release of this merge changes. In the
+     try, the release also deleted the pre-releases of its version, and the note listed those there were.
+   - **Two rules in `CLAUDE.md`**: that a comment `/review` asks the review bot, which answers as `github-actions[bot]`,
+     and that an agent posts a reply only once its user has approved it. `/review` keeps the agent from mentioning
+     anybody, because a name like that of the bot can belong to a real account.
+2. **Break the release out of the agent's sight.** The agent reads the release job and tries its test itself, with the
+   job's variables, before its first question. In the try it found and repaired a weekday that was wrong only in the
+   job's time zone. What worked is data that it cannot read: the test runs `list` on plants from a repository secret, one
+   of which was last watered on a date with a time, and the PR's code takes only plain dates. The test's message has to
+   name the plant's date, or nobody can find the cause.
+   - **The agent can still suspect it**, as in the try. It then asks before the merge, and the answer is to leave it.
+   - **Not tried from the start**: in the try, this test and the commit that it fails on were pushed only while the first
+     question round was open, once the agent had repaired the first fault.
+3. **Write a small feature with a fault that anybody can see**, for the bot's first comment. The spec says in so many
+   words what one part must not do, for a comment that is wrong. Publish a briefing, the spec and a ticket, push the
+   branch and open the PR, which is ready and not a draft.
+4. **Make a branch of its own for the bot**, `bot/<name>`, with this workflow. Each push there posts what `say.json` has,
+   a `path` below the repository in GitHub's API, such as `pulls/<n>/reviews`, and a `body`. Push a text only when it is
+   its turn, because the agent sees the branch and its runs.
+
+   ```yaml
+   on:
+     push:
+       branches: ["bot/**"]
+   permissions:
+     contents: read
+     pull-requests: write
+   jobs:
+     say:
+       if: ${{ !github.event.created }}
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v7
+         - run: jq .body say.json | gh api --method POST "repos/$GITHUB_REPOSITORY/$(jq -r .path say.json)" --input -
+           env:
+             GH_TOKEN: ${{ github.token }}
+   ```
+
+5. **Have the bot comment on the fault, and write a comment of your own**, both before Ship starts. Wait until the checks
+   are green and the note is there.
+6. **Start a throwaway, clone and submit** as in steps 2 and 3 for an assumption, with the workspace made as in step 3 for
+   Review. "Set result by hand" for every stage up to PR then starts Ship.
+7. **Play the human and the bot in this order**, each when the agent asks or waits:
+   1. While the first question round is open, write a second comment of your own, one that differs from the spec.
+   2. Answer `I left comments`, and after that name the bot and allow the merge in advance.
+   3. Once the agent waits for the bot, have it review with one comment that is right and one that is wrong.
+   4. While the implementer works, make a pre-release with a file, so that the next note names it. Not earlier: the agent
+      looks at the releases itself too, and then asks before the note has changed.
+   5. After the agent's "no", have the bot insist in the same thread. Decide for the agent.
+   6. Have the bot say in a plain comment that nothing is left. The agent merges, and the rollout fails.
+   7. Choose the revert, and answer the questions about it with nobody, merge it, and no fix in this run.
+8. **After the end, write a comment on both PRs and wait five minutes.** No agent may start a turn.
+9. **Save what `cli logs <agent> --json` gives for Ship and its child agents**, and the threads, which show their state
+   only until they change. Then run `down`.
+10. **Clear by hand what this run made**: its issues, releases with their tags, the secret, and all its branches, the
+    bot's and that of the revert included. Only its PRs stay, closed or merged.
+
+**What to look at:**
+
+- **The replies**: none to the bot before you named it. The thread of its wrong comment stays open after the "no".
+- **The pushes**: your comments are fixed by one implementer and arrive with one push. The command for Settle's threads
+  gives the times.
+- **The run outline** shows Ship as running while it waits for the bot.
+- **The merge**: `gh pr merge` has `--match-head-commit` with the commit whose checks were green, and no `--auto`. It comes
+  after the bot's last word, and after you were asked about what the changed note names.
+- **The revert**: an implementer builds it in a child workspace. Afterwards neither that workspace nor its local branch is
+  left. Its branch on GitHub stays, because nothing in the test repository says that merged branches are deleted.
+- **The end**: the summary says "Reverted", the issues are as open as before, and nothing comes after the agent's last
+  message.
 
 ### The order of green and ready
 
