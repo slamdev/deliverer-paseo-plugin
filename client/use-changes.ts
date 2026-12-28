@@ -5,11 +5,12 @@ import { type Settings, settingsDocument } from "../shared/settings";
 type Change = (now: Settings) => Settings;
 
 interface Typed {
-  // The field it was typed in.
   field: string;
   change: Change;
   // Whether the human is done with it.
   isLeft: boolean;
+  // Whether it could not be saved. It stays in its field, and only something else to save has it tried again.
+  isRefused: boolean;
 }
 
 const applied = (changes: Change[], values: Settings) => changes.reduce((now, change) => change(now), values);
@@ -29,15 +30,15 @@ export function useChanges() {
 
   useEffect(() => {
     const left = typed.filter(({ isLeft }) => isLeft);
-    if (settings.status !== "ready" || isStoring.current || left.length + pressed.length === 0) return;
+    const isWaiting = pressed.length > 0 || left.some(({ isRefused }) => !isRefused);
+    if (settings.status !== "ready" || isStoring.current || !isWaiting) return;
     const { values, revision, save } = settings;
     const next = tidy(applied([...left.map(({ change }) => change), ...pressed], values));
     isStoring.current = true;
     const done = (saved: boolean) => {
       isStoring.current = false;
-      // A text that could not be saved stays in its field and is tried again with the next change.
       setTyped((now) =>
-        now.flatMap((entry) => (left.includes(entry) ? (saved ? [] : { ...entry, isLeft: false }) : entry)),
+        now.flatMap((entry) => (left.includes(entry) ? (saved ? [] : { ...entry, isRefused: true }) : entry)),
       );
       setPressed((now) => now.slice(pressed.length));
     };
@@ -45,7 +46,10 @@ export function useChanges() {
     void (isSame ? Promise.resolve(true) : save(next, revision)).then(done);
   }, [settings, typed, pressed]);
 
-  const leave = () => setTyped((now) => now.map((entry) => (entry.isLeft ? entry : { ...entry, isLeft: true })));
+  const leave = () =>
+    setTyped((now) =>
+      now.map((entry) => (entry.isLeft && !entry.isRefused ? entry : { ...entry, isLeft: true, isRefused: false })),
+    );
   return {
     settings,
     // With what is typed and not stored yet.
@@ -57,7 +61,10 @@ export function useChanges() {
     // Whether a press is being saved. Until it is, nothing else can be pressed.
     saving: pressed.length > 0,
     type: (field: string, change: Change) =>
-      setTyped((now) => [...now.filter((entry) => entry.field !== field), { field, change, isLeft: false }]),
+      setTyped((now) => [
+        ...now.filter((entry) => entry.field !== field),
+        { field, change, isLeft: false, isRefused: false },
+      ]),
     // What is typed is saved now: the human has left the field, or loaded the settings again after a failed save.
     leave,
     press(change: Change) {

@@ -998,3 +998,45 @@ test("what is typed survives a save that failed, and is saved after the reload",
   await waitFor(() => expect(saved.values.skillsDirectory).toBe("/home/ada/skills"));
   expect(saved.values.rows.default).toEqual(onCodex);
 });
+
+// Another device saves meanwhile, and Paseo passes that on.
+async function saveElsewhere(saved: ReturnType<typeof store>) {
+  const values = { ...saved.values, parallelConversations: 5 };
+  await saved.answer("settings.settings.write", { revision: "0", values });
+  // Makes the stand-in read again, in place of Paseo's push.
+  document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  await (await row("cap")).findByText("5");
+}
+
+test("what is typed is saved with the press that waited for it, after its own save was refused", async () => {
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens] } });
+  const { answer, waiting, letThrough } = slowly(saved);
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, answer, offering(claude));
+  await write("lens", "Name", "Speed");
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  await turn("lens");
+  await saveElsewhere(saved);
+
+  await letThrough();
+  await letThrough();
+  await whenSaved("lens", true);
+  expect((await textField("lens", "Name")).value).toBe("Speed");
+  expect(saved.values.review.custom).toEqual([{ ...lens, name: "Speed", isOn: true, row: onClaude }]);
+  expect(screen.queryByText("The last change was not saved")).toBeNull();
+});
+
+test("what is typed is saved with the next field that is left, after its own save was refused", async () => {
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens] } });
+  const { answer, waiting, letThrough } = slowly(saved);
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, answer, offering(claude));
+  await write("lens", "Name", "Speed");
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  await write("lens", "Prompt", "Look for slow loops.");
+  await saveElsewhere(saved);
+
+  await letThrough();
+  await letThrough();
+  const typed = { ...lens, name: "Speed", prompt: "Look for slow loops." };
+  await waitFor(() => expect(saved.values.review.custom).toEqual([{ ...typed, isOn: false, row: null }]));
+  expect(screen.queryByText("The last change was not saved")).toBeNull();
+});
