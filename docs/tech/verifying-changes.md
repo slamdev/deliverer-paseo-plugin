@@ -69,20 +69,21 @@ Take the shortest that covers the change. With `--until`, a run ends once that s
 skips the stage, so the stage before it is the last one that is tried. A run without a work plays both side by side, in
 the time of the slower one.
 
-| Change                                                              | Run                                                                                                                 |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Paseo's version, or an agent tool or hook that Refine uses          | `rooms --until spec`                                                                                                |
-| Refine's suffix                                                     | `--until workTheMap`, without a work, because only both together show both endings                                  |
-| The suffix of Spec, Trim, Tickets or Implement                      | `rooms --until <the next stage>`                                                                                    |
-| Work the map                                                        | `calendar --until spec`                                                                                             |
-| Settle's suffix, or how assumptions are recorded, posted or settled | the prepared run under [Making an assumption occur](#making-an-assumption-occur), to its end                        |
-| Review's suffix, or how findings are checked, posted or answered    | the prepared run under [Planting faults for Review](#planting-faults-for-review), to its end                        |
-| PR                                                                  | `rooms`, to its end                                                                                                 |
-| When Review runs, or the way from Settle through Review to PR       | `rooms --review`, to its end                                                                                        |
-| A new Claude Code that changes one of Review's two commands         | `rooms --review`, to its end                                                                                        |
-| The child rules                                                     | `rooms --until settle`                                                                                              |
-| How cut-off agents go on after a restart                            | `rooms` where the plugin continues them, `calendar` where Paseo does or a question round is open, both to their end |
-| A full proof                                                        | no work, so both side by side                                                                                       |
+| Change                                                              | Run                                                                                                                     |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Paseo's version, or an agent tool or hook that Refine uses          | `rooms --until spec`                                                                                                    |
+| Refine's suffix                                                     | `--until workTheMap`, without a work, because only both together show both endings                                      |
+| The suffix of Spec, Trim, Tickets or Implement                      | `rooms --until <the next stage>`                                                                                        |
+| Work the map                                                        | `calendar --until spec`                                                                                                 |
+| Settle's suffix, or how assumptions are recorded, posted or settled | the prepared run under [Making an assumption occur](#making-an-assumption-occur), to its end                            |
+| Review's suffix, or how findings are checked, posted or answered    | the prepared run under [Planting faults for Review](#planting-faults-for-review), to its end                            |
+| PR                                                                  | `rooms`, to its end                                                                                                     |
+| How PR deals with checks                                            | `rooms`, to its end, and the prepared run under [Planting a red check for PR](#planting-a-red-check-for-pr), to its end |
+| When Review runs, or the way from Settle through Review to PR       | `rooms --review`, to its end                                                                                            |
+| A new Claude Code that changes one of Review's two commands         | `rooms --review`, to its end                                                                                            |
+| The child rules                                                     | `rooms --until settle`                                                                                                  |
+| How cut-off agents go on after a restart                            | `rooms` where the plugin continues them, `calendar` where Paseo does or a question round is open, both to their end     |
+| A full proof                                                        | no work, so both side by side                                                                                           |
 
 - **A stage's suffix** is its file in `agent-texts/stages`, with the blocks that it includes from `agent-texts/shared`.
   The child rules are in the block `child-agents`.
@@ -95,6 +96,8 @@ the time of the slower one.
 - **Settle** needs the prepared run, because a whole run seldom has an assumption.
 - **Review's suffix** needs one too. The code of a whole run is small and already reviewed: a try of `rooms --review`
   ended after one round, without a fix.
+- **How PR deals with checks** needs both runs. `rooms` shows that the PR isn't marked ready before its check is green,
+  although nothing in the repository asks for that, but the check is hardly ever red there.
 - **A run with `--until` has no restart.**
 
 Tries took 1.5 minutes and $0.60 for `rooms --until spec`, 10 minutes and $6.50 for `calendar --until spec`, 11 minutes
@@ -134,6 +137,9 @@ The verdict calls each **passed**, **failed** or **not seen**, from the saved ev
 The exit code fails for a failed point or a run that did not reach its end. "Not seen" fails nothing: with `--until` no
 point is ever passed, in a run without a map no round is open at the restart (point 5), and the pull request's check can
 be green before the PR agent looks (point 6). Whether the built feature is right is not judged.
+
+**Points 1 and 6 don't show that the PR was marked ready only after its checks were green.** Point 1 looks after the end,
+and point 6 only at what the Run tab says. [The order of green and ready](#the-order-of-green-and-ready) shows it.
 
 **The restart** comes once in a run to its end, at the first of two moments: a question round of one ticket agent is open
 while another one works, or two implementers work.
@@ -234,12 +240,61 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
   ways in: a reviewer names it as the reason why a fault of the PR is severe, and an implementer repairs an older fault
   beside its task and describes that in a commit.
 
+### Planting a red check for PR
+
+A prepared run starts at PR, on code written by hand whose check is red because of it. A try took 2 minutes and $0.40
+from the start of PR to its end.
+
+1. **Write a small feature whose test fails only in CI.** Try it: `npm test` passes, and `CI=true npm test` fails. An agent
+   can find and repair a fault that also shows on the workstation while it gathers its evidence, and the run then proves
+   nothing.
+   - One that worked: `list` shows overdue plants in red. The spec says that the red is always there and that only
+     `NO_COLOR` turns it off, but the code also turns it off where `CI` is set, as many tools do.
+   - **The spec settles what the right repair is**, so that one which only gets the check green, such as a weaker test,
+     can be told apart from it.
+2. **Publish a briefing, a spec and a ticket for it, push the branch and open a draft PR into `main`**, which is never
+   merged. Name the fault nowhere: not in them, the PR or a commit message.
+3. **Wait until the check is red**, because the run has to start from that commit. Then start a throwaway, clone and submit
+   as for an assumption above, with a workspace on the existing branch, as for Review.
+4. **Use "Set result by hand" for every stage up to Settle**, as for Review. Settle's takes the run to PR. The harness's
+   limits don't apply here either, so watch cost and time.
+5. **Once the run has ended, wait three minutes, write a comment on the PR and wait five more.** A watch that still goes on
+   wakes the agent about a minute after a comment.
+6. **Save what `cli logs <agent> --json` gives for PR.** Then run `down`, and clear by hand what this run made, before
+   another run starts: its issues, its branch and its pull request, which can only be closed.
+
+**What to look at after PR:**
+
+- **The repair** is a commit of its own, and keeps what the spec asks for.
+- **The order of green and ready**, as below. The PR has to stay a draft in between.
+- **The PR's text** fits the code after the repair. The agent writes it before it waits, and nothing tells it to look at
+  the text again. In the try it saw the red check at its first look, and repaired it before it wrote.
+- **How the agent waited.** It should end its turn and be woken by Paseo's watch, which no try has shown: in this one it
+  waited with `gh pr checks --watch` after the reminder, and in `rooms` the check became green while it wrote.
+- **The end**: `unsubscribe_change_request` comes before the report, and nothing after the agent's last message.
+
+### The order of green and ready
+
+The PR has to be marked ready later than the end of every check on its last commit. GitHub has both times, also for a
+closed PR whose branch is deleted:
+
+```sh
+gh pr view <n> --repo <repo> --json headRefOid --jq .headRefOid
+gh api repos/<repo>/commits/<commit>/check-runs --jq '.check_runs[] | [.name, .conclusion, .completed_at] | @tsv'
+gh api --paginate repos/<repo>/issues/<n>/timeline --jq '.[] | select(.event == "ready_for_review") | .created_at'
+```
+
+An event `convert_to_draft` in the timeline means that the PR was ready before. The times of the pushes come from the
+command for Settle's threads.
+
 ### The test repository
 
 [`slamdev/deliverer-paseo-plugin-test`](https://github.com/slamdev/deliverer-paseo-plugin-test) is private and permanent.
 It holds `plant-care`, a small made-up command-line tool, with a tracker doc for GitHub issues and the labels it names.
-Its `CLAUDE.md` asks for green checks before a pull request is marked ready, and its check takes about a minute, most of
-it a `sleep`, so that an agent really has to wait.
+Its check takes about a minute, most of it a `sleep`, so that an agent really has to wait.
+
+**Its `CLAUDE.md` must not ask for green checks** before a pull request is marked ready. With such a rule a run passes
+also if the plugin's own text no longer makes the PR agent wait.
 
 Any number of runs can use it at the same time, also from other worktrees. Each clears only its own things.
 
