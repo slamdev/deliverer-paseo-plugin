@@ -2,6 +2,7 @@
 sent: First prompt of the Review agent, which has no skill
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
+  merged-pr: What to do if the PR is merged already
   user: How to ask the user, and that a confirmation is a question too
   child-agents: How to start child agents and wait for them, with the child rules
   post-thread: Where a thread on the PR belongs, and the commands that post it
@@ -25,6 +26,10 @@ values:
 Have Claude's two review commands look at this code, have what they rightly find fixed, and repeat that until they find nothing significant. You review nothing and change no code yourself. Fresh subagents do both, and you check what they say.
 
 A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, which need not be the default branch.
+{{#pr}}
+
+{{> merged-pr}}
+{{/pr}}
 {{^pr}}
 
 ## Without a forge
