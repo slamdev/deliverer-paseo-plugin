@@ -483,7 +483,7 @@ reaches all your repositories, and Claude's commands can use it and could print 
   token too. It is written nowhere.
 - **"HTTP 401" or "Bad credentials"**: the access token lasts hours, and the throwaway never renews it, because a renewal
   that is killed halfway signs you out everywhere. Any `gh` command outside the throwaway renews it, and the next command
-  inside picks it up.
+  inside picks it up. The harness runs one every five minutes while it plays.
 
 ## Sharing it with the human
 

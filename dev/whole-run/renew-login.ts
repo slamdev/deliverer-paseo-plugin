@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { tmpdir, userInfo } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import { bareEnv, NOTHING_ELSE } from "../bare-claude.ts";
@@ -11,6 +11,8 @@ const LONG_ENOUGH = 70 * MINUTE;
 // Claude Code renews its login only in the last 5 minutes, and only when it is used.
 const RENEWABLE = 4 * MINUTE;
 const MOST_CALLS = 3;
+// `gh` renews its login in the last 10 minutes, and only when it is used outside the throwaway.
+const GITHUB_LOGIN_MS = 5 * MINUTE;
 
 /** Returns once the Claude login outlasts a run. If it doesn't, has Claude Code renew it as soon as that is possible. */
 export async function waitForLongLogin(): Promise<void> {
@@ -34,6 +36,19 @@ export async function waitForLongLogin(): Promise<void> {
     }
     await sleep(10_000);
   }
+}
+
+/** Keeps the GitHub login that a throwaway was lent from expiring, until the returned function is called. */
+export function keepGitHubLogin(): () => void {
+  const timer = setInterval(() => {
+    // Without a time limit and out of reach of Ctrl+C, because a renewal that is killed halfway loses the login everywhere.
+    const child = spawn("gh", ["auth", "token"], { stdio: "ignore", detached: true });
+    child.on("error", (error) => say(`gh could not be started: ${error.message}`));
+    child.on("exit", (code) => {
+      if (code !== 0) say("gh could not renew the GitHub login");
+    });
+  }, GITHUB_LOGIN_MS);
+  return () => clearInterval(timer);
 }
 
 function useClaude(): Promise<void> {
