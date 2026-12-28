@@ -86,11 +86,13 @@ export function stageAfter({ stage, report }: StoredAgent, reviewIsOn: boolean):
 }
 
 export function handoffSuffix(stage: Stage, run: StoredRun, rows: Rows, agent: StoredAgent): string {
+  const recordsAssumptions = stage === implement || stage === settle;
   return agentText(stage.text, {
     hasSkill: stage.skill !== undefined,
     isFirstStage: stage === refine,
     isLastStage: reportsLast(agent),
-    recordAssumptions: stage === implement || stage === settle,
+    recordAssumptions: recordsAssumptions,
+    threadsAreAssumptions: recordsAssumptions,
     threadsAreFindings: stage === review,
     ...retryValues(run, agent),
     ...stage.values(run, rows, agent),

@@ -1,13 +1,14 @@
 ---
 sent: To the stage agents that post threads on the PR
 values:
-  threadsAreFindings: Whether the threads are for Review's findings. Otherwise they are for assumptions
+  threadsAreAssumptions: Whether the threads are for assumptions
+  threadsAreFindings: Whether the threads are for Review's findings
 usedIn:
   - shared/post-assumptions
   - stages/review
 ---
 
-{{#threadsAreFindings}}Anchor to the line in the current head that the finding is about.{{/threadsAreFindings}}{{^threadsAreFindings}}Later commits move lines, so find the recorded line's text in the current head and anchor there.{{/threadsAreFindings}} If the diff doesn't include that line, anchor to the file. If the diff doesn't include the file, post on the PR itself.
+{{#threadsAreFindings}}Anchor to the line in the current head that the finding is about.{{/threadsAreFindings}}{{#threadsAreAssumptions}}Later commits move lines, so find the recorded line's text in the current head and anchor there.{{/threadsAreAssumptions}} If the diff doesn't include that line, anchor to the file. If the diff doesn't include the file, post on the PR itself.
 
 Write each body to a file in a `mktemp -d` directory and pass the file, so that the shell can't mangle quotes or backticks:
 
