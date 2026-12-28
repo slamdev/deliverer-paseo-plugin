@@ -4,6 +4,7 @@ import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
 import { endingSchema, type Reason, reasonSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
+import { REVIEWER_IDS, rowSchema } from "../shared/settings";
 import { STAGE_NAMES } from "../shared/stages";
 
 // Every object here is loose, so that a field which only a newer version of the plugin knows survives when this one
@@ -148,6 +149,12 @@ const storedTicketSchema = z.looseObject({
   needsHuman: z.boolean(),
 });
 
+const storedReviewerSchema = z.looseObject({
+  kind: z.enum(REVIEWER_IDS),
+  name: z.string(),
+  row: rowSchema.loose(),
+});
+
 export const FORMAT = 1;
 
 const storedRunSchema = z.looseObject({
@@ -186,6 +193,9 @@ const storedRunSchema = z.looseObject({
       setByHand: z.boolean().optional(),
       // What it started with, and works with until its end.
       skills: storedSkillsSchema,
+      // Only for Review: the reviewers that were on when it started. They hold until its end, whatever the settings say
+      // then.
+      reviewers: z.array(storedReviewerSchema).optional(),
       // Why it could not be started.
       startFaults: z.array(reasonSchema.loose()).optional(),
       // Its question rounds, in order. The last one is open if it isn't sent. An earlier one that isn't sent never

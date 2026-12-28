@@ -414,6 +414,52 @@ test("a Review with a choice that is gone fails to start and says why, until Con
 });
 
 // The run has moved on to Review, so it is not skipped any more.
+const asCode = {
+  title: "Code review",
+  provider: "claude/claude-opus-5-6",
+  settings: { modeId: "auto", thinkingOptionId: "medium" },
+};
+const asSecurity = { title: "Security review", provider: "claude-work/large", settings: { modeId: "default" } };
+
+test("a Review that Retry starts has the reviewers of today, in its prompt and for its child agents", async ({
+  paseo,
+  settle,
+  finish,
+}) => {
+  paseo.settings = codeAlone;
+  await finish(settle, { pr });
+  const replaced = await paseo.waitForAgent("Review");
+  paseo.settings = securityAlone;
+  const retry = { agentId: replaced.id, withAnswers: false, corrections: [] };
+  expect(await paseo.plugin.call(retryRpc, retry)).toEqual({ refused: null });
+  await expect.poll(() => titlesAfter(paseo.agents, settle)).toEqual(["Review", "Review"]);
+  const fresh = await paseo.waitForAgent("Review");
+  expect(fresh.created.prompt).toContain("### Security review");
+  expect(fresh.created.prompt).not.toContain("### Code review");
+  await fresh.createChild(asSecurity);
+  await expect(fresh.createChild(asCode)).rejects.toThrow("The reviewer “Security review” uses");
+});
+
+test("a Review whose start is tried again by Continue has the reviewers of today", async ({
+  paseo,
+  settle,
+  finish,
+  failure,
+  goOn,
+}) => {
+  paseo.settings = codeAlone;
+  paseo.cannotStart = "spawn fake-agent ENOENT";
+  await finish(settle, { pr });
+  await expect.poll(failure).toMatchObject([{ title: "Its start failed" }]);
+  paseo.cannotStart = undefined;
+  paseo.settings = securityAlone;
+  await goOn();
+  const review = await paseo.waitForAgent("Review");
+  expect(review.created.prompt).not.toContain("### Code review");
+  await review.createChild(asSecurity);
+  await expect(review.createChild(asCode)).rejects.toThrow("The reviewer “Security review” uses");
+});
+
 test("a Review that Continue finds without a reviewer says so, and starts once one is on", async ({
   paseo,
   settle,

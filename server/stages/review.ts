@@ -15,7 +15,7 @@ function effortOf({ thinking }: SettingsRow): string {
 
 // `null` for a reviewer that the run doesn't have.
 function reviewerValues({ reviewers }: Rows, reviewer: ReviewerId) {
-  const row = reviewers.find(({ id }) => id === reviewer)?.row;
+  const row = reviewers.find(({ kind }) => kind === reviewer)?.row;
   if (!row) return null;
   return { provider: providerAndModel(row), settings: JSON.stringify(agentSettings(row)), effort: effortOf(row) };
 }

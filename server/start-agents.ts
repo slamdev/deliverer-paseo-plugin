@@ -69,6 +69,11 @@ export function createAgent(
       prompt: firstPrompt(findStage(agent), copies.read(skills.copy), run, rows, agent),
     });
   starting.add(id);
+  if (stage === "review") {
+    runs.changeAgent(id, (current) => {
+      current.reviewers = rows.reviewers.map(({ row, ...reviewer }) => ({ ...reviewer, row: { ...row } }));
+    });
+  }
   const created = create().finally(() => starting.delete(id));
   created.then(
     // Also when the hook that tells of it came during a reload.

@@ -1,5 +1,5 @@
 import type { PluginServerContext, PluginSessionOpenRequest } from "@getpaseo/plugin/server";
-import type { SettingsRow } from "../shared/settings";
+import { rowSchema, type SettingsRow } from "../shared/settings";
 import { agentSettings, providerAndModel } from "./agent-config";
 import { addChildWorkspace, readChildWorkspace } from "./child-workspaces";
 import { noLongerWaits } from "./dismiss";
@@ -32,10 +32,11 @@ export function noteChosenSettings(server: PluginServerContext): void {
   });
 }
 
+const FIELDS = Object.keys(rowSchema.shape) as (keyof SettingsRow)[];
+
 // `null` in the row is "Provider's choice", which leaves nothing to compare.
 function follows(chosen: Partial<SettingsRow>, row: SettingsRow): boolean {
-  const fields = Object.keys(row) as (keyof SettingsRow)[];
-  return fields.every((field) => row[field] === null || row[field] === chosen[field]);
+  return FIELDS.every((field) => row[field] === null || row[field] === chosen[field]);
 }
 
 const inWords = (row: SettingsRow) =>
@@ -116,7 +117,9 @@ export async function admitChild(
     const then = parentId === stageAgent.id ? "Tell the user." : "End your turn with this as your last message.";
     throw new Error(`This agent was not created. The settings of its run cannot be read. ${then}`);
   }
-  const refused = whyRefused((metadata[CHOSEN] ?? {}) as Partial<SettingsRow>, rows);
+  // A run that was stored without its reviewers has those of today.
+  const { reviewers = rows.reviewers } = stageAgent;
+  const refused = whyRefused((metadata[CHOSEN] ?? {}) as Partial<SettingsRow>, { ...rows, reviewers });
   if (refused !== null) throw new Error(refused);
   const add = await readChild(paseo, run, { id: agentId, parentId, title, workspaceId, cwd });
   let isStopped = false;

@@ -119,20 +119,42 @@ test("a child under Review gets the row of a reviewer that is on or the Implemen
     await parent.createChild({ title: "Look for holes", ...securityReviewer });
     await parent.createChild({ title: "Explore", ...implementer });
   }
-
-  paseo.settings = settings(rows, {
-    codeReview: { isOn: false, row: code },
-    securityReview: { isOn: true, row: security },
-  });
-  await expect(agent.createChild({ title: "Code review", ...codeReviewer })).rejects.toThrow(
-    'This agent was not created. The reviewer “Security review” uses provider `claude/claude-opus-5-6` with settings `{"modeId":"auto","thinkingOptionId":"medium"}`. Every other agent here uses provider `fake/small` with settings `{"modeId":"auto"}`. Create it again with exactly these.',
-  );
-  // No reviewer is on any more.
-  paseo.settings = settings(rows);
-  await expect(agent.createChild({ title: "Security review", ...securityReviewer })).rejects.toThrow(
-    refusal("fake/small", '{"modeId":"auto"}'),
-  );
 });
+
+const codeRow = { ...claude, mode: "default" };
+const securityRow = { ...claude, model: "small" };
+const asCode = { title: "Code review", provider: "claude-work/large", settings: { modeId: "default" } };
+const asSecurity = { title: "Security review", provider: "claude-work/small", settings: { modeId: "auto" } };
+const codeAlone = {
+  codeReview: { isOn: true, row: codeRow },
+  securityReview: { isOn: false, row: securityRow },
+};
+const otherRow = { ...codeRow, model: "small" };
+
+test.for([
+  ["has another row", { ...codeAlone, codeReview: { isOn: true, row: otherRow } }],
+  ["is switched off", { ...codeAlone, codeReview: { isOn: false, row: codeRow } }],
+  ["gets another one beside it", { ...codeAlone, securityReview: { isOn: true, row: securityRow } }],
+] as const)(
+  "a Review that has started keeps its reviewer when that one %s in the settings, also after a reload of the plugin",
+  async ([, changed], { paseo, startStage }) => {
+    paseo.settings = settings(rows, codeAlone);
+    const review = await startStage("Review");
+    // The Implementer row counts as it is when the agent is created.
+    paseo.settings = settings({ ...rows, implementer: { ...fake, model: "medium" } }, changed);
+    const refused =
+      'This agent was not created. The reviewer “Code review” uses provider `claude-work/large` with settings `{"modeId":"default"}`. Every other agent here uses provider `fake/medium` with settings `{"modeId":"auto"}`. Create it again with exactly these.';
+    const wrong = [asSecurity, { ...asCode, provider: "claude-work/small" }, { title: "Fix", ...implementer }];
+    const look = async () => {
+      for (const options of wrong) await expect(review.createChild(options)).rejects.toThrow(refused);
+      await review.createChild(asCode);
+      await review.createChild({ ...implementer, title: "Fix", provider: "fake/medium" });
+    };
+    await look();
+    await paseo.reloadPlugin();
+    await look();
+  },
+);
 
 for (const [stage, row] of [
   ["Refine", "refine"],

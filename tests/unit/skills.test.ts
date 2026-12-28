@@ -101,8 +101,8 @@ const rows: Rows = {
   agent: row,
   children: row,
   reviewers: [
-    { id: "codeReview", name: "Code review", row },
-    { id: "securityReview", name: "Security review", row },
+    { kind: "codeReview", name: "Code review", row },
+    { kind: "securityReview", name: "Security review", row },
   ],
 };
 

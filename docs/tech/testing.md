@@ -220,8 +220,8 @@ The run begins with the Default row set to the fake agent, so that `/deliver` wo
 model at some point: a test must not count on a particular model or mode, and never make the settings such that a start
 is refused. A test that wants one brings about a reason of its own workspace, such as its branch. The Implementer row
 has the model `small` and the mode `auto`, and no test changes it, because a child agent under Implement, Settle or
-Ship must be created with exactly that. One under Review must match the row of a reviewer that is on, or the Implementer
-row. The Review row is that of its agent alone.
+Ship must be created with exactly that. One under Review must match the row of a reviewer that was on when that
+Review started, or the Implementer row. The Review row is that of its agent alone.
 
 **`testWithOwnPaseo`** gives the tests of one file a Paseo of their own, which costs about five seconds. Notifications
 need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many. So does

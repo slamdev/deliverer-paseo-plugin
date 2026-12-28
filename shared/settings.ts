@@ -2,7 +2,7 @@ import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
 // `null` in a field is "Provider's choice": the provider listed nothing to choose from.
-const rowSchema = z.object({
+export const rowSchema = z.object({
   provider: z.string(),
   model: z.string().nullable(),
   thinking: z.string().nullable(),
@@ -70,7 +70,7 @@ export const REVIEWER_NAMES: Record<ReviewerId, string> = {
 export const REVIEWER_IDS = Object.keys(REVIEWER_NAMES) as ReviewerId[];
 
 export interface ActiveReviewer {
-  id: ReviewerId;
+  kind: ReviewerId;
   name: string;
   // `null` only where the stored file was edited by hand.
   row: SettingsRow | null;
@@ -78,7 +78,11 @@ export interface ActiveReviewer {
 
 // The reviewers that are on. A run has the stage Review if there is at least one.
 export const activeReviewers = (review: Settings["review"]): ActiveReviewer[] =>
-  REVIEWER_IDS.filter((id) => review[id].isOn).map((id) => ({ id, name: REVIEWER_NAMES[id], row: review[id].row }));
+  REVIEWER_IDS.filter((id) => review[id].isOn).map((id) => ({
+    kind: id,
+    name: REVIEWER_NAMES[id],
+    row: review[id].row,
+  }));
 
 // The row whose values an agent gets: a row that is off stands for another one.
 export function rowNameInEffect(rows: Settings["rows"], name: RowName): RowName {

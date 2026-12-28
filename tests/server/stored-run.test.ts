@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { vi } from "vitest";
 import { saveAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
 import type { StageId } from "../../shared/stages";
 import { triedSkills } from "../../server/skills";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
-import { bothOn, expect, fake, settings, test } from "./test";
+import { bothOn, claude, expect, fake, settings, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
@@ -221,6 +222,55 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
       },
     ],
   });
+});
+
+test("a run with Review holds its reviewers before Paseo creates its agent", async ({ paseo, workspaceId }) => {
+  await finish(await startImplement(paseo, workspaceId), { pr });
+  const settle = await paseo.waitForAgent("Settle");
+  paseo.settings = settings({ default: fake }, { codeReview: { isOn: true, row: { ...claude, mode: "default" } } });
+  const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
+  // The stand-in looks there as soon as it is asked to create an agent.
+  const whenAsked = new Promise<string>((resolve) => {
+    vi.spyOn(paseo.creations, "get").mockImplementationOnce(() => {
+      resolve(readFileSync(file, "utf8"));
+      return undefined;
+    });
+  });
+  await finish(settle, { pr });
+  expect(JSON.parse(await whenAsked).agents.at(-1)).toMatchObject({
+    stage: "review",
+    created: false,
+    reviewers: [
+      {
+        kind: "codeReview",
+        name: "Code review",
+        row: { provider: "claude-work", model: "large", thinking: null, mode: "default" },
+      },
+    ],
+  });
+});
+
+// The plugin is updated from a version that did not store the reviewers, or goes back from one that stores more of them.
+test.for([
+  ["without its reviewers", undefined],
+  ["with more about a reviewer", { newer: true }],
+] as const)("a Review that was stored %s goes on", async ([, added], { paseo, workspaceId }) => {
+  await finish(await startImplement(paseo, workspaceId), { pr });
+  const settle = await paseo.waitForAgent("Settle");
+  paseo.settings = settings({ default: fake }, bothOn());
+  await finish(settle, { pr });
+  const review = await paseo.waitForAgent("Review");
+  await paseo.reloadPlugin(() => {
+    const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
+    const run = JSON.parse(readFileSync(file, "utf8"));
+    const agent = run.agents.at(-1);
+    if (added) Object.assign(agent.reviewers[0].row, added);
+    else delete agent.reviewers;
+    writeFileSync(file, JSON.stringify(run));
+  });
+  await review.createChild({ title: "Code review", provider: "claude-work/large", settings: { modeId: "auto" } });
+  await finish(review, { pr });
+  await paseo.waitForAgent("PR");
 });
 
 // The plugin is updated from a version that did not know usage limits.
