@@ -84,7 +84,6 @@ export const REVIEWER_NAMES: Record<ReviewerId, string> = {
 
 export const REVIEWER_IDS = Object.keys(REVIEWER_NAMES) as ReviewerId[];
 
-// What the human sees as a custom reviewer's name, also while they have given it none.
 export const shownName = ({ name }: Pick<CustomReviewer, "name">) => name.trim() || "New reviewer";
 
 // `row` is `null` only where the stored file was edited by hand.
@@ -92,7 +91,7 @@ export type ActiveReviewer =
   | { kind: ReviewerId; name: string; row: SettingsRow | null }
   | { kind: "custom"; name: string; prompt: string; row: SettingsRow | null };
 
-// The reviewers that are on. A run has the stage Review if there is at least one.
+// A run has the stage Review if there is at least one.
 export const activeReviewers = (review: Reviewers): ActiveReviewer[] => [
   ...REVIEWER_IDS.filter((id) => review[id].isOn).map((id) => ({
     kind: id,
@@ -105,7 +104,7 @@ export const activeReviewers = (review: Reviewers): ActiveReviewer[] => [
 ];
 
 // What keeps a custom reviewer that is on from working, beside its row.
-export function customReviewerFaults(review: Reviewers, { name, prompt }: CustomReviewer) {
+export function customReviewerFaults(review: Reviewers, { name, prompt }: Pick<CustomReviewer, "name" | "prompt">) {
   const inOneCase = (text: string) => text.trim().toLowerCase();
   // Another one that is off takes no name, but Claude's two always do.
   const taken = [...Object.values(REVIEWER_NAMES), ...review.custom.filter(({ isOn }) => isOn).map((one) => one.name)];

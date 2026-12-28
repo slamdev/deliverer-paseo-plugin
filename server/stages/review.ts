@@ -20,7 +20,6 @@ const createdWith = ({ row }: Reviewer) => ({
   settings: JSON.stringify(agentSettings(row)),
 });
 
-// `null` for a reviewer that the run doesn't have.
 function claudesValues({ reviewers }: Rows, id: ReviewerId) {
   const reviewer = reviewers.find(({ kind }) => kind === id);
   return reviewer ? { ...createdWith(reviewer), effort: effortOf(reviewer.row) } : null;

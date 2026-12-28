@@ -253,7 +253,8 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
      that is left out is off. The `thinking` of the code review's row is also its effort, and `null` gives `high`.
    - **Custom reviewers** go beside those two as `"custom"`, a list of
      `{ "id": "1", "isOn": true, "name": "Performance", "prompt": "…", "row": <row> }`. Each has an `id` and a name of its
-     own, and its row can have any provider.
+     own, and its row can have any provider. Its name is one line of at most 60
+     characters, and only the settings screen sees to that. Paseo's `create_agent` takes no longer title.
 4. **Use "Set result by hand" for every stage up to Settle.** Tickets takes the issue's address, a space and its title,
    Implement and Settle the address of the PR. The harness's limits don't apply here either, so watch cost and time.
 5. **Answer what Review asks** with its recommendation, unless the spec says otherwise. It asks before a fix that would

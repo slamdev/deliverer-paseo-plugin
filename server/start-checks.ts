@@ -3,10 +3,9 @@ import { type Field, onlyClaude, type Provider, readRow } from "../shared/choice
 import { reasonOf } from "../shared/reason-of";
 import type { Reason } from "../shared/run";
 import {
+  activeReviewers,
   type CustomReviewer,
   customReviewerFaults,
-  REVIEWER_IDS,
-  REVIEWER_NAMES,
   ROW_LABELS,
   rowInEffect,
   type RowName,
@@ -80,7 +79,7 @@ function rowReasons(label: string, row: SettingsRow, providers: Provider[]): Rea
 }
 
 // What is wrong with a custom reviewer beside its row. Its name can be missing.
-function customReasons(review: Settings["review"], reviewer: CustomReviewer): Reason[] {
+function customReasons(review: Settings["review"], reviewer: Pick<CustomReviewer, "name" | "prompt">): Reason[] {
   const { hasNoName, sharedName, hasNoPrompt } = customReviewerFaults(review, reviewer);
   const reasons: Omit<Reason, "inSettings">[] = [];
   if (hasNoName) reasons.push({ title: "A custom reviewer has no name", detail: "Give it one, or switch it off." });
@@ -116,17 +115,11 @@ function reviewerReasons(settings: StoredSettings, providers: Provider[]): Reaso
   if (settings.status !== "ready") return [];
   const { review } = settings.values;
   const claudes = onlyClaude(providers);
-  const reasons = [
-    ...REVIEWER_IDS.filter((id) => review[id].isOn).flatMap((id) =>
-      reviewerRowReasons(REVIEWER_NAMES[id], review[id].row, claudes),
-    ),
-    ...review.custom
-      .filter(({ isOn }) => isOn)
-      .flatMap((reviewer) => [
-        ...customReasons(review, reviewer),
-        ...reviewerRowReasons(shownName(reviewer), reviewer.row, providers),
-      ]),
-  ];
+  const reasons = activeReviewers(review).flatMap((reviewer) =>
+    reviewer.kind === "custom"
+      ? [...customReasons(review, reviewer), ...reviewerRowReasons(shownName(reviewer), reviewer.row, providers)]
+      : reviewerRowReasons(reviewer.name, reviewer.row, claudes),
+  );
   // Two reviewers can have the same fault in the same words.
   return [...new Map(reasons.map((reason) => [`${reason.title} ${reason.detail}`, reason])).values()];
 }
