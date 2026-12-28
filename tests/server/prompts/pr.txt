@@ -42,10 +42,10 @@ Without a forge there is no PR: write the body as a message in this chat.
 
 ## Reporting
 
-When the PR is ready for review, report it as `pr`. Without a forge, report the `branch`. This ends the run. Checks and reviews after that are the user's.
+When the PR is ready for review, report it as `pr`. The next stage takes it from there to its rollout, with its reviews and later checks. Without a forge, report the `branch`, which ends the run.
 
 Call the tool `deliverer_report` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
 
 - **References**: an issue or PR is its full web address, a file is its path from the repository root, a branch is its name. Add nothing to them.
 - **A refused report** says why. Put it right and call again.
-- **After an accepted report**, you can still talk with the user and change what you published. Do not report again.
+- **After an accepted report**, you can still talk with the user and change what you published. Do not report again. Tell the user that the next stage has already started and does not know of the change.

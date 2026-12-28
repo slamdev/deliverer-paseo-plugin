@@ -7,6 +7,7 @@ usedIn:
   - stages/refine
   - stages/review
   - stages/settle
+  - stages/ship
   - stages/spec
   - stages/ticket-agent
   - stages/tickets

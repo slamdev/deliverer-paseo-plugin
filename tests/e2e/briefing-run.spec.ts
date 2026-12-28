@@ -94,7 +94,11 @@ const script: Script = [
     prompt: `Implement handed on the draft PR ${pr}.`,
     steps: [{ tool: "deliverer_ask", input: { questions: assumptions } }],
   },
-  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [{ say: "The PR has its body" }, report({ pr })] },
+  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
+  {
+    prompt: `PR handed on ${pr}, ready for review`,
+    steps: [{ say: "The release is there" }, report({ ending: "shipped" })],
+  },
   { prompt: "Why is there a deposit?", steps: [{ say: "You wanted one" }] },
   { prompt: "Take bookings for tables", steps: [ask("Do visitors pay a deposit?", "Can they cancel?")] },
 ];
@@ -105,7 +109,7 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
-  const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR"];
+  const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Ship"];
   await expect(outline).toContainText(stages);
   await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await answerRound(runTab, "Do visitors pay a deposit?", "Can they cancel?");
@@ -153,13 +157,13 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   const overruled = outline.filter({ hasText: "Overruled" });
   await expect(overruled).toHaveText("Overruledrunning");
   await expect(outline.nth(6)).toHaveText(/^Settlerunning/);
-  await expect(outline.last()).toHaveText("PRnot started");
+  await expect(outline.last()).toHaveText("Shipnot started");
   goOn(workspace, "change it");
 
   // Nothing is asked from here on, so the last stage may be over before the test looks.
   await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 20_000 });
-  await expect(runTab.getByText("PR started with")).toBeVisible();
-  await expect(runTab.getByText("The PR has its body")).toBeVisible();
+  await expect(runTab.getByText("Ship started with")).toBeVisible();
+  await expect(runTab.getByText("The release is there")).toBeVisible();
   await expect(outline).toContainText(stages);
   await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);

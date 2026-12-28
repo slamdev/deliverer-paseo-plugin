@@ -8,7 +8,7 @@ import {
   runSubscription,
   type Summary,
 } from "../shared/run";
-import { endsRun, STAGE_IDS, type StageId, STAGE_NAMES } from "../shared/stages";
+import { isFinished, STAGE_IDS, type StageId, STAGE_NAMES } from "../shared/stages";
 import type { PaseoAgents } from "./paseo-agents";
 import { canBeReplaced } from "./retry-run";
 import type { ReviewSwitch } from "./review-switch";
@@ -20,13 +20,13 @@ import {
   nameOf,
   nameOfChild,
   openRound,
-  reportOf,
   type RunStore,
   type StoredAgent,
   type StoredRun,
 } from "./run-store";
 import { toSettable } from "./set-result";
 import { findStage } from "./stages";
+import { findCode } from "./stages/pr-or-branch";
 import { answersKnownTo } from "./stages/retry";
 import { childrenAtUsageLimit, readChildState, readState, seenWithChildren, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
@@ -45,9 +45,8 @@ function toRounds({ stopped }: StoredRun, agent: StoredAgent): { round: RoundVie
 }
 
 function toSummary(run: StoredRun): Summary | null {
-  const last = run.agents.find(endsRun);
-  if (!last) return null;
-  const { pr, branch } = reportOf(run, last.stage);
+  if (!isFinished(run)) return null;
+  const { pr, branch } = findCode(run) ?? {};
   if (run.root === undefined) throw new Error("No agent of this run has reported where its paths start");
   return {
     root: run.root,
@@ -105,6 +104,8 @@ const endsStage = (agent: StoredAgent, stage: StageId) =>
 function isShown(run: StoredRun, stage: StageId, reviewIsOn: boolean): boolean {
   // Refine decides whether there is a map to work.
   if (stage === "workTheMap") return findHandedOn(run, "map") !== undefined;
+  // Without a forge there is nothing to ship. That is known once a stage has handed on a branch.
+  if (stage === "ship") return findCode(run)?.branch === undefined;
   if (stage !== "review") return true;
   const has = (started: StageId) => run.agents.some((agent) => agent.stage === started);
   // The switch counts until the run moves on from Settle, to one of these two.

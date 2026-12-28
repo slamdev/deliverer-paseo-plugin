@@ -41,12 +41,14 @@ interface Files {
 // were without Review, which there was no switch for yet.
 // Three things are edited, so that they stand for runs of today, which all start with Refine: the stored run has no
 // route, the calendar run's first stage is Refine and no longer Chart, and the submitted commands name no route.
+// Both ended at PR, so `judge` adds a Ship that has reported.
 const recorded = (work: Work) =>
   JSON.parse(readFileSync(path.join(import.meta.dirname, `recorded-evidence/${work}.json`), "utf8")) as Files;
 
 // The verdict on what is saved of a run, after `change` was made to it.
 function judge(work: Work, change: (files: Files) => unknown = () => {}) {
   const files = recorded(work);
+  addShip(files);
   change(files);
   const folder = mkdtempSync(path.join(tmpdir(), "verdict-"));
   onTestFinished(() => rmSync(folder, { recursive: true }));
@@ -212,16 +214,26 @@ interface AddedChild {
 // agents, and nobody looked at the files after it.
 function addStage(files: Files, stage: "settle" | "review", children: AddedChild[]): void {
   const { agents } = files["stored-run.json"];
-  const [prAgent, child] = [stageAgent(files, "pr"), childOf(files)];
-  const added = structuredClone({ ...prAgent, id: `${stage}-1`, stage });
+  const prAgent = stageAgent(files, "pr");
+  agents.splice(agents.indexOf(prAgent), 0, structuredClone({ ...prAgent, id: `${stage}-1`, stage }));
+  addEvidence(files, prAgent.id, { Id: `${stage}-1`, Name: stage });
+  addChildren(files, stage, children);
+}
+
+function addShip(files: Files): void {
+  const prAgent = stageAgent(files, "pr");
+  files["stored-run.json"].agents.push(structuredClone({ ...prAgent, id: "ship-1", stage: "ship", report: {} }));
+  addEvidence(files, prAgent.id, { Id: "ship-1", Name: "Ship" });
+}
+
+function addChildren(files: Files, stage: string, children: AddedChild[]): void {
+  const [added, child] = [stageAgent(files, stage), childOf(files)];
   added.children = children.map(({ title }) => ({
     ...structuredClone(child),
     id: title,
     parentId: added.id,
     title,
   }));
-  agents.splice(agents.indexOf(prAgent), 0, added);
-  addEvidence(files, prAgent.id, { Id: added.id, Name: stage });
   for (const { title, model, chat } of children) {
     addEvidence(files, child.id, { Id: title, Name: title, ParentAgentId: added.id, Model: model }, chat);
     sessionOf(files, title).models = [model];
@@ -236,17 +248,22 @@ function addEvidence(files: Files, from: string, own: Partial<AgentDetails> & { 
 }
 
 for (const work of ["rooms", "calendar"] as const) {
-  test(`on ${work}, a child agent under Settle belongs to the Implementer row`, () => {
+  test(`on ${work}, a child agent under Settle or Ship belongs to the Implementer row`, () => {
     const { rows } = recorded(work)["facts.json"];
-    const right = judge(work, (files) =>
-      addStage(files, "settle", [{ title: "Overruled", model: rows.implementer.model }]),
-    );
+    const right = judge(work, (files) => {
+      addStage(files, "settle", [{ title: "Overruled", model: rows.implementer.model }]);
+      addChildren(files, "ship", [{ title: "Comments", model: rows.implementer.model }]);
+    });
     expect(right.points.slice(2, 4).map(({ outcome }) => outcome)).toEqual(["passed", "passed"]);
     expect(right.exitCode).toBe(0);
     const wrong = judge(work, (files) =>
       addStage(files, "settle", [{ title: "Overruled", model: rows.default.model }]),
     );
     expect(withOutcome(wrong, "failed")).toEqual([4]);
+    const wrongUnderShip = judge(work, (files) =>
+      addChildren(files, "ship", [{ title: "Comments", model: rows.default.model }]),
+    );
+    expect(withOutcome(wrongUnderShip, "failed")).toEqual([4]);
   });
 }
 
@@ -350,7 +367,7 @@ test("Stop run at the end of a run is no wrong press", () => {
     files["facts.json"].endedEarly = "It took an hour";
     files["presses.jsonl"].push({ kind: "stop", did: 'Pressed "Stop run"' });
     Object.assign(files["stored-run.json"], { stopped: true });
-    stageAgent(files, "pr").finished = false;
+    stageAgent(files, "ship").finished = false;
   });
   expect(withOutcome(verdict, "failed")).toEqual([]);
 });
@@ -359,7 +376,7 @@ test("Stop run at the end of a run is no wrong press", () => {
 function stopUnheard(files: Files): void {
   files["facts.json"].endedEarly = "This could not be done in the page";
   files["presses.jsonl"].push({ kind: "stop", did: 'Pressed "Stop run"' });
-  stageAgent(files, "pr").finished = false;
+  stageAgent(files, "ship").finished = false;
 }
 
 test("a run that never stored its stop does not count as continued", () => {
@@ -371,7 +388,7 @@ test("a run that never stored its stop does not count as continued", () => {
 test("a run that was continued after Stop run fails", () => {
   const verdict = judge("rooms", (files) => {
     stopUnheard(files);
-    tell(files, stageAgent(files, "pr").id, "The user stopped this run and has now continued it. Carry on");
+    tell(files, stageAgent(files, "ship").id, "The user stopped this run and has now continued it. Carry on");
   });
   expect(withOutcome(verdict, "failed")).toEqual([2]);
 });
@@ -379,6 +396,9 @@ test("a run that was continued after Stop run fails", () => {
 test("a PR that the PR agent has not handed on may be a draft without its closing references", () => {
   const verdict = judge("rooms", (files) => {
     files["facts.json"].endedEarly = "It took an hour";
+    // Ship, which `judge` added last, had not started then.
+    files["stored-run.json"].agents.pop();
+    files["agent-details.json"].pop();
     Object.assign(stageAgent(files, "pr"), { finished: false, report: undefined });
     stageAgent(files, "implement").report = { pr: files["pull-request.json"].url };
     Object.assign(files["pull-request.json"], { isDraft: true, closingIssuesReferences: [] });

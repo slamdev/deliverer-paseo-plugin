@@ -47,7 +47,7 @@ const CONTINUED = [
 ];
 
 // Repeats the plugin's own stages, whose imports Node can't load without a bundler.
-const WITH_IMPLEMENTERS: StageId[] = ["implement", "settle", "review"];
+const WITH_IMPLEMENTERS: StageId[] = ["implement", "settle", "review", "ship"];
 
 // How the prompt of a reviewer begins, which is one of Claude's two commands.
 const REVIEW_COMMAND = /^\/(code|security)-review(\s|$)/;

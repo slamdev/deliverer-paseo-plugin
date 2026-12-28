@@ -37,6 +37,9 @@ const childSchema = z.object({
   depth: z.number(),
 });
 
+// How a run with a PR ended.
+export const endingSchema = z.enum(["shipped", "reverted", "closed", "unverified"]);
+
 export const ticketTypeSchema = z.enum(["research", "prototype", "grilling", "task"]);
 
 // A ticket of the map.

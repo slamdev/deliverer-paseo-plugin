@@ -6,7 +6,7 @@ includes:
   tracker: Where issues live, and what to do where no tracker doc says it
   report: How to report, once, and what holds afterwards
 values:
-  pr: Web address of the draft PR. There is none where the repository has no forge
+  pr: Web address of the PR. There is none where the repository has no forge
   branch: Name of the branch with the run's code
   spec: Web address or file path of the spec
 ---
@@ -46,6 +46,6 @@ Without a forge there is no PR: write the body as a message in this chat.
 
 ## Reporting
 
-When the PR is ready for review, report it as `pr`. Without a forge, report the `branch`. This ends the run. Checks and reviews after that are the user's.
+When the PR is ready for review, report it as `pr`. The next stage takes it from there to its rollout, with its reviews and later checks. Without a forge, report the `branch`, which ends the run.
 
 {{> report}}

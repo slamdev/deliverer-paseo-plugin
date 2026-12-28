@@ -5,11 +5,16 @@ import { handedOn, type Report, type StoredRun } from "../run-store";
 import { specInput } from "./inputs";
 import type { Input, Stage } from "./index";
 
-// What was handed on last to this stage, with the human's corrections. What the stage reports itself doesn't count.
-function codeOf({ agents }: StoredRun, startedStage: StageId): Pick<Report, "pr" | "branch"> {
-  const code = agents
-    .flatMap(({ stage, corrected, report }) => [corrected, stage === startedStage ? undefined : report])
+type Code = Pick<Report, "pr" | "branch">;
+
+// What was handed on last, with the human's corrections. What the stage in `except` has reported doesn't count.
+export const findCode = ({ agents }: StoredRun, except?: StageId): Code | undefined =>
+  agents
+    .flatMap(({ stage, corrected, report }) => [corrected, stage === except ? undefined : report])
     .findLast((handed) => handed?.pr ?? handed?.branch);
+
+function codeOf(run: StoredRun, startedStage: StageId): Code {
+  const code = findCode(run, startedStage);
   if (!code) throw new Error("No stage of this run has handed on a PR or a branch");
   return code;
 }

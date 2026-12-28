@@ -3,8 +3,8 @@ import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
-import { type Reason, reasonSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
-import { type StageId, STAGE_NAMES } from "../shared/stages";
+import { endingSchema, type Reason, reasonSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
+import { STAGE_NAMES } from "../shared/stages";
 
 // Every object here is loose, so that a field which only a newer version of the plugin knows survives when this one
 // writes the run.
@@ -42,6 +42,7 @@ const reportSchema = z.looseObject({
   tickets: z.array(z.looseObject({ reference: z.string(), title: z.string() })).optional(),
   pr: z.string().optional(),
   branch: z.string().optional(),
+  ending: endingSchema.optional(),
 });
 
 // `copy` names their copy in the plugin's data folder.
@@ -274,13 +275,6 @@ export function handedOn<Field extends keyof Report>(run: StoredRun, field: Fiel
   const value = findHandedOn(run, field);
   if (value === undefined || value === null) throw new Error(`No agent of this run has reported "${String(field)}"`);
   return value;
-}
-
-// What the last agent of a stage has reported.
-export function reportOf({ agents }: StoredRun, stage: StageId): Report {
-  const report = agents.findLast((agent) => agent.stage === stage && agent.report)?.report;
-  if (!report) throw new Error(`The stage "${stage}" of this run has not reported`);
-  return report;
 }
 
 export interface RunStore {

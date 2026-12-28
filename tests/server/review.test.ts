@@ -132,8 +132,8 @@ test("without a forge, Review starts with the branch that Settle reported, as in
   expect((await paseo.waitForAgent("PR")).created.prompt).toContain("This run's code is on the branch `letters`.");
 });
 
-const NOT_YET = ["Settle: running", "PR: not started"];
-const WITH_REVIEW = ["Settle: running", "Review: not started", "PR: not started"];
+const NOT_YET = ["Settle: running", "PR: not started", "Ship: not started"];
+const WITH_REVIEW = ["Settle: running", "Review: not started", "PR: not started", "Ship: not started"];
 
 test("the open Run tab follows the switch until the run moves on from Settle, and what comes then stays", async ({
   paseo,
@@ -149,17 +149,17 @@ test("the open Run tab follows the switch until the run moves on from Settle, an
   paseo.settings = on;
   await finish(settle, { pr });
   const review = await paseo.waitForAgent("Review");
-  await expect.poll(outline).toEqual(["Settle: finished", "Review: running", "PR: not started"]);
+  await expect.poll(outline).toEqual(["Settle: finished", "Review: running", "PR: not started", "Ship: not started"]);
   const badges = paseo.plugin.watch(allRunsSubscription, {});
   expect(badges.events).toMatchObject([{ runs: [{ stage: "Review", state: "running" }] }]);
 
   // Too late for this run.
   paseo.settings = off;
   await aWhile();
-  expect(outline()).toEqual(["Settle: finished", "Review: running", "PR: not started"]);
+  expect(outline()).toEqual(["Settle: finished", "Review: running", "PR: not started", "Ship: not started"]);
   await finish(review, { pr });
   await finish(await paseo.waitForAgent("PR"), { pr });
-  await expect.poll(outline).toEqual(["Settle: finished", "Review: finished", "PR: finished"]);
+  await expect.poll(outline).toEqual(["Settle: finished", "Review: finished", "PR: finished", "Ship: not started"]);
 });
 
 test("a run that passed Review by never shows it, also when it is switched on after that", async ({
@@ -175,9 +175,9 @@ test("a run that passed Review by never shows it, also when it is switched on af
   const prAgent = await paseo.waitForAgent("PR");
   paseo.settings = on;
   await aWhile();
-  expect(outline()).toEqual(["Settle: finished", "PR: running"]);
+  expect(outline()).toEqual(["Settle: finished", "PR: running", "Ship: not started"]);
   await finish(prAgent, { pr });
-  await expect.poll(outline).toEqual(["Settle: finished", "PR: finished"]);
+  await expect.poll(outline).toEqual(["Settle: finished", "PR: finished", "Ship: not started"]);
   expect(titlesAfter(paseo.agents, settle)).toEqual(["PR"]);
 });
 
@@ -190,16 +190,16 @@ test("a Run tab that is opened later shows Review by the switch too, also after 
   const names = () => {
     const { events, close } = paseo.plugin.watch(runSubscription, { workspaceId });
     close();
-    return events[0]?.run?.stages.map(({ name }) => name).slice(-2);
+    return events[0]?.run?.stages.map(({ name }) => name).slice(-3);
   };
   paseo.settings = on;
-  await expect.poll(names).toEqual(["Review", "PR"]);
+  await expect.poll(names).toEqual(["Review", "PR", "Ship"]);
   await paseo.reloadPlugin();
-  expect(names()).toEqual(["Review", "PR"]);
+  expect(names()).toEqual(["Review", "PR", "Ship"]);
   await paseo.reloadPlugin(() => {
     paseo.settings = off;
   });
-  expect(names()).toEqual(["Settle", "PR"]);
+  expect(names()).toEqual(["Settle", "PR", "Ship"]);
 });
 
 // The report counts, but the run moves on only when it is continued.
@@ -213,9 +213,11 @@ test("in a stopped run, the switch counts as it is when the run is continued", a
   await settle.callTool("deliverer_report", { pr });
   await stop();
   await aWhile();
-  expect(outline()).toEqual(["Settle: finished", "PR: not started"]);
+  expect(outline()).toEqual(["Settle: finished", "PR: not started", "Ship: not started"]);
   paseo.settings = on;
-  await expect.poll(outline).toEqual(["Settle: finished", "Review: not started", "PR: not started"]);
+  await expect
+    .poll(outline)
+    .toEqual(["Settle: finished", "Review: not started", "PR: not started", "Ship: not started"]);
   expect(titlesAfter(paseo.agents, settle)).toEqual([]);
   await goOn();
   await paseo.waitForAgent("Review");
@@ -227,12 +229,12 @@ test("settings that can't be read count as off", async ({ paseo, settle, finish,
   await expect.poll(outline).toEqual(WITH_REVIEW);
   paseo.settings = { rows: "damaged", review: { isOn: true } };
   await finish(settle, { pr });
-  await expect.poll(outline).toEqual(["Settle: finished", "PR: failed"]);
+  await expect.poll(outline).toEqual(["Settle: finished", "PR: failed", "Ship: not started"]);
 
   paseo.settings = on;
   await goOn();
   await paseo.waitForAgent("PR");
-  expect(outline()).toEqual(["Settle: finished", "PR: running"]);
+  expect(outline()).toEqual(["Settle: finished", "PR: running", "Ship: not started"]);
   expect(titlesAfter(paseo.agents, settle)).toEqual(["PR"]);
 });
 
@@ -247,11 +249,11 @@ test("a Review that could not start is started by Continue once its row is right
   const broken = { ...rows, review: { ...claude, model: "medium" } };
   paseo.settings = settings(broken, { isOn: true });
   await finish(settle, { pr });
-  await expect.poll(outline).toEqual(["Settle: finished", "Review: failed", "PR: not started"]);
+  await expect.poll(outline).toEqual(["Settle: finished", "Review: failed", "PR: not started", "Ship: not started"]);
   paseo.settings = settings(broken, { isOn: false });
   await goOn();
   await aWhile();
-  expect(outline()).toEqual(["Settle: finished", "Review: failed", "PR: not started"]);
+  expect(outline()).toEqual(["Settle: finished", "Review: failed", "PR: not started", "Ship: not started"]);
   paseo.settings = off;
   await goOn();
   await paseo.waitForAgent("Review");
@@ -279,7 +281,7 @@ test("a Review whose row is no longer Claude fails to start and says why, until 
   paseo.settings = settings({ ...rows, review: fake }, { isOn: true });
   await finish(settle, { pr });
   await expect.poll(failure).toEqual(needsClaude("Review"));
-  expect(outline()).toEqual(["Settle: finished", "Review: failed", "PR: not started"]);
+  expect(outline()).toEqual(["Settle: finished", "Review: failed", "PR: not started", "Ship: not started"]);
 
   paseo.settings = settings({ ...rows, review: null }, { isOn: true });
   await goOn();
@@ -289,7 +291,7 @@ test("a Review whose row is no longer Claude fails to start and says why, until 
   paseo.settings = on;
   await goOn();
   expect((await paseo.waitForAgent("Review")).created.config).toMatchObject({ provider: "claude-work/large" });
-  await expect.poll(outline).toEqual(["Settle: finished", "Review: running", "PR: not started"]);
+  await expect.poll(outline).toEqual(["Settle: finished", "Review: running", "PR: not started", "Ship: not started"]);
 });
 
 test("Review reports a PR, or a branch that exists", async ({ paseo, settle, finish }) => {
@@ -327,5 +329,5 @@ test("Review keeps a reviewer that stopped at a usage limit, and waits for it", 
   review.endTurn();
   await aWhile();
   expect(review.messages).toEqual([]);
-  expect(outline()).toEqual(["Settle: finished", "Review: running", "PR: not started"]);
+  expect(outline()).toEqual(["Settle: finished", "Review: running", "PR: not started", "Ship: not started"]);
 });

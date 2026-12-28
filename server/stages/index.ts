@@ -10,10 +10,12 @@ import { withoutFrontmatter } from "../skills";
 import { implement } from "./implement";
 import { mapAgent } from "./map-agent";
 import { pr } from "./pr";
+import { findCode } from "./pr-or-branch";
 import { refine } from "./refine";
 import { review } from "./review";
 import { retryValues } from "./retry";
 import { settle } from "./settle";
+import { ship } from "./ship";
 import { spec } from "./spec";
 import { ticketAgent } from "./ticket-agent";
 import { tickets } from "./tickets";
@@ -63,6 +65,7 @@ export const STAGES = {
   settle,
   review,
   pr,
+  ship,
 } satisfies Record<string, Stage>;
 
 export function findStage({ stage, ticket }: Pick<StoredAgent, "stage" | "ticket">): Stage {
@@ -76,10 +79,11 @@ export function rowNamesOf(stage: StageId): { agent: RowName; children: RowName 
   return { agent: row, children: childRow };
 }
 
-// The stage whose agent starts when this one has finished. None after the last stage, and none before and on Work
+// The stage whose agent starts when this one has finished. None where the run ends, and none before and on Work
 // the map, whose agents start round by round, until the map is complete.
 export function stageAfter({ stage, report }: StoredAgent, reviewIsOn: boolean): StageId | undefined {
-  if (report?.map !== undefined || (stage === "workTheMap" && !report?.complete)) return undefined;
+  if (reportsLast({ stage, report }) || report?.map !== undefined || (stage === "workTheMap" && !report?.complete))
+    return undefined;
   // Without a map, there is none to work.
   const isSkipped = (id: StageId) => id === "workTheMap" || (id === "review" && !reviewIsOn);
   return STAGE_IDS.slice(STAGE_IDS.indexOf(stage) + 1).find((id) => !isSkipped(id));
@@ -90,10 +94,12 @@ export function handoffSuffix(stage: Stage, run: StoredRun, rows: Rows, agent: S
   return agentText(stage.text, {
     hasSkill: stage.skill !== undefined,
     isFirstStage: stage === refine,
-    isLastStage: reportsLast(agent),
+    // PR has not reported yet, and will most likely report what it starts from: a PR, or without a forge a branch.
+    isLastStage: reportsLast({ stage: agent.stage, report: findCode(run) }),
     recordAssumptions: recordsAssumptions,
     threadsAreAssumptions: recordsAssumptions,
     threadsAreFindings: stage === review,
+    threadsAreComments: stage === ship,
     ...retryValues(run, agent),
     ...stage.values(run, rows, agent),
   });

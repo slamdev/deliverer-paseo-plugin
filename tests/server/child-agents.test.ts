@@ -7,7 +7,7 @@ const forge = "https://github.com/slamdev/newsletter/issues";
 
 // `startStage` plays the run up to a stage and gives its agent.
 const test = base.extend<{
-  startStage: (stage: "Refine" | "Trim" | "Implement" | "Settle" | "Review") => Promise<Agent>;
+  startStage: (stage: "Refine" | "Trim" | "Implement" | "Settle" | "Review" | "Ship") => Promise<Agent>;
 }>({
   startStage: async ({ paseo, workspaceId }, use) =>
     use(async (stage) => {
@@ -20,7 +20,8 @@ const test = base.extend<{
         ["Tickets", { spec: `${forge}/2` }],
         ["Implement", { tickets: [{ reference: `${forge}/3`, title: "Visitors sign up" }] }],
         ["Settle", { pr: "https://github.com/slamdev/newsletter/pull/9" }],
-        ["Review", { pr: "https://github.com/slamdev/newsletter/pull/9" }],
+        [stage === "Review" ? "Review" : "PR", { pr: "https://github.com/slamdev/newsletter/pull/9" }],
+        ["Ship", { pr: "https://github.com/slamdev/newsletter/pull/9" }],
       ] as const;
       for (const [next, report] of reports) {
         await agent.callTool("deliverer_report", report);
@@ -62,7 +63,7 @@ test("a child with other settings than its row's is refused, and the refusal nam
 const rows = { default: fake, implementer: { ...fake, model: "small" } };
 const implementer = { provider: "fake/small", settings: { modeId: "auto" } };
 
-test.for(["Implement", "Settle"] as const)(
+test.for(["Implement", "Settle", "Ship"] as const)(
   "every child under %s gets the Implementer row, in whatever workspace and at any depth",
   async (stage, { paseo, startStage }) => {
     paseo.settings = settings(rows);

@@ -8,7 +8,7 @@ includes:
   answer-thread: The commands that list, answer, resolve and reopen the threads on the PR
   report: How to report, once, and what holds afterwards
 values:
-  pr: Web address of the draft PR. There is none where the repository has no forge
+  pr: Web address of the PR. There is none where the repository has no forge
   spec: Web address or file path of the spec
   branch: Name of the branch with the run's code
   reviewerProvider: Provider and model that the reviewers have to be created with, such as `claude/opus`

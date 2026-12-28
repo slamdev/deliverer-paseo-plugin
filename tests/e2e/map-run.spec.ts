@@ -88,6 +88,7 @@ const script: Script = [
   // It finds no assumption, and so asks nothing.
   { prompt: `Implement handed on the draft PR ${pr}.`, steps: [report({ pr })] },
   { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
+  { prompt: `PR handed on ${pr}, ready for review`, steps: [report({ ending: "shipped" })] },
   { prompt: "Take bookings for tables", steps: [ask("Is the deposit still unclear?")] },
 ];
 
@@ -97,7 +98,7 @@ test("a run goes from /deliver over its map to its summary", async ({ page, runT
 
   const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
   await expect(runTab.getByText("Settle this: Is the deposit still unclear?")).toBeVisible();
-  await expect(outline).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR"]);
+  await expect(outline).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR", "Ship"]);
   await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await answerRound(runTab, "Is the deposit still unclear?");
 
@@ -124,6 +125,7 @@ test("a run goes from /deliver over its map to its summary", async ({ page, runT
     "Implement",
     "Settle",
     "PR",
+    "Ship",
   ]);
   for (const child of ["Booking form", "Opening hours"]) {
     await expect(outline.filter({ hasText: child })).toHaveText(`${child}finished`);

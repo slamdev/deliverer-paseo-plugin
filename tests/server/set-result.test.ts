@@ -160,6 +160,7 @@ test("Refine can be set to a briefing, which leads to Spec without a map", async
     "Implement",
     "Settle",
     "PR",
+    "Ship",
   ]);
 });
 

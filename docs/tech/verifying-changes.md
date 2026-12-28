@@ -87,6 +87,8 @@ the time of the slower one.
 
 - **A stage's suffix** is its file in `agent-texts/stages`, with the blocks that it includes from `agent-texts/shared`.
   The child rules are in the block `child-agents`.
+- **The prepared runs for Settle, Review and PR end with Stop run**, pressed once Ship asks its question. Their PRs are
+  never merged, because two of them are into `main`. So nobody answers that question.
 - **When `rooms` was played, look for the finding first** that Refine ended the other way. The run proves these things
   only while it has no map.
 - **A skill's text** where a suffix relies on it counts as a change of that suffix.
@@ -184,7 +186,8 @@ $3.50, of which Settle took 4 minutes and $1.20.
    again with other gaps. Answers that leave something open bring a second round before the fix.
 5. **Look at the threads just before you send the answers, and again while the implementer works.** GitHub doesn't tell
    afterwards when a thread was resolved.
-6. **Save what `cli logs <agent> --json` gives for Implement, Settle and the child agents of Settle.** Without `--json` it
+6. **Press Stop run once Ship asks its question**, and never have the PR merged. Then **save what
+   `cli logs <agent> --json` gives for Implement, Settle and the child agents of Settle.** Without `--json` it
    cuts off long tool calls, and with them Settle's questions and the implementer's task. Implement's last message says
    how many assumptions were posted, and Settle's how many were accepted and overruled. `cli inspect <agent>` gives the
    model and mode of a child agent. Then run `down`.
@@ -225,7 +228,8 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
    Implement and Settle the address of the PR. The harness's limits don't apply here either, so watch cost and time.
 5. **Answer what Review asks** with its recommendation, unless the spec says otherwise. It asks before a fix that would
    change the spec, and after a third round with a bug.
-6. **Save what `cli logs <agent> --json` gives for Review, its child agents and PR**, and the folder
+6. **Press Stop run once Ship asks its question**, and never have the PR merged. Then **save what
+   `cli logs <agent> --json` gives for Review, its child agents and PR**, and the folder
    `home/.claude/projects` of the throwaway: only there it shows which diff a reviewer looked at. Then run `down`.
 7. **Clear by hand what this run made**, both branches included, before another run starts. The Refine of a whole run
    that started too early found them, and asked whether its work belongs there.
@@ -261,8 +265,9 @@ from the start of PR to its end.
    for Review, on the existing branch. Review itself stays off, so the settings get no `review`.
 5. **Use "Set result by hand" at once for every stage up to Settle**, with the values that step 4 for Review names. After
    Settle's, PR starts.
-6. **Once the run has ended, write a comment on the PR and wait five minutes.** It would wake the agent if its watch still
-   went on. Read in Paseo's code and not tried: a watch looks every 20 seconds, and collects its news for another 30.
+6. **Press Stop run once Ship asks its question**, and never have the PR merged. Then **write a comment on the PR and
+   wait five minutes.** It would wake the PR agent if its watch still went on. Read in Paseo's code and not tried: a
+   watch looks every 20 seconds, and collects its news for another 30.
 7. **Save what `cli logs <agent> --json` gives for PR.** Then run `down`, and clear by hand what this run made, before
    another run starts.
 

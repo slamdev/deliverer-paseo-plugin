@@ -55,7 +55,11 @@ const script: Script = [
   { prompt: `The spec is ${spec}. Its tickets are:`, steps: [report({ pr })] },
   { prompt: `Implement handed on the draft PR ${pr}.`, steps: [report({ pr })] },
   { prompt: `Settle handed on the draft PR ${pr}.`, steps: startRound(1) },
-  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr }), { say: "The PR is ready" }] },
+  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
+  {
+    prompt: `PR handed on ${pr}, ready for review`,
+    steps: [report({ ending: "shipped" }), { say: "The release is there" }],
+  },
   {
     prompt: "Take bookings for tables",
     steps: [{ shell: "git commit --quiet --allow-empty --message Start" }, report({ briefing: issue(1) })],
@@ -98,7 +102,7 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   await expect(runTab.getByText("Review started with")).toBeVisible({ timeout: 40_000 });
   await expect(agent("Code review 1")).toHaveText("Code review 1running");
   await expect(agent("Security review 1")).toHaveText("Security review 1running");
-  await expect(outline.last()).toHaveText("PRnot started");
+  await expect(outline.last()).toHaveText("Shipnot started");
   goOn(workspace, "review");
 
   await expect(agent("Fixes of round 1")).toHaveText("Fixes of round 1running", { timeout: 20_000 });
@@ -108,9 +112,19 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   goOn(workspace, "fix");
 
   await expect(runTab.getByText("The run is finished")).toBeVisible({ timeout: 40_000 });
-  await expect(runTab.getByText("PR started with")).toBeVisible();
-  await expect(runTab.getByText("The PR is ready")).toBeVisible();
-  await expect(outline).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "Review", "PR"]);
+  await expect(runTab.getByText("Ship started with")).toBeVisible();
+  await expect(runTab.getByText("The release is there")).toBeVisible();
+  await expect(outline).toContainText([
+    "Refine",
+    "Spec",
+    "Trim",
+    "Tickets",
+    "Implement",
+    "Settle",
+    "Review",
+    "PR",
+    "Ship",
+  ]);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
 
   const reviewer = "fake-claude/large, auto";

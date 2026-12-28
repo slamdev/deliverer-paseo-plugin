@@ -24,6 +24,7 @@ const OWN_ROWS = [
   "settle",
   "review",
   "pr",
+  "ship",
   "implementer",
 ] as const satisfies (keyof Settings["rows"])[];
 
@@ -107,9 +108,19 @@ test("the row of every stage is checked", async ({ paseo }) => {
     { isOn: true },
   );
   expect(await titles(paseo)).toEqual(
-    ["Refine", "Map ticket", "Spec", "Trim", "Tickets", "Implement", "Implementer", "Settle", "Review", "PR"].map(
-      (row) => `${row}: this model is no longer offered`,
-    ),
+    [
+      "Refine",
+      "Map ticket",
+      "Spec",
+      "Trim",
+      "Tickets",
+      "Implement",
+      "Implementer",
+      "Settle",
+      "Review",
+      "PR",
+      "Ship",
+    ].map((row) => `${row}: this model is no longer offered`),
   );
 });
 

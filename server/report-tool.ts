@@ -66,12 +66,13 @@ function answer(
 ): AgentToolResult {
   if (agent.dismissed) return refuse(noLongerWaits(agent.dismissed));
   if (agent.report) {
-    const { outcome, complete } = agent.report;
+    const { outcome, complete, ending } = agent.report;
     // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
     if (isDeepStrictEqual(agent.report, report)) return { text: "This was already accepted. End your turn." };
     const first = [
       ...(complete ? ["that the map is complete"] : []),
       ...(outcome ? [outcome] : []),
+      ...(ending ? [ending] : []),
       ...references(agent.report).map(({ value }) => value),
     ];
     return refuse(

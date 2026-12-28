@@ -78,12 +78,14 @@ test("a run that was past Spec before Trim existed goes on to its end without it
     "Implement: not started",
     "Settle: not started",
     "PR: not started",
+    "Ship: not started",
   ]);
   const started = paseo.agents.length;
   await finish(ticketsAgent, { tickets });
   await finish(await paseo.waitForAgent("Implement"), { pr });
   await finish(await paseo.waitForAgent("Settle"), { pr });
   await finish(await paseo.waitForAgent("PR"), { pr });
+  await finish(await paseo.waitForAgent("Ship"), { ending: "shipped" });
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, spec });
   expect(states()).toEqual([
     "Refine: finished",
@@ -93,8 +95,14 @@ test("a run that was past Spec before Trim existed goes on to its end without it
     "Implement: finished",
     "Settle: finished",
     "PR: finished",
+    "Ship: finished",
   ]);
-  expect(paseo.agents.slice(started).map(({ created }) => created.title)).toEqual(["Implement", "Settle", "PR"]);
+  expect(paseo.agents.slice(started).map(({ created }) => created.title)).toEqual([
+    "Implement",
+    "Settle",
+    "PR",
+    "Ship",
+  ]);
 });
 
 // The plugin is updated from a version without Settle.
@@ -120,15 +128,16 @@ test("a run that was past Implement before Settle existed goes on to its end wit
       .at(-1)
       ?.run?.stages.slice(4)
       .map(({ name, state }) => `${name}: ${state}`);
-  expect(states()).toEqual(["Implement: finished", "Settle: not started", "PR: running"]);
-  expect(events.at(-1)?.run?.stages.at(-1)).toMatchObject({
+  expect(states()).toEqual(["Implement: finished", "Settle: not started", "PR: running", "Ship: not started"]);
+  expect(events.at(-1)?.run?.stages.at(-2)).toMatchObject({
     agents: [{ startedWith: `${pr}\n${spec}`, retry: { references: [{ value: pr }, { value: spec }] } }],
   });
   const started = paseo.agents.length;
   await finish(prAgent, { pr });
+  await finish(await paseo.waitForAgent("Ship"), { ending: "shipped" });
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, spec });
-  expect(states()).toEqual(["Implement: finished", "Settle: not started", "PR: finished"]);
-  expect(paseo.agents).toHaveLength(started);
+  expect(states()).toEqual(["Implement: finished", "Settle: not started", "PR: finished", "Ship: finished"]);
+  expect(paseo.agents.slice(started).map(({ created }) => created.title)).toEqual(["Ship"]);
 });
 
 // The plugin is updated from a version without Review, whose settings lack the switch, and it is switched on then.
@@ -149,12 +158,13 @@ test("a run that was past Settle before Review existed goes on to its end withou
       .at(-1)
       ?.run?.stages.slice(4)
       .map(({ name }) => name);
-  expect(names()).toEqual(["Implement", "Settle", "PR"]);
+  expect(names()).toEqual(["Implement", "Settle", "PR", "Ship"]);
   const started = paseo.agents.length;
   await finish(prAgent, { pr });
+  await finish(await paseo.waitForAgent("Ship"), { ending: "shipped" });
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, spec });
-  expect(names()).toEqual(["Implement", "Settle", "PR"]);
-  expect(paseo.agents).toHaveLength(started);
+  expect(names()).toEqual(["Implement", "Settle", "PR", "Ship"]);
+  expect(paseo.agents.slice(started).map(({ created }) => created.title)).toEqual(["Ship"]);
 });
 
 test("a run is one file with a format number", async ({ paseo, workspaceId }) => {

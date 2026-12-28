@@ -25,6 +25,8 @@ const reportSchema = z.object({
   spec: z.string().optional(),
   tickets: z.array(referenceSchema).optional(),
   pr: z.string().optional(),
+  // Without a forge.
+  branch: z.string().optional(),
 });
 
 const storedRunSchema = z.object({

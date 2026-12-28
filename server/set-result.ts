@@ -49,7 +49,7 @@ function namesOfWorking(run: StoredRun, agent: StoredAgent, agents: PaseoAgents)
 
 export function toSettable(run: StoredRun, agents: PaseoAgents): Settable | null {
   const stage = openStage(run);
-  if (!stage) return null;
+  if (!stage || RESULT_FIELDS[stage].length === 0) return null;
   const unfinished = unfinishedIn(run, stage);
   const working = (some: StoredAgent[]) => some.flatMap((agent) => namesOfWorking(run, agent, agents));
   const waiting = stage === "workTheMap" ? (run.waitingTickets ?? []) : [];

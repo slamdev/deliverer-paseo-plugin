@@ -15,6 +15,7 @@ export const RESULT_FIELDS = {
   settle: ["pr", "branch"],
   review: ["pr", "branch"],
   pr: ["pr", "branch"],
+  ship: [],
 } as const satisfies Record<StageId, readonly string[]>;
 
 export type ResultField = (typeof RESULT_FIELDS)[StageId][number];
