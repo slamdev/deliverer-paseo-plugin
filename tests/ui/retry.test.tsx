@@ -139,7 +139,7 @@ test("shows the references, and says what is wrong with a correction", async () 
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("a Retry that doesn't reach the server is said, and one under way is not sent twice", async () => {
+test("a Retry that doesn't reach the server is said, also when its dialog was closed meanwhile", async () => {
   tell([agent("Implement", "running", { retry: nothing })]);
   let fail: (error: Error) => void = () => {};
   const answer = await openRunTab(vi.fn(() => new Promise<object>((_, reject) => (fail = reject))));
@@ -147,6 +147,11 @@ test("a Retry that doesn't reach the server is said, and one under way is not se
   await retry();
   await retry();
   expect(answer).toHaveBeenCalledTimes(1);
+  await press(dialog().getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await openControls();
+  await press(screen.getByRole("menuitem", { name: "Retry Implement" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   await act(async () => fail(new Error("Paseo is not reachable")));
   expect(dialog().getByRole("alert").textContent).toContain("Paseo is not reachable");
 });

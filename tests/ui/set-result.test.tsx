@@ -272,7 +272,7 @@ test("a refused result stays in the form with the reason, and can be put right",
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("a result that doesn't reach the server is kept, and can't be sent twice meanwhile", async () => {
+test("a result that doesn't reach the server comes back, also when the form was closed meanwhile", async () => {
   await openForm(only("spec"));
   type("Spec", "docs/spec.md");
   let fail = (_error: Error) => {};
@@ -280,7 +280,12 @@ test("a result that doesn't reach the server is kept, and can't be sent twice me
   await send();
   expect(canSend()).toBe(false);
   await press(form().getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await press(screen.getByRole("button", { name: "Run controls" }));
+  await press(screen.getByRole("menuitem", { name: "Set result by hand" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   await act(async () => fail(new Error("Paseo is not reachable")));
+  expect(form().getByRole<HTMLInputElement>("textbox", { name: "Spec" }).value).toBe("docs/spec.md");
   expect(form().getByRole("alert").textContent).toContain("Paseo is not reachable");
   expect(canSend()).toBe(true);
 });

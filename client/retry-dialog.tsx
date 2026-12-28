@@ -23,7 +23,7 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
   const { questions = 0, answers = 0, references = [] } = agent.retry ?? {};
   const [withAnswers, setWithAnswers] = useState(answers > 0);
   const [values, setValues] = useState(references.map(({ value }) => value));
-  const { sending, problem, setProblem, send } = useSending();
+  const { sending, problem, setProblem, send, dialog } = useSending();
 
   const corrections = references.map(({ id }, index) => ({ id, value: values[index] ?? "" }));
   const press = () => send(() => retry({ agentId: agent.id, withAnswers, corrections }), onClose);
@@ -36,7 +36,7 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
   ];
 
   return (
-    <Modal title={`Retry ${agent.name}?`} open onOpenChange={(open) => !open && !sending && onClose()}>
+    <Modal title={`Retry ${agent.name}?`} {...dialog(onClose)}>
       <Modal.Content>
         {consequences.map((consequence) => (
           <Text key={consequence} style={text}>

@@ -1,9 +1,10 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 import { agentText } from "../../server/agent-texts";
 import type { Answer, RoundView } from "../../shared/questions";
 import { type AgentView, runSubscription } from "../../shared/run";
 import { drawMessage, loadClientPart } from "./client-part";
+import { toast } from "./paseo-ui";
 import { noPaseo, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
@@ -154,7 +155,7 @@ test("a change that was not sent leaves the answer as it was", async () => {
   expect(screen.getByRole("radio", { name: "Two hours before" }).getAttribute("aria-checked")).toBe("false");
 });
 
-test("a change is sent once, and stays with the reason when it does not reach the agent", async () => {
+test("a change is sent once, and comes back with the reason when it does not reach the agent", async () => {
   tell(first, second);
   showMessage();
   await summary();
@@ -165,9 +166,11 @@ test("a change is sent once, and stays with the reason when it does not reach th
   change = () => held.then(() => ({ refused: "The change did not reach the agent: The provider is switched off" }));
   press("button", "Send change");
   expect(sendButton()?.disabled).toBe(true);
-  // Closed now, it could not say what became of the change.
+  // Closed now, the dialog comes back to say what became of the change. Until then there is no second one.
   press("button", "Close");
-  expect(sendButton()).toBeTruthy();
+  expect(sendButton()).toBeNull();
+  press("button", CHANGE);
+  expect(sendButton()).toBeNull();
   await act(async () => answerNow());
   expect((await screen.findByRole("alert")).textContent).toContain("The provider is switched off");
   expect(screen.getByRole("radio", { name: "Two hours before" }).getAttribute("aria-checked")).toBe("true");
@@ -176,6 +179,23 @@ test("a change is sent once, and stays with the reason when it does not reach th
   press("button", "Send change");
   await waitFor(() => expect(sendButton()).toBeNull());
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a refused change is said also after the human has left the chat", async () => {
+  toast.error.mockClear();
+  tell(first, second);
+  showMessage();
+  await summary();
+  press("button", CHANGE);
+  press("radio", "Two hours before");
+  let answerNow = () => {};
+  const held = new Promise<void>((resolve) => (answerNow = resolve));
+  change = () => held.then(() => ({ refused: "This answer can no longer be changed." }));
+  press("button", "Send change");
+  press("button", "Close");
+  cleanup();
+  await act(async () => answerNow());
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith("This answer can no longer be changed.");
 });
 
 // The chat outlives the run's file, for example when a newer version of the plugin has written it.

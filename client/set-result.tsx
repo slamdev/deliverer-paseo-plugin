@@ -42,43 +42,16 @@ interface Props {
   look: Look;
   workspaceId: string;
   run: RunView;
-  // The stage that the human opened the form for, or `null` while it is closed.
-  stage: StageId | null;
+  // The one that the human opened the form for.
+  stage: StageId;
   onClose: () => void;
-}
-
-// Asks for what a stage's agent would report. To send it is the confirmation.
-export function SetResult({ look, workspaceId, run, stage, onClose }: Props) {
-  const call = useSending();
-  const close = () => {
-    call.setProblem(null);
-    onClose();
-  };
-  return (
-    <Modal
-      title={stage ? `Set the result of ${STAGE_NAMES[stage]}` : ""}
-      open={stage !== null}
-      onOpenChange={(open) => !open && !call.sending && close()}
-    >
-      {stage && (
-        <Modal.Content>
-          <Form {...{ look, workspaceId, run, stage, call }} onClose={close} />
-        </Modal.Content>
-      )}
-    </Modal>
-  );
 }
 
 const NOTHING: Omit<Settable, "stage"> = { working: [], tickets: [] };
 
-interface FormProps extends Props {
-  stage: StageId;
-  // Kept outside, because the form stays open while a result is sent.
-  call: ReturnType<typeof useSending>;
-}
-
-function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
-  const { sending, problem, setProblem } = call;
+// Asks for what a stage's agent would report. To send it is the confirmation.
+export function SetResult({ look, workspaceId, run, stage, onClose }: Props) {
+  const { sending, problem, setProblem, send, dialog } = useSending();
   const styles = useStyles(look);
   const setResult = useRpc(setResultRpc);
   const listFiles = useRpc(uncommittedFilesRpc);
@@ -114,92 +87,94 @@ function Form({ look, workspaceId, run, stage, onClose, call }: FormProps) {
     setProblem(null);
   };
 
-  const send = (sent: ResultField) => call.send(() => setResult({ workspaceId, stage, field: sent, value }), onClose);
+  const press = (sent: ResultField) => send(() => setResult({ workspaceId, stage, field: sent, value }), onClose);
 
   return (
-    <>
-      <Text style={styles.text}>
-        {isLast
-          ? "The run ends with this, as if the stage's agent had reported it."
-          : "The run goes on with this as if the stage's agent had reported it."}
-      </Text>
-      {needsChoice && (
-        <Choices
-          look={look}
-          label="Result"
-          options={choices.map((one) => ({ id: one, label: ENTRIES[one].choice }))}
-          chosen={field}
-          onChoose={(id) => {
-            setChosen(id);
-            setProblem(null);
-          }}
-        />
-      )}
-      {field === "ticket" && (
-        <Choices
-          look={look}
-          label="Ticket"
-          options={tickets.map(({ reference, title }) => ({ id: reference, label: title, detail: reference }))}
-          chosen={value}
-          onChoose={enter}
-        />
-      )}
-      {field && (!needsChoice || hint) && (
-        <View style={{ gap: 4 }}>
-          {!needsChoice && <Text style={styles.text}>{ENTRIES[field].choice}</Text>}
-          {hint && (
-            <>
-              <TextInput
-                key={field}
-                accessibilityLabel={ENTRIES[field].choice}
-                value={value}
-                multiline={field === "tickets"}
-                autoCapitalize="none"
-                autoCorrect={false}
-                onChangeText={enter}
-                style={{
-                  ...styles.text,
-                  ...styles.field,
-                  backgroundColor: styles.colors.surface0,
-                  ...(field === "tickets" && { minHeight: 120, textAlignVertical: "top" }),
-                }}
-              />
-              <Text style={styles.detail}>{hint}</Text>
-            </>
-          )}
-        </View>
-      )}
-      {stopped.length > 0 && (
-        <Notice look={look} text="These agents still work on it. They are stopped, and their open questions close.">
-          {stopped}
-        </Notice>
-      )}
-      {run.stopped && (
-        <Notice look={look} text="This run is stopped. It goes on with this, and so do all its other agents." />
-      )}
-      {files.data && files.data.files.length > 0 && (
-        <Notice look={look} text="These files are not committed. They stay as they are.">
-          {files.data.files}
-        </Notice>
-      )}
-      {failure && (
-        <Notice look={look} text="It could not be checked which files are not committed.">
-          {[failure]}
-        </Notice>
-      )}
-      {problem !== null && (
-        <Text accessibilityRole="alert" style={styles.danger}>
-          {problem}
+    <Modal title={`Set the result of ${STAGE_NAMES[stage]}`} {...dialog(onClose)}>
+      <Modal.Content>
+        <Text style={styles.text}>
+          {isLast
+            ? "The run ends with this, as if the stage's agent had reported it."
+            : "The run goes on with this as if the stage's agent had reported it."}
         </Text>
-      )}
-      <Button
-        look={look}
-        main
-        label="Set result"
-        disabled={sending || !field || (needsValue && value.trim() === "")}
-        onPress={() => field && void send(field)}
-      />
-    </>
+        {needsChoice && (
+          <Choices
+            look={look}
+            label="Result"
+            options={choices.map((one) => ({ id: one, label: ENTRIES[one].choice }))}
+            chosen={field}
+            onChoose={(id) => {
+              setChosen(id);
+              setProblem(null);
+            }}
+          />
+        )}
+        {field === "ticket" && (
+          <Choices
+            look={look}
+            label="Ticket"
+            options={tickets.map(({ reference, title }) => ({ id: reference, label: title, detail: reference }))}
+            chosen={value}
+            onChoose={enter}
+          />
+        )}
+        {field && (!needsChoice || hint) && (
+          <View style={{ gap: 4 }}>
+            {!needsChoice && <Text style={styles.text}>{ENTRIES[field].choice}</Text>}
+            {hint && (
+              <>
+                <TextInput
+                  key={field}
+                  accessibilityLabel={ENTRIES[field].choice}
+                  value={value}
+                  multiline={field === "tickets"}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  onChangeText={enter}
+                  style={{
+                    ...styles.text,
+                    ...styles.field,
+                    backgroundColor: styles.colors.surface0,
+                    ...(field === "tickets" && { minHeight: 120, textAlignVertical: "top" }),
+                  }}
+                />
+                <Text style={styles.detail}>{hint}</Text>
+              </>
+            )}
+          </View>
+        )}
+        {stopped.length > 0 && (
+          <Notice look={look} text="These agents still work on it. They are stopped, and their open questions close.">
+            {stopped}
+          </Notice>
+        )}
+        {run.stopped && (
+          <Notice look={look} text="This run is stopped. It goes on with this, and so do all its other agents." />
+        )}
+        {files.data && files.data.files.length > 0 && (
+          <Notice look={look} text="These files are not committed. They stay as they are.">
+            {files.data.files}
+          </Notice>
+        )}
+        {failure && (
+          <Notice look={look} text="It could not be checked which files are not committed.">
+            {[failure]}
+          </Notice>
+        )}
+        {problem !== null && (
+          <Text accessibilityRole="alert" style={styles.danger}>
+            {problem}
+          </Text>
+        )}
+        <Button
+          look={look}
+          main
+          label="Set result"
+          disabled={sending || !field || (needsValue && value.trim() === "")}
+          onPress={() => field && void press(field)}
+        />
+      </Modal.Content>
+    </Modal>
   );
 }
 
