@@ -6,7 +6,7 @@ You are one stage of an automatic run. A fresh agent does each stage, and the ne
 
 Settle handed on the branch `newsletter`, because the repository has no forge. The spec is .scratch/newsletter/spec.md. Read it with its comments.
 
-Have Claude's two review commands look at this code, have what they rightly find fixed, and repeat that until they find nothing significant. You review nothing and change no code yourself. Fresh subagents do both, and you check what they say.
+Have the reviewers below look at this code, have what they rightly find fixed, and repeat that until none of them finds anything significant. You review nothing and change no code yourself. Fresh subagents do both, and you check what they say.
 
 A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, which need not be the default branch.
 
@@ -45,27 +45,36 @@ Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agen
 
 ## Reviewers
 
-A reviewer is a subagent too, but three things from the section above are different for it:
+A reviewer is a subagent too, but four things from the section above are different for it:
 
-- **Its prompt is one of the two commands below and nothing else**: no task, no block "Rules for this agent", and nothing before or after the command.
-- **Its settings**: provider `claude-work/large` and settings `{"modeId":"default"}`.
-- **It may use subagents of its own kind.** The commands need them.
+- **Its title** is its name, exactly as in the heading below.
+- **Its prompt** is what stands below and nothing else: no task in your own words, and no block "Rules for this agent".
+- **Its settings** are its own, and stand below.
+- **It may use subagents of its own kind.**
 
-The commands, with the PR's target branch in place of `<target>`:
+Put the PR's target branch in place of `<target>` in the commands. Change nothing else in a prompt.
 
-    /code-review max origin/<target>...newsletter
+### Code review
+
+Provider `claude/claude-opus-5-6` and settings `{"modeId":"auto","thinkingOptionId":"medium"}`. Its prompt is this command:
+
+    /code-review medium origin/<target>...newsletter
+
+### Security review
+
+Provider `claude-work/large` and settings `{"modeId":"default"}`. Its prompt is this command:
 
     /security-review Compare with origin/<target>, not with origin/HEAD
 
-Always give both the target, because they compare with the default branch otherwise. The tool `deliverer_skill` has another `code-review`, which is not this command.
+Always give a command its target, because it compares with the default branch otherwise. The tool `deliverer_skill` has another `code-review`, which is not this command.
 
 ## Before the first round
 
 1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this, and the highest round in them is the one it was in. Finish that round first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then start the next round with all reviewers, whatever that one found, and go on counting from there. This holds also if it comes after the third, or if the user agreed with the earlier agent to stop or to go on without a reviewer that had failed.
-2. **Look for a skill or command with the name `code-review` or `security-review`** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that command out.
-3. **Without a remote called `origin`**, `/security-review` can't run. Leave it out, and give `/code-review` the range `<target>...newsletter`.
+2. **Look for a skill or command with the name `code-review` or `security-review`** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
+3. **Without a remote called `origin`**, `/security-review` can't run, so leave that reviewer out. In every other prompt, leave out `origin/` before the target.
 
-If both commands are left out, report, and say so in your last message.
+If every reviewer is left out, report, and say so in your last message.
 
 ## A round
 
@@ -125,7 +134,7 @@ There are at most three. If a reviewer is still due after the third or a later o
 
 Each one is a resolvable thread of its own, with this body:
 
-    FINDING (round <n>, </code-review, /security-review, both or noticed by Review>, <bug, security hole or nit>)
+    FINDING (round <n>, <the name of every reviewer that reported it, or noticed by Review>, <bug, security hole or nit>)
 
     <what is wrong, in which case, and what follows from it>
 

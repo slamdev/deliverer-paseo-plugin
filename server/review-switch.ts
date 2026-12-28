@@ -3,11 +3,11 @@ import { isReviewOn } from "./settings-rows";
 
 export interface ReviewSwitch {
   isOn(): boolean;
-  // Calls back whenever it is switched.
+  // Calls back whenever that changes.
   subscribe(listener: () => void): () => void;
 }
 
-// Keeps up with the switch of Review, for the Run tab, which can't wait until the settings are read.
+// Keeps up with whether a reviewer is on, for the Run tab, which can't wait until the settings are read.
 export async function followReviewSwitch(settings: Settings): Promise<ReviewSwitch> {
   const listeners = new Set<() => void>();
   let isOn: boolean | undefined;

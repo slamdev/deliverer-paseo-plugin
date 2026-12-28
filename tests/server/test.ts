@@ -9,8 +9,20 @@ import type { Agent } from "./stand-in/agents";
 import { Paseo } from "./stand-in/paseo";
 
 export const fake: SettingsRow = { provider: "fake", model: "large", thinking: null, mode: "auto" };
-// Of Claude's type, which the stage Review needs.
+// Of Claude's type, which Claude's two reviewers need.
 export const claude: SettingsRow = { ...fake, provider: "claude-work" };
+
+/** Review's part of the settings with both of Claude's reviewers on, each with this row. */
+export const bothOn = (row: SettingsRow = claude): Settings["review"] => ({
+  codeReview: { isOn: true, row },
+  securityReview: { isOn: true, row },
+});
+
+/** The same with both off, which keeps their rows. */
+export const bothOff = (row: SettingsRow = claude): Settings["review"] => ({
+  codeReview: { isOn: false, row },
+  securityReview: { isOn: false, row },
+});
 
 // Without `review`, as a version without Review has stored them.
 export function settings(rows: Partial<Settings["rows"]>, review?: Partial<Settings["review"]>): unknown {

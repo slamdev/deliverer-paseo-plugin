@@ -7,8 +7,10 @@ import {
   startRunRpc,
   stopRunRpc,
 } from "../../shared/run";
+import { setResultRpc } from "../../shared/set-result";
+import type { Settings } from "../../shared/settings";
 import type { Agent } from "./stand-in/agents";
-import { claude, commit, expect, fake, git, settings, storedPrompt, suffixOf, test as base } from "./test";
+import { bothOff, claude, commit, expect, fake, git, settings, storedPrompt, suffixOf, test as base } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const spec = ".scratch/newsletter/spec.md";
@@ -18,22 +20,30 @@ const pr = `${pulls}/9`;
 
 const rows = {
   default: fake,
-  review: { ...claude, mode: "default" },
+  review: { ...fake, mode: "default" },
   implementer: { ...fake, model: "small", thinking: "high", mode: "default" },
 };
-const on = settings(rows, { isOn: true });
-const off = settings(rows, { isOn: false });
+const reviewers: Settings["review"] = {
+  codeReview: { isOn: true, row: { provider: "claude", model: "claude-opus-5-6", thinking: "medium", mode: "auto" } },
+  securityReview: { isOn: true, row: { ...claude, mode: "default" } },
+};
+const on = settings(rows, reviewers);
+const off = settings(rows, bothOff());
+const codeAlone = settings(rows, { ...reviewers, securityReview: { isOn: false, row: claude } });
+const securityAlone = settings(rows, { ...reviewers, codeReview: { isOn: false, row: claude } });
 
 // Time for what must not happen.
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 const test = base.extend<{
-  // The agent of Settle. The switch of Review is off until then.
+  // The agent of Settle. No reviewer is on until then.
   settle: Agent;
   // Reports for an agent and ends its turn.
   finish: (agent: Agent, value: object) => Promise<void>;
   // The names of the stages from Settle on in an open Run tab, with their states.
   outline: () => string[] | undefined;
+  // Why the newest agent of Review could not start.
+  failure: () => unknown;
   stop: () => Promise<void>;
   goOn: () => Promise<unknown>;
 }>({
@@ -62,6 +72,16 @@ const test = base.extend<{
       run?.stages.slice(run.stages.findIndex(({ name }) => name === "Settle"));
     await use(() => from(events.at(-1)?.run)?.map(({ name, state }) => `${name}: ${state}`));
   },
+  failure: async ({ paseo, workspaceId }, use) => {
+    const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+    await use(
+      () =>
+        events
+          .at(-1)
+          ?.run?.stages.find(({ name }) => name === "Review")
+          ?.agents.at(-1)?.failure,
+    );
+  },
   stop: async ({ paseo, workspaceId }, use) =>
     use(async () => {
       await paseo.plugin.call(stopRunRpc, { workspaceId });
@@ -73,17 +93,123 @@ const test = base.extend<{
 const titlesAfter = (agents: Agent[], agent: Agent) =>
   agents.slice(agents.indexOf(agent) + 1).map(({ created }) => created.title);
 
-test("with the switch on, Review starts with the draft PR that Settle reported, as in its stored prompt", async ({
+test("with both reviewers on, Review starts with the draft PR that Settle reported, as in its stored prompt", async ({
   paseo,
   settle,
   finish,
 }) => {
-  paseo.settings = settings(rows, { isOn: true, effort: "max" });
+  paseo.settings = on;
   await finish(settle, { pr });
   const review = await paseo.waitForAgent("Review");
   await expect(suffixOf(review)).toMatchFileSnapshot("prompts/review.txt");
-  expect(review.created.config).toEqual({ provider: "claude-work/large", modeId: "default" });
+  expect(review.created.config).toEqual({ provider: "fake/large", modeId: "default" });
 });
+
+// The section `Reviewers`, the one `Before the first round`, and what stands around them.
+function partsOf(prompt: string) {
+  const [before = "", rest = ""] = prompt.split(/^(?=## Reviewers$)/m);
+  const [reviewersPart = "", others = ""] = rest.split(/^(?=## Before the first round$)/m);
+  const [firstRound = "", after = ""] = others.split(/^(?=## A round$)/m);
+  return { reviewersPart, firstRound, around: before + after };
+}
+
+const FIRST_STEP =
+  "1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this, and the highest round in them is the one it was in. Finish that round first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then start the next round with all reviewers, whatever that one found, and go on counting from there. This holds also if it comes after the third, or if the user agreed with the earlier agent to stop or to go on without a reviewer that had failed.";
+const HOW_TO_START = `## Reviewers
+
+A reviewer is a subagent too, but four things from the section above are different for it:
+
+- **Its title** is its name, exactly as in the heading below.
+- **Its prompt** is what stands below and nothing else: no task in your own words, and no block "Rules for this agent".
+- **Its settings** are its own, and stand below.
+- **It may use subagents of its own kind.**
+
+Put the PR's target branch in place of \`<target>\` in the commands. Change nothing else in a prompt.
+`;
+
+test("with only the code review on, Review hears nothing of the security review", async ({ paseo, settle, finish }) => {
+  paseo.settings = codeAlone;
+  await finish(settle, { pr });
+  const { reviewersPart, firstRound, around } = partsOf(suffixOf(await paseo.waitForAgent("Review")));
+  expect(reviewersPart).toBe(`${HOW_TO_START}
+### Code review
+
+Provider \`claude/claude-opus-5-6\` and settings \`{"modeId":"auto","thinkingOptionId":"medium"}\`. Its prompt is this command:
+
+    /code-review medium origin/<target>...newsletter
+
+Always give a command its target, because it compares with the default branch otherwise. The tool \`deliverer_skill\` has another \`code-review\`, which is not this command.
+
+`);
+  expect(firstRound).toBe(`## Before the first round
+
+${FIRST_STEP}
+2. **Look for a skill or command with the name \`code-review\`** that would run in place of Claude's: a folder \`skills/<name>\` or a file \`<name>.md\` anywhere under \`commands\`, in the folder \`.claude\` of this repository and in \`~/.claude\`, or in \`$CLAUDE_CONFIG_DIR\` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
+3. **Without a remote called \`origin\`**, leave out \`origin/\` before the target in every prompt.
+
+If every reviewer is left out, report, and say so in your last message.
+
+`);
+  expect(around).toBe(partsOf(storedPrompt("review")).around);
+});
+
+test("with only the security review on, Review hears nothing of the code review", async ({ paseo, settle, finish }) => {
+  paseo.settings = securityAlone;
+  await finish(settle, { pr });
+  const { reviewersPart, firstRound, around } = partsOf(suffixOf(await paseo.waitForAgent("Review")));
+  expect(reviewersPart).toBe(`${HOW_TO_START}
+### Security review
+
+Provider \`claude-work/large\` and settings \`{"modeId":"default"}\`. Its prompt is this command:
+
+    /security-review Compare with origin/<target>, not with origin/HEAD
+
+Always give a command its target, because it compares with the default branch otherwise.
+
+`);
+  expect(firstRound).toBe(`## Before the first round
+
+${FIRST_STEP}
+2. **Look for a skill or command with the name \`security-review\`** that would run in place of Claude's: a folder \`skills/<name>\` or a file \`<name>.md\` anywhere under \`commands\`, in the folder \`.claude\` of this repository and in \`~/.claude\`, or in \`$CLAUDE_CONFIG_DIR\` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
+3. **Without a remote called \`origin\`**, \`/security-review\` can't run, so leave that reviewer out.
+
+If every reviewer is left out, report, and say so in your last message.
+
+`);
+  expect(around).toBe(partsOf(storedPrompt("review")).around);
+});
+
+test.for([
+  ["low", "low"],
+  ["medium", "medium"],
+  ["high", "high"],
+  ["xhigh", "xhigh"],
+  ["max", "max"],
+  // Paseo's own level, which the command doesn't know.
+  ["ultracode", "xhigh"],
+  ["off", "high"],
+  [null, "high"],
+] as const)(
+  "with the thinking level %s, the code review gets the effort %s",
+  async ([thinking, effort], { paseo, settle, finish }) => {
+    const row = { provider: "thinker", model: "deep", thinking, mode: null };
+    const levels = ["off", "low", "medium", "high", "xhigh", "max", "ultracode"].map((id) => ({ id, label: id }));
+    const model = { provider: "thinker", id: "deep", label: "Deep", thinkingOptions: levels };
+    paseo.providers.push({
+      provider: "thinker",
+      status: "ready",
+      enabled: true,
+      extends: "claude",
+      models: [model],
+      modes: [],
+    });
+    paseo.settings = settings(rows, { ...reviewers, codeReview: { isOn: true, row } });
+    await finish(settle, { pr });
+    expect(suffixOf(await paseo.waitForAgent("Review"))).toContain(
+      `\n    /code-review ${effort} origin/<target>...newsletter\n`,
+    );
+  },
+);
 
 test("PR starts with the draft PR that Review reported", async ({ paseo, settle, finish }) => {
   paseo.settings = on;
@@ -100,7 +226,7 @@ test("a Review agent that Retry starts hears first that it took another one's pl
   settle,
   finish,
 }) => {
-  paseo.settings = settings(rows, { isOn: true, effort: "max" });
+  paseo.settings = on;
   await finish(settle, { pr });
   const replaced = await paseo.waitForAgent("Review");
   const retry = { agentId: replaced.id, withAnswers: false, corrections: [] };
@@ -124,7 +250,7 @@ test("without a forge, Review starts with the branch that Settle reported, as in
   finish,
 }) => {
   git(paseo.workspace(workspaceId).directory, "branch", "letters");
-  paseo.settings = settings(rows, { isOn: true, effort: "max" });
+  paseo.settings = on;
   await finish(settle, { branch: "newsletter" });
   const review = await paseo.waitForAgent("Review");
   await expect(suffixOf(review)).toMatchFileSnapshot("prompts/review-without-forge.txt");
@@ -135,17 +261,19 @@ test("without a forge, Review starts with the branch that Settle reported, as in
 const NOT_YET = ["Settle: running", "PR: not started", "Ship: not started"];
 const WITH_REVIEW = ["Settle: running", "Review: not started", "PR: not started", "Ship: not started"];
 
-test("the open Run tab follows the switch until the run moves on from Settle, and what comes then stays", async ({
+test("the open Run tab follows whether a reviewer is on until the run moves on from Settle, and what comes then stays", async ({
   paseo,
   settle,
   finish,
   outline,
 }) => {
   expect(outline()).toEqual(NOT_YET);
-  paseo.settings = on;
-  await expect.poll(outline).toEqual(WITH_REVIEW);
-  paseo.settings = off;
-  await expect.poll(outline).toEqual(NOT_YET);
+  for (const either of [codeAlone, securityAlone]) {
+    paseo.settings = either;
+    await expect.poll(outline).toEqual(WITH_REVIEW);
+    paseo.settings = off;
+    await expect.poll(outline).toEqual(NOT_YET);
+  }
   paseo.settings = on;
   await finish(settle, { pr });
   const review = await paseo.waitForAgent("Review");
@@ -162,7 +290,7 @@ test("the open Run tab follows the switch until the run moves on from Settle, an
   await expect.poll(outline).toEqual(["Settle: finished", "Review: finished", "PR: finished", "Ship: not started"]);
 });
 
-test("a run that passed Review by never shows it, also when it is switched on after that", async ({
+test("a run that passed Review by never shows it, also when a reviewer is switched on after that", async ({
   paseo,
   settle,
   finish,
@@ -181,7 +309,7 @@ test("a run that passed Review by never shows it, also when it is switched on af
   expect(titlesAfter(paseo.agents, settle)).toEqual(["PR"]);
 });
 
-test("a Run tab that is opened later shows Review by the switch too, also after a reload of the plugin", async ({
+test("a Run tab that is opened later shows Review by the reviewers too, also after a reload of the plugin", async ({
   paseo,
   workspaceId,
   settle,
@@ -203,7 +331,7 @@ test("a Run tab that is opened later shows Review by the switch too, also after 
 });
 
 // The report counts, but the run moves on only when it is continued.
-test("in a stopped run, the switch counts as it is when the run is continued", async ({
+test("in a stopped run, the reviewers count as they are when the run is continued", async ({
   paseo,
   settle,
   outline,
@@ -227,7 +355,7 @@ test("in a stopped run, the switch counts as it is when the run is continued", a
 test("settings that can't be read count as off", async ({ paseo, settle, finish, outline, goOn }) => {
   paseo.settings = on;
   await expect.poll(outline).toEqual(WITH_REVIEW);
-  paseo.settings = { rows: "damaged", review: { isOn: true } };
+  paseo.settings = { rows: "damaged", review: reviewers };
   await finish(settle, { pr });
   await expect.poll(outline).toEqual(["Settle: finished", "PR: failed", "Ship: not started"]);
 
@@ -238,60 +366,98 @@ test("settings that can't be read count as off", async ({ paseo, settle, finish,
   expect(titlesAfter(paseo.agents, settle)).toEqual(["PR"]);
 });
 
-// The run has moved on to Review, so the switch no longer matters.
-test("a Review that could not start is started by Continue once its row is right, also with the switch off", async ({
+const NONE_ON = [
+  {
+    title: "No reviewer is on",
+    detail: "Switch one on and press Continue, or set the result of Review by hand to go on without it.",
+    inSettings: true,
+  },
+];
+const REVIEW_FAILED = ["Settle: finished", "Review: failed", "PR: not started", "Ship: not started"];
+
+// `/deliver` was fine, and the settings were changed since.
+test("a Review with a choice that is gone fails to start and says why, until Continue finds it right", async ({
   paseo,
   settle,
   finish,
   outline,
+  failure,
   goOn,
 }) => {
-  const broken = { ...rows, review: { ...claude, model: "medium" } };
-  paseo.settings = settings(broken, { isOn: true });
+  const gone = { isOn: true, row: { ...claude, model: "medium" } };
+  paseo.settings = settings(rows, { ...reviewers, securityReview: gone });
   await finish(settle, { pr });
-  await expect.poll(outline).toEqual(["Settle: finished", "Review: failed", "PR: not started", "Ship: not started"]);
-  paseo.settings = settings(broken, { isOn: false });
+  await expect.poll(failure).toEqual([
+    {
+      title: "Security review: this model is no longer offered",
+      detail: "The Security review row is set to “medium”. Choose another model.",
+      inSettings: true,
+    },
+  ]);
+  expect(outline()).toEqual(REVIEW_FAILED);
+
+  paseo.settings = settings(rows, { ...reviewers, codeReview: { isOn: true, row: fake } });
   await goOn();
-  await aWhile();
-  expect(outline()).toEqual(["Settle: finished", "Review: failed", "PR: not started", "Ship: not started"]);
-  paseo.settings = off;
+  await expect.poll(failure).toEqual([
+    {
+      title: "Code review: this provider is no longer offered",
+      detail: "The Code review row is set to “Fake agent”. Choose another provider.",
+      inSettings: true,
+    },
+  ]);
+  expect(titlesAfter(paseo.agents, settle)).toEqual([]);
+
+  paseo.settings = on;
   await goOn();
   await paseo.waitForAgent("Review");
+  await expect.poll(outline).toEqual(["Settle: finished", "Review: running", "PR: not started", "Ship: not started"]);
+});
+
+// The run has moved on to Review, so it is not skipped any more.
+test("a Review that Continue finds without a reviewer says so, and starts once one is on", async ({
+  paseo,
+  settle,
+  finish,
+  outline,
+  failure,
+  goOn,
+}) => {
+  const gone = { isOn: true, row: { ...claude, model: "medium" } };
+  paseo.settings = settings(rows, { codeReview: gone, securityReview: gone });
+  await finish(settle, { pr });
+  await expect.poll(outline).toEqual(REVIEW_FAILED);
+  paseo.settings = off;
+  await goOn();
+  await expect.poll(failure).toEqual(NONE_ON);
+  expect(outline()).toEqual(REVIEW_FAILED);
+
+  paseo.settings = securityAlone;
+  await goOn();
+  expect((await paseo.waitForAgent("Review")).created.prompt).not.toContain("/code-review");
   expect(titlesAfter(paseo.agents, settle)).toEqual(["Review"]);
 });
 
-// `/deliver` was fine, and the settings were changed since.
-test("a Review whose row is no longer Claude fails to start and says why, until the settings are right again", async ({
+test("a Review that Retry starts without a reviewer says so, and its result can be set by hand", async ({
   paseo,
   workspaceId,
   settle,
   finish,
   outline,
-  goOn,
+  failure,
 }) => {
-  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
-  const failure = () => events.at(-1)?.run?.stages.find(({ name }) => name === "Review")?.agents[0]?.failure;
-  const needsClaude = (row: string) => [
-    {
-      title: "Review needs Claude",
-      detail: `Its two commands exist only there, but the ${row} row is set to “Fake agent”. Choose Claude in the Review row.`,
-      inSettings: true,
-    },
-  ];
-  paseo.settings = settings({ ...rows, review: fake }, { isOn: true });
-  await finish(settle, { pr });
-  await expect.poll(failure).toEqual(needsClaude("Review"));
-  expect(outline()).toEqual(["Settle: finished", "Review: failed", "PR: not started", "Ship: not started"]);
-
-  paseo.settings = settings({ ...rows, review: null }, { isOn: true });
-  await goOn();
-  await expect.poll(failure).toEqual(needsClaude("Default"));
-  expect(titlesAfter(paseo.agents, settle)).toEqual([]);
-
   paseo.settings = on;
-  await goOn();
-  expect((await paseo.waitForAgent("Review")).created.config).toMatchObject({ provider: "claude-work/large" });
-  await expect.poll(outline).toEqual(["Settle: finished", "Review: running", "PR: not started", "Ship: not started"]);
+  await finish(settle, { pr });
+  const replaced = await paseo.waitForAgent("Review");
+  paseo.settings = off;
+  const retry = { agentId: replaced.id, withAnswers: false, corrections: [] };
+  expect(await paseo.plugin.call(retryRpc, retry)).toEqual({ refused: null });
+  await expect.poll(failure).toEqual(NONE_ON);
+  expect(outline()).toEqual(REVIEW_FAILED);
+
+  const result = { workspaceId, stage: "review", field: "pr", value: pr } as const;
+  expect(await paseo.plugin.call(setResultRpc, result)).toEqual({ refused: null });
+  await paseo.waitForAgent("PR");
+  expect(titlesAfter(paseo.agents, settle)).toEqual(["Review", "PR"]);
 });
 
 test("Review reports a PR, or a branch that exists", async ({ paseo, settle, finish }) => {
@@ -321,7 +487,7 @@ test("Review keeps a reviewer that stopped at a usage limit, and waits for it", 
   await finish(settle, { pr });
   const review = await paseo.waitForAgent("Review");
   const reviewer = await review.createChild({
-    title: "Look for bugs",
+    title: "Security review",
     provider: "claude-work/large",
     settings: { modeId: "default" },
   });

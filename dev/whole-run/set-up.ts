@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { Settings } from "../../shared/settings.ts";
 import { worktree } from "../state-folder.ts";
 import { createTarget, IN_REPO, REPO, runGh, targetOf } from "../test-repo.ts";
 import { say } from "./notes.ts";
@@ -40,7 +41,7 @@ interface Workspace {
 }
 
 /**
- * Starts the throwaway Paseo, with the switch of Review on or off, and returns a workspace on a branch of the test
+ * Starts the throwaway Paseo, with both of Claude's reviewers on or off, and returns a workspace on a branch of the test
  * repository's clone.
  */
 export async function setUp(throwaway: Throwaway, name: string, review: boolean): Promise<Workspace> {
@@ -50,9 +51,13 @@ export async function setUp(throwaway: Throwaway, name: string, review: boolean)
   // Where Paseo keeps what the plugin's settings screen saves.
   const settings = path.join(throwaway.folder, "paseo/plugin-settings/deliverer/settings.json");
   mkdirSync(path.dirname(settings), { recursive: true });
-  const values = { rows: ROWS, review: { isOn: review } };
+  const reviewer = { isOn: review, row: ROWS.default };
+  const values = {
+    rows: ROWS,
+    review: { codeReview: reviewer, securityReview: reviewer } satisfies Settings["review"],
+  };
   writeFileSync(settings, JSON.stringify({ version: 1, values }));
-  // The run outline follows the switch from the plugin's start on, and a change of the file alone tells it nothing.
+  // The run outline follows the reviewers from the plugin's start on, and a change of the file alone tells it nothing.
   if (review) await throwaway.dev("reload");
 
   say(`Cloning ${REPO}`);

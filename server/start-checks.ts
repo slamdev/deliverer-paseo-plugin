@@ -1,8 +1,15 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { type Field, findWrongReviewRow, type Provider, readRow } from "../shared/choices";
+import { type Field, onlyClaude, type Provider, readRow } from "../shared/choices";
 import { reasonOf } from "../shared/reason-of";
 import type { Reason } from "../shared/run";
-import { ROW_LABELS, rowInEffect, type RowName, rowNameInEffect, type SettingsRow } from "../shared/settings";
+import {
+  activeReviewers,
+  ROW_LABELS,
+  rowInEffect,
+  type RowName,
+  rowNameInEffect,
+  type SettingsRow,
+} from "../shared/settings";
 import { STAGE_IDS, type StageId } from "../shared/stages";
 import { currentBranch, defaultBranches, git } from "./git";
 import type { StoredSettings } from "./parts";
@@ -67,20 +74,29 @@ function rowReasons(label: string, row: SettingsRow, providers: Provider[]): Rea
     }));
 }
 
-function reviewReasons(settings: StoredSettings, stages: readonly StageId[], providers: Provider[]): Reason[] {
-  if (settings.status !== "ready" || !stages.includes("review")) return [];
-  const wrong = findWrongReviewRow(settings.values.rows, providers);
-  if (!wrong) return [];
-  return [
-    {
-      title: "Review needs Claude",
-      detail: `Its two commands exist only there, but the ${ROW_LABELS[wrong.name]} row is set to “${wrong.provider}”. Choose Claude in the Review row.`,
-      inSettings: true,
-    },
-  ];
+// Why the reviewers that are on cannot get the settings of their rows.
+function reviewerReasons(settings: StoredSettings, providers: Provider[]): Reason[] {
+  if (settings.status !== "ready") return [];
+  return activeReviewers(settings.values.review).flatMap(({ name, row }) => {
+    if (row) return rowReasons(name, row, onlyClaude(providers));
+    return [
+      {
+        title: `${name}: this provider is no longer offered`,
+        detail: `The ${name} row is not set. Choose a provider.`,
+        inSettings: true,
+      },
+    ];
+  });
 }
 
-// For one stage, just before it starts: why its agent or its child agents cannot get the settings of their rows.
+const NO_REVIEWER: Reason = {
+  title: "No reviewer is on",
+  detail: "Switch one on and press Continue, or set the result of Review by hand to go on without it.",
+  inSettings: true,
+};
+
+// For one stage, just before it starts: why its agent or its child agents cannot get the settings of their rows, or
+// why Review has nobody to review.
 export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stage: StageId): Promise<Reason[]> {
   const used = usedRows(settings, [stage]);
   if ([...used.values()].includes(null)) return defaultRowReasons(settings);
@@ -88,7 +104,8 @@ export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stag
     const { entries } = await paseo.providers.waitForReady();
     return [
       ...[...used].flatMap(([name, row]) => (row ? rowReasons(ROW_LABELS[name], row, entries) : [])),
-      ...reviewReasons(settings, [stage], entries),
+      ...(stage === "review" ? reviewerReasons(settings, entries) : []),
+      ...(stage === "review" && !isReviewOn(settings) ? [NO_REVIEWER] : []),
     ];
   } catch (error) {
     const detail = reasonOf(error);
@@ -99,7 +116,7 @@ export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stag
 function toolReasons(
   { tools, providers: configs }: PaseoConfig,
   used: string[],
-  // Of the Review agent. None while Review is off.
+  // Of the Review agent. None while no reviewer is on.
   reviewProvider: string | undefined,
   providers: Provider[],
 ): Reason[] {
@@ -197,7 +214,7 @@ export async function findReasons(
   return [
     ...defaultRowReasons(settings),
     ...[...used].flatMap(([name, row]) => (row ? rowReasons(ROW_LABELS[name], row, providers) : [])),
-    ...reviewReasons(settings, stages, providers),
+    ...reviewerReasons(settings, providers),
     ...toolReasons(config, [...usedProviders], reviewRow?.provider, providers),
     ...skillReasons,
     ...branch,

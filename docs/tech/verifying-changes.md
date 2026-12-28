@@ -56,9 +56,9 @@ node dev/whole-run.ts [rooms|calendar] [--review] [--until <stage>]
 `rooms` and `calendar` are the two works on the sheet. Rooms is small enough for Refine to end in a briefing, and the
 calendar needs a map.
 
-`--review` switches the stage Review on in the throwaway's settings, with the default effort and the Review row off, so
-that its agent and the reviewers have the Default row. It goes with one work or both, and with `--until`. Without it, a
-run skips Review.
+`--review` switches Claude's two reviewers on in the throwaway's settings, both with the values of the Default row. That
+row has no thinking level, so `/code-review` runs with the effort `high`. The Review row stays off. It goes with one
+work or both, and with `--until`. Without it, a run skips Review.
 
 It is started by hand alone, never by CI or `npm run check`: it needs two logins that reach far beyond this repository,
 and costs money.
@@ -152,7 +152,7 @@ The verdict calls each **passed**, **failed** or **not seen**, from the saved ev
 3. **Code**: up to the start of Implement, the run's branch and worktree changed only Markdown.
 4. **Child agents** are all Paseo agents, with the model and mode of their settings row. No agent used another model, or
    a subagent of Claude's own. A reviewer is known by its prompt, which begins with `/code-review` or `/security-review`.
-   It has the row of Review, and may use subagents of Claude's own with that row's model.
+   It is held to the values of the Default row, and may use subagents of Claude's own with that row's model.
 5. **The restart**: each agent that it cut off was told once to go on, and no other. The open question round was there
    again, with its draft.
 6. **Waiting for CI**: up to PR's end, the Run tab showed PR as running whenever the pull request's check was unfinished.
@@ -246,8 +246,11 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
 2. **Publish a briefing, a spec and a ticket for it**, and name the target branch's hole nowhere: not in them, the PR or a
    commit message. What the agents write about it could not be told apart from that later.
 3. **Start a throwaway, clone and submit** as for an assumption above, with two differences. The settings also get
-   `"review": { "isOn": true }`, followed by a `reload`, and the workspace takes the existing branch:
+   the reviewers, followed by a `reload`, and the workspace takes the existing branch:
    `cli workspace create --isolation worktree --path <clone> --title <name> --mode checkout-branch --branch <branch>`.
+   - **The reviewers** go beside `rows` as `"review"`: `{ "codeReview": <reviewer>, "securityReview": <reviewer> }`. Each
+     is `{ "isOn": true, "row": <row> }`, with a row of its own like those in `rows` and a provider of Claude's type. One
+     that is left out is off. The `thinking` of the code review's row is also its effort, and `null` gives `high`.
 4. **Use "Set result by hand" for every stage up to Settle.** Tickets takes the issue's address, a space and its title,
    Implement and Settle the address of the PR. The harness's limits don't apply here either, so watch cost and time.
 5. **Answer what Review asks** with its recommendation, unless the spec says otherwise. It asks before a fix that would
@@ -260,6 +263,8 @@ $6.90 and in 18 minutes and $5.90. PR took another 2 minutes and $0.50 at most.
 
 **What to look at after Review:**
 
+- **Each reviewer** has the provider, model and mode of its own row, and the Review agent those of the Review row, or of
+  Default where that is off. `cli inspect <agent>` gives them.
 - **Each reviewer's first prompt** is its command alone, with the target branch. `cli logs` shows it as `agent_message`.
   Paseo adds a tag with the sender to it, which `/code-review` takes for a part of the range, so far without harm.
 - **Every thread that begins with `FINDING`** has one reply that begins with `ANSWER`, and is resolved. One with a fix got

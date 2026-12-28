@@ -6,7 +6,7 @@ import type { StageId } from "../../shared/stages";
 import { triedSkills } from "../../server/skills";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
-import { expect, fake, settings, test } from "./test";
+import { bothOn, expect, fake, settings, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
@@ -140,7 +140,7 @@ test("a run that was past Implement before Settle existed goes on to its end wit
   expect(paseo.agents.slice(started).map(({ created }) => created.title)).toEqual(["Ship"]);
 });
 
-// The plugin is updated from a version without Review, whose settings lack the switch, and it is switched on then.
+// The plugin is updated from a version without Review, whose settings lack its reviewers, and they are switched on then.
 test("a run that was past Settle before Review existed goes on to its end without it", async ({
   paseo,
   workspaceId,
@@ -149,7 +149,7 @@ test("a run that was past Settle before Review existed goes on to its end withou
   await finish(await paseo.waitForAgent("Settle"), { pr });
   const prAgent = await paseo.waitForAgent("PR");
   await paseo.reloadPlugin(() => {
-    paseo.settings = settings({ default: fake }, { isOn: true });
+    paseo.settings = settings({ default: fake }, bothOn());
   });
 
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });

@@ -15,14 +15,18 @@ import {
   choose,
   type Field,
   type FieldState,
-  findWrongReviewRow,
   mayAskForPermission,
   offeredProviders,
+  onlyClaude,
   type Provider,
   readRow,
+  startingClaudeRow,
 } from "../shared/choices";
 import {
-  EFFORTS,
+  activeReviewers,
+  REVIEWER_IDS,
+  REVIEWER_NAMES,
+  type ReviewerId,
   ROW_LABELS,
   type RowName,
   rowInEffect,
@@ -41,7 +45,7 @@ const FIELDS: [Field, string][] = [
 ];
 
 const SAME_AS_DEFAULT = "Same as Default";
-const REVIEWS = "Applies to the agent of Review and its reviewers.";
+const REVIEWS = "Applies to the agent that checks the findings, not to the reviewers.";
 const IMPLEMENTS =
   "Applies to every child agent under Implement, Settle and Ship, and to those that fix what Review finds.";
 
@@ -65,6 +69,13 @@ const OPTIONAL_ROWS: OptionalRow[] = [
   { name: "implementer", off: `Same as Implement. ${IMPLEMENTS}`, on: IMPLEMENTS },
 ];
 const REVIEW_ROW: OptionalRow = { name: "review", off: `${SAME_AS_DEFAULT}. ${REVIEWS}`, on: REVIEWS };
+
+const REVIEWER_HINTS: Record<ReviewerId, string> = {
+  codeReview:
+    "Claude's /code-review looks at the draft PR after Settle, and what it finds is fixed. The thinking level is also the effort of the command.",
+  securityReview: "Claude's /security-review looks at the draft PR after Settle, and what it finds is fixed.",
+};
+const NEEDS_CLAUDE = "Needs Claude, and Paseo has no Claude provider that is switched on and works.";
 
 export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   const paseo = usePaseo();
@@ -130,15 +141,11 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       theme,
       onChange: (row) => void change({ rows: { ...rows, [name]: row } }),
     });
-  const wrong = findWrongReviewRow(rows, providers.data.entries);
-  const place = wrong?.name === "review" ? "this row" : `the ${ROW_LABELS.default} row`;
-  const needsClaude = wrong && `Review needs Claude, but ${place} is set to “${wrong.provider}”.`;
-  const optionalRow = ({ name, off, on }: OptionalRow, error?: string | null) => (
+  const optionalRow = ({ name, off, on }: OptionalRow) => (
     <SettingsCard key={name} testID={`settings-row-${name}`}>
       <SettingsSwitch
         label={ROW_LABELS[name]}
         hint={rows[name] ? on : off}
-        error={error}
         value={rows[name] !== null}
         disabled={saving || rows.default === null}
         onValueChange={(isOn) => void change({ rows: { ...rows, [name]: isOn ? rowInEffect(rows, name) : null } })}
@@ -146,6 +153,37 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       {rows[name] && fieldsOf(name)}
     </SettingsCard>
   );
+  const claudes = onlyClaude(providers.data.entries);
+  const hasClaude = offeredProviders(claudes).length > 0;
+  const reviewerCard = (id: ReviewerId) => {
+    const { isOn, row } = review[id];
+    const changeReviewer = (part: Partial<Settings["review"][ReviewerId]>) =>
+      void change({ review: { ...review, [id]: { ...review[id], ...part } } });
+    return (
+      <SettingsCard key={id} testID={`settings-row-${id}`}>
+        <SettingsSwitch
+          label={REVIEWER_NAMES[id]}
+          hint={hasClaude ? REVIEWER_HINTS[id] : NEEDS_CLAUDE}
+          value={isOn}
+          disabled={saving || (!isOn && (rows.default === null || !hasClaude))}
+          onValueChange={(next) =>
+            changeReviewer({
+              isOn: next,
+              row: row ?? (next && rows.default ? startingClaudeRow(rows.default, providers.data.entries) : null),
+            })
+          }
+        />
+        {isOn &&
+          rowFields({
+            row,
+            providers: claudes,
+            disabled: saving,
+            theme,
+            onChange: (chosen) => changeReviewer({ row: chosen }),
+          })}
+      </SettingsCard>
+    );
+  };
   return (
     <>
       {saveError !== null && (
@@ -154,27 +192,10 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       <SettingsSection title={ROW_LABELS.default}>
         <SettingsCard testID="settings-row-default">{fieldsOf("default")}</SettingsCard>
       </SettingsSection>
-      <SettingsSection title="Stages and implementers">{OPTIONAL_ROWS.map((row) => optionalRow(row))}</SettingsSection>
+      <SettingsSection title="Stages and implementers">{OPTIONAL_ROWS.map(optionalRow)}</SettingsSection>
       <SettingsSection title="Review">
-        <SettingsCard>
-          <SettingsSwitch
-            label="Review the code before the PR is ready"
-            hint="After Settle, Claude's /code-review and /security-review look at the draft PR, and what they find is fixed. Needs Claude."
-            value={review.isOn}
-            disabled={saving}
-            onValueChange={(isOn) => void change({ review: { ...review, isOn } })}
-          />
-          {review.isOn && (
-            <SettingsSelect
-              label="Effort of /code-review"
-              value={review.effort}
-              options={EFFORTS.map((effort) => ({ value: effort, label: effort }))}
-              disabled={saving}
-              onValueChange={(effort) => void change({ review: { ...review, effort } })}
-            />
-          )}
-        </SettingsCard>
-        {review.isOn && optionalRow(REVIEW_ROW, needsClaude)}
+        {REVIEWER_IDS.map(reviewerCard)}
+        {activeReviewers(review).length > 0 && optionalRow(REVIEW_ROW)}
       </SettingsSection>
       <SettingsSection title="Map">
         <SettingsCard testID="settings-row-cap">

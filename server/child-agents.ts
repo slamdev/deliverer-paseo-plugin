@@ -1,6 +1,5 @@
 import type { PluginServerContext, PluginSessionOpenRequest } from "@getpaseo/plugin/server";
 import type { SettingsRow } from "../shared/settings";
-import type { StageId } from "../shared/stages";
 import { agentSettings, providerAndModel } from "./agent-config";
 import { addChildWorkspace, readChildWorkspace } from "./child-workspaces";
 import { noLongerWaits } from "./dismiss";
@@ -42,15 +41,17 @@ function follows(chosen: Partial<SettingsRow>, row: SettingsRow): boolean {
 const inWords = (row: SettingsRow) =>
   `provider \`${providerAndModel(row)}\` with settings \`${JSON.stringify(agentSettings(row))}\``;
 
-// Why a child agent with these settings is refused, or `null` if it is not. The plugin doesn't look whether one under
-// Review is a reviewer, so either row will do there.
-function whyRefused(chosen: Partial<SettingsRow>, stage: StageId, { agent, children }: Rows): string | null {
-  if (follows(chosen, children) || (stage === "review" && follows(chosen, agent))) return null;
-  const right =
-    stage === "review"
-      ? `A reviewer uses ${inWords(agent)}. Every other agent here uses ${inWords(children)}.`
-      : `Agents here use ${inWords(children)}.`;
-  return `This agent was not created. ${right} Create it again with exactly these.`;
+// Why a child agent with these settings is refused, or `null` if it is not. The plugin doesn't look which reviewer one
+// under Review is meant to be, if any, so each of these rows will do there.
+function whyRefused(chosen: Partial<SettingsRow>, { children, reviewers }: Rows): string | null {
+  if ([children, ...reviewers.map(({ row }) => row)].some((row) => follows(chosen, row))) return null;
+  const right = [
+    ...reviewers.map(({ name, row }) => `The reviewer “${name}” uses ${inWords(row)}.`),
+    reviewers.length > 0
+      ? `Every other agent here uses ${inWords(children)}.`
+      : `Agents here use ${inWords(children)}.`,
+  ];
+  return `This agent was not created. ${right.join(" ")} Create it again with exactly these.`;
 }
 
 interface Child extends Pick<StoredChild, "id" | "parentId" | "title" | "workspaceId"> {
@@ -115,7 +116,7 @@ export async function admitChild(
     const then = parentId === stageAgent.id ? "Tell the user." : "End your turn with this as your last message.";
     throw new Error(`This agent was not created. The settings of its run cannot be read. ${then}`);
   }
-  const refused = whyRefused((metadata[CHOSEN] ?? {}) as Partial<SettingsRow>, stageAgent.stage, rows);
+  const refused = whyRefused((metadata[CHOSEN] ?? {}) as Partial<SettingsRow>, rows);
   if (refused !== null) throw new Error(refused);
   const add = await readChild(paseo, run, { id: agentId, parentId, title, workspaceId, cwd });
   let isStopped = false;

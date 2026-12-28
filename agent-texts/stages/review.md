@@ -12,9 +12,11 @@ values:
   pr: Web address of the PR. There is none where the repository has no forge
   spec: Web address or file path of the spec
   branch: Name of the branch with the run's code
-  reviewerProvider: Provider and model that the reviewers have to be created with, such as `claude/opus`
-  reviewerSettings: The other settings that the reviewers have to be created with, as JSON
-  effort: The effort for `/code-review` from the settings, such as `high`
+  codeReview: The reviewer that runs Claude's `/code-review`, if the run has it
+  securityReview: The reviewer that runs Claude's `/security-review`, if the run has it
+  provider: Provider and model that this reviewer has to be created with, such as `claude/opus`
+  settings: The other settings that this reviewer has to be created with, as JSON
+  effort: The effort for `/code-review`, from the thinking level of its row, such as `high`
 ---
 
 {{> run}}
@@ -23,7 +25,7 @@ values:
 
 {{#pr}}Settle handed on the draft PR {{pr}}. The spec is {{spec}}. Read both with their comments.{{/pr}}{{^pr}}Settle handed on the branch `{{branch}}`, because the repository has no forge. The spec is {{spec}}. Read it with its comments.{{/pr}}
 
-Have Claude's two review commands look at this code, have what they rightly find fixed, and repeat that until they find nothing significant. You review nothing and change no code yourself. Fresh subagents do both, and you check what they say.
+Have the reviewers below look at this code, have what they rightly find fixed, and repeat that until none of them finds anything significant. You review nothing and change no code yourself. Fresh subagents do both, and you check what they say.
 
 A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, which need not be the default branch.
 {{#pr}}
@@ -43,27 +45,40 @@ There is no PR, so there are no threads. The target branch is the one that this 
 
 ## Reviewers
 
-A reviewer is a subagent too, but three things from the section above are different for it:
+A reviewer is a subagent too, but four things from the section above are different for it:
 
-- **Its prompt is one of the two commands below and nothing else**: no task, no block "Rules for this agent", and nothing before or after the command.
-- **Its settings**: provider `{{reviewerProvider}}` and settings `{{reviewerSettings}}`.
-- **It may use subagents of its own kind.** The commands need them.
+- **Its title** is its name, exactly as in the heading below.
+- **Its prompt** is what stands below and nothing else: no task in your own words, and no block "Rules for this agent".
+- **Its settings** are its own, and stand below.
+- **It may use subagents of its own kind.**
 
-The commands, with the PR's target branch in place of `<target>`:
+Put the PR's target branch in place of `<target>` in the commands. Change nothing else in a prompt.
+{{#codeReview}}
+
+### Code review
+
+Provider `{{provider}}` and settings `{{settings}}`. Its prompt is this command:
 
     /code-review {{effort}} origin/<target>...{{branch}}
+{{/codeReview}}
+{{#securityReview}}
+
+### Security review
+
+Provider `{{provider}}` and settings `{{settings}}`. Its prompt is this command:
 
     /security-review Compare with origin/<target>, not with origin/HEAD
+{{/securityReview}}
 
-Always give both the target, because they compare with the default branch otherwise. The tool `deliverer_skill` has another `code-review`, which is not this command.
+Always give a command its target, because it compares with the default branch otherwise.{{#codeReview}} The tool `deliverer_skill` has another `code-review`, which is not this command.{{/codeReview}}
 
 ## Before the first round
 
 1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this, and the highest round in them is the one it was in. Finish that round first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then start the next round with all reviewers, whatever that one found, and go on counting from there. This holds also if it comes after the third, or if the user agreed with the earlier agent to stop or to go on without a reviewer that had failed.
-2. **Look for a skill or command with the name `code-review` or `security-review`** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that command out.
-3. **Without a remote called `origin`**, `/security-review` can't run. Leave it out, and give `/code-review` the range `<target>...{{branch}}`.
+2. **Look for a skill or command with the name {{#codeReview}}`code-review`{{#securityReview}} or {{/securityReview}}{{/codeReview}}{{#securityReview}}`security-review`{{/securityReview}}** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
+3. **Without a remote called `origin`**, {{#securityReview}}`/security-review` can't run, so leave that reviewer out.{{#codeReview}} In every other prompt, leave out `origin/` before the target.{{/codeReview}}{{/securityReview}}{{^securityReview}}leave out `origin/` before the target in every prompt.{{/securityReview}}
 
-If both commands are left out, report, and say so in your last message.
+If every reviewer is left out, report, and say so in your last message.
 
 ## A round
 
@@ -123,7 +138,7 @@ There are at most three. If a reviewer is still due after the third or a later o
 
 Each one is a resolvable thread of its own, with this body:
 
-    FINDING (round <n>, </code-review, /security-review, both or noticed by Review>, <bug, security hole or nit>)
+    FINDING (round <n>, <the name of every reviewer that reported it, or noticed by Review>, <bug, security hole or nit>)
 
     <what is wrong, in which case, and what follows from it>
 

@@ -100,7 +100,9 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   none has to wait longer than that. That of a usage limit, a turn that fails with the code `rate_limit`, waits two
   minutes, which `pass` in `notifications.test.ts` lets go by on a fake clock.
 - **`fake` and `claude`** beside `test` are settings rows. `claude` names a provider that extends Claude, as a second
-  account does, because Review doesn't start with any other type.
+  account does, because Claude's two reviewers can have no other type. **`bothOn()`** as the second argument of
+  `settings` switches both on with that row, or with the one it is given, and Review then runs. `bothOff()` keeps their
+  rows.
 - **`git`** beside `test` runs Git in the workspace's folder, which starts on the branch `newsletter`.
 - **`paseo.reloadPlugin()`** stops the plugin and loads it again on the same data folder. Subscriptions end with it, so a
   test watches anew. What is done in its first argument happens without the plugin, and in its second one between the
@@ -218,14 +220,15 @@ The run begins with the Default row set to the fake agent, so that `/deliver` wo
 model at some point: a test must not count on a particular model or mode, and never make the settings such that a start
 is refused. A test that wants one brings about a reason of its own workspace, such as its branch. The Implementer row
 has the model `small` and the mode `auto`, and no test changes it, because a child agent under Implement, Settle or
-Ship must be created with exactly that. One under Review must match one of two rows: Review's for a reviewer, or the
-Implementer row for any other.
+Ship must be created with exactly that. One under Review must match the row of a reviewer that is on, or the Implementer
+row. The Review row is that of its agent alone.
 
 **`testWithOwnPaseo`** gives the tests of one file a Paseo of their own, which costs about five seconds. Notifications
 need it: Paseo shows one only on the device that was used last, and drops those of a plugin that sends too many. So does
 a test that calls `reloadPlugin` or `restartPaseo`, and one whose Refine starts child agents, which have to match the
-Default row. A run with Review needs it too, because the switch is one of the shared settings: with `{ review: true }` as
-the second argument it is on, and the Review row is set to the fake Claude.
+Default row. A run with Review needs it too, because the reviewers are among the shared settings: with
+`{ review: true }` as the second argument Claude's two are on, both with the fake Claude, and the Review agent has the
+Default row.
 
 **The second plugin**, in `tests/e2e/second-plugin`, stands for any other plugin that writes to the agents of a run. From
 inside its hook, it tells every agent whose turn failed to continue. `other-plugins.spec.ts` installs it in a Paseo of its
@@ -259,10 +262,10 @@ it does. A throwaway that ran before a change of these keeps showing the old one
 
 ### The fake Claude
 
-Review starts only with a provider of Claude's type. The **fake Claude**, `dev/fake-claude.ts`, is one: a provider that
-extends `claude`, so that Paseo runs it as Claude, with this program in place of Claude Code. It needs no login either, so
-a throwaway with it can be shared. Every end-to-end Paseo has it as `fake-claude`, with the models `large` and `small` and
-Claude's own modes, and `up --with fake-claude` switches it on in a throwaway.
+Of all agents, only Claude's two reviewers need a provider of Claude's type. The **fake Claude**, `dev/fake-claude.ts`,
+is one: a provider that extends `claude`, so that Paseo runs it as Claude, with this program in place of Claude Code. It
+needs no login either, so a throwaway with it can be shared. Every end-to-end Paseo has it as `fake-claude`, with the
+models `large` and `small` and Claude's own modes, and `up --with fake-claude` switches it on in a throwaway.
 
 It follows the same script file, but plays only what Review's agent and its reviewers use: the steps `tool`, `shell`, `say`
 and `wait`, with `save`. Any other step fails the turn. It can't be cancelled, and forgets what it saved when Paseo ends

@@ -11,9 +11,8 @@ const rowSchema = z.object({
 
 const rowOrOff = rowSchema.nullable().default(null);
 
-// How thorough Claude's `/code-review` can be. It also takes `ultra`, which is billed separately and which only a human
-// may start.
-export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+// Its row is filled in when the human first switches it on, and stays when they switch it off.
+const reviewerSchema = z.object({ isOn: z.boolean().default(false), row: rowOrOff }).prefault({});
 
 export const settingsDocument = defineSettings({
   id: "settings",
@@ -36,8 +35,7 @@ export const settingsDocument = defineSettings({
         implementer: rowOrOff,
       })
       .prefault({}),
-    // Whether a run has the stage Review, and what it tells its reviewers.
-    review: z.object({ isOn: z.boolean().default(false), effort: z.enum(EFFORTS).default("high") }).prefault({}),
+    review: z.object({ codeReview: reviewerSchema, securityReview: reviewerSchema }).prefault({}),
     parallelConversations: z.int().min(1).default(2),
     // The skills source where it is not the tried skills.
     skillsDirectory: z.string().nullable().default(null),
@@ -47,6 +45,7 @@ export const settingsDocument = defineSettings({
 export type Settings = z.infer<typeof settingsDocument.schema>;
 export type SettingsRow = z.infer<typeof rowSchema>;
 export type RowName = keyof Settings["rows"];
+export type ReviewerId = keyof Settings["review"];
 
 export const ROW_LABELS: Record<RowName, string> = {
   default: "Default",
@@ -62,6 +61,24 @@ export const ROW_LABELS: Record<RowName, string> = {
   ship: "Ship",
   implementer: "Implementer",
 };
+
+export const REVIEWER_NAMES: Record<ReviewerId, string> = {
+  codeReview: "Code review",
+  securityReview: "Security review",
+};
+
+export const REVIEWER_IDS = Object.keys(REVIEWER_NAMES) as ReviewerId[];
+
+export interface ActiveReviewer {
+  id: ReviewerId;
+  name: string;
+  // `null` only where the stored file was edited by hand.
+  row: SettingsRow | null;
+}
+
+// The reviewers that are on. A run has the stage Review if there is at least one.
+export const activeReviewers = (review: Settings["review"]): ActiveReviewer[] =>
+  REVIEWER_IDS.filter((id) => review[id].isOn).map((id) => ({ id, name: REVIEWER_NAMES[id], row: review[id].row }));
 
 // The row whose values an agent gets: a row that is off stands for another one.
 export function rowNameInEffect(rows: Settings["rows"], name: RowName): RowName {

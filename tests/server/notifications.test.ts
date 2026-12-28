@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import { continueRunRpc, retryRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import type { Agent } from "./stand-in/agents";
-import { claude, commit, expect, fake, settings, test as base } from "./test";
+import { bothOn, commit, expect, fake, settings, test as base } from "./test";
 
 const work = "Visitors leave their address to get the newsletter\n\nAlso on phones";
 const firstLine = "Visitors leave their address to get the newsletter";
@@ -533,7 +533,7 @@ test.for([
 ])(
   "a run $with calls the human when it is finished, and no stage before its end does",
   async ({ isOn }, { paseo, refine, titles }) => {
-    paseo.settings = settings({ default: fake, review: claude }, { isOn });
+    paseo.settings = settings({ default: fake }, isOn ? bothOn() : undefined);
     const { directory } = paseo.workspace(refine.workspaceId);
     commit(directory, "briefing.md", "spec.md", "ticket.md");
     const reports = [

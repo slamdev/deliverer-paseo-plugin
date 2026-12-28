@@ -97,7 +97,14 @@ const run: StoredRun = {
 };
 
 const row = { provider: "claude", model: null, thinking: null, mode: null };
-const rows: Rows = { agent: row, children: row, effort: "high" };
+const rows: Rows = {
+  agent: row,
+  children: row,
+  reviewers: [
+    { id: "codeReview", name: "Code review", row },
+    { id: "securityReview", name: "Security review", row },
+  ],
+};
 
 // `[...]` stands for words that the suffix leaves out.
 function quotes(stage: Stage): string[] {

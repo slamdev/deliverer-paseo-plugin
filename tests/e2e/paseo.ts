@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { Settings } from "../../shared/settings";
 import { stateFolderOf, worktree } from "../../dev/state-folder";
 
 // The one that all tests share, unless they start their own.
@@ -24,10 +25,13 @@ export function startPaseo(instance: string, { review = false } = {}): void {
   mkdirSync(path.dirname(settings), { recursive: true });
   const fake = { provider: "fake", model: "large", thinking: null, mode: "default" };
   const implementer = { ...fake, model: "small", mode: "auto" };
-  // Review starts only with Claude's type.
-  const claude = { ...fake, provider: "fake-claude", mode: "auto" };
-  const rows = { default: fake, implementer, ...(review && { review: claude }) };
-  writeFileSync(settings, JSON.stringify({ version: 1, values: { rows, review: { isOn: review } } }));
+  // Claude's two reviewers need a provider of Claude's type.
+  const reviewer = { isOn: review, row: { ...fake, provider: "fake-claude", mode: "auto" } };
+  const values = {
+    rows: { default: fake, implementer },
+    review: { codeReview: reviewer, securityReview: reviewer } satisfies Settings["review"],
+  };
+  writeFileSync(settings, JSON.stringify({ version: 1, values }));
 }
 
 // Keeps its logs beside the results of the tests.

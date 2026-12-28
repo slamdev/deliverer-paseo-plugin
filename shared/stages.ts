@@ -1,5 +1,5 @@
-// In the order of a run. One without a map skips Work the map, one whose switch is off skips Review, and one without a
-// forge has no Ship.
+// In the order of a run. One without a map skips Work the map, one without a reviewer that is on skips Review, and one
+// without a forge has no Ship.
 export const STAGE_NAMES = {
   refine: "Refine",
   workTheMap: "Work the map",

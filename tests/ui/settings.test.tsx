@@ -279,7 +279,10 @@ const optionalRows = [
   ["implementer", "Implementer"],
 ] as const;
 
-const REVIEW = "Review the code before the PR is ready";
+const reviewers = [
+  ["codeReview", "Code review"],
+  ["securityReview", "Security review"],
+] as const;
 
 const turn = async (name: string) => fireEvent.click((await row(name)).getByRole("switch"));
 
@@ -298,7 +301,7 @@ test("the rows stand in the order of the stages", async () => {
   renderInPaseo(<SettingsScreen {...surfaceProps} />, store().answer, offering(claude));
   await row("default");
   const labels = screen.getAllByRole("switch").map((control) => control.getAttribute("aria-label"));
-  expect(labels).toEqual([...optionalRows.map(([, label]) => label), REVIEW]);
+  expect(labels).toEqual([...optionalRows, ...reviewers].map(([, label]) => label));
 });
 
 test("the Implementer row says which child agents it applies to, on or off", async () => {
@@ -343,101 +346,154 @@ test("a row that is on no longer follows the Default row", async () => {
   expect(saved.values.rows).toMatchObject({ default: onCodex, spec: { model: "claude-haiku" } });
 });
 
-const turnReview = async () => fireEvent.click(await screen.findByRole("switch", { name: REVIEW }));
+const isOn = async (name: string) => (await row(name)).getByRole<HTMLInputElement>("switch").checked;
+const whenSaved = async (name: string, value: boolean) => waitFor(async () => expect(await isOn(name)).toBe(value));
 
-test("Review is off at first, and its effort and row show only while it is on", async () => {
-  const saved = store({ rows: { default: onClaude } });
-  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
-  const shown = await screen.findByRole("switch", { name: REVIEW });
-  expect(shown).toHaveProperty("checked", false);
+test("both reviewers are off at first, and say what they do", async () => {
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, store({ rows: { default: onClaude } }).answer, offering(claude));
+  const code = await row("codeReview");
+  expect(code.getByRole("switch", { name: "Code review" })).toHaveProperty("checked", false);
   expect(
-    screen.getByText(
-      "After Settle, Claude's /code-review and /security-review look at the draft PR, and what they find is fixed. Needs Claude.",
+    code.getByText(
+      "Claude's /code-review looks at the draft PR after Settle, and what it finds is fixed. The thinking level is also the effort of the command.",
     ),
   ).toBeTruthy();
-  const hidden = () => [
-    screen.queryByRole("button", { name: /^Effort of \/code-review/ }),
-    screen.queryByTestId("settings-row-review"),
-  ];
-  expect(hidden()).toEqual([null, null]);
+  const security = await row("securityReview");
+  expect(security.getByRole("switch", { name: "Security review" })).toHaveProperty("checked", false);
+  expect(
+    security.getByText("Claude's /security-review looks at the draft PR after Settle, and what it finds is fixed."),
+  ).toBeTruthy();
+  for (const shown of [code, security]) expect(shown.queryAllByRole("button")).toEqual([]);
+  expect(screen.queryByTestId("settings-row-review")).toBeNull();
+});
 
-  await turnReview();
-  expect(await screen.findByRole("button", { name: "Effort of /code-review: high" })).toBeTruthy();
+test("the Review row shows only while a reviewer is on, and says what it applies to", async () => {
+  const saved = store({ rows: { default: onClaude } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
+  const applies = "Applies to the agent that checks the findings, not to the reviewers.";
+
+  await turn("codeReview");
   const own = await row("review");
   expect(own.getByRole("switch", { name: "Review" })).toHaveProperty("checked", false);
-  expect(own.getByText("Same as Default. Applies to the agent of Review and its reviewers.")).toBeTruthy();
-  expect(saved.values.review).toEqual({ isOn: true, effort: "high" });
+  expect(own.getByText(`Same as Default. ${applies}`)).toBeTruthy();
+  await whenSaved("codeReview", true);
+  await turn("securityReview");
+  await whenSaved("securityReview", true);
+  await turn("codeReview");
+  await whenSaved("codeReview", false);
 
-  await turnReview();
-  await waitFor(() => expect(hidden()).toEqual([null, null]));
-  expect(saved.values.review.isOn).toBe(false);
-});
-
-test("the effort and the row of Review are saved, and switching it off keeps them", async () => {
-  const saved = store({ rows: { default: onClaude }, review: { isOn: true } });
-  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
-
-  fireEvent.click(await screen.findByRole("button", { name: "Effort of /code-review: high" }));
-  const efforts = screen.getAllByRole("menuitem").map(({ textContent }) => textContent);
-  expect(efforts).toEqual(["low", "medium", "high", "xhigh", "max"]);
-  fireEvent.click(screen.getByRole("menuitem", { name: "xhigh" }));
-  await screen.findByRole("button", { name: "Effort of /code-review: xhigh" });
+  // Any provider will do for it.
   await turn("review");
-  await shows("review", { Provider: "Claude", Model: "Opus", Thinking: "Medium", Mode: "Auto mode" });
-  expect((await row("review")).getByText("Applies to the agent of Review and its reviewers.")).toBeTruthy();
-  await choose("review", "Model", "Haiku");
-  await shows("review", { Model: "Haiku" });
+  await shows("review", { Provider: "Claude" });
+  await choose("review", "Provider", "Codex");
+  await shows("review", { Provider: "Codex", Model: "GPT" });
+  expect((await row("review")).getByText(applies)).toBeTruthy();
+  expect(screen.queryAllByRole("alert")).toEqual([]);
 
-  await turnReview();
+  await turn("securityReview");
   await waitFor(() => expect(screen.queryByTestId("settings-row-review")).toBeNull());
-  const haiku = { ...onClaude, model: "claude-haiku", thinking: "off" };
-  expect(saved.values).toMatchObject({ rows: { review: haiku }, review: { isOn: false, effort: "xhigh" } });
-  await turnReview();
-  await shows("review", { Model: "Haiku" });
-  expect(screen.getByRole("button", { name: "Effort of /code-review: xhigh" })).toBeTruthy();
+  expect(saved.values.rows.review).toEqual(onCodex);
 });
 
-test("Review says that it needs Claude as soon as the row that applies to it is another provider", async () => {
-  const saved = store({ rows: { default: onClaude }, review: { isOn: true } });
-  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, claudeAtWork, codex));
-  const problems = async () => (await row("review")).queryAllByRole("alert").map(({ textContent }) => textContent);
-  await shows("default", { Provider: "Claude" });
-  expect(await problems()).toEqual([]);
+test.each(reviewers)(
+  "switching %s on for the first time fills in Default's values, and then its row is its own",
+  async (id) => {
+    const saved = store({ rows: { default: { ...onClaude, thinking: "high" } } });
+    renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex));
 
-  await choose("default", "Provider", "Codex");
-  await shows("default", { Provider: "Codex" });
-  expect(await problems()).toEqual(["Review needs Claude, but the Default row is set to “Codex”."]);
-  await turn("review");
-  await shows("review", { Provider: "Codex" });
-  expect(await problems()).toEqual(["Review needs Claude, but this row is set to “Codex”."]);
-  await choose("review", "Provider", "Claude at work");
-  await shows("review", { Provider: "Claude at work" });
-  expect(await problems()).toEqual([]);
+    await turn(id);
+    await shows(id, { Provider: "Claude", Model: "Opus", Thinking: "High", Mode: "Auto mode" });
+    const filledIn = { isOn: true, row: { ...onClaude, thinking: "high" } };
+    expect(saved.values.review).toEqual({ ...store().values.review, [id]: filledIn });
 
-  await turn("review");
-  await waitFor(async () => expect(await problems()).toHaveLength(1));
-  await choose("default", "Provider", "Claude at work");
-  await waitFor(async () => expect(await problems()).toEqual([]));
+    await choose("default", "Provider", "Codex");
+    await shows("default", { Provider: "Codex" });
+    await shows(id, { Provider: "Claude", Model: "Opus", Thinking: "High" });
+    await choose(id, "Model", "Haiku");
+    await shows(id, { Model: "Haiku", Thinking: "Off" });
 
-  // Off, and with another provider, it is nobody's problem.
-  await choose("default", "Provider", "Codex");
-  await waitFor(async () => expect(await problems()).toHaveLength(1));
-  await turnReview();
-  await waitFor(() => expect(screen.queryByText(/^Review needs Claude, but/)).toBeNull());
+    await turn(id);
+    await waitFor(async () => expect((await row(id)).queryAllByRole("button")).toEqual([]));
+    const haiku = { ...onClaude, model: "claude-haiku", thinking: "off" };
+    expect(saved.values.review[id]).toEqual({ isOn: false, row: haiku });
+    await turn(id);
+    await shows(id, { Provider: "Claude", Model: "Haiku", Thinking: "Off" });
+    expect(saved.values.review[id]).toEqual({ isOn: true, row: haiku });
+  },
+);
+
+// Neither one that is off nor one of another type is a Claude that works.
+test.each([
+  ["another provider", onCodex],
+  ["a provider that is gone", { ...onClaude, provider: "gone" }],
+])("where Default is %s, a reviewer starts with the first Claude provider that works", async (_, byDefault) => {
+  const saved = store({ rows: { default: byDefault } });
+  const providers = offering(codex, { ...claude, enabled: false }, claudeAtWork, {
+    ...claudeAtWork,
+    provider: "third",
+  });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, providers);
+
+  await turn("securityReview");
+  await shows("securityReview", { Provider: "Claude at work", Model: "Opus", Thinking: "Medium", Mode: "Auto mode" });
+  expect(saved.values.review.securityReview).toEqual({ isOn: true, row: { ...onClaude, provider: "claude-work" } });
 });
 
-// Its own mark says that already.
-test("a Claude that is not available is still Claude to Review", async () => {
-  const saved = store({ rows: { default: onClaude }, review: { isOn: true } });
-  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering({ ...claude, enabled: false }, codex));
-  expect((await row("default")).getByRole("alert").textContent).toBe(gone);
-  expect((await row("review")).queryByRole("alert")).toBeNull();
+test("a Default row of a second Claude account is what a reviewer starts with", async () => {
+  const atWork = { ...onClaude, provider: "claude-work" };
+  const saved = store({ rows: { default: atWork } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, claudeAtWork));
+  await turn("codeReview");
+  await shows("codeReview", { Provider: "Claude at work" });
+  expect(saved.values.review.codeReview.row).toEqual(atWork);
 });
 
-test("the row of Review can't be switched on before the Default row is set", async () => {
-  renderInPaseo(<SettingsScreen {...surfaceProps} />, store({ review: { isOn: true } }).answer, offering(claude));
+const NEEDS_CLAUDE = "Needs Claude, and Paseo has no Claude provider that is switched on and works.";
+
+test("without a Claude provider that works, a reviewer can't be switched on and says why", async () => {
+  const saved = store({ rows: { default: onCodex }, review: { securityReview: { row: onClaude } } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(codex, { ...claude, enabled: false }));
+  for (const [id] of reviewers) {
+    expect((await row(id)).getByText(NEEDS_CLAUDE)).toBeTruthy();
+    expect((await row(id)).getByRole("switch")).toHaveProperty("disabled", true);
+  }
+});
+
+test("a reviewer whose Claude no longer works is marked, and can be switched off but not on again", async () => {
+  const saved = store({ rows: { default: onCodex }, review: { codeReview: { isOn: true, row: onClaude } } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(codex, { ...claude, enabled: false }));
+  await shows("codeReview", { Provider: "Claude" });
+  expect((await row("codeReview")).getByRole("alert").textContent).toBe(gone);
+  await turn("codeReview");
+  await whenSaved("codeReview", false);
+  expect((await row("codeReview")).getByRole("switch")).toHaveProperty("disabled", true);
+  expect(saved.values.review.codeReview).toEqual({ isOn: false, row: onClaude });
+});
+
+test("a reviewer is offered Claude providers alone, and any other one is marked as gone", async () => {
+  const saved = store({ rows: { default: onClaude }, review: { codeReview: { isOn: true, row: onCodex } } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude, codex, claudeAtWork, off));
+  await shows("codeReview", { Provider: "Codex" });
+  expect((await row("codeReview")).getByRole("alert").textContent).toBe(gone);
+
+  fireEvent.click((await row("codeReview")).getByRole("button", { name: /^Provider: / }));
+  const items = (await row("codeReview")).getAllByRole("menuitem").map(({ textContent }) => textContent);
+  // The first one is what is stored.
+  expect(items).toEqual(["Codex", "Claude", "Claude at work"]);
+  fireEvent.click((await row("codeReview")).getByRole("menuitem", { name: "Claude at work" }));
+  await shows("codeReview", { Provider: "Claude at work" });
+  expect((await row("codeReview")).queryByRole("alert")).toBeNull();
+});
+
+test("before the Default row is set, a reviewer can be switched off but not on", async () => {
+  const saved = store({ review: { codeReview: { isOn: true, row: onClaude } } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  expect((await row("securityReview")).getByRole("switch")).toHaveProperty("disabled", true);
   expect((await row("review")).getByRole("switch")).toHaveProperty("disabled", true);
-  expect((await row("review")).queryByRole("alert")).toBeNull();
+
+  await turn("codeReview");
+  await whenSaved("codeReview", false);
+  expect((await row("codeReview")).getByRole("switch")).toHaveProperty("disabled", true);
 });
 
 test("a row can be switched off again", async () => {
