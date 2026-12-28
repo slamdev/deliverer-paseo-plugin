@@ -185,11 +185,18 @@ import in this one file.
 ## End-to-end tests
 
 They prove in a real Paseo, in headless Chrome, that a connection between the plugin and Paseo works. Each connection
-gets one, and its variations go into faster tests. Besides, three tests play whole runs, from `/deliver` to the finished
-run's summary, with child agents. In `briefing-run.spec.ts` Refine ends in a briefing, and in `map-run.spec.ts` in a map,
-both with question rounds and without Review. `review-run.spec.ts` hurries to Review and plays two rounds of it. A change
-of the stages goes into them. Each has a script of its own, and what they share, the agents' steps and what the
-human does, is in `play-run.ts`.
+gets one, and its variations go into faster tests. Besides, four tests play whole runs, from `/deliver` to the finished
+run's summary. Each stands for one way through Ship, and a change of the stages goes into them:
+
+- **`briefing-run.spec.ts`**: Refine ends in a briefing. Ship takes the ordinary way: a question round, an early comment
+  that an implementer fixes meanwhile, a new round, and the merge on the human's answer.
+- **`review-run.spec.ts`** hurries to Review and plays two rounds of it. The PR is merged during Ship, with a round open
+  and an implementer at work. No real PR is watched, so the end of another implementer stands for that news.
+- **`map-run.spec.ts`**: Refine ends in a map. This is the run without a forge: it hands on a branch from Implement on
+  and ends at PR, without Ship.
+- **`early-merge-run.spec.ts`** is set by hand up to PR. The PR was merged before Ship started, so Ship reports at once.
+
+Each has a script of its own, and what they share, the agents' steps and what the human does, is in `play-run.ts`.
 
 A run starts one throwaway Paseo for all its tests, the instance `e2e`, and deletes it at the end, also when a test
 fails. It leaves an agent's own throwaway in the same worktree alone. Two runs at once in one worktree stop each other.
