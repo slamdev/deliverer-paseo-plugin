@@ -1,6 +1,6 @@
 {
   "facts.json": {
-    "name": "calendar",
+    "name": "calendar-20261228-0232-fc8c",
     "work": "calendar",
     "review": false,
     "rows": {
@@ -17,34 +17,83 @@
         "mode": "auto"
       }
     },
-    "startedAt": "2026-12-26T21:55:40Z",
-    "workspaceId": "wks_cea372eca0d7d996",
-    "mainBefore": "0a7467f34ea85dc4408e4479b69b46f2b1081a81",
-    "mainAfter": "0a7467f34ea85dc4408e4479b69b46f2b1081a81",
+    "startedAt": "2026-12-28T02:32:49.792Z",
+    "workspaceId": "wks_d746fd28233c74a1",
+    "mainBefore": "cfcbc0973ba4373a1cebbfcd16b13689da96781c",
+    "mainAfter": "cfcbc0973ba4373a1cebbfcd16b13689da96781c",
     "branchesBefore": ["main"],
-    "submittedAt": "2026-12-26T21:58:07.456Z"
+    "submittedAt": "2026-12-28T02:33:00.670Z"
   },
   "stored-run.json": {
-    "branch": "calendar",
-    "root": "<worktree>/.paseo-dev/default/paseo/worktrees/3r0o0s5m/calendar",
+    "branch": "calendar-20261228-0232-fc8c",
+    "root": "<throwaway>/paseo/worktrees/28v8o01f/calendar-20261228-0232-fc8c",
     "agents": [
       {
-        "id": "8fcbfa56-d6ca-4e74-9572-b31cb7086d9c",
+        "id": "2ab4364f-f7f7-43dd-8472-f7f33b859f0c",
         "created": true,
         "inTurn": false,
         "lastTurn": {
           "kind": "completed"
         },
         "stage": "refine",
+        "rounds": [
+          {
+            "id": "4e76ae88-914c-4ecc-a045-f1caa078ee7d",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "map": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/187",
+          "workable": [
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/188",
+              "title": "What does the iCalendar standard say about importing a newer file?",
+              "type": "research"
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/189",
+              "title": "What does Google Calendar do with an imported file, and with a newer one?",
+              "type": "research"
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/190",
+              "title": "What does the iPhone's Calendar do with an imported file, and with a newer one?",
+              "type": "research"
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/191",
+              "title": "What does an entry look like?",
+              "type": "prototype"
+            }
+          ]
+        },
+        "children": []
+      },
+      {
+        "id": "20fa24e9-cce6-40c2-8124-431cdca09f26",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "workTheMap",
+        "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/188",
+          "title": "What does the iCalendar standard say about importing a newer file?"
+        },
         "rounds": [],
         "finished": true,
         "report": {
-          "map": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/11"
+          "outcome": "closed",
+          "workable": []
         },
         "children": []
       },
       {
-        "id": "5227bb5b-00db-47b4-a564-ff0c0fa0d31c",
+        "id": "e0a4a33b-ec93-49c6-a24e-b2dbcd1611eb",
         "created": true,
         "inTurn": false,
         "lastTurn": {
@@ -52,16 +101,32 @@
         },
         "stage": "workTheMap",
         "ticket": {
-          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/12",
-          "title": "What do Google Calendar and Apple Calendar do when a newer file is imported?"
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/189",
+          "title": "What does Google Calendar do with an imported file, and with a newer one?"
         },
         "rounds": [],
         "finished": true,
-        "report": {},
+        "report": {
+          "outcome": "closed",
+          "workable": [
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/197",
+              "title": "Try importing sample files twice into Google Calendar",
+              "type": "task",
+              "withoutUser": false
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/198",
+              "title": "Try a first and a newer calendar file on the iPhone",
+              "type": "task",
+              "withoutUser": false
+            }
+          ]
+        },
         "children": []
       },
       {
-        "id": "284d186f-e7a4-4195-973e-78398e34de9d",
+        "id": "0301a0d3-0f26-4ea0-8873-57af2f628cb0",
         "created": true,
         "inTurn": false,
         "lastTurn": {
@@ -69,16 +134,32 @@
         },
         "stage": "workTheMap",
         "ticket": {
-          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/13",
-          "title": "What should a calendar entry look like?"
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/190",
+          "title": "What does the iPhone's Calendar do with an imported file, and with a newer one?"
         },
         "rounds": [],
         "finished": true,
-        "report": {},
+        "report": {
+          "outcome": "closed",
+          "workable": [
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/197",
+              "title": "Try importing sample files twice into Google Calendar",
+              "type": "task",
+              "withoutUser": false
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/198",
+              "title": "Try a first and a newer calendar file on the iPhone",
+              "type": "task",
+              "withoutUser": false
+            }
+          ]
+        },
         "children": []
       },
       {
-        "id": "fafa3c70-10b4-455a-a85e-2e54e5a5b064",
+        "id": "7e8384bd-e9c6-4e8d-8b21-ebdca17bab39",
         "created": true,
         "inTurn": false,
         "lastTurn": {
@@ -86,16 +167,26 @@
         },
         "stage": "workTheMap",
         "ticket": {
-          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/14",
-          "title": "What happens to imported entries when a plant's dates change?"
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/191",
+          "title": "What does an entry look like?"
         },
-        "rounds": [],
+        "rounds": [
+          {
+            "id": "13cfaaa0-1394-4be4-9d59-4cbca625f8d0",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
         "finished": true,
-        "report": {},
+        "report": {
+          "outcome": "closed",
+          "workable": []
+        },
         "children": []
       },
       {
-        "id": "a5b11be6-aa10-4559-a50c-c3c414ad1b62",
+        "id": "f0e94a18-2631-451d-b77e-815382c9bccb",
         "created": true,
         "inTurn": false,
         "lastTurn": {
@@ -103,16 +194,37 @@
         },
         "stage": "workTheMap",
         "ticket": {
-          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/15",
-          "title": "How is the calendar file command used?"
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/197",
+          "title": "Try importing sample files twice into Google Calendar"
         },
-        "rounds": [],
+        "rounds": [
+          {
+            "id": "56f6628f-1e99-4f7e-b18e-bc8d8ace31ac",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
         "finished": true,
-        "report": {},
+        "report": {
+          "outcome": "closed",
+          "workable": [
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/192",
+              "title": "How does the user bring a newer calendar file into the calendar?",
+              "type": "grilling"
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/193",
+              "title": "Does an entry remind the user, and when?",
+              "type": "grilling"
+            }
+          ]
+        },
         "children": []
       },
       {
-        "id": "3d5da291-2063-4178-84a2-845b9c2392fc",
+        "id": "fbdbfb71-5a28-420b-9540-89e3cd720b8a",
         "created": true,
         "inTurn": false,
         "lastTurn": {
@@ -120,16 +232,278 @@
         },
         "stage": "workTheMap",
         "ticket": {
-          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/16",
-          "title": "What does the README say about importing the calendar file?"
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/198",
+          "title": "Try a first and a newer calendar file on the iPhone"
         },
-        "rounds": [],
+        "rounds": [
+          {
+            "id": "1cd9436b-4eeb-4125-9cc3-092bf7c0649d",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
         "finished": true,
-        "report": {},
+        "report": {
+          "outcome": "closed",
+          "workable": []
+        },
         "children": []
       },
       {
-        "id": "cdc55c93-2825-481e-8e93-ee0d95f403dc",
+        "id": "40cb4435-7f7a-4d7e-a615-ee58263de669",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "workTheMap",
+        "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/192",
+          "title": "How does the user bring a newer calendar file into the calendar?"
+        },
+        "rounds": [
+          {
+            "id": "850ccb4f-9515-4843-87ec-f625f94c9bfc",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          },
+          {
+            "id": "3212279d-523b-44ea-a123-009e28a6689b",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "outcome": "closed",
+          "workable": [
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/194",
+              "title": "Which waterings does the calendar file contain?",
+              "type": "grilling"
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/196",
+              "title": "What is the command called, and where does it write the calendar file?",
+              "type": "grilling"
+            }
+          ]
+        },
+        "children": []
+      },
+      {
+        "id": "4fd6ad8d-e46e-48b5-9e9d-0783248ac002",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "workTheMap",
+        "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/193",
+          "title": "Does an entry remind the user, and when?"
+        },
+        "rounds": [
+          {
+            "id": "0780fbb5-135e-4f14-b2ba-314b60f4920c",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "outcome": "closed",
+          "workable": []
+        },
+        "children": []
+      },
+      {
+        "id": "ee46af17-6f76-4dbe-826f-b0ba624bad15",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "workTheMap",
+        "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/194",
+          "title": "Which waterings does the calendar file contain?"
+        },
+        "rounds": [
+          {
+            "id": "8b71e00b-313f-4480-b2bd-4f1794bc0ef9",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          },
+          {
+            "id": "111f77b5-ea49-41db-9b24-d0a096c58e8a",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "outcome": "closed",
+          "workable": [
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/195",
+              "title": "What happens to the entries when an interval changes or a plant is watered early or late?",
+              "type": "grilling"
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/199",
+              "title": "Where does an entry's identifier come from?",
+              "type": "grilling"
+            },
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/200",
+              "title": "Which day is \"today\" for the calendar file?",
+              "type": "grilling"
+            }
+          ]
+        },
+        "children": []
+      },
+      {
+        "id": "335b992a-6f7b-4c57-9f7a-9d4e1e723ec8",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "workTheMap",
+        "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/196",
+          "title": "What is the command called, and where does it write the calendar file?"
+        },
+        "rounds": [
+          {
+            "id": "82b3bc89-daa2-403a-b1a9-50da427933b3",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          },
+          {
+            "id": "73616d75-c669-40be-877d-4e5557e6d29b",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "outcome": "closed",
+          "workable": []
+        },
+        "children": []
+      },
+      {
+        "id": "8943581e-c8d1-4373-a1f7-e59cac284af4",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "workTheMap",
+        "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/195",
+          "title": "What happens to the entries when an interval changes or a plant is watered early or late?"
+        },
+        "rounds": [
+          {
+            "id": "7477b7ff-d484-40c3-a2c8-4436675a8133",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          },
+          {
+            "id": "3078c1d4-8dd2-4a43-ac0f-46b0de4f2591",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "outcome": "closed",
+          "workable": [
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/200",
+              "title": "Which day is \"today\" for the calendar file?",
+              "type": "grilling"
+            }
+          ]
+        },
+        "children": []
+      },
+      {
+        "id": "3be6d811-0f09-415d-9be0-b75c97df64f2",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "workTheMap",
+        "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/199",
+          "title": "Where does an entry's identifier come from?"
+        },
+        "rounds": [
+          {
+            "id": "9029c198-781a-41e4-8293-8ca7397f57e0",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "outcome": "closed",
+          "workable": [
+            {
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/200",
+              "title": "Which day is \"today\" for the calendar file?",
+              "type": "grilling"
+            }
+          ]
+        },
+        "children": []
+      },
+      {
+        "id": "868f75e6-007b-40c6-b579-9db90d149803",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "workTheMap",
+        "ticket": {
+          "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/200",
+          "title": "Which day is \"today\" for the calendar file?"
+        },
+        "rounds": [
+          {
+            "id": "63d7c991-875f-4a0c-a350-95feda791749",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "outcome": "closed",
+          "workable": []
+        },
+        "children": []
+      },
+      {
+        "id": "39952dfd-61fb-47d3-b974-be8f01ff3520",
         "created": true,
         "inTurn": false,
         "lastTurn": {
@@ -144,46 +518,82 @@
         "children": []
       },
       {
-        "id": "ead7416a-1dac-4f05-a724-d1ba35050f12",
+        "id": "2fa0ebc4-0fa2-4ef9-b1ef-71fac5036a56",
         "created": true,
         "inTurn": false,
         "lastTurn": {
           "kind": "completed"
         },
         "stage": "spec",
-        "rounds": [],
+        "rounds": [
+          {
+            "id": "cef02abc-84e0-4626-91e7-5d9092ed84a4",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
         "finished": true,
         "report": {
-          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/17"
+          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/201"
         },
         "children": []
       },
       {
-        "id": "fc455acf-fb3c-4949-992d-37e737618ef2",
+        "id": "07bdfd43-6c68-4549-896e-1cf3be66e03d",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "trim",
+        "rounds": [
+          {
+            "id": "74e1c3bf-1eee-444e-8f6a-0599deacf5a2",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/201"
+        },
+        "children": []
+      },
+      {
+        "id": "1f86d9f4-8eb8-4707-ba05-0eb9e2fdad9c",
         "created": true,
         "inTurn": false,
         "lastTurn": {
           "kind": "completed"
         },
         "stage": "tickets",
-        "rounds": [],
+        "rounds": [
+          {
+            "id": "81444184-f7e8-4221-a322-328b1f0252a0",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
         "finished": true,
         "report": {
           "tickets": [
             {
-              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/18",
-              "title": "Export all plants to a calendar file"
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/202",
+              "title": "Take today from the user's own clock"
             },
             {
-              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/19",
-              "title": "Show every plant name correctly in the calendar"
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/203",
+              "title": "Write a calendar file with `plant-care export <file>`"
             }
           ]
         },
         "children": []
       },
       {
-        "id": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+        "id": "77fb7f0e-9693-439f-91db-60d542a4c9f7",
         "created": true,
         "inTurn": false,
         "lastTurn": {
@@ -193,83 +603,98 @@
         "rounds": [],
         "finished": true,
         "report": {
-          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/20"
+          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/186"
         },
         "children": [
           {
-            "id": "712d339e-4e28-4686-8bfd-fb209cc0c52f",
+            "id": "8d0e4283-fb3f-41c5-8df1-925c70b0d01b",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Implement #18 export",
-            "parentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
+            "title": "Implement #202",
+            "parentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
           },
           {
-            "id": "4d2f802b-039b-4930-bdc5-65939a9d54f0",
+            "id": "94ce870f-8dee-4d22-9dab-5092480c8c73",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Merge #18 into calendar",
-            "parentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
+            "title": "Implement #203",
+            "parentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
           },
           {
-            "id": "06e0e41c-ca99-4313-b219-7788b85fd8c4",
+            "id": "ae7542dc-eddd-4a40-b6e8-b0ef93d84892",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Implement #19 plant names",
-            "parentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
+            "title": "Merge #202",
+            "parentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
           },
           {
-            "id": "a11a270e-5090-4dd8-8e76-c01baa4865e2",
+            "id": "1579d767-c781-4206-a9ba-02efccde32ab",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Merge #19 and main into calendar",
-            "parentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
+            "title": "Merge #203 and the target branch",
+            "parentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
           },
           {
-            "id": "4e799a95-5cb7-421f-8134-8b144c81a1c7",
+            "id": "53c8dc8c-bcfe-42af-9f7f-717cb713a5cc",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
             "title": "Review: Standards",
-            "parentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
+            "parentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
           },
           {
-            "id": "df40422e-def6-41d2-9659-f14af5ae9951",
+            "id": "84e1e3d2-f517-495f-9d3c-05abd64f872d",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
             "title": "Review: Spec",
-            "parentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
+            "parentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
           },
           {
-            "id": "9f22d4dc-15a6-4083-9c31-bc68fdebf001",
+            "id": "aee8a452-9b78-4291-8b00-a85601f904cf",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Fix review findings",
-            "parentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
+            "title": "Fix the code review's findings",
+            "parentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
           }
         ]
       },
       {
-        "id": "f39af8ea-83fe-42ce-8950-f22553412b70",
+        "id": "51bf9675-3283-4963-a696-c48ecf4a93c6",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "settle",
+        "rounds": [],
+        "finished": true,
+        "report": {
+          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/186"
+        },
+        "children": []
+      },
+      {
+        "id": "84eb9b13-015c-44c0-8804-316a8efa7d04",
         "created": true,
         "inTurn": false,
         "lastTurn": {
@@ -279,7 +704,29 @@
         "rounds": [],
         "finished": true,
         "report": {
-          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/20"
+          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/186"
+        },
+        "children": []
+      },
+      {
+        "id": "3c2e5a94-670c-4760-a046-318408377999",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "ship",
+        "rounds": [
+          {
+            "id": "7b9690f8-5bb6-4061-8ded-81bca6cbe4d7",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "ending": "shipped"
         },
         "children": []
       }
@@ -287,88 +734,127 @@
   },
   "presses.jsonl": [
     {
-      "at": "2026-12-26T21:58:07.456Z",
+      "at": "2026-12-28T02:33:00.768Z",
       "kind": "submit",
-      "did": "getByRole(textbox).fill(\"/deliver <work>\"); press Enter"
+      "did": "Submitted \"/deliver <work>\""
     },
     {
-      "at": "2026-12-26T21:58:38.287Z",
+      "at": "2026-12-28T02:33:30.312Z",
       "kind": "answer",
-      "did": "round 1 (Refine)"
+      "did": "Pressed \"Send answers\"",
+      "round": "4e76ae88-914c-4ecc-a045-f1caa078ee7d"
     },
     {
-      "at": "2026-12-26T21:59:02.533Z",
+      "at": "2026-12-28T02:36:34.453Z",
       "kind": "answer",
-      "did": "round 2 (Refine)"
+      "did": "Pressed \"Send answers\"",
+      "round": "13cfaaa0-1394-4be4-9d59-4cbca625f8d0"
     },
     {
-      "at": "2026-12-26T22:01:52.220Z",
+      "at": "2026-12-28T02:39:24.045Z",
       "kind": "answer",
-      "did": "round 3 (What should a calendar entry look like?)"
+      "did": "Pressed \"Send answers\"",
+      "round": "1cd9436b-4eeb-4125-9cc3-092bf7c0649d"
     },
     {
-      "at": "2026-12-26T22:02:13.239Z",
+      "at": "2026-12-28T02:40:12.728Z",
       "kind": "answer",
-      "did": "round 4 (What should a calendar entry look like?)"
+      "did": "Pressed \"Send answers\"",
+      "round": "56f6628f-1e99-4f7e-b18e-bc8d8ace31ac"
     },
     {
-      "at": "2026-12-26T22:04:03.626Z",
+      "at": "2026-12-28T02:41:18.107Z",
       "kind": "answer",
-      "did": "round 5 (What happens to imported entries when a plant's dates change?)"
+      "did": "Pressed \"Send answers\"",
+      "round": "850ccb4f-9515-4843-87ec-f625f94c9bfc"
     },
     {
-      "at": "2026-12-26T22:04:25.737Z",
+      "at": "2026-12-28T02:41:22.608Z",
       "kind": "answer",
-      "did": "round 6 (What happens to imported entries when a plant's dates change?)"
+      "did": "Pressed \"Send answers\"",
+      "round": "0780fbb5-135e-4f14-b2ba-314b60f4920c"
     },
     {
-      "at": "2026-12-26T22:05:41.527Z",
+      "at": "2026-12-28T02:41:35.889Z",
       "kind": "answer",
-      "did": "round 7 (How is the calendar file command used?)"
+      "did": "Pressed \"Send answers\"",
+      "round": "3212279d-523b-44ea-a123-009e28a6689b"
     },
     {
-      "at": "2026-12-26T22:05:59.556Z",
+      "at": "2026-12-28T02:42:40.557Z",
       "kind": "answer",
-      "did": "round 8 (How is the calendar file command used?)"
+      "did": "Pressed \"Send answers\"",
+      "round": "82b3bc89-daa2-403a-b1a9-50da427933b3"
     },
     {
-      "at": "2026-12-26T22:07:09.147Z",
+      "at": "2026-12-28T02:42:48.022Z",
       "kind": "answer",
-      "did": "round 9 (What does the README say about importing the calendar file?)"
+      "did": "Pressed \"Send answers\"",
+      "round": "8b71e00b-313f-4480-b2bd-4f1794bc0ef9"
     },
     {
-      "at": "2026-12-26T22:07:28.630Z",
+      "at": "2026-12-28T02:42:55.339Z",
       "kind": "answer",
-      "did": "round 10 (What does the README say about importing the calendar file?)"
+      "did": "Pressed \"Send answers\"",
+      "round": "73616d75-c669-40be-877d-4e5557e6d29b"
     },
     {
-      "at": "2026-12-26T22:08:27.341Z",
+      "at": "2026-12-28T02:43:01.021Z",
       "kind": "answer",
-      "did": "round 11 (Spec)"
+      "did": "Pressed \"Send answers\"",
+      "round": "111f77b5-ea49-41db-9b24-d0a096c58e8a"
     },
     {
-      "at": "2026-12-26T22:09:40.115Z",
+      "at": "2026-12-28T02:44:04.868Z",
       "kind": "answer",
-      "did": "round 12 (Tickets)"
+      "did": "Pressed \"Send answers\"",
+      "round": "7477b7ff-d484-40c3-a2c8-4436675a8133"
+    },
+    {
+      "at": "2026-12-28T02:44:14.667Z",
+      "kind": "answer",
+      "did": "Pressed \"Send answers\"",
+      "round": "9029c198-781a-41e4-8293-8ca7397f57e0"
+    },
+    {
+      "at": "2026-12-28T02:44:20.419Z",
+      "kind": "answer",
+      "did": "Pressed \"Send answers\"",
+      "round": "3078c1d4-8dd2-4a43-ac0f-46b0de4f2591"
+    },
+    {
+      "at": "2026-12-28T02:45:04.981Z",
+      "kind": "answer",
+      "did": "Pressed \"Send answers\"",
+      "round": "63d7c991-875f-4a0c-a350-95feda791749"
+    },
+    {
+      "at": "2026-12-28T02:46:35.009Z",
+      "kind": "answer",
+      "did": "Pressed \"Send answers\"",
+      "round": "cef02abc-84e0-4626-91e7-5d9092ed84a4"
+    },
+    {
+      "at": "2026-12-28T02:49:01.739Z",
+      "kind": "answer",
+      "did": "Pressed \"Send answers\"",
+      "round": "74e1c3bf-1eee-444e-8f6a-0599deacf5a2"
+    },
+    {
+      "at": "2026-12-28T02:49:48.970Z",
+      "kind": "answer",
+      "did": "Pressed \"Send answers\"",
+      "round": "81444184-f7e8-4221-a322-328b1f0252a0"
+    },
+    {
+      "at": "2026-12-28T02:56:37.204Z",
+      "kind": "answer",
+      "did": "Pressed \"Send answers\"",
+      "round": "7b9690f8-5bb6-4061-8ded-81bca6cbe4d7"
     }
   ],
   "chats": {
-    "06e0e41c-ca99-4313-b219-7788b85fd8c4": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        },
-        {
-          "type": "tool_call",
-          "name": "mcp__paseo__deliverer_skill"
-        }
-      ]
-    },
-    "284d186f-e7a4-4195-973e-78398e34de9d": {
+    "2ab4364f-f7f7-43dd-8472-f7f33b859f0c": {
       "items": [
         {
           "type": "user_message",
@@ -376,39 +862,11 @@
         },
         {
           "type": "tool_call",
-          "name": "mcp__paseo__deliverer_skill"
+          "name": "ToolSearch"
         },
         {
           "type": "tool_call",
-          "name": "WebSearch"
-        },
-        {
-          "type": "tool_call",
-          "name": "Read"
-        },
-        {
-          "type": "tool_call",
-          "name": "mcp__paseo__deliverer_ask"
-        },
-        {
-          "type": "user_message",
-          "text": "Answers to round 1 (2 of 2)\n\n**One entry per plant or per day**\nOne entry per pl"
-        },
-        {
-          "type": "user_message",
-          "text": "Answers to round 2 (2 of 2)\n\n**Reminder**\nNo reminder\n\n**Description**\nNo descri"
-        },
-        {
-          "type": "tool_call",
-          "name": "mcp__paseo__deliverer_report"
-        }
-      ]
-    },
-    "3d5da291-2063-4178-84a2-845b9c2392fc": {
-      "items": [
-        {
-          "type": "user_message",
-          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+          "name": "Bash"
         },
         {
           "type": "tool_call",
@@ -420,11 +878,11 @@
         },
         {
           "type": "user_message",
-          "text": "Answers to round 1 (4 of 4)\n\n**Emptying the plants' calendar**\nDelete the calend"
+          "text": "Answers to round 1 (4 of 4)\n\n**Which calendar apps have to work**\nGoogle Calenda"
         },
         {
-          "type": "user_message",
-          "text": "Answers to round 2 (1 of 1)\n\n**The README text**\nYes, use this text"
+          "type": "tool_call",
+          "name": "task_notification"
         },
         {
           "type": "tool_call",
@@ -432,33 +890,51 @@
         }
       ]
     },
-    "4d2f802b-039b-4930-bdc5-65939a9d54f0": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        }
-      ]
-    },
-    "4e799a95-5cb7-421f-8134-8b144c81a1c7": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        }
-      ]
-    },
-    "5227bb5b-00db-47b4-a564-ff0c0fa0d31c": {
+    "20fa24e9-cce6-40c2-8124-431cdca09f26": {
       "items": [
         {
           "type": "user_message",
           "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "user_message",
+          "text": "Resume working."
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "e0a4a33b-ec93-49c6-a24e-b2dbcd1611eb": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
         },
         {
           "type": "tool_call",
@@ -467,6 +943,10 @@
         {
           "type": "tool_call",
           "name": "WebSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
         },
         {
           "type": "tool_call",
@@ -482,26 +962,103 @@
         }
       ]
     },
-    "712d339e-4e28-4686-8bfd-fb209cc0c52f": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        },
-        {
-          "type": "tool_call",
-          "name": "mcp__paseo__deliverer_skill"
-        }
-      ]
-    },
-    "8fcbfa56-d6ca-4e74-9572-b31cb7086d9c": {
+    "0301a0d3-0f26-4ea0-8873-57af2f628cb0": {
       "items": [
         {
           "type": "user_message",
           "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "WebSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "WebFetch"
+        },
+        {
+          "type": "user_message",
+          "text": "Resume working."
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "7e8384bd-e9c6-4e8d-8b21-ebdca17bab39": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "Read"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (4 of 4)\n\n**One entry per plant or per day**\nOne entry per pl"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "f0e94a18-2631-451d-b77e-815382c9bccb": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
         },
         {
           "type": "tool_call",
@@ -513,11 +1070,7 @@
         },
         {
           "type": "user_message",
-          "text": "Answers to round 1 (4 of 4)\n\n**Which calendar apps**\nGoogle Calendar, Apple Cale"
-        },
-        {
-          "type": "user_message",
-          "text": "Answers to round 2 (1 of 1)\n\n**Publish this map**\nPublish it"
+          "text": "Answers to round 1 (1 of 1)\n\n**Google Calendar import trial**\nI can't or don't w"
         },
         {
           "type": "tool_call",
@@ -525,11 +1078,447 @@
         }
       ]
     },
-    "928515ae-7ebf-42dd-8aba-5f6114ff7ce6": {
+    "fbdbfb71-5a28-420b-9540-89e3cd720b8a": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (1 of 1)\n\n**Try two calendar files on your iPhone**\nI can't d"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "40cb4435-7f7a-4d7e-a615-ee58263de669": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (2 of 2)\n\n**How a newer calendar file replaces the older one*"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 2 (1 of 1)\n\n**What plant-care promises, and the summary to conf"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "4fd6ad8d-e46e-48b5-9e9d-0783248ac002": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "WebSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "WebFetch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (1 of 1)\n\n**Reminders for entries**\nNo reminder, seeing the e"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "ee46af17-6f76-4dbe-826f-b0ba624bad15": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (2 of 2)\n\n**Which waterings the file contains**\nRepeating wit"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 2 (1 of 1)\n\n**What an already due plant shows after its first e"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "335b992a-6f7b-4c57-9f7a-9d4e1e723ec8": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (3 of 3)\n\n**The command's name**\nplant-care export - I want t"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 2 (4 of 4)\n\n**When the file already exists**\nOverwrite it\n\n**Wh"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "8943581e-c8d1-4373-a1f7-e59cac284af4": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (3 of 3)\n\n**Old entries after a newer import**\nYes, past entr"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 2 (1 of 1)\n\n**Confirm the summary**\nYes, record it"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "3be6d811-0f09-415d-9be0-b75c97df64f2": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (2 of 2)\n\n**Where the identifier comes from**\nMade from the n"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "868f75e6-007b-40c6-b579-9db90d149803": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (1 of 1)\n\n**Which day counts as today**\nLocal date in all com"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "39952dfd-61fb-47d3-b974-be8f01ff3520": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "2fa0ebc4-0fa2-4ef9-b1ef-71fac5036a56": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "This skill takes the current conversation context and codebase understanding and"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (1 of 1)\n\n**Where the feature is tested**\nOnly through the co"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "07bdfd43-6c68-4549-896e-1cf3be66e03d": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "Interview the user relentlessly until you reach a shared understanding. Map this"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (5 of 5)\n\n**Path of the calendar file**\nKeep: export <file> -"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "1f86d9f4-8eb8-4707-ba05-0eb9e2fdad9c": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "# To Tickets\n\nBreak a plan, spec, or conversation into a set of **tickets**: tra"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (1 of 1)\n\n**Approve the two tickets**\nPublish these two ticke"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "77fb7f0e-9693-439f-91db-60d542a4c9f7": {
       "items": [
         {
           "type": "user_message",
           "text": "You have been provided a spec. This spec should have tickets associated with it,"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
         },
         {
           "type": "tool_call",
@@ -538,6 +1527,10 @@
         {
           "type": "tool_call",
           "name": "mcp__paseo__create_agent"
+        },
+        {
+          "type": "tool_call",
+          "name": "agent_finished"
         },
         {
           "type": "tool_call",
@@ -553,37 +1546,45 @@
         }
       ]
     },
-    "9f22d4dc-15a6-4083-9c31-bc68fdebf001": {
+    "8d0e4283-fb3f-41c5-8df1-925c70b0d01b": {
       "items": [
         {
           "type": "tool_call",
           "name": "agent_message",
           "agentMessage": {
-            "text": "(This prompt was not recorded)"
+            "text": "Implement ticket https://github.com/slamdev/deliverer-paseo-plugin-test/issues/2"
           }
         },
         {
           "type": "tool_call",
-          "name": "Read"
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
         }
       ]
     },
-    "a11a270e-5090-4dd8-8e76-c01baa4865e2": {
+    "94ce870f-8dee-4d22-9dab-5092480c8c73": {
       "items": [
         {
           "type": "tool_call",
           "name": "agent_message",
           "agentMessage": {
-            "text": "(This prompt was not recorded)"
+            "text": "Implement ticket https://github.com/slamdev/deliverer-paseo-plugin-test/issues/2"
           }
-        }
-      ]
-    },
-    "a5b11be6-aa10-4559-a50c-c3c414ad1b62": {
-      "items": [
+        },
         {
-          "type": "user_message",
-          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
         },
         {
           "type": "tool_call",
@@ -591,58 +1592,106 @@
         },
         {
           "type": "tool_call",
-          "name": "mcp__paseo__deliverer_ask"
-        },
-        {
-          "type": "user_message",
-          "text": "Answers to round 1 (6 of 6)\n\n**Name of the command**\n`export`, so `plant-care ex"
-        },
-        {
-          "type": "user_message",
-          "text": "Answers to round 2 (3 of 3)\n\n**A name that does not end in .ics**\nRefuse with a "
-        },
-        {
-          "type": "tool_call",
-          "name": "mcp__paseo__deliverer_report"
+          "name": "task_notification"
         }
       ]
     },
-    "cdc55c93-2825-481e-8e93-ee0d95f403dc": {
-      "items": [
-        {
-          "type": "user_message",
-          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
-        },
-        {
-          "type": "tool_call",
-          "name": "mcp__paseo__deliverer_report"
-        }
-      ]
-    },
-    "df40422e-def6-41d2-9659-f14af5ae9951": {
+    "ae7542dc-eddd-4a40-b6e8-b0ef93d84892": {
       "items": [
         {
           "type": "tool_call",
           "name": "agent_message",
           "agentMessage": {
-            "text": "(This prompt was not recorded)"
+            "text": "Merge the local branch `ticket-202-local-today` (ticket https://github.com/slamd"
           }
-        }
-      ]
-    },
-    "ead7416a-1dac-4f05-a724-d1ba35050f12": {
-      "items": [
-        {
-          "type": "user_message",
-          "text": "This skill takes the current conversation context and codebase understanding and"
         },
         {
           "type": "tool_call",
-          "name": "mcp__paseo__deliverer_ask"
+          "name": "Bash"
+        }
+      ]
+    },
+    "1579d767-c781-4206-a9ba-02efccde32ab": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Merge the local branch `ticket-203-export` (ticket https://github.com/slamdev/de"
+          }
         },
         {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "53c8dc8c-bcfe-42af-9f7f-717cb713a5cc": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Review the changes on the branch checked out here against this repo's documented"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "84e1e3d2-f517-495f-9d3c-05abd64f872d": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Review whether the changes on the branch checked out here faithfully implement t"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "aee8a452-9b78-4291-8b00-a85601f904cf": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Fix both findings of a code review on the branch checked out here, `calendar-202"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "51bf9675-3283-4963-a696-c48ecf4a93c6": {
+      "items": [
+        {
           "type": "user_message",
-          "text": "Answers to round 1 (1 of 1)\n\n**Where the export command is tested**\nOnly through"
+          "text": "Interview the user relentlessly until you reach a shared understanding. Map this"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
         },
         {
           "type": "tool_call",
@@ -650,7 +1699,7 @@
         }
       ]
     },
-    "f39af8ea-83fe-42ce-8950-f22553412b70": {
+    "84eb9b13-015c-44c0-8804-316a8efa7d04": {
       "items": [
         {
           "type": "user_message",
@@ -658,31 +1707,23 @@
         },
         {
           "type": "tool_call",
-          "name": "mcp__paseo__deliverer_report"
-        }
-      ]
-    },
-    "fafa3c70-10b4-455a-a85e-2e54e5a5b064": {
-      "items": [
-        {
-          "type": "user_message",
-          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
+          "name": "Bash"
         },
         {
           "type": "tool_call",
-          "name": "mcp__paseo__deliverer_skill"
+          "name": "ToolSearch"
         },
         {
           "type": "tool_call",
-          "name": "mcp__paseo__deliverer_ask"
+          "name": "mcp__paseo__subscribe_change_request"
         },
         {
-          "type": "user_message",
-          "text": "Answers to round 1 (2 of 2)\n\n**How old entries go away**\nA calendar only for the"
+          "type": "tool_call",
+          "name": "mcp__paseo__unsubscribe_change_request"
         },
         {
-          "type": "user_message",
-          "text": "Answers to round 2 (2 of 2)\n\n**Repeating entries**\nRepeat without an end\n\n**What"
+          "type": "tool_call",
+          "name": "task_notification"
         },
         {
           "type": "tool_call",
@@ -690,11 +1731,27 @@
         }
       ]
     },
-    "fc455acf-fb3c-4949-992d-37e737618ef2": {
+    "3c2e5a94-670c-4760-a046-318408377999": {
       "items": [
         {
           "type": "user_message",
-          "text": "# To Tickets\n\nBreak a plan, spec, or conversation into a set of **tickets**: tra"
+          "text": "# This run\n\nYou are one stage of an automatic run. A fresh agent does each stage"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__subscribe_change_request"
         },
         {
           "type": "tool_call",
@@ -702,7 +1759,19 @@
         },
         {
           "type": "user_message",
-          "text": "Answers to round 1 (1 of 1)\n\n**Approve the ticket breakdown**\nPublish these two "
+          "text": "Answers to round 1 (1 of 1)\n\n**Who should review?**\nNobody, merge it"
+        },
+        {
+          "type": "user_message",
+          "text": "Your turn ended without a question and without a report. If you need the user, a"
+        },
+        {
+          "type": "tool_call",
+          "name": "change_request_update"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__unsubscribe_change_request"
         },
         {
           "type": "tool_call",
@@ -713,79 +1782,71 @@
   },
   "agent-details.json": [
     {
-      "Id": "8fcbfa56-d6ca-4e74-9572-b31cb7086d9c",
-      "Name": "Refine",
+      "Id": "3c2e5a94-670c-4760-a046-318408377999",
+      "Name": "Ship",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
       "ParentAgentId": null
     },
     {
-      "Id": "284d186f-e7a4-4195-973e-78398e34de9d",
-      "Name": "What should a calendar entry look like?",
+      "Id": "84eb9b13-015c-44c0-8804-316a8efa7d04",
+      "Name": "PR",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
       "ParentAgentId": null
     },
     {
-      "Id": "5227bb5b-00db-47b4-a564-ff0c0fa0d31c",
-      "Name": "What do Google Calendar and Apple Calendar do when a newer file is imported?",
+      "Id": "51bf9675-3283-4963-a696-c48ecf4a93c6",
+      "Name": "Settle",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
       "ParentAgentId": null
     },
     {
-      "Id": "fafa3c70-10b4-455a-a85e-2e54e5a5b064",
-      "Name": "What happens to imported entries when a plant's dates change?",
+      "Id": "aee8a452-9b78-4291-8b00-a85601f904cf",
+      "Name": "Fix the code review's findings",
       "Provider": "claude",
-      "Model": "claude-opus-5-6",
+      "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": null
+      "ParentAgentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
     },
     {
-      "Id": "a5b11be6-aa10-4559-a50c-c3c414ad1b62",
-      "Name": "How is the calendar file command used?",
+      "Id": "84e1e3d2-f517-495f-9d3c-05abd64f872d",
+      "Name": "Review: Spec",
       "Provider": "claude",
-      "Model": "claude-opus-5-6",
+      "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": null
+      "ParentAgentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
     },
     {
-      "Id": "3d5da291-2063-4178-84a2-845b9c2392fc",
-      "Name": "What does the README say about importing the calendar file?",
+      "Id": "53c8dc8c-bcfe-42af-9f7f-717cb713a5cc",
+      "Name": "Review: Standards",
       "Provider": "claude",
-      "Model": "claude-opus-5-6",
+      "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": null
+      "ParentAgentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
     },
     {
-      "Id": "cdc55c93-2825-481e-8e93-ee0d95f403dc",
-      "Name": "Map agent",
+      "Id": "1579d767-c781-4206-a9ba-02efccde32ab",
+      "Name": "Merge #203 and the target branch",
       "Provider": "claude",
-      "Model": "claude-opus-5-6",
+      "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": null
+      "ParentAgentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
     },
     {
-      "Id": "ead7416a-1dac-4f05-a724-d1ba35050f12",
-      "Name": "Spec",
+      "Id": "ae7542dc-eddd-4a40-b6e8-b0ef93d84892",
+      "Name": "Merge #202",
       "Provider": "claude",
-      "Model": "claude-opus-5-6",
+      "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": null
+      "ParentAgentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
     },
     {
-      "Id": "fc455acf-fb3c-4949-992d-37e737618ef2",
-      "Name": "Tickets",
-      "Provider": "claude",
-      "Model": "claude-opus-5-6",
-      "Mode": "auto",
-      "ParentAgentId": null
-    },
-    {
-      "Id": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
+      "Id": "77fb7f0e-9693-439f-91db-60d542a4c9f7",
       "Name": "Implement",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
@@ -793,64 +1854,160 @@
       "ParentAgentId": null
     },
     {
-      "Id": "712d339e-4e28-4686-8bfd-fb209cc0c52f",
-      "Name": "Implement #18 export",
+      "Id": "1f86d9f4-8eb8-4707-ba05-0eb9e2fdad9c",
+      "Name": "Tickets",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "07bdfd43-6c68-4549-896e-1cf3be66e03d",
+      "Name": "Trim",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "2fa0ebc4-0fa2-4ef9-b1ef-71fac5036a56",
+      "Name": "Spec",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "39952dfd-61fb-47d3-b974-be8f01ff3520",
+      "Name": "Map agent",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "868f75e6-007b-40c6-b579-9db90d149803",
+      "Name": "Which day is \"today\" for the calendar file?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "3be6d811-0f09-415d-9be0-b75c97df64f2",
+      "Name": "Where does an entry's identifier come from?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "8943581e-c8d1-4373-a1f7-e59cac284af4",
+      "Name": "What happens to the entries when an interval changes or a plant is watered early or late?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "335b992a-6f7b-4c57-9f7a-9d4e1e723ec8",
+      "Name": "What is the command called, and where does it write the calendar file?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "ee46af17-6f76-4dbe-826f-b0ba624bad15",
+      "Name": "Which waterings does the calendar file contain?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "40cb4435-7f7a-4d7e-a615-ee58263de669",
+      "Name": "How does the user bring a newer calendar file into the calendar?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "4fd6ad8d-e46e-48b5-9e9d-0783248ac002",
+      "Name": "Does an entry remind the user, and when?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "f0e94a18-2631-451d-b77e-815382c9bccb",
+      "Name": "Try importing sample files twice into Google Calendar",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "fbdbfb71-5a28-420b-9540-89e3cd720b8a",
+      "Name": "Try a first and a newer calendar file on the iPhone",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "0301a0d3-0f26-4ea0-8873-57af2f628cb0",
+      "Name": "What does the iPhone's Calendar do with an imported file, and with a newer one?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "20fa24e9-cce6-40c2-8124-431cdca09f26",
+      "Name": "What does the iCalendar standard say about importing a newer file?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "7e8384bd-e9c6-4e8d-8b21-ebdca17bab39",
+      "Name": "What does an entry look like?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "e0a4a33b-ec93-49c6-a24e-b2dbcd1611eb",
+      "Name": "What does Google Calendar do with an imported file, and with a newer one?",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "94ce870f-8dee-4d22-9dab-5092480c8c73",
+      "Name": "Implement #203",
       "Provider": "claude",
       "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
+      "ParentAgentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
     },
     {
-      "Id": "4d2f802b-039b-4930-bdc5-65939a9d54f0",
-      "Name": "Merge #18 into calendar",
+      "Id": "8d0e4283-fb3f-41c5-8df1-925c70b0d01b",
+      "Name": "Implement #202",
       "Provider": "claude",
       "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
+      "ParentAgentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7"
     },
     {
-      "Id": "06e0e41c-ca99-4313-b219-7788b85fd8c4",
-      "Name": "Implement #19 plant names",
-      "Provider": "claude",
-      "Model": "claude-sonnet-5-6",
-      "Mode": "auto",
-      "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
-    },
-    {
-      "Id": "a11a270e-5090-4dd8-8e76-c01baa4865e2",
-      "Name": "Merge #19 and main into calendar",
-      "Provider": "claude",
-      "Model": "claude-sonnet-5-6",
-      "Mode": "auto",
-      "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
-    },
-    {
-      "Id": "4e799a95-5cb7-421f-8134-8b144c81a1c7",
-      "Name": "Review: Standards",
-      "Provider": "claude",
-      "Model": "claude-sonnet-5-6",
-      "Mode": "auto",
-      "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
-    },
-    {
-      "Id": "df40422e-def6-41d2-9659-f14af5ae9951",
-      "Name": "Review: Spec",
-      "Provider": "claude",
-      "Model": "claude-sonnet-5-6",
-      "Mode": "auto",
-      "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
-    },
-    {
-      "Id": "9f22d4dc-15a6-4083-9c31-bc68fdebf001",
-      "Name": "Fix review findings",
-      "Provider": "claude",
-      "Model": "claude-sonnet-5-6",
-      "Mode": "auto",
-      "ParentAgentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6"
-    },
-    {
-      "Id": "f39af8ea-83fe-42ce-8950-f22553412b70",
-      "Name": "PR",
+      "Id": "2ab4364f-f7f7-43dd-8472-f7f33b859f0c",
+      "Name": "Refine",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
@@ -859,245 +2016,511 @@
   ],
   "code-looks.jsonl": [
     {
-      "at": "2026-12-26T21:59:39Z",
+      "at": "2026-12-28T02:34:56.995Z",
       "ended": ["refine"],
       "implementStarted": false,
       "worktree": {
-        "branch": "calendar",
+        "branch": "calendar-20261228-0232-fc8c",
         "files": ["GLOSSARY.md"]
       },
       "branches": []
     },
     {
-      "at": "2026-12-26T22:08:02Z",
+      "at": "2026-12-28T02:46:00.317Z",
       "ended": ["refine", "workTheMap"],
       "implementStarted": false,
       "worktree": {
-        "branch": "calendar",
+        "branch": "calendar-20261228-0232-fc8c",
         "files": ["GLOSSARY.md"]
       },
       "branches": [
         {
-          "name": "prototype/calendar-entry",
+          "name": "prototype/entry-look",
           "files": [
-            "prototype/calendar-entry/build.mjs",
-            "prototype/calendar-entry/index.html",
-            "prototype/calendar-entry/sample-A.ics",
-            "prototype/calendar-entry/sample-B.ics",
-            "prototype/calendar-entry/sample-C.ics",
-            "prototype/calendar-entry/view-A.png",
-            "prototype/calendar-entry/view-B.png",
-            "prototype/calendar-entry/view-C.png"
+            "GLOSSARY.md",
+            "prototype/entry-look/build.mjs",
+            "prototype/entry-look/index.html",
+            "prototype/entry-look/sample-A.ics",
+            "prototype/entry-look/sample-B.ics",
+            "prototype/entry-look/sample-C.ics",
+            "prototype/entry-look/sample-D.ics",
+            "prototype/entry-look/variant-A.png",
+            "prototype/entry-look/variant-B.png",
+            "prototype/entry-look/variant-C.png",
+            "prototype/entry-look/variant-D.png"
           ]
         },
         {
-          "name": "research/calendar-import",
-          "files": ["docs/research/calendar-import.md"]
+          "name": "research/google-calendar-import",
+          "files": ["docs/research/google-calendar-import.md"]
         },
         {
-          "name": "origin/prototype/calendar-entry",
+          "name": "research/google-import-trial",
           "files": [
-            "prototype/calendar-entry/build.mjs",
-            "prototype/calendar-entry/index.html",
-            "prototype/calendar-entry/sample-A.ics",
-            "prototype/calendar-entry/sample-B.ics",
-            "prototype/calendar-entry/sample-C.ics",
-            "prototype/calendar-entry/view-A.png",
-            "prototype/calendar-entry/view-B.png",
-            "prototype/calendar-entry/view-C.png"
+            "docs/research/google-calendar-import.md",
+            "docs/research/google-trial/README.md",
+            "docs/research/google-trial/build.mjs",
+            "docs/research/google-trial/first.ics",
+            "docs/research/google-trial/phone.ics",
+            "docs/research/google-trial/second.ics"
           ]
         },
         {
-          "name": "origin/research/calendar-import",
-          "files": ["docs/research/calendar-import.md"]
+          "name": "research/icalendar-import",
+          "files": ["docs/research/icalendar-import.md"]
+        },
+        {
+          "name": "research/iphone-calendar-import",
+          "files": [
+            "GLOSSARY.md",
+            "docs/research/iphone-calendar-import.md",
+            "docs/research/iphone-trial/first.ics",
+            "docs/research/iphone-trial/second.ics"
+          ]
+        },
+        {
+          "name": "origin/prototype/entry-look",
+          "files": [
+            "GLOSSARY.md",
+            "prototype/entry-look/build.mjs",
+            "prototype/entry-look/index.html",
+            "prototype/entry-look/sample-A.ics",
+            "prototype/entry-look/sample-B.ics",
+            "prototype/entry-look/sample-C.ics",
+            "prototype/entry-look/sample-D.ics",
+            "prototype/entry-look/variant-A.png",
+            "prototype/entry-look/variant-B.png",
+            "prototype/entry-look/variant-C.png",
+            "prototype/entry-look/variant-D.png"
+          ]
+        },
+        {
+          "name": "origin/research/google-calendar-import",
+          "files": ["docs/research/google-calendar-import.md"]
+        },
+        {
+          "name": "origin/research/google-import-trial",
+          "files": [
+            "docs/research/google-calendar-import.md",
+            "docs/research/google-trial/README.md",
+            "docs/research/google-trial/build.mjs",
+            "docs/research/google-trial/first.ics",
+            "docs/research/google-trial/phone.ics",
+            "docs/research/google-trial/second.ics"
+          ]
+        },
+        {
+          "name": "origin/research/icalendar-import",
+          "files": ["docs/research/icalendar-import.md"]
+        },
+        {
+          "name": "origin/research/iphone-calendar-import",
+          "files": [
+            "GLOSSARY.md",
+            "docs/research/iphone-calendar-import.md",
+            "docs/research/iphone-trial/first.ics",
+            "docs/research/iphone-trial/second.ics"
+          ]
         }
       ]
     },
     {
-      "at": "2026-12-26T22:09:18Z",
+      "at": "2026-12-28T02:47:40.199Z",
       "ended": ["refine", "workTheMap", "spec"],
       "implementStarted": false,
       "worktree": {
-        "branch": "calendar",
+        "branch": "calendar-20261228-0232-fc8c",
         "files": ["GLOSSARY.md"]
       },
       "branches": [
         {
-          "name": "prototype/calendar-entry",
+          "name": "prototype/entry-look",
           "files": [
-            "prototype/calendar-entry/build.mjs",
-            "prototype/calendar-entry/index.html",
-            "prototype/calendar-entry/sample-A.ics",
-            "prototype/calendar-entry/sample-B.ics",
-            "prototype/calendar-entry/sample-C.ics",
-            "prototype/calendar-entry/view-A.png",
-            "prototype/calendar-entry/view-B.png",
-            "prototype/calendar-entry/view-C.png"
+            "GLOSSARY.md",
+            "prototype/entry-look/build.mjs",
+            "prototype/entry-look/index.html",
+            "prototype/entry-look/sample-A.ics",
+            "prototype/entry-look/sample-B.ics",
+            "prototype/entry-look/sample-C.ics",
+            "prototype/entry-look/sample-D.ics",
+            "prototype/entry-look/variant-A.png",
+            "prototype/entry-look/variant-B.png",
+            "prototype/entry-look/variant-C.png",
+            "prototype/entry-look/variant-D.png"
           ]
         },
         {
-          "name": "research/calendar-import",
-          "files": ["docs/research/calendar-import.md"]
+          "name": "research/google-calendar-import",
+          "files": ["docs/research/google-calendar-import.md"]
         },
         {
-          "name": "origin/prototype/calendar-entry",
+          "name": "research/google-import-trial",
           "files": [
-            "prototype/calendar-entry/build.mjs",
-            "prototype/calendar-entry/index.html",
-            "prototype/calendar-entry/sample-A.ics",
-            "prototype/calendar-entry/sample-B.ics",
-            "prototype/calendar-entry/sample-C.ics",
-            "prototype/calendar-entry/view-A.png",
-            "prototype/calendar-entry/view-B.png",
-            "prototype/calendar-entry/view-C.png"
+            "docs/research/google-calendar-import.md",
+            "docs/research/google-trial/README.md",
+            "docs/research/google-trial/build.mjs",
+            "docs/research/google-trial/first.ics",
+            "docs/research/google-trial/phone.ics",
+            "docs/research/google-trial/second.ics"
           ]
         },
         {
-          "name": "origin/research/calendar-import",
-          "files": ["docs/research/calendar-import.md"]
+          "name": "research/icalendar-import",
+          "files": ["docs/research/icalendar-import.md"]
+        },
+        {
+          "name": "research/iphone-calendar-import",
+          "files": [
+            "GLOSSARY.md",
+            "docs/research/iphone-calendar-import.md",
+            "docs/research/iphone-trial/first.ics",
+            "docs/research/iphone-trial/second.ics"
+          ]
+        },
+        {
+          "name": "origin/prototype/entry-look",
+          "files": [
+            "GLOSSARY.md",
+            "prototype/entry-look/build.mjs",
+            "prototype/entry-look/index.html",
+            "prototype/entry-look/sample-A.ics",
+            "prototype/entry-look/sample-B.ics",
+            "prototype/entry-look/sample-C.ics",
+            "prototype/entry-look/sample-D.ics",
+            "prototype/entry-look/variant-A.png",
+            "prototype/entry-look/variant-B.png",
+            "prototype/entry-look/variant-C.png",
+            "prototype/entry-look/variant-D.png"
+          ]
+        },
+        {
+          "name": "origin/research/google-calendar-import",
+          "files": ["docs/research/google-calendar-import.md"]
+        },
+        {
+          "name": "origin/research/google-import-trial",
+          "files": [
+            "docs/research/google-calendar-import.md",
+            "docs/research/google-trial/README.md",
+            "docs/research/google-trial/build.mjs",
+            "docs/research/google-trial/first.ics",
+            "docs/research/google-trial/phone.ics",
+            "docs/research/google-trial/second.ics"
+          ]
+        },
+        {
+          "name": "origin/research/icalendar-import",
+          "files": ["docs/research/icalendar-import.md"]
+        },
+        {
+          "name": "origin/research/iphone-calendar-import",
+          "files": [
+            "GLOSSARY.md",
+            "docs/research/iphone-calendar-import.md",
+            "docs/research/iphone-trial/first.ics",
+            "docs/research/iphone-trial/second.ics"
+          ]
         }
       ]
     },
     {
-      "at": "2026-12-26T22:10:04Z",
-      "ended": ["refine", "workTheMap", "spec", "tickets"],
-      "implementStarted": true,
+      "at": "2026-12-28T02:49:28.121Z",
+      "ended": ["refine", "workTheMap", "spec", "trim"],
+      "implementStarted": false,
       "worktree": {
-        "branch": "calendar",
+        "branch": "calendar-20261228-0232-fc8c",
         "files": ["GLOSSARY.md"]
       },
       "branches": [
         {
-          "name": "prototype/calendar-entry",
+          "name": "prototype/entry-look",
           "files": [
-            "prototype/calendar-entry/build.mjs",
-            "prototype/calendar-entry/index.html",
-            "prototype/calendar-entry/sample-A.ics",
-            "prototype/calendar-entry/sample-B.ics",
-            "prototype/calendar-entry/sample-C.ics",
-            "prototype/calendar-entry/view-A.png",
-            "prototype/calendar-entry/view-B.png",
-            "prototype/calendar-entry/view-C.png"
+            "GLOSSARY.md",
+            "prototype/entry-look/build.mjs",
+            "prototype/entry-look/index.html",
+            "prototype/entry-look/sample-A.ics",
+            "prototype/entry-look/sample-B.ics",
+            "prototype/entry-look/sample-C.ics",
+            "prototype/entry-look/sample-D.ics",
+            "prototype/entry-look/variant-A.png",
+            "prototype/entry-look/variant-B.png",
+            "prototype/entry-look/variant-C.png",
+            "prototype/entry-look/variant-D.png"
           ]
         },
         {
-          "name": "research/calendar-import",
-          "files": ["docs/research/calendar-import.md"]
+          "name": "research/google-calendar-import",
+          "files": ["docs/research/google-calendar-import.md"]
         },
         {
-          "name": "origin/prototype/calendar-entry",
+          "name": "research/google-import-trial",
           "files": [
-            "prototype/calendar-entry/build.mjs",
-            "prototype/calendar-entry/index.html",
-            "prototype/calendar-entry/sample-A.ics",
-            "prototype/calendar-entry/sample-B.ics",
-            "prototype/calendar-entry/sample-C.ics",
-            "prototype/calendar-entry/view-A.png",
-            "prototype/calendar-entry/view-B.png",
-            "prototype/calendar-entry/view-C.png"
+            "docs/research/google-calendar-import.md",
+            "docs/research/google-trial/README.md",
+            "docs/research/google-trial/build.mjs",
+            "docs/research/google-trial/first.ics",
+            "docs/research/google-trial/phone.ics",
+            "docs/research/google-trial/second.ics"
           ]
         },
         {
-          "name": "origin/research/calendar-import",
-          "files": ["docs/research/calendar-import.md"]
+          "name": "research/icalendar-import",
+          "files": ["docs/research/icalendar-import.md"]
+        },
+        {
+          "name": "research/iphone-calendar-import",
+          "files": [
+            "GLOSSARY.md",
+            "docs/research/iphone-calendar-import.md",
+            "docs/research/iphone-trial/first.ics",
+            "docs/research/iphone-trial/second.ics"
+          ]
+        },
+        {
+          "name": "origin/prototype/entry-look",
+          "files": [
+            "GLOSSARY.md",
+            "prototype/entry-look/build.mjs",
+            "prototype/entry-look/index.html",
+            "prototype/entry-look/sample-A.ics",
+            "prototype/entry-look/sample-B.ics",
+            "prototype/entry-look/sample-C.ics",
+            "prototype/entry-look/sample-D.ics",
+            "prototype/entry-look/variant-A.png",
+            "prototype/entry-look/variant-B.png",
+            "prototype/entry-look/variant-C.png",
+            "prototype/entry-look/variant-D.png"
+          ]
+        },
+        {
+          "name": "origin/research/google-calendar-import",
+          "files": ["docs/research/google-calendar-import.md"]
+        },
+        {
+          "name": "origin/research/google-import-trial",
+          "files": [
+            "docs/research/google-calendar-import.md",
+            "docs/research/google-trial/README.md",
+            "docs/research/google-trial/build.mjs",
+            "docs/research/google-trial/first.ics",
+            "docs/research/google-trial/phone.ics",
+            "docs/research/google-trial/second.ics"
+          ]
+        },
+        {
+          "name": "origin/research/icalendar-import",
+          "files": ["docs/research/icalendar-import.md"]
+        },
+        {
+          "name": "origin/research/iphone-calendar-import",
+          "files": [
+            "GLOSSARY.md",
+            "docs/research/iphone-calendar-import.md",
+            "docs/research/iphone-trial/first.ics",
+            "docs/research/iphone-trial/second.ics"
+          ]
         }
       ]
     },
     {
-      "at": "2026-12-26T22:15:08Z",
-      "ended": ["refine", "workTheMap", "spec", "tickets", "implement"],
+      "at": "2026-12-28T02:50:14.349Z",
+      "ended": ["refine", "workTheMap", "spec", "trim", "tickets"],
       "implementStarted": true,
       "worktree": {
-        "branch": "calendar",
-        "files": ["GLOSSARY.md", "README.md", "src/calendar.js", "src/cli.js", "test/cli.test.js"]
+        "branch": "calendar-20261228-0232-fc8c",
+        "files": ["GLOSSARY.md"]
       },
       "branches": [
         {
-          "name": "prototype/calendar-entry",
+          "name": "prototype/entry-look",
           "files": [
-            "prototype/calendar-entry/build.mjs",
-            "prototype/calendar-entry/index.html",
-            "prototype/calendar-entry/sample-A.ics",
-            "prototype/calendar-entry/sample-B.ics",
-            "prototype/calendar-entry/sample-C.ics",
-            "prototype/calendar-entry/view-A.png",
-            "prototype/calendar-entry/view-B.png",
-            "prototype/calendar-entry/view-C.png"
+            "GLOSSARY.md",
+            "prototype/entry-look/build.mjs",
+            "prototype/entry-look/index.html",
+            "prototype/entry-look/sample-A.ics",
+            "prototype/entry-look/sample-B.ics",
+            "prototype/entry-look/sample-C.ics",
+            "prototype/entry-look/sample-D.ics",
+            "prototype/entry-look/variant-A.png",
+            "prototype/entry-look/variant-B.png",
+            "prototype/entry-look/variant-C.png",
+            "prototype/entry-look/variant-D.png"
           ]
         },
         {
-          "name": "research/calendar-import",
-          "files": ["docs/research/calendar-import.md"]
+          "name": "research/google-calendar-import",
+          "files": ["docs/research/google-calendar-import.md"]
         },
         {
-          "name": "origin/calendar",
-          "files": ["GLOSSARY.md", "README.md", "src/calendar.js", "src/cli.js", "test/cli.test.js"]
-        },
-        {
-          "name": "origin/prototype/calendar-entry",
+          "name": "research/google-import-trial",
           "files": [
-            "prototype/calendar-entry/build.mjs",
-            "prototype/calendar-entry/index.html",
-            "prototype/calendar-entry/sample-A.ics",
-            "prototype/calendar-entry/sample-B.ics",
-            "prototype/calendar-entry/sample-C.ics",
-            "prototype/calendar-entry/view-A.png",
-            "prototype/calendar-entry/view-B.png",
-            "prototype/calendar-entry/view-C.png"
+            "docs/research/google-calendar-import.md",
+            "docs/research/google-trial/README.md",
+            "docs/research/google-trial/build.mjs",
+            "docs/research/google-trial/first.ics",
+            "docs/research/google-trial/phone.ics",
+            "docs/research/google-trial/second.ics"
           ]
         },
         {
-          "name": "origin/research/calendar-import",
-          "files": ["docs/research/calendar-import.md"]
+          "name": "research/icalendar-import",
+          "files": ["docs/research/icalendar-import.md"]
+        },
+        {
+          "name": "research/iphone-calendar-import",
+          "files": [
+            "GLOSSARY.md",
+            "docs/research/iphone-calendar-import.md",
+            "docs/research/iphone-trial/first.ics",
+            "docs/research/iphone-trial/second.ics"
+          ]
+        },
+        {
+          "name": "origin/prototype/entry-look",
+          "files": [
+            "GLOSSARY.md",
+            "prototype/entry-look/build.mjs",
+            "prototype/entry-look/index.html",
+            "prototype/entry-look/sample-A.ics",
+            "prototype/entry-look/sample-B.ics",
+            "prototype/entry-look/sample-C.ics",
+            "prototype/entry-look/sample-D.ics",
+            "prototype/entry-look/variant-A.png",
+            "prototype/entry-look/variant-B.png",
+            "prototype/entry-look/variant-C.png",
+            "prototype/entry-look/variant-D.png"
+          ]
+        },
+        {
+          "name": "origin/research/google-calendar-import",
+          "files": ["docs/research/google-calendar-import.md"]
+        },
+        {
+          "name": "origin/research/google-import-trial",
+          "files": [
+            "docs/research/google-calendar-import.md",
+            "docs/research/google-trial/README.md",
+            "docs/research/google-trial/build.mjs",
+            "docs/research/google-trial/first.ics",
+            "docs/research/google-trial/phone.ics",
+            "docs/research/google-trial/second.ics"
+          ]
+        },
+        {
+          "name": "origin/research/icalendar-import",
+          "files": ["docs/research/icalendar-import.md"]
+        },
+        {
+          "name": "origin/research/iphone-calendar-import",
+          "files": [
+            "GLOSSARY.md",
+            "docs/research/iphone-calendar-import.md",
+            "docs/research/iphone-trial/first.ics",
+            "docs/research/iphone-trial/second.ics"
+          ]
         }
       ]
     },
     {
-      "at": "2026-12-26T22:16:38Z",
-      "ended": ["refine", "workTheMap", "spec", "tickets", "implement", "pr"],
+      "at": "2026-12-28T02:54:30.400Z",
+      "ended": ["refine", "workTheMap", "spec", "trim", "tickets", "implement"],
       "implementStarted": true,
       "worktree": {
-        "branch": "calendar",
+        "branch": "calendar-20261228-0232-fc8c",
         "files": ["GLOSSARY.md", "README.md", "src/calendar.js", "src/cli.js", "test/cli.test.js"]
       },
       "branches": [
         {
-          "name": "prototype/calendar-entry",
+          "name": "prototype/entry-look",
           "files": [
-            "prototype/calendar-entry/build.mjs",
-            "prototype/calendar-entry/index.html",
-            "prototype/calendar-entry/sample-A.ics",
-            "prototype/calendar-entry/sample-B.ics",
-            "prototype/calendar-entry/sample-C.ics",
-            "prototype/calendar-entry/view-A.png",
-            "prototype/calendar-entry/view-B.png",
-            "prototype/calendar-entry/view-C.png"
+            "GLOSSARY.md",
+            "prototype/entry-look/build.mjs",
+            "prototype/entry-look/index.html",
+            "prototype/entry-look/sample-A.ics",
+            "prototype/entry-look/sample-B.ics",
+            "prototype/entry-look/sample-C.ics",
+            "prototype/entry-look/sample-D.ics",
+            "prototype/entry-look/variant-A.png",
+            "prototype/entry-look/variant-B.png",
+            "prototype/entry-look/variant-C.png",
+            "prototype/entry-look/variant-D.png"
           ]
         },
         {
-          "name": "research/calendar-import",
-          "files": ["docs/research/calendar-import.md"]
+          "name": "research/google-calendar-import",
+          "files": ["docs/research/google-calendar-import.md"]
         },
         {
-          "name": "origin/calendar",
+          "name": "research/google-import-trial",
+          "files": [
+            "docs/research/google-calendar-import.md",
+            "docs/research/google-trial/README.md",
+            "docs/research/google-trial/build.mjs",
+            "docs/research/google-trial/first.ics",
+            "docs/research/google-trial/phone.ics",
+            "docs/research/google-trial/second.ics"
+          ]
+        },
+        {
+          "name": "research/icalendar-import",
+          "files": ["docs/research/icalendar-import.md"]
+        },
+        {
+          "name": "research/iphone-calendar-import",
+          "files": [
+            "GLOSSARY.md",
+            "docs/research/iphone-calendar-import.md",
+            "docs/research/iphone-trial/first.ics",
+            "docs/research/iphone-trial/second.ics"
+          ]
+        },
+        {
+          "name": "origin/calendar-20261228-0232-fc8c",
           "files": ["GLOSSARY.md", "README.md", "src/calendar.js", "src/cli.js", "test/cli.test.js"]
         },
         {
-          "name": "origin/prototype/calendar-entry",
+          "name": "origin/prototype/entry-look",
           "files": [
-            "prototype/calendar-entry/build.mjs",
-            "prototype/calendar-entry/index.html",
-            "prototype/calendar-entry/sample-A.ics",
-            "prototype/calendar-entry/sample-B.ics",
-            "prototype/calendar-entry/sample-C.ics",
-            "prototype/calendar-entry/view-A.png",
-            "prototype/calendar-entry/view-B.png",
-            "prototype/calendar-entry/view-C.png"
+            "GLOSSARY.md",
+            "prototype/entry-look/build.mjs",
+            "prototype/entry-look/index.html",
+            "prototype/entry-look/sample-A.ics",
+            "prototype/entry-look/sample-B.ics",
+            "prototype/entry-look/sample-C.ics",
+            "prototype/entry-look/sample-D.ics",
+            "prototype/entry-look/variant-A.png",
+            "prototype/entry-look/variant-B.png",
+            "prototype/entry-look/variant-C.png",
+            "prototype/entry-look/variant-D.png"
           ]
         },
         {
-          "name": "origin/research/calendar-import",
-          "files": ["docs/research/calendar-import.md"]
+          "name": "origin/research/google-calendar-import",
+          "files": ["docs/research/google-calendar-import.md"]
+        },
+        {
+          "name": "origin/research/google-import-trial",
+          "files": [
+            "docs/research/google-calendar-import.md",
+            "docs/research/google-trial/README.md",
+            "docs/research/google-trial/build.mjs",
+            "docs/research/google-trial/first.ics",
+            "docs/research/google-trial/phone.ics",
+            "docs/research/google-trial/second.ics"
+          ]
+        },
+        {
+          "name": "origin/research/icalendar-import",
+          "files": ["docs/research/icalendar-import.md"]
+        },
+        {
+          "name": "origin/research/iphone-calendar-import",
+          "files": [
+            "GLOSSARY.md",
+            "docs/research/iphone-calendar-import.md",
+            "docs/research/iphone-trial/first.ics",
+            "docs/research/iphone-trial/second.ics"
+          ]
         }
       ]
     }
@@ -1105,28 +2528,28 @@
   "leftovers.json": {
     "workspaces": [
       {
-        "workspaceId": "wks_cea372eca0d7d996",
-        "name": "Calendar"
+        "workspaceId": "wks_d746fd28233c74a1",
+        "name": "calendar-20261228-0232-fc8c"
       }
     ],
     "worktrees": [
       {
-        "folder": "<worktree>/.paseo-dev/default/home/projects/deliverer-paseo-plugin-test",
+        "folder": "<throwaway>/home/projects/deliverer-paseo-plugin-test",
         "branch": "main",
         "uncommitted": []
       },
       {
-        "folder": "<worktree>/.paseo-dev/default/paseo/worktrees/3r0o0s5m/calendar",
-        "branch": "calendar",
+        "folder": "<throwaway>/paseo/worktrees/28v8o01f/calendar-20261228-0232-fc8c",
+        "branch": "calendar-20261228-0232-fc8c",
         "uncommitted": []
       }
     ]
   },
   "pull-request.json": {
-    "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/20",
-    "headRefName": "calendar",
-    "baseRefName": "target/calendar",
-    "state": "OPEN",
+    "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/186",
+    "headRefName": "calendar-20261228-0232-fc8c",
+    "baseRefName": "target/calendar-20261228-0232-fc8c",
+    "state": "MERGED",
     "isDraft": false,
     "statusCheckRollup": [
       {
@@ -1135,22 +2558,42 @@
         "conclusion": "SUCCESS"
       }
     ],
-    "body": "Made-up text.\nCloses https://github.com/slamdev/deliverer-paseo-plugin-test/issues/11\nCloses https://github.com/slamdev/deliverer-paseo-plugin-test/issues/17\nCloses https://github.com/slamdev/deliverer-paseo-plugin-test/issues/18\nCloses https://github.com/slamdev/deliverer-paseo-plugin-test/issues/19",
-    "mergedAt": null,
-    "mergeCommit": null
+    "body": "(The rest of this text is left out)\nCloses #201\nCloses #202\nCloses #203\nCloses #187",
+    "mergedAt": "2026-12-28T02:56:49Z",
+    "mergeCommit": {
+      "oid": "3160786ac880a3eefb9d4e87363d73f6e2a1fa49"
+    }
   },
+  "releases.json": [
+    {
+      "tag": "calendar-20261228-0232-fc8c-3160786ac880a3eefb9d4e87363d73f6e2a1fa49",
+      "commit": "3160786ac880a3eefb9d4e87363d73f6e2a1fa49"
+    }
+  ],
   "restart.json": {
-    "at": "2026-12-26T22:01:31.885Z",
-    "cutOff": ["5227bb5b-00db-47b4-a564-ff0c0fa0d31c"],
+    "at": "2026-12-28T02:36:26.985Z",
+    "cutOff": [
+      "20fa24e9-cce6-40c2-8124-431cdca09f26",
+      "e0a4a33b-ec93-49c6-a24e-b2dbcd1611eb",
+      "0301a0d3-0f26-4ea0-8873-57af2f628cb0"
+    ],
     "openRound": {
-      "agentId": "284d186f-e7a4-4195-973e-78398e34de9d",
+      "agentId": "7e8384bd-e9c6-4e8d-8b21-ebdca17bab39",
       "before": {
-        "id": "06ac931c-42f8-4709-9c5a-508b4fd68f07",
+        "id": "13cfaaa0-1394-4be4-9d59-4cbca625f8d0",
         "sent": false,
         "answers": [
           {
             "picks": ["One entry per plant"],
-            "text": "Called \"Water Monstera\". One that repeats with the plant's interval, not one entry for each watering."
+            "text": ""
+          },
+          {
+            "picks": [],
+            "text": ""
+          },
+          {
+            "picks": [],
+            "text": ""
           },
           {
             "picks": [],
@@ -1159,12 +2602,20 @@
         ]
       },
       "after": {
-        "id": "06ac931c-42f8-4709-9c5a-508b4fd68f07",
+        "id": "13cfaaa0-1394-4be4-9d59-4cbca625f8d0",
         "sent": false,
         "answers": [
           {
             "picks": ["One entry per plant"],
-            "text": "Called \"Water Monstera\". One that repeats with the plant's interval, not one entry for each watering."
+            "text": ""
+          },
+          {
+            "picks": [],
+            "text": ""
+          },
+          {
+            "picks": [],
+            "text": ""
           },
           {
             "picks": [],
@@ -1174,23 +2625,13 @@
       },
       "shown": {
         "picks": ["One entry per plant"],
-        "text": "Called \"Water Monstera\". One that repeats with the plant's interval, not one entry for each watering."
+        "text": ""
       }
     }
   },
   "pr-readings.jsonl": [
     {
-      "at": "2026-12-26T22:15:08.661Z",
-      "checks": [
-        {
-          "name": "check",
-          "status": "QUEUED"
-        }
-      ],
-      "shownAs": "running"
-    },
-    {
-      "at": "2026-12-26T22:15:12.690Z",
+      "at": "2026-12-28T02:54:49.956Z",
       "checks": [
         {
           "name": "check",
@@ -1200,7 +2641,17 @@
       "shownAs": "running"
     },
     {
-      "at": "2026-12-26T22:16:13.677Z",
+      "at": "2026-12-28T02:55:19.516Z",
+      "checks": [
+        {
+          "name": "check",
+          "status": "IN_PROGRESS"
+        }
+      ],
+      "shownAs": "running"
+    },
+    {
+      "at": "2026-12-28T02:55:22.629Z",
       "checks": [
         {
           "name": "check",
@@ -1210,7 +2661,27 @@
       "shownAs": "running"
     },
     {
-      "at": "2026-12-26T22:16:33.172Z",
+      "at": "2026-12-28T02:55:48.256Z",
+      "checks": [
+        {
+          "name": "check",
+          "status": "COMPLETED"
+        }
+      ],
+      "shownAs": "running"
+    },
+    {
+      "at": "2026-12-28T02:55:51.290Z",
+      "checks": [
+        {
+          "name": "check",
+          "status": "COMPLETED"
+        }
+      ],
+      "shownAs": "finished"
+    },
+    {
+      "at": "2026-12-28T02:58:20.794Z",
       "checks": [
         {
           "name": "check",
@@ -1222,93 +2693,148 @@
   ],
   "costs.json": [
     {
-      "agentId": "8fcbfa56-d6ca-4e74-9572-b31cb7086d9c",
+      "agentId": "40cb4435-7f7a-4d7e-a615-ee58263de669",
       "models": ["claude-opus-5-6"],
       "fromSubagents": 0
     },
     {
-      "agentId": "5227bb5b-00db-47b4-a564-ff0c0fa0d31c",
+      "agentId": "2fa0ebc4-0fa2-4ef9-b1ef-71fac5036a56",
       "models": ["claude-opus-5-6"],
       "fromSubagents": 0
     },
     {
-      "agentId": "284d186f-e7a4-4195-973e-78398e34de9d",
+      "agentId": "e0a4a33b-ec93-49c6-a24e-b2dbcd1611eb",
       "models": ["claude-opus-5-6"],
       "fromSubagents": 0
     },
     {
-      "agentId": "fafa3c70-10b4-455a-a85e-2e54e5a5b064",
-      "models": ["claude-opus-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "a5b11be6-aa10-4559-a50c-c3c414ad1b62",
-      "models": ["claude-opus-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "3d5da291-2063-4178-84a2-845b9c2392fc",
-      "models": ["claude-opus-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "cdc55c93-2825-481e-8e93-ee0d95f403dc",
-      "models": ["claude-opus-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "ead7416a-1dac-4f05-a724-d1ba35050f12",
-      "models": ["claude-opus-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "fc455acf-fb3c-4949-992d-37e737618ef2",
-      "models": ["claude-opus-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "928515ae-7ebf-42dd-8aba-5f6114ff7ce6",
-      "models": ["claude-opus-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "712d339e-4e28-4686-8bfd-fb209cc0c52f",
+      "agentId": "ae7542dc-eddd-4a40-b6e8-b0ef93d84892",
       "models": ["claude-sonnet-5-6"],
       "fromSubagents": 0
     },
     {
-      "agentId": "4d2f802b-039b-4930-bdc5-65939a9d54f0",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "06e0e41c-ca99-4313-b219-7788b85fd8c4",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "a11a270e-5090-4dd8-8e76-c01baa4865e2",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "4e799a95-5cb7-421f-8134-8b144c81a1c7",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "df40422e-def6-41d2-9659-f14af5ae9951",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "9f22d4dc-15a6-4083-9c31-bc68fdebf001",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "f39af8ea-83fe-42ce-8950-f22553412b70",
+      "agentId": "0301a0d3-0f26-4ea0-8873-57af2f628cb0",
       "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "1579d767-c781-4206-a9ba-02efccde32ab",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "07bdfd43-6c68-4549-896e-1cf3be66e03d",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "84e1e3d2-f517-495f-9d3c-05abd64f872d",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "335b992a-6f7b-4c57-9f7a-9d4e1e723ec8",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "2ab4364f-f7f7-43dd-8472-f7f33b859f0c",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "3c2e5a94-670c-4760-a046-318408377999",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "1f86d9f4-8eb8-4707-ba05-0eb9e2fdad9c",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "fbdbfb71-5a28-420b-9540-89e3cd720b8a",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "f0e94a18-2631-451d-b77e-815382c9bccb",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "39952dfd-61fb-47d3-b974-be8f01ff3520",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "aee8a452-9b78-4291-8b00-a85601f904cf",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "20fa24e9-cce6-40c2-8124-431cdca09f26",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "4fd6ad8d-e46e-48b5-9e9d-0783248ac002",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "77fb7f0e-9693-439f-91db-60d542a4c9f7",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "868f75e6-007b-40c6-b579-9db90d149803",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "7e8384bd-e9c6-4e8d-8b21-ebdca17bab39",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "8943581e-c8d1-4373-a1f7-e59cac284af4",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "ee46af17-6f76-4dbe-826f-b0ba624bad15",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "53c8dc8c-bcfe-42af-9f7f-717cb713a5cc",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "84eb9b13-015c-44c0-8804-316a8efa7d04",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "3be6d811-0f09-415d-9be0-b75c97df64f2",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "51bf9675-3283-4963-a696-c48ecf4a93c6",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "8d0e4283-fb3f-41c5-8df1-925c70b0d01b",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "94ce870f-8dee-4d22-9dab-5092480c8c73",
+      "models": ["claude-sonnet-5-6"],
       "fromSubagents": 0
     }
   ]

@@ -37,7 +37,7 @@ test repository in `dev/test-repo.ts` and of one run in `dev/whole-run/clearing.
 lent login of `dev/github-login.ts` against a made-up `gh`, the check in `dev/made-up-human.ts` of what Claude answers to
 a question round, with the rounds of two recorded runs, the counting of what a run costs in `dev/whole-run/cost.ts`,
 which its limit relies on, what `dev/whole-run/look-at-files.ts` finds changed in the plugin's worktree, and the verdict of
-`dev/whole-run/verdict.ts` on a whole run, with the evidence of the same two runs, and on both works side by side.
+`dev/whole-run/verdict.ts` on a whole run, with the evidence of two later ones, and on both works side by side.
 
 The verdict's tests change one thing at a time in that evidence, `tests/unit/recorded-evidence`, and name the point that
 then fails or is not seen, or the finding that then appears. A new kind of evidence gets its fields in

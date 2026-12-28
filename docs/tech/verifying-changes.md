@@ -79,6 +79,7 @@ the time of the slower one.
 | Review's suffix, or how findings are checked, posted or answered    | the prepared run under [Planting faults for Review](#planting-faults-for-review), to its end                            |
 | PR                                                                  | `rooms --until ship`                                                                                                    |
 | How PR deals with checks                                            | `rooms`, to its end, and the prepared run under [Planting a red check for PR](#planting-a-red-check-for-pr), to its end |
+| Ship's suffix: the first question, the merge or the rollout         | `rooms`, to its end                                                                                                     |
 | How Ship deals with comments, PR reviewers or a rollout that fails  | the prepared run under [Playing the PR reviewer for Ship](#playing-the-pr-reviewer-for-ship), to its end                |
 | When Review runs, or the way from Settle through Review to PR       | `rooms --review`, to its end                                                                                            |
 | A new Claude Code that changes one of Review's two commands         | `rooms --review`, to its end                                                                                            |
@@ -97,19 +98,21 @@ the time of the slower one.
 - **Trim** asks only when it finds something, so a run may show no question of it.
 - **The child rules** need Implement, the only stage that is sure to start child agents with `rooms`.
 - **Settle** needs the prepared run, because a whole run seldom has an assumption.
-- **Review's suffix** needs one too. The code of a whole run is small and already reviewed: a try of `rooms --review`
-  ended after one round, without a fix.
+- **Review's suffix** needs one too. The code of a whole run is small and already reviewed: two tries of
+  `rooms --review` ended after one round, one without a fix and one with a single one.
 - **How PR deals with checks** needs both runs. After `rooms`, read [the order of green and ready](#the-order-of-green-and-ready)
   by hand. A right order doesn't prove that the agent waited, because the check can end while it is still busy, as it
   did in one try. The prepared run shows the wait, and a repair.
 - **A `rooms` whose point 6 is "not seen"** proves nothing about waiting for checks, and is played again for that.
 - **A run with `--until` has no restart.**
 
-Tries took 1.5 minutes and $0.60 for `rooms --until spec`, 10 minutes and $6.50 for `calendar --until spec`, 11 minutes
-and $4.50 for a whole run of `rooms`, 14 minutes and $6.20 for one of `rooms --review`, of which Review took 2 minutes
-and $1.30, and 19 minutes and $11 for one of `calendar`. The first two are the parts of whole runs up to the start of
-Spec, and the whole runs were from before Ship. The answers cost up to $0.50 more. Each run is stopped at $15 for its
-agents, or an hour after its submit.
+Tries took 17 minutes and $7.30 for a whole run of `rooms --review`, of which Review took 4 minutes and $2.00, and 25
+minutes and $14.90 for one of `calendar`. Ship took 2.5 minutes and up to $0.70 of each. The part up to the start of
+Spec, which is what `--until spec` plays, took 1 minute and $0.50 of `rooms`, and 13 minutes and $9.60 of `calendar`. The
+answers cost up to $0.50 more.
+
+**Each run is stopped at $15 for its agents**, or an hour after its submit. That `calendar` ended just below the $15, with
+13 tickets on its map. One with a larger map, or with `--review`, can be stopped before its end.
 
 ### Where its PR goes
 

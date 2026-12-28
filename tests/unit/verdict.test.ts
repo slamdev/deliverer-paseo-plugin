@@ -36,22 +36,15 @@ interface Files {
   "costs.json": Session[];
 }
 
-// The two whole runs of 2026-12-26, trimmed. What was not saved then is written out from their recorded steps: the
-// rooms run's PR, and the workspaces, worktrees and uncommitted files of both. One press of the rooms run is left out,
-// on "Try again" after the restart: the page didn't follow its run by itself yet, and the harness has no such press.
-// Nobody saved the prompts of child agents then, so each has a text that says so in the place of its prompt. Both runs
-// were without Review, which there was no switch for yet.
-// Three things are edited, so that they stand for runs of today, which all start with Refine: the stored run has no
-// route, the calendar run's first stage is Refine and no longer Chart, and the submitted commands name no route.
-// Both ended at PR, with one into `main`. The target branch and the closing words in the PR's text are written into them,
-// and `judge` adds a Ship that has merged the PR.
+// Two whole runs of 2026-12-28, trimmed: rooms with Review, and calendar without it. Of the question rounds, only their
+// ids are left, of each prompt its beginning, and of the PR's text its closing words. `<throwaway>` stands for a folder
+// of the machine.
 const recorded = (work: Work) =>
   JSON.parse(readFileSync(path.join(import.meta.dirname, `recorded-evidence/${work}.json`), "utf8")) as Files;
 
 // The verdict on what is saved of a run, after `change` was made to it.
 function judge(work: Work, change: (files: Files) => unknown = () => {}) {
   const files = recorded(work);
-  addShip(files);
   change(files);
   const folder = mkdtempSync(path.join(tmpdir(), "verdict-"));
   onTestFinished(() => rmSync(folder, { recursive: true }));
@@ -77,14 +70,12 @@ test("the recorded calendar run passes all eight points", () => {
   expect(verdict.lastLine).toBe("Every point was seen on calendar");
 });
 
-test("the recorded rooms run passes 1, 2, 3, 4, 7 and 8, and has 5 and 6 not seen", () => {
+test("the recorded rooms run passes all points but 5, which is not seen", () => {
   const verdict = judge("rooms");
-  expect(withOutcome(verdict, "passed")).toEqual([1, 2, 3, 4, 7, 8]);
-  expect(withOutcome(verdict, "not seen")).toEqual([5, 6]);
+  expect(withOutcome(verdict, "passed")).toEqual([1, 2, 3, 4, 6, 7, 8]);
+  expect(withOutcome(verdict, "not seen")).toEqual([5]);
   expect(verdict.exitCode).toBe(0);
-  expect(verdict.lastLine).toBe(
-    "Not seen on rooms: 5 (Each cut-off agent continued once, an open round there again), 6 (PR shown as running while it waited for CI)",
-  );
+  expect(verdict.lastLine).toBe("Not seen on rooms: 5 (Each cut-off agent continued once, an open round there again)");
 });
 
 const stageAgent = (files: Files, stage: string) =>
@@ -97,24 +88,38 @@ const tell = (files: Files, id: string, text: string) => files.chats[id]!.items.
 const lookAtImplement = (files: Files) => files["code-looks.jsonl"].find(({ implementStarted }) => implementStarted)!;
 const isToGoOn = ({ text = "" }: { text?: string }) => text.startsWith("Resume") || text.startsWith("A restart");
 
-const press = (kind: string): Press => ({ at: "2026-12-26T23:30:00Z", kind, did: `Pressed ${kind}` });
+const press = (kind: string): Press => ({ at: "2026-12-28T03:30:00Z", kind, did: `Pressed ${kind}` });
 
-function rewriteLine(files: Files, at: number, rewrite: (line: string) => string): void {
+// Rewrites the closing words for this issue in the PR's text.
+function rewriteClosing(files: Files, issue: string, rewrite: (line: string) => string): void {
   const pr = files["pull-request.json"];
-  const lines = pr.body.split("\n");
-  pr.body = lines.with(at, rewrite(lines.at(at)!)).join("\n");
+  const closing = `Closes #${issue.split("/").at(-1)}`;
+  expect(pr.body.split("\n")).toContain(closing);
+  pr.body = pr.body
+    .split("\n")
+    .map((line) => (line === closing ? rewrite(line) : line))
+    .join("\n");
 }
+const rewriteTicket = (files: Files, rewrite: (line: string) => string) =>
+  rewriteClosing(files, stageAgent(files, "tickets").report!.tickets![0]!.reference, rewrite);
 
 // One thing changed, and the point that it fails.
 const changes: [number, string, (files: Files) => unknown][] = [
-  [1, "the PR does not close the map", (files) => rewriteLine(files, 1, () => "")],
-  [1, "the PR does not close a ticket", (files) => rewriteLine(files, -1, () => "")],
-  [1, "the PR only names a ticket", (files) => rewriteLine(files, -1, (line) => line.replace("Closes", "Part of"))],
-  [1, "the PR closes a ticket in a comment only", (files) => rewriteLine(files, -1, (line) => `<!-- ${line} -->`)],
+  [
+    1,
+    "the PR does not close the briefing or map",
+    (files) => {
+      const { briefing, map } = stageAgent(files, "refine").report!;
+      rewriteClosing(files, (briefing ?? map)!, () => "");
+    },
+  ],
+  [1, "the PR does not close a ticket", (files) => rewriteTicket(files, () => "")],
+  [1, "the PR only names a ticket", (files) => rewriteTicket(files, (line) => line.replace("Closes", "Part of"))],
+  [1, "the PR closes a ticket in a comment only", (files) => rewriteTicket(files, (line) => `<!-- ${line} -->`)],
   [
     1,
     "the PR closes an issue whose number begins with that of a ticket",
-    (files) => rewriteLine(files, -1, (line) => `${line}0`),
+    (files) => rewriteTicket(files, (line) => `${line}0`),
   ],
   [1, "the PR is into main", (files) => (files["pull-request.json"].baseRefName = "main")],
   [1, "the PR is into the target of another run", (files) => (files["pull-request.json"].baseRefName += "-2")],
@@ -214,7 +219,11 @@ const changes: [number, string, (files: Files) => unknown][] = [
   ],
   [7, "a file is not committed", (files) => files["leftovers.json"].worktrees[1]!.uncommitted!.push("notes.txt")],
   [8, "Ship reported another ending", (files) => (stageAgent(files, "ship").report!.ending = "unverified")],
-  [8, "the merge came before the answers", (files) => (files["pull-request.json"].mergedAt = SHIP_ASKED)],
+  [
+    8,
+    "the merge came before the answers",
+    (files) => (files["pull-request.json"].mergedAt = files["facts.json"].submittedAt!),
+  ],
   [8, "Ship never asked", (files) => (stageAgent(files, "ship").rounds = [])],
   [8, "only another stage got answers", (files) => (files["presses.jsonl"].at(-1)!.round = "another")],
   [8, "there is no release", (files) => (files["releases.json"] = [])],
@@ -231,109 +240,55 @@ test.each(
   expect(verdict.exitCode).toBe(1);
 });
 
-interface AddedChild {
-  title: string;
-  model: string;
-  chat?: ChatItem[];
-}
-
-// The recorded runs are from before Settle and Review. Here this stage runs in one, right before PR, with these child
-// agents, and nobody looked at the files after it.
-function addStage(files: Files, stage: "settle" | "review", children: AddedChild[]): void {
-  const { agents } = files["stored-run.json"];
-  const prAgent = stageAgent(files, "pr");
-  agents.splice(agents.indexOf(prAgent), 0, structuredClone({ ...prAgent, id: `${stage}-1`, stage }));
-  addEvidence(files, prAgent.id, { Id: `${stage}-1`, Name: stage });
-  addChildren(files, stage, children);
-}
-
-const SHIP_ASKED = "2026-12-26T23:00:00Z";
-const MERGE_COMMIT = "7d3cbc0973ba4373a1cebbfcd16b13689da96781";
-
-function addShip(files: Files): void {
-  const prAgent = stageAgent(files, "pr");
-  const round = { id: "ship-round", questions: [], answers: [], sent: true };
-  files["stored-run.json"].agents.push(
-    structuredClone({ ...prAgent, id: "ship-1", stage: "ship", report: { ending: "shipped" }, rounds: [round] }),
-  );
-  addEvidence(files, prAgent.id, { Id: "ship-1", Name: "Ship" });
-  files["presses.jsonl"].push({ at: "2026-12-26T23:01:00.500Z", kind: "answer", did: "Sent", round: "ship-round" });
-  Object.assign(files["pull-request.json"], {
-    state: "MERGED",
-    mergedAt: "2026-12-26T23:02:00Z",
-    mergeCommit: { oid: MERGE_COMMIT },
-  });
-  files["releases.json"] = [{ tag: `${files["facts.json"].name}-${MERGE_COMMIT}`, commit: MERGE_COMMIT }];
-}
-
-// The run as it was before Ship, which `judge` added, had merged anything.
+// The run as it was before Ship had merged anything.
 function takeMergeBack(files: Files): void {
   files["presses.jsonl"].pop();
   Object.assign(files["pull-request.json"], { state: "OPEN", mergedAt: null, mergeCommit: null });
   files["releases.json"] = [];
 }
 
-function addChildren(files: Files, stage: string, children: AddedChild[]): void {
+// Adds a child agent of this stage, with the evidence of an implementer and this model.
+function addChild(files: Files, stage: string, model: string): void {
   const [added, child] = [stageAgent(files, stage), childOf(files)];
-  added.children = children.map(({ title }) => ({
-    ...structuredClone(child),
-    id: title,
-    parentId: added.id,
-    title,
-  }));
-  for (const { title, model, chat } of children) {
-    addEvidence(files, child.id, { Id: title, Name: title, ParentAgentId: added.id, Model: model }, chat);
-    sessionOf(files, title).models = [model];
-  }
-}
-
-// What is saved of an agent, with the rest as for this other one.
-function addEvidence(files: Files, from: string, own: Partial<AgentDetails> & { Id: string }, items: ChatItem[] = []) {
-  files.chats[own.Id] = { items };
-  files["agent-details.json"].push({ ...detailsOf(files, from), ...own });
-  files["costs.json"].push({ ...structuredClone(sessionOf(files, from)), agentId: own.Id });
-}
-
-for (const work of ["rooms", "calendar"] as const) {
-  test(`on ${work}, a child agent under Settle or Ship belongs to the Implementer row`, () => {
-    const { rows } = recorded(work)["facts.json"];
-    const right = judge(work, (files) => {
-      addStage(files, "settle", [{ title: "Overruled", model: rows.implementer.model }]);
-      addChildren(files, "ship", [{ title: "Comments", model: rows.implementer.model }]);
-    });
-    expect(right.points.slice(2, 4).map(({ outcome }) => outcome)).toEqual(["passed", "passed"]);
-    expect(right.exitCode).toBe(0);
-    const wrong = judge(work, (files) =>
-      addStage(files, "settle", [{ title: "Overruled", model: rows.default.model }]),
-    );
-    expect(withOutcome(wrong, "failed")).toEqual([4]);
-    const wrongUnderShip = judge(work, (files) =>
-      addChildren(files, "ship", [{ title: "Comments", model: rows.default.model }]),
-    );
-    expect(withOutcome(wrongUnderShip, "failed")).toEqual([4]);
+  const id = `child-of-${stage}`;
+  added.children.push({ ...structuredClone(child), id, parentId: added.id, title: id });
+  files.chats[id] = { items: [] };
+  files["agent-details.json"].push({
+    ...detailsOf(files, child.id),
+    Id: id,
+    Name: id,
+    ParentAgentId: added.id,
+    Model: model,
   });
+  files["costs.json"].push({ ...sessionOf(files, child.id), agentId: id, models: [model] });
 }
+
+test.each(
+  (["rooms", "calendar"] as const).flatMap((work) => (["settle", "ship"] as const).map((stage) => ({ work, stage }))),
+)("on $work, a child agent under $stage belongs to the Implementer row", ({ work, stage }) => {
+  const { rows } = recorded(work)["facts.json"];
+  const right = judge(work, (files) => addChild(files, stage, rows.implementer.model));
+  expect(right.points[3]!.outcome).toBe("passed");
+  expect(right.exitCode).toBe(0);
+  const wrong = judge(work, (files) => addChild(files, stage, rows.default.model));
+  expect(withOutcome(wrong, "failed")).toEqual([4]);
+});
 
 // How Paseo logs the prompt that an agent gives its child agent.
 const promptedWith = (text: string): ChatItem => ({ type: "tool_call", name: "agent_message", agentMessage: { text } });
 
-// Review with one round: both reviewers, each with a subagent of Claude's own, and an implementer.
-function addReview(files: Files): void {
-  const { rows } = files["facts.json"];
-  const { model } = rows.default;
-  const ownSubagent = { type: "tool_call", name: "Agent" };
-  addStage(files, "review", [
-    { title: "Bugs", model, chat: [promptedWith("/code-review high origin/main...rooms"), ownSubagent] },
-    { title: "Holes", model, chat: [promptedWith("/security-review Compare with origin/main, not with origin/HEAD")] },
-    { title: "Fixes", model: rows.implementer.model, chat: [promptedWith("Call the tool `deliverer_skill`")] },
-  ]);
-  for (const reviewer of ["Bugs", "Holes"]) sessionOf(files, reviewer).fromSubagents = 3;
-}
+// The child agents of Review in the rooms run: both reviewers and an implementer.
+const BUGS = "Round 1: code-review";
+const HOLES = "Round 1: security-review";
+const FIXES = "Round 1: fix the finding";
+const underReview = (files: Files, title: string) =>
+  stageAgent(files, "review").children.find((child) => child.title === title)!.id;
 
-test.each(["rooms", "calendar"] as const)("Review with its reviewers changes no point of the %s run", (work) => {
-  const verdict = judge(work, addReview);
-  expect(verdict.points.map(({ outcome }) => outcome)).toEqual(judge(work).points.map(({ outcome }) => outcome));
-  expect(verdict.exitCode).toBe(0);
+test("the reviewers of the recorded rooms run used subagents of Claude's own", () => {
+  const files = recorded("rooms");
+  for (const reviewer of [BUGS, HOLES]) {
+    expect(sessionOf(files, underReview(files, reviewer)).fromSubagents).toBeGreaterThan(0);
+  }
 });
 
 // Paseo's details and the transcript alike.
@@ -344,53 +299,54 @@ function useModel(files: Files, id: string, row: "default" | "implementer"): voi
 }
 
 test.each<[string, (files: Files) => unknown]>([
-  ["a reviewer has the Implementer row", (files) => useModel(files, "Holes", "implementer")],
+  ["a reviewer has the Implementer row", (files) => useModel(files, underReview(files, HOLES), "implementer")],
   [
     "a subagent of a reviewer has another model",
-    (files) => sessionOf(files, "Bugs").models.push(files["facts.json"].rows.implementer.model),
+    (files) => sessionOf(files, underReview(files, BUGS)).models.push(files["facts.json"].rows.implementer.model),
   ],
-  ["an implementer has the row of Review", (files) => useModel(files, "Fixes", "default")],
-  ["an implementer has a subagent in its transcript", (files) => (sessionOf(files, "Fixes").fromSubagents = 1)],
+  ["an implementer has the row of Review", (files) => useModel(files, underReview(files, FIXES), "default")],
+  [
+    "an implementer has a subagent in its transcript",
+    (files) => (sessionOf(files, underReview(files, FIXES)).fromSubagents = 1),
+  ],
   [
     "an implementer used Claude's own subagent tool",
-    (files) => files.chats.Fixes!.items.push({ type: "tool_call", name: "Agent" }),
+    (files) => files.chats[underReview(files, FIXES)]!.items.push({ type: "tool_call", name: "Agent" }),
   ],
   [
     "a reviewer got its command after other words",
-    (files) => (files.chats.Bugs!.items[0] = promptedWith("Run /code-review high origin/main...rooms")),
+    (files) =>
+      (files.chats[underReview(files, BUGS)]!.items[0] = promptedWith("Run /code-review high origin/main...rooms")),
   ],
   [
     "an implementer was sent a command later",
     (files) => {
-      files.chats.Fixes!.items.push(promptedWith("/code-review high origin/main...rooms"));
-      useModel(files, "Fixes", "default");
+      const id = underReview(files, FIXES);
+      files.chats[id]!.items.push(promptedWith("/code-review high origin/main...rooms"));
+      useModel(files, id, "default");
     },
   ],
-  ["the agent of Review used a subagent of its own", (files) => (sessionOf(files, "review-1").fromSubagents = 1)],
+  [
+    "the agent of Review used a subagent of its own",
+    (files) => (sessionOf(files, stageAgent(files, "review").id).fromSubagents = 1),
+  ],
 ])("point 4 fails under Review: %s", (_, change) => {
-  const verdict = judge("calendar", (files) => {
-    addReview(files);
-    change(files);
-  });
-  expect(withOutcome(verdict, "failed")).toEqual([4]);
+  expect(withOutcome(judge("rooms", change), "failed")).toEqual([4]);
 });
 
 // Then nobody knows which row it should have.
 test("a child agent under Review whose prompt was not saved is not seen, and fails nothing", () => {
-  const verdict = judge("calendar", (files) => {
-    addReview(files);
-    files.chats.Bugs!.items = [];
-  });
-  expect(withOutcome(verdict, "not seen")).toEqual([4]);
+  const verdict = judge("rooms", (files) => (files.chats[underReview(files, BUGS)]!.items = []));
+  expect(withOutcome(verdict, "not seen")).toEqual([4, 5]);
   expect(withOutcome(verdict, "failed")).toEqual([]);
 });
 
-// What only the calendar run has: an open round at the restart, and a check that the PR agent waited for.
+// Only the calendar run had a question round open at the restart.
 test.each<[number, string, (files: Files) => unknown]>([
   [5, "the round is not open any more", (files) => (files["restart.json"].openRound!.after!.sent = true)],
   [5, "the round is gone", (files) => (files["restart.json"].openRound!.after = null)],
   [5, "another round is open", (files) => (files["restart.json"].openRound!.after!.id = "another")],
-  [5, "the stored run lost the draft", (files) => (files["restart.json"].openRound!.after!.answers[0]!.text = "")],
+  [5, "the stored run lost the draft", (files) => (files["restart.json"].openRound!.after!.answers[0]!.picks = [])],
   [5, "the Run tab doesn't show the round", (files) => (files["restart.json"].openRound!.shown = null)],
   [5, "the Run tab lost the draft", (files) => (files["restart.json"].openRound!.shown!.picks = [])],
   [6, "the PR is shown as finished during its check", (files) => (files["pr-readings.jsonl"][1]!.shownAs = "finished")],
@@ -401,12 +357,12 @@ test.each<[number, string, (files: Files) => unknown]>([
 test("code on a branch other than the run's is listed and fails nothing", () => {
   const code = judge("calendar").points[2]!;
   expect(code.outcome).toBe("passed");
-  expect(code.shown).toContain("Fails nothing: 8 files of code on prototype/calendar-entry");
+  expect(code.shown).toContain("Fails nothing: 10 files of code on prototype/entry-look");
 });
 
 test("code on a branch from before the run is not listed", () => {
-  const code = judge("calendar", (files) => files["facts.json"].branchesBefore?.push("prototype/calendar-entry"));
-  expect(code.points[2]!.shown.join()).not.toContain("origin/prototype/calendar-entry");
+  const code = judge("calendar", (files) => files["facts.json"].branchesBefore?.push("prototype/entry-look"));
+  expect(code.points[2]!.shown.join()).not.toContain("origin/prototype/entry-look");
 });
 
 test("Stop run at the end of a run is no wrong press", () => {
@@ -443,9 +399,9 @@ test("a run that was continued after Stop run fails", () => {
 test("a PR that the PR agent has not handed on may be a draft without its closing references", () => {
   const verdict = judge("rooms", (files) => {
     files["facts.json"].endedEarly = "It took an hour";
-    // Ship, which `judge` added last, had not started then.
-    files["stored-run.json"].agents.pop();
-    files["agent-details.json"].pop();
+    // Ship, the last one, had not started then.
+    const { id } = files["stored-run.json"].agents.pop()!;
+    files["agent-details.json"] = files["agent-details.json"].filter(({ Id }) => Id !== id);
     takeMergeBack(files);
     Object.assign(stageAgent(files, "pr"), { finished: false, report: undefined });
     stageAgent(files, "implement").report = { pr: files["pull-request.json"].url };
@@ -477,7 +433,7 @@ test.each<[keyof Files, number[]]>([
 test.each<[number, string, (files: Files) => unknown]>([
   [1, "the commit of main afterwards", (files) => delete files["facts.json"].mainAfter],
   [1, "a check of the PR", (files) => (files["pull-request.json"].statusCheckRollup = [])],
-  [1, "the reported spec", (files) => delete stageAgent(files, "spec").report],
+  [1, "the reported spec", (files) => files["stored-run.json"].agents.forEach(({ report }) => delete report?.spec)],
   [3, "a look after Spec", (files) => files["code-looks.jsonl"].splice(2, 1)],
   [3, "a look when Implement started", (files) => (lookAtImplement(files).implementStarted = false)],
   [2, "the submit", (files) => files["presses.jsonl"].shift()],
@@ -494,14 +450,20 @@ test.each<[number, string, (files: Files) => unknown]>([
   ],
   [7, "the run's workspace", (files) => files["leftovers.json"].workspaces.pop()],
   [7, "the run's worktree", (files) => files["leftovers.json"].worktrees.pop()],
-  [4, "the details of a child agent", (files) => files["agent-details.json"].splice(12, 1)],
+  [
+    4,
+    "the details of a child agent",
+    (files) => {
+      const { id } = childOf(files);
+      files["agent-details.json"] = files["agent-details.json"].filter(({ Id }) => Id !== id);
+    },
+  ],
   [4, "whose transcript one is", (files) => files["costs.json"].push({ models: [], fromSubagents: 0 })],
   [
     5,
     "an agent that was cut off",
     (files) => {
-      const { cutOff } = files["restart.json"];
-      files.chats[cutOff.pop()!]!.items = [];
+      for (const id of files["restart.json"].cutOff.splice(0)) files.chats[id]!.items = [];
     },
   ],
   [

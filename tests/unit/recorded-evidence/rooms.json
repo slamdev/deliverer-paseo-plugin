@@ -1,8 +1,8 @@
 {
   "facts.json": {
-    "name": "rooms",
+    "name": "rooms-20261228-0214-41b8",
     "work": "rooms",
-    "review": false,
+    "review": true,
     "rows": {
       "default": {
         "provider": "claude",
@@ -17,77 +17,126 @@
         "mode": "auto"
       }
     },
-    "startedAt": "2026-12-26T21:30:03Z",
-    "workspaceId": "wks_2cd2c0c4b54087bd",
-    "mainBefore": "0a7467f34ea85dc4408e4479b69b46f2b1081a81",
-    "mainAfter": "0a7467f34ea85dc4408e4479b69b46f2b1081a81",
+    "startedAt": "2026-12-28T02:14:29.833Z",
+    "workspaceId": "wks_34c2955d7d579986",
+    "mainBefore": "cfcbc0973ba4373a1cebbfcd16b13689da96781c",
+    "mainAfter": "cfcbc0973ba4373a1cebbfcd16b13689da96781c",
     "branchesBefore": ["main"],
-    "submittedAt": "2026-12-26T21:39:43.312Z"
+    "submittedAt": "2026-12-28T02:14:41.990Z"
   },
   "stored-run.json": {
-    "branch": "rooms",
-    "root": "<worktree>/.paseo-dev/default/paseo/worktrees/1vjopfr9/rooms",
+    "branch": "rooms-20261228-0214-41b8",
+    "root": "<throwaway>/paseo/worktrees/3pehh14l/rooms-20261228-0214-41b8",
     "agents": [
       {
-        "id": "99aca8d2-e44c-449c-ab4d-9805ca73899f",
+        "id": "c9f87a9c-f808-4ed9-8c59-69d303e9f39f",
         "created": true,
         "inTurn": false,
         "lastTurn": {
           "kind": "completed"
         },
         "stage": "refine",
-        "rounds": [],
+        "rounds": [
+          {
+            "id": "aa8e3a07-93d6-4e2f-8395-1ac5d61e974a",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          },
+          {
+            "id": "ac82562d-ba0a-4004-85b8-713327a0dfeb",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
         "finished": true,
         "report": {
-          "briefing": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/5"
+          "briefing": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/181"
         },
         "children": []
       },
       {
-        "id": "bd48f916-19fb-4878-9f92-ada0e7c56c9e",
+        "id": "35123a15-3d78-4412-942d-0b6ebf3a3f15",
         "created": true,
         "inTurn": false,
         "lastTurn": {
           "kind": "completed"
         },
         "stage": "spec",
-        "rounds": [],
+        "rounds": [
+          {
+            "id": "c5d2e4a0-cb27-4581-b92a-92e6b602fd95",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
         "finished": true,
         "report": {
-          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/6"
+          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/182"
         },
         "children": []
       },
       {
-        "id": "94d5b9e5-2ad4-4ac1-97fb-ea4bfa7b0318",
+        "id": "b67f9767-373e-43bc-8db3-6ae9592e2f5d",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "trim",
+        "rounds": [
+          {
+            "id": "c18463bb-6148-4185-aac3-8a24327c8023",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/182"
+        },
+        "children": []
+      },
+      {
+        "id": "96f109e4-2b11-467e-978b-a4db9802d7a2",
         "created": true,
         "inTurn": false,
         "lastTurn": {
           "kind": "completed"
         },
         "stage": "tickets",
-        "rounds": [],
+        "rounds": [
+          {
+            "id": "5e02762c-3cdf-44db-8e3d-f25d6cfcb788",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
         "finished": true,
         "report": {
           "tickets": [
             {
-              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/7",
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/183",
               "title": "Add a plant in a room and show the room in the list"
             },
             {
-              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/8",
-              "title": "Show only the plants of one room in list and due"
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/184",
+              "title": "Move a plant to another room"
             },
             {
-              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/9",
-              "title": "Move a plant to a room"
+              "reference": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/185",
+              "title": "Show only the plants of one room in list and due"
             }
           ]
         },
         "children": []
       },
       {
-        "id": "c91fd801-5f1c-495b-bb23-884d925fb515",
+        "id": "ecbe51be-848a-4465-92e6-bb25d1c85143",
         "created": true,
         "inTurn": false,
         "lastTurn": {
@@ -97,103 +146,184 @@
         "rounds": [],
         "finished": true,
         "report": {
-          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/10"
+          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/180"
         },
         "children": [
           {
-            "id": "5bfc735e-5802-478c-a53e-0a5d95cbdbae",
+            "id": "4a49c688-03ce-4b2e-9f25-b4642997249c",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Implement ticket 7",
-            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+            "title": "Implement ticket 183",
+            "parentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
           },
           {
-            "id": "fdbffb4a-aa74-4b94-84ed-ac3e01bdcccb",
+            "id": "e563e92d-97d0-4169-b21e-70df2f5c53ae",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Merge ticket 7 and open draft PR",
-            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+            "title": "Merge ticket 183",
+            "parentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
           },
           {
-            "id": "52193782-0fe5-43ee-b546-afe96a4dc290",
+            "id": "477b5884-6249-4548-bf26-91d5d4bab19a",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Implement ticket 8",
-            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+            "title": "Implement ticket 184",
+            "parentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
           },
           {
-            "id": "206f59de-dd7c-4a81-8bcb-7256db550f3b",
+            "id": "2c272efb-75d2-4a09-8662-153d10f85796",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Implement ticket 9",
-            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+            "title": "Implement ticket 185",
+            "parentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
           },
           {
-            "id": "0727c012-0447-4103-b0b0-4f6915f36217",
+            "id": "b857774a-734c-4b7f-b1ec-30d5740bda18",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Merge ticket 8",
-            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+            "title": "Merge ticket 184",
+            "parentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
           },
           {
-            "id": "7b7157ab-7960-4b53-bb2a-da6dc8e6844c",
+            "id": "43feaa27-2e1c-4131-a139-5b4264289f67",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Merge ticket 9 and main",
-            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+            "title": "Merge ticket 185",
+            "parentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
           },
           {
-            "id": "3e52c4bc-094c-46a3-9251-fd3a2a665fa0",
+            "id": "d1375fac-51a0-402a-aee2-0d6b8b4a9065",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Review: Standards",
-            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+            "title": "Review: standards",
+            "parentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
           },
           {
-            "id": "557bd9d6-e3be-41cb-a365-6184d06198d3",
+            "id": "bf61ad6e-2f05-471c-a5d9-27589eeecba2",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
-            "title": "Review: Spec",
-            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+            "title": "Review: spec",
+            "parentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
           },
           {
-            "id": "d4ec45c5-006b-4253-9bd5-3a2a27229922",
+            "id": "e0e97e54-f91c-4c67-9544-13fb6000ee68",
             "created": true,
             "inTurn": false,
             "lastTurn": {
               "kind": "completed"
             },
             "title": "Fix review findings",
-            "parentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+            "parentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
           }
         ]
       },
       {
-        "id": "ee470d24-6875-4164-b408-fb32dd4f6eec",
+        "id": "17f82863-ac65-44b8-a9b2-5ea903f7e230",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "settle",
+        "rounds": [],
+        "finished": true,
+        "report": {
+          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/180"
+        },
+        "children": []
+      },
+      {
+        "id": "f2656322-8a52-422c-b388-6a66b2afec38",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "review",
+        "rounds": [],
+        "finished": true,
+        "report": {
+          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/180"
+        },
+        "children": [
+          {
+            "id": "629ef746-cf74-43bc-96b8-a04267ff1902",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Round 1: code-review",
+            "parentId": "f2656322-8a52-422c-b388-6a66b2afec38"
+          },
+          {
+            "id": "9603e90c-cfc3-414e-9eaa-2de4c2dab033",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Round 1: security-review",
+            "parentId": "f2656322-8a52-422c-b388-6a66b2afec38"
+          },
+          {
+            "id": "b94a3618-f9d5-45a4-a343-d046a563d2e6",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Round 1: fix the finding",
+            "parentId": "f2656322-8a52-422c-b388-6a66b2afec38"
+          },
+          {
+            "id": "13aedec9-822a-4592-846b-6c03188415b7",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Standards review of the --room fix",
+            "parentId": "b94a3618-f9d5-45a4-a343-d046a563d2e6"
+          },
+          {
+            "id": "3c81eed8-9c23-4625-a7a8-721af8ea54d9",
+            "created": true,
+            "inTurn": false,
+            "lastTurn": {
+              "kind": "completed"
+            },
+            "title": "Spec review of the --room fix",
+            "parentId": "b94a3618-f9d5-45a4-a343-d046a563d2e6"
+          }
+        ]
+      },
+      {
+        "id": "189881cc-a122-4328-a8c4-5ea07ce79d93",
         "created": true,
         "inTurn": false,
         "lastTurn": {
@@ -203,7 +333,29 @@
         "rounds": [],
         "finished": true,
         "report": {
-          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/10"
+          "pr": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/180"
+        },
+        "children": []
+      },
+      {
+        "id": "e147eff4-1136-4ae0-8b2b-09bd271ce509",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "ship",
+        "rounds": [
+          {
+            "id": "43ad51da-7a8d-48cb-8044-0e3a432e1a33",
+            "questions": [],
+            "answers": [],
+            "sent": true
+          }
+        ],
+        "finished": true,
+        "report": {
+          "ending": "shipped"
         },
         "children": []
       }
@@ -211,159 +363,61 @@
   },
   "presses.jsonl": [
     {
-      "at": "2026-12-26T21:39:43.312Z",
+      "at": "2026-12-28T02:14:42.093Z",
       "kind": "submit",
-      "did": "getByRole(textbox).fill(\"/deliver <work>\"); press Enter"
+      "did": "Submitted \"/deliver <work>\""
     },
     {
-      "at": "2026-12-26T21:40:27.854Z",
+      "at": "2026-12-28T02:15:19.271Z",
       "kind": "answer",
-      "did": "round 1 (refine)"
+      "did": "Pressed \"Send answers\"",
+      "round": "aa8e3a07-93d6-4e2f-8395-1ac5d61e974a"
     },
     {
-      "at": "2026-12-26T21:40:47.681Z",
+      "at": "2026-12-28T02:15:35.016Z",
       "kind": "answer",
-      "did": "round 2 (refine)"
+      "did": "Pressed \"Send answers\"",
+      "round": "ac82562d-ba0a-4004-85b8-713327a0dfeb"
     },
     {
-      "at": "2026-12-26T21:41:05.802Z",
+      "at": "2026-12-28T02:16:09.419Z",
       "kind": "answer",
-      "did": "round 3 (refine)"
+      "did": "Pressed \"Send answers\"",
+      "round": "c5d2e4a0-cb27-4581-b92a-92e6b602fd95"
     },
     {
-      "at": "2026-12-26T21:41:40.773Z",
+      "at": "2026-12-28T02:17:45.697Z",
       "kind": "answer",
-      "did": "round 4 (spec)"
+      "did": "Pressed \"Send answers\"",
+      "round": "c18463bb-6148-4185-aac3-8a24327c8023"
     },
     {
-      "at": "2026-12-26T21:42:44.150Z",
+      "at": "2026-12-28T02:18:28.798Z",
       "kind": "answer",
-      "did": "round 5 (tickets)"
+      "did": "Pressed \"Send answers\"",
+      "round": "5e02762c-3cdf-44db-8e3d-f25d6cfcb788"
+    },
+    {
+      "at": "2026-12-28T02:30:21.284Z",
+      "kind": "answer",
+      "did": "Pressed \"Send answers\"",
+      "round": "43ad51da-7a8d-48cb-8044-0e3a432e1a33"
     }
   ],
   "chats": {
-    "0727c012-0447-4103-b0b0-4f6915f36217": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        }
-      ]
-    },
-    "206f59de-dd7c-4a81-8bcb-7256db550f3b": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        },
-        {
-          "type": "tool_call",
-          "name": "mcp__paseo__deliverer_skill"
-        },
-        {
-          "type": "user_message",
-          "text": "A restart of Paseo cut off your last turn. Carry on where you left off. A comman"
-        }
-      ]
-    },
-    "3e52c4bc-094c-46a3-9251-fd3a2a665fa0": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        }
-      ]
-    },
-    "52193782-0fe5-43ee-b546-afe96a4dc290": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        },
-        {
-          "type": "tool_call",
-          "name": "mcp__paseo__deliverer_skill"
-        },
-        {
-          "type": "user_message",
-          "text": "A restart of Paseo cut off your last turn. Carry on where you left off. A comman"
-        }
-      ]
-    },
-    "557bd9d6-e3be-41cb-a365-6184d06198d3": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        }
-      ]
-    },
-    "5bfc735e-5802-478c-a53e-0a5d95cbdbae": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        },
-        {
-          "type": "tool_call",
-          "name": "mcp__paseo__deliverer_skill"
-        }
-      ]
-    },
-    "7b7157ab-7960-4b53-bb2a-da6dc8e6844c": {
-      "items": [
-        {
-          "type": "tool_call",
-          "name": "agent_message",
-          "agentMessage": {
-            "text": "(This prompt was not recorded)"
-          }
-        }
-      ]
-    },
-    "94d5b9e5-2ad4-4ac1-97fb-ea4bfa7b0318": {
+    "c9f87a9c-f808-4ed9-8c59-69d303e9f39f": {
       "items": [
         {
           "type": "user_message",
-          "text": "# To Tickets\n\nBreak a plan, spec, or conversation into a set of **tickets**: tra"
+          "text": "A loose idea has arrived, too big for one agent session, and wrapped in fog: the"
         },
         {
           "type": "tool_call",
-          "name": "mcp__paseo__deliverer_ask"
-        },
-        {
-          "type": "user_message",
-          "text": "Answers to round 1 (1 of 1)\n\n**Ticket breakdown for rooms**\nMerge 1 and 2 into o"
+          "name": "ToolSearch"
         },
         {
           "type": "tool_call",
-          "name": "mcp__paseo__deliverer_report"
-        }
-      ]
-    },
-    "99aca8d2-e44c-449c-ab4d-9805ca73899f": {
-      "items": [
-        {
-          "type": "user_message",
-          "text": "Call the Skill tool twice, for \"grilling\" and \"domain-modeling\".\n\n---\n\n# This ru"
+          "name": "Bash"
         },
         {
           "type": "tool_call",
@@ -375,15 +429,11 @@
         },
         {
           "type": "user_message",
-          "text": "Answers to round 1 (6 of 6)\n\n**What a room is**\nJust a name on the plant\n\n**Plan"
+          "text": "Answers to round 1 (7 of 7)\n\n**What a room is**\nA name on the plant\n\n**Setting t"
         },
         {
           "type": "user_message",
-          "text": "Answers to round 2 (4 of 4)\n\n**Capital letters in room names**\nExact match\n\n**A "
-        },
-        {
-          "type": "user_message",
-          "text": "Answers to round 3 (1 of 1)\n\n**Confirm the shared understanding**\nYes, publish i"
+          "text": "Answers to round 2 (1 of 1)\n\n**Is this what you want?**\nYes, go ahead"
         },
         {
           "type": "tool_call",
@@ -391,7 +441,7 @@
         }
       ]
     },
-    "bd48f916-19fb-4878-9f92-ada0e7c56c9e": {
+    "35123a15-3d78-4412-942d-0b6ebf3a3f15": {
       "items": [
         {
           "type": "user_message",
@@ -399,11 +449,23 @@
         },
         {
           "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
           "name": "mcp__paseo__deliverer_ask"
         },
         {
           "type": "user_message",
-          "text": "Answers to round 1 (1 of 1)\n\n**Where rooms are tested**\nOnly the command line"
+          "text": "Answers to round 1 (1 of 1)\n\n**Where to test rooms**\nCommand line only"
         },
         {
           "type": "tool_call",
@@ -411,11 +473,87 @@
         }
       ]
     },
-    "c91fd801-5f1c-495b-bb23-884d925fb515": {
+    "b67f9767-373e-43bc-8db3-6ae9592e2f5d": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "Interview the user relentlessly until you reach a shared understanding. Map this"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (4 of 4)\n\n**The room filter on `due`**\nKeep it - I want --roo"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "96f109e4-2b11-467e-978b-a4db9802d7a2": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "# To Tickets\n\nBreak a plan, spec, or conversation into a set of **tickets**: tra"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (1 of 1)\n\n**Approve the ticket breakdown**\nPublish these thre"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "ecbe51be-848a-4465-92e6-bb25d1c85143": {
       "items": [
         {
           "type": "user_message",
           "text": "You have been provided a spec. This spec should have tickets associated with it,"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
         },
         {
           "type": "tool_call",
@@ -424,6 +562,10 @@
         {
           "type": "tool_call",
           "name": "mcp__paseo__create_agent"
+        },
+        {
+          "type": "tool_call",
+          "name": "agent_finished"
         },
         {
           "type": "tool_call",
@@ -439,22 +581,194 @@
         }
       ]
     },
-    "d4ec45c5-006b-4253-9bd5-3a2a27229922": {
+    "4a49c688-03ce-4b2e-9f25-b4642997249c": {
       "items": [
         {
           "type": "tool_call",
           "name": "agent_message",
           "agentMessage": {
-            "text": "(This prompt was not recorded)"
+            "text": "Implement the ticket https://github.com/slamdev/deliverer-paseo-plugin-test/issu"
           }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
         }
       ]
     },
-    "ee470d24-6875-4164-b408-fb32dd4f6eec": {
+    "e563e92d-97d0-4169-b21e-70df2f5c53ae": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "You are the merger. In this workspace, on the integration branch `rooms-20261228"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "477b5884-6249-4548-bf26-91d5d4bab19a": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Implement the ticket https://github.com/slamdev/deliverer-paseo-plugin-test/issu"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "user_message",
+          "text": "A restart of Paseo cut off your last turn. Carry on where you left off. A comman"
+        }
+      ]
+    },
+    "2c272efb-75d2-4a09-8662-153d10f85796": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Implement the ticket https://github.com/slamdev/deliverer-paseo-plugin-test/issu"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "user_message",
+          "text": "A restart of Paseo cut off your last turn. Carry on where you left off. A comman"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        }
+      ]
+    },
+    "b857774a-734c-4b7f-b1ec-30d5740bda18": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "You are the merger. In this workspace, on the integration branch `rooms-20261228"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "43feaa27-2e1c-4131-a139-5b4264289f67": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "You are the merger. In this workspace, on the integration branch `rooms-20261228"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "d1375fac-51a0-402a-aee2-0d6b8b4a9065": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Review the changes on this branch along one axis: **Standards**, that is, whethe"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "bf61ad6e-2f05-471c-a5d9-27589eeecba2": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Review the changes on this branch along one axis: **Spec**, that is, whether the"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "Read"
+        }
+      ]
+    },
+    "e0e97e54-f91c-4c67-9544-13fb6000ee68": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Fix the two findings of a code review on the integration branch `rooms-20261228-"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "17f82863-ac65-44b8-a9b2-5ea903f7e230": {
       "items": [
         {
           "type": "user_message",
-          "text": "Use this template for writing the PR body:\n\n```markdown\n## Summary\n\n<diagram, di"
+          "text": "Interview the user relentlessly until you reach a shared understanding. Map this"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
         },
         {
           "type": "tool_call",
@@ -462,45 +776,333 @@
         }
       ]
     },
-    "fdbffb4a-aa74-4b94-84ed-ac3e01bdcccb": {
+    "f2656322-8a52-422c-b388-6a66b2afec38": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "# This run\n\nYou are one stage of an automatic run. A fresh agent does each stage"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__create_agent"
+        },
+        {
+          "type": "tool_call",
+          "name": "agent_finished"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__get_agent_activity"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "629ef746-cf74-43bc-96b8-a04267ff1902": {
       "items": [
         {
           "type": "tool_call",
           "name": "agent_message",
           "agentMessage": {
-            "text": "(This prompt was not recorded)"
+            "text": "/code-review high origin/target/rooms-20261228-0214-41b8...rooms-20261228-0214-4"
           }
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        }
+      ]
+    },
+    "9603e90c-cfc3-414e-9eaa-2de4c2dab033": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "/security-review Compare with origin/target/rooms-20261228-0214-41b8, not with o"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "Agent"
+        }
+      ]
+    },
+    "b94a3618-f9d5-45a4-a343-d046a563d2e6": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Fix one finding of a code review on this branch, `rooms-20261228-0214-41b8`. Cal"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_skill"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__create_agent"
+        },
+        {
+          "type": "tool_call",
+          "name": "agent_finished"
+        }
+      ]
+    },
+    "13aedec9-822a-4592-846b-6c03188415b7": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Review the standards axis of a change in <throwaway>/paseo/worktrees/3pehh14l/ro"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "3c81eed8-9c23-4625-a7a8-721af8ea54d9": {
+      "items": [
+        {
+          "type": "tool_call",
+          "name": "agent_message",
+          "agentMessage": {
+            "text": "Review the spec axis of a change in <throwaway>/paseo/worktrees/3pehh14l/rooms-2"
+          }
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        }
+      ]
+    },
+    "189881cc-a122-4328-a8c4-5ea07ce79d93": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "Use this template for writing the PR body:\n\n```markdown\n## Summary\n\n<diagram, di"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__subscribe_change_request"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "user_message",
+          "text": "Your turn ended without a question and without a report. If you need the user, a"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__unsubscribe_change_request"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
+    },
+    "e147eff4-1136-4ae0-8b2b-09bd271ce509": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "# This run\n\nYou are one stage of an automatic run. A fresh agent does each stage"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "ToolSearch"
+        },
+        {
+          "type": "tool_call",
+          "name": "task_notification"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__subscribe_change_request"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_ask"
+        },
+        {
+          "type": "user_message",
+          "text": "Answers to round 1 (1 of 1)\n\n**Who should review?**\nNobody, merge it"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__unsubscribe_change_request"
+        },
+        {
+          "type": "user_message",
+          "text": "Your turn ended without a question and without a report. If you need the user, a"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
         }
       ]
     }
   },
   "agent-details.json": [
     {
-      "Id": "99aca8d2-e44c-449c-ab4d-9805ca73899f",
-      "Name": "Refine",
+      "Id": "e147eff4-1136-4ae0-8b2b-09bd271ce509",
+      "Name": "Ship",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
       "ParentAgentId": null
     },
     {
-      "Id": "bd48f916-19fb-4878-9f92-ada0e7c56c9e",
-      "Name": "Spec",
+      "Id": "189881cc-a122-4328-a8c4-5ea07ce79d93",
+      "Name": "PR",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
       "ParentAgentId": null
     },
     {
-      "Id": "94d5b9e5-2ad4-4ac1-97fb-ea4bfa7b0318",
-      "Name": "Tickets",
+      "Id": "3c81eed8-9c23-4625-a7a8-721af8ea54d9",
+      "Name": "Spec review of the --room fix",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "b94a3618-f9d5-45a4-a343-d046a563d2e6"
+    },
+    {
+      "Id": "13aedec9-822a-4592-846b-6c03188415b7",
+      "Name": "Standards review of the --room fix",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "b94a3618-f9d5-45a4-a343-d046a563d2e6"
+    },
+    {
+      "Id": "b94a3618-f9d5-45a4-a343-d046a563d2e6",
+      "Name": "Round 1: fix the finding",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "f2656322-8a52-422c-b388-6a66b2afec38"
+    },
+    {
+      "Id": "9603e90c-cfc3-414e-9eaa-2de4c2dab033",
+      "Name": "Round 1: security-review",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "f2656322-8a52-422c-b388-6a66b2afec38"
+    },
+    {
+      "Id": "629ef746-cf74-43bc-96b8-a04267ff1902",
+      "Name": "Round 1: code-review",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "f2656322-8a52-422c-b388-6a66b2afec38"
+    },
+    {
+      "Id": "f2656322-8a52-422c-b388-6a66b2afec38",
+      "Name": "Review",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
       "ParentAgentId": null
     },
     {
-      "Id": "c91fd801-5f1c-495b-bb23-884d925fb515",
+      "Id": "17f82863-ac65-44b8-a9b2-5ea903f7e230",
+      "Name": "Settle",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "e0e97e54-f91c-4c67-9544-13fb6000ee68",
+      "Name": "Fix review findings",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
+    },
+    {
+      "Id": "bf61ad6e-2f05-471c-a5d9-27589eeecba2",
+      "Name": "Review: spec",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
+    },
+    {
+      "Id": "d1375fac-51a0-402a-aee2-0d6b8b4a9065",
+      "Name": "Review: standards",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
+    },
+    {
+      "Id": "43feaa27-2e1c-4131-a139-5b4264289f67",
+      "Name": "Merge ticket 185",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
+    },
+    {
+      "Id": "b857774a-734c-4b7f-b1ec-30d5740bda18",
+      "Name": "Merge ticket 184",
+      "Provider": "claude",
+      "Model": "claude-sonnet-5-6",
+      "Mode": "auto",
+      "ParentAgentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
+    },
+    {
+      "Id": "ecbe51be-848a-4465-92e6-bb25d1c85143",
       "Name": "Implement",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
@@ -508,80 +1110,64 @@
       "ParentAgentId": null
     },
     {
-      "Id": "5bfc735e-5802-478c-a53e-0a5d95cbdbae",
-      "Name": "Implement ticket 7",
+      "Id": "2c272efb-75d2-4a09-8662-153d10f85796",
+      "Name": "Implement ticket 185",
       "Provider": "claude",
       "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+      "ParentAgentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
     },
     {
-      "Id": "fdbffb4a-aa74-4b94-84ed-ac3e01bdcccb",
-      "Name": "Merge ticket 7 and open draft PR",
+      "Id": "477b5884-6249-4548-bf26-91d5d4bab19a",
+      "Name": "Implement ticket 184",
       "Provider": "claude",
       "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+      "ParentAgentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
     },
     {
-      "Id": "52193782-0fe5-43ee-b546-afe96a4dc290",
-      "Name": "Implement ticket 8",
+      "Id": "e563e92d-97d0-4169-b21e-70df2f5c53ae",
+      "Name": "Merge ticket 183",
       "Provider": "claude",
       "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+      "ParentAgentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
     },
     {
-      "Id": "206f59de-dd7c-4a81-8bcb-7256db550f3b",
-      "Name": "Implement ticket 9",
+      "Id": "4a49c688-03ce-4b2e-9f25-b4642997249c",
+      "Name": "Implement ticket 183",
       "Provider": "claude",
       "Model": "claude-sonnet-5-6",
       "Mode": "auto",
-      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+      "ParentAgentId": "ecbe51be-848a-4465-92e6-bb25d1c85143"
     },
     {
-      "Id": "0727c012-0447-4103-b0b0-4f6915f36217",
-      "Name": "Merge ticket 8",
+      "Id": "96f109e4-2b11-467e-978b-a4db9802d7a2",
+      "Name": "Tickets",
       "Provider": "claude",
-      "Model": "claude-sonnet-5-6",
+      "Model": "claude-opus-5-6",
       "Mode": "auto",
-      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+      "ParentAgentId": null
     },
     {
-      "Id": "7b7157ab-7960-4b53-bb2a-da6dc8e6844c",
-      "Name": "Merge ticket 9 and main",
+      "Id": "b67f9767-373e-43bc-8db3-6ae9592e2f5d",
+      "Name": "Trim",
       "Provider": "claude",
-      "Model": "claude-sonnet-5-6",
+      "Model": "claude-opus-5-6",
       "Mode": "auto",
-      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+      "ParentAgentId": null
     },
     {
-      "Id": "3e52c4bc-094c-46a3-9251-fd3a2a665fa0",
-      "Name": "Review: Standards",
+      "Id": "35123a15-3d78-4412-942d-0b6ebf3a3f15",
+      "Name": "Spec",
       "Provider": "claude",
-      "Model": "claude-sonnet-5-6",
+      "Model": "claude-opus-5-6",
       "Mode": "auto",
-      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
+      "ParentAgentId": null
     },
     {
-      "Id": "557bd9d6-e3be-41cb-a365-6184d06198d3",
-      "Name": "Review: Spec",
-      "Provider": "claude",
-      "Model": "claude-sonnet-5-6",
-      "Mode": "auto",
-      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
-    },
-    {
-      "Id": "d4ec45c5-006b-4253-9bd5-3a2a27229922",
-      "Name": "Fix review findings",
-      "Provider": "claude",
-      "Model": "claude-sonnet-5-6",
-      "Mode": "auto",
-      "ParentAgentId": "c91fd801-5f1c-495b-bb23-884d925fb515"
-    },
-    {
-      "Id": "ee470d24-6875-4164-b408-fb32dd4f6eec",
-      "Name": "PR",
+      "Id": "c9f87a9c-f808-4ed9-8c59-69d303e9f39f",
+      "Name": "Refine",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
@@ -590,71 +1176,86 @@
   ],
   "code-looks.jsonl": [
     {
-      "at": "2026-12-26T21:41:30Z",
+      "at": "2026-12-28T02:15:51.420Z",
       "ended": ["refine"],
       "implementStarted": false,
       "worktree": {
-        "branch": "rooms",
+        "branch": "rooms-20261228-0214-41b8",
         "files": ["GLOSSARY.md"]
       },
       "branches": []
     },
     {
-      "at": "2026-12-26T21:42:21Z",
+      "at": "2026-12-28T02:16:56.626Z",
       "ended": ["refine", "spec"],
       "implementStarted": false,
       "worktree": {
-        "branch": "rooms",
+        "branch": "rooms-20261228-0214-41b8",
         "files": ["GLOSSARY.md"]
       },
       "branches": []
     },
     {
-      "at": "2026-12-26T21:43:34Z",
-      "ended": ["refine", "spec", "tickets"],
-      "implementStarted": true,
+      "at": "2026-12-28T02:18:10.367Z",
+      "ended": ["refine", "spec", "trim"],
+      "implementStarted": false,
       "worktree": {
-        "branch": "rooms",
+        "branch": "rooms-20261228-0214-41b8",
         "files": ["GLOSSARY.md"]
       },
       "branches": []
     },
     {
-      "at": "2026-12-26T21:51:25Z",
-      "ended": ["refine", "spec", "tickets", "implement", "pr"],
+      "at": "2026-12-28T02:19:05.748Z",
+      "ended": ["refine", "spec", "trim", "tickets"],
       "implementStarted": true,
       "worktree": {
-        "branch": "rooms",
+        "branch": "rooms-20261228-0214-41b8",
+        "files": ["GLOSSARY.md"]
+      },
+      "branches": []
+    },
+    {
+      "at": "2026-12-28T02:24:33.570Z",
+      "ended": ["refine", "spec", "trim", "tickets", "implement"],
+      "implementStarted": true,
+      "worktree": {
+        "branch": "rooms-20261228-0214-41b8",
         "files": ["GLOSSARY.md", "README.md", "src/cli.js", "src/plants.js", "test/cli.test.js"]
       },
-      "branches": []
+      "branches": [
+        {
+          "name": "origin/rooms-20261228-0214-41b8",
+          "files": ["GLOSSARY.md", "README.md", "src/cli.js", "src/plants.js", "test/cli.test.js"]
+        }
+      ]
     }
   ],
   "leftovers.json": {
     "workspaces": [
       {
-        "workspaceId": "wks_2cd2c0c4b54087bd",
-        "name": "Rooms"
+        "workspaceId": "wks_34c2955d7d579986",
+        "name": "rooms-20261228-0214-41b8"
       }
     ],
     "worktrees": [
       {
-        "folder": "<worktree>/.paseo-dev/default/home/projects/deliverer-paseo-plugin-test",
+        "folder": "<throwaway>/home/projects/deliverer-paseo-plugin-test",
         "branch": "main",
         "uncommitted": []
       },
       {
-        "folder": "<worktree>/.paseo-dev/default/paseo/worktrees/1vjopfr9/rooms",
-        "branch": "rooms",
+        "folder": "<throwaway>/paseo/worktrees/3pehh14l/rooms-20261228-0214-41b8",
+        "branch": "rooms-20261228-0214-41b8",
         "uncommitted": []
       }
     ]
   },
   "pull-request.json": {
-    "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/10",
-    "headRefName": "rooms",
-    "baseRefName": "target/rooms",
-    "state": "OPEN",
+    "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/pull/180",
+    "headRefName": "rooms-20261228-0214-41b8",
+    "baseRefName": "target/rooms-20261228-0214-41b8",
+    "state": "MERGED",
     "isDraft": false,
     "statusCheckRollup": [
       {
@@ -663,17 +1264,45 @@
         "conclusion": "SUCCESS"
       }
     ],
-    "body": "Made-up text.\nCloses #5\nCloses #6\nCloses #7\nCloses #8\nCloses #9",
-    "mergedAt": null,
-    "mergeCommit": null
+    "body": "(The rest of this text is left out)\nCloses #181\nCloses #182\nCloses #183\nCloses #184\nCloses #185",
+    "mergedAt": "2026-12-28T02:30:34Z",
+    "mergeCommit": {
+      "oid": "31c744cddbd70d10290d58af152ab8b6b354e8ad"
+    }
   },
+  "releases.json": [
+    {
+      "tag": "rooms-20261228-0214-41b8-31c744cddbd70d10290d58af152ab8b6b354e8ad",
+      "commit": "31c744cddbd70d10290d58af152ab8b6b354e8ad"
+    }
+  ],
   "restart.json": {
-    "at": "2026-12-26T21:45:33.973Z",
-    "cutOff": ["52193782-0fe5-43ee-b546-afe96a4dc290", "206f59de-dd7c-4a81-8bcb-7256db550f3b"]
+    "at": "2026-12-28T02:21:18.471Z",
+    "cutOff": ["477b5884-6249-4548-bf26-91d5d4bab19a", "2c272efb-75d2-4a09-8662-153d10f85796"]
   },
   "pr-readings.jsonl": [
     {
-      "at": "2026-12-26T21:50:33.374Z",
+      "at": "2026-12-28T02:28:37.793Z",
+      "checks": [
+        {
+          "name": "check",
+          "status": "IN_PROGRESS"
+        }
+      ],
+      "shownAs": "running"
+    },
+    {
+      "at": "2026-12-28T02:29:27.412Z",
+      "checks": [
+        {
+          "name": "check",
+          "status": "IN_PROGRESS"
+        }
+      ],
+      "shownAs": "running"
+    },
+    {
+      "at": "2026-12-28T02:29:30.972Z",
       "checks": [
         {
           "name": "check",
@@ -683,7 +1312,27 @@
       "shownAs": "running"
     },
     {
-      "at": "2026-12-26T21:51:23.041Z",
+      "at": "2026-12-28T02:29:40.945Z",
+      "checks": [
+        {
+          "name": "check",
+          "status": "COMPLETED"
+        }
+      ],
+      "shownAs": "running"
+    },
+    {
+      "at": "2026-12-28T02:29:44.117Z",
+      "checks": [
+        {
+          "name": "check",
+          "status": "COMPLETED"
+        }
+      ],
+      "shownAs": "finished"
+    },
+    {
+      "at": "2026-12-28T02:31:55.997Z",
       "checks": [
         {
           "name": "check",
@@ -695,73 +1344,118 @@
   ],
   "costs.json": [
     {
-      "agentId": "99aca8d2-e44c-449c-ab4d-9805ca73899f",
+      "agentId": "d1375fac-51a0-402a-aee2-0d6b8b4a9065",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "17f82863-ac65-44b8-a9b2-5ea903f7e230",
       "models": ["claude-opus-5-6"],
       "fromSubagents": 0
     },
     {
-      "agentId": "bd48f916-19fb-4878-9f92-ada0e7c56c9e",
+      "agentId": "e563e92d-97d0-4169-b21e-70df2f5c53ae",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "bf61ad6e-2f05-471c-a5d9-27589eeecba2",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "629ef746-cf74-43bc-96b8-a04267ff1902",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 6
+    },
+    {
+      "agentId": "b94a3618-f9d5-45a4-a343-d046a563d2e6",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "f2656322-8a52-422c-b388-6a66b2afec38",
       "models": ["claude-opus-5-6"],
       "fromSubagents": 0
     },
     {
-      "agentId": "94d5b9e5-2ad4-4ac1-97fb-ea4bfa7b0318",
+      "agentId": "189881cc-a122-4328-a8c4-5ea07ce79d93",
       "models": ["claude-opus-5-6"],
       "fromSubagents": 0
     },
     {
-      "agentId": "c91fd801-5f1c-495b-bb23-884d925fb515",
+      "agentId": "b67f9767-373e-43bc-8db3-6ae9592e2f5d",
       "models": ["claude-opus-5-6"],
       "fromSubagents": 0
     },
     {
-      "agentId": "5bfc735e-5802-478c-a53e-0a5d95cbdbae",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "fdbffb4a-aa74-4b94-84ed-ac3e01bdcccb",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "52193782-0fe5-43ee-b546-afe96a4dc290",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "206f59de-dd7c-4a81-8bcb-7256db550f3b",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "0727c012-0447-4103-b0b0-4f6915f36217",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "7b7157ab-7960-4b53-bb2a-da6dc8e6844c",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "3e52c4bc-094c-46a3-9251-fd3a2a665fa0",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "557bd9d6-e3be-41cb-a365-6184d06198d3",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "d4ec45c5-006b-4253-9bd5-3a2a27229922",
-      "models": ["claude-sonnet-5-6"],
-      "fromSubagents": 0
-    },
-    {
-      "agentId": "ee470d24-6875-4164-b408-fb32dd4f6eec",
+      "agentId": "e147eff4-1136-4ae0-8b2b-09bd271ce509",
       "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "43feaa27-2e1c-4131-a139-5b4264289f67",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "e0e97e54-f91c-4c67-9544-13fb6000ee68",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "35123a15-3d78-4412-942d-0b6ebf3a3f15",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "c9f87a9c-f808-4ed9-8c59-69d303e9f39f",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "13aedec9-822a-4592-846b-6c03188415b7",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "9603e90c-cfc3-414e-9eaa-2de4c2dab033",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 2
+    },
+    {
+      "agentId": "96f109e4-2b11-467e-978b-a4db9802d7a2",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "3c81eed8-9c23-4625-a7a8-721af8ea54d9",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "b857774a-734c-4b7f-b1ec-30d5740bda18",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "ecbe51be-848a-4465-92e6-bb25d1c85143",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "4a49c688-03ce-4b2e-9f25-b4642997249c",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "477b5884-6249-4548-bf26-91d5d4bab19a",
+      "models": ["claude-sonnet-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "2c272efb-75d2-4a09-8662-153d10f85796",
+      "models": ["claude-sonnet-5-6"],
       "fromSubagents": 0
     }
   ]
