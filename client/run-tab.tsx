@@ -47,7 +47,10 @@ export function RunTab({ theme, layout, workspaceId, tab, openSettings, openRun 
     if (run) {
       return (
         <>
-          {refused && <HasRunNotice look={look} workspaceId={workspaceId} work={refused.work} />}
+          {/* The same work has its run here, also where only the answer to the start was lost. */}
+          {refused && refused.work !== run.work && (
+            <HasRunNotice look={look} workspaceId={workspaceId} work={refused.work} />
+          )}
           {run.summary && (
             <RunSummary look={look} workspaceId={workspaceId} summary={run.summary} leftovers={run.leftovers} />
           )}

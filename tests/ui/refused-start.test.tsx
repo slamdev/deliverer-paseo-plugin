@@ -163,6 +163,17 @@ test("keeps the typed work above the run that is there", async () => {
   expect(screen.getByLabelText("Chat of agent-1")).toBeTruthy();
 });
 
+// The connection was lost after the server had the call, and it started the run all the same.
+test("says nothing of a failed call when the run that is there has the same work", async () => {
+  server.send(runSubscription, { run: null });
+  deliver(work, () => Promise.reject(new Error("Paseo is not reachable")));
+  openRunTab(refusedFor());
+  expect(await screen.findByText("Paseo is not reachable")).toBeTruthy();
+  server.send(runSubscription, { run: { ...run, work } });
+  expect(await screen.findByLabelText("Chat of agent-1")).toBeTruthy();
+  expect(screen.queryByText("This workspace already has a run. New work needs a new workspace.")).toBeNull();
+});
+
 test("says when the typed work could not be copied", async () => {
   server.send(runSubscription, { run });
   deliver(work, refusedFor(hasRun));
