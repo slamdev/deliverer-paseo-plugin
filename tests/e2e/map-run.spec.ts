@@ -5,7 +5,7 @@ import { expect, goOn, test, writeScript } from "./test";
 const folder = ".scratch/booking";
 const map = `${folder}/map.md`;
 const spec = `${folder}/spec.md`;
-const pr = "https://github.com/slamdev/booking/pull/7";
+const branch = "work";
 const ticket = (file: string, title: string, type: string) => ({
   reference: `${folder}/issues/${file}.md`,
   title,
@@ -53,7 +53,7 @@ const script: Script = [
   },
   {
     prompt: finished("Opening hours"),
-    steps: [{ shell: "git merge --quiet --no-edit hours" }, report({ pr })],
+    steps: [{ shell: "git merge --quiet --no-edit hours" }, report({ branch })],
   },
   { prompt: "Build booking", steps: [publish("booking.txt")] },
   { prompt: "Build hours", steps: [{ wait: "the booking form" }, publish("hours.txt")] },
@@ -80,19 +80,22 @@ const script: Script = [
   { prompt: `## Your input\n\n${map}`, steps: [publish(spec), report({ spec })] },
   // It finds nothing to cut, and so asks nothing.
   { prompt: `The spec to check is ${spec}.`, steps: [report({ spec })] },
+  // It finds no assumption, and so asks nothing. Before Tickets, whose words its prompt has too.
+  { prompt: `Implement handed on the branch \`${branch}\``, steps: [{ wait: "settle" }, report({ branch })] },
   { prompt: `The spec is ${spec}. Read it`, steps: [publish(slice.reference), report({ tickets: [slice] })] },
   {
     prompt: `The spec is ${spec}. Its tickets are:\n\n- ${slice.reference}: ${slice.title}`,
     steps: [...implementer("Booking form", "booking"), ...implementer("Opening hours", "hours")],
   },
-  // It finds no assumption, and so asks nothing.
-  { prompt: `Implement handed on the draft PR ${pr}.`, steps: [report({ pr })] },
-  { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
-  { prompt: `PR handed on ${pr}, ready for review`, steps: [report({ ending: "shipped" })] },
+  { prompt: `This run's code is on the branch \`${branch}\`.`, steps: [report({ branch })] },
   { prompt: "Take bookings for tables", steps: [ask("Is the deposit still unclear?")] },
 ];
 
-test("a run goes from /deliver over its map to its summary", async ({ page, runTab, workspace }) => {
+test("a run without a forge goes from /deliver over its map to its summary, and ends at PR", async ({
+  page,
+  runTab,
+  workspace,
+}) => {
   writeScript(workspace, script);
   await deliver(page, "Take bookings for tables");
 
@@ -114,7 +117,14 @@ test("a run goes from /deliver over its map to its summary", async ({ page, runT
   await answerRound(runTab, "Is cancelling out of scope?");
 
   // Nothing is asked from here on, and Paseo takes a while to tell Implement of each child agent.
-  await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible({ timeout: 40_000 });
+  await expect(runTab.getByText("Settle started with")).toBeVisible({ timeout: 40_000 });
+  await expect(outline.last()).toHaveText("PRnot started");
+  goOn(workspace, "settle");
+
+  await expect(runTab.getByText("The run is finished", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(outline.last()).toHaveText(/^PRfinished/);
+  const row = page.getByRole("button", { name: workspace.title, exact: true });
+  await expect(row.getByText("Branch ready", { exact: true })).toBeVisible();
   await expect(outline).toContainText([
     "Refine",
     "Work the map",
@@ -125,7 +135,6 @@ test("a run goes from /deliver over its map to its summary", async ({ page, runT
     "Implement",
     "Settle",
     "PR",
-    "Ship",
   ]);
   for (const child of ["Booking form", "Opening hours"]) {
     await expect(outline.filter({ hasText: child })).toHaveText(`${child}finished`);
