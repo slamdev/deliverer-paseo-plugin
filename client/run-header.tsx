@@ -22,7 +22,13 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
 
   // One dialog at a time, also while the call of one that the human has closed is under way: it can come back.
   const isAsking = toRetry !== null || stageToSet !== null;
-  const controls: { label: string; icon: string; disabled?: boolean; act: () => void | Promise<unknown> }[] = [];
+  const controls: {
+    id?: string;
+    label: string;
+    icon: string;
+    disabled?: boolean;
+    act: () => void | Promise<unknown>;
+  }[] = [];
   if (run.stopped || run.childAtUsageLimit || run.stages.some(({ state }) => state === "failed")) {
     controls.push({ label: "Continue", icon: "Play", act: () => continueRun({ workspaceId }) });
   }
@@ -32,6 +38,8 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
   for (const agent of run.stages.flatMap(({ agents }) => agents)) {
     if (!agent.retry) continue;
     controls.push({
+      // Two tickets can have the same title.
+      id: agent.id,
       label: `Retry ${agent.name}`,
       icon: "RotateCcw",
       disabled: isAsking,
@@ -80,9 +88,9 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
           aria-label="Run controls"
           style={{ padding: 8, borderBottomWidth: 1, borderColor: colors.border }}
         >
-          {controls.map(({ label, icon, disabled = false, act }) => (
+          {controls.map(({ id, label, icon, disabled = false, act }) => (
             <Pressable
-              key={label}
+              key={id ?? label}
               role="menuitem"
               disabled={disabled}
               onPress={() => void press(act)}

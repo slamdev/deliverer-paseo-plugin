@@ -171,3 +171,19 @@ test("names each agent that can be replaced, and only those", async () => {
   await press(dialog(wording).getByRole("button", { name: "Retry" }));
   expect(answer).toHaveBeenCalledExactlyOnceWith("run.retry", expect.objectContaining({ agentId: wording }));
 });
+
+// With the same key for both, React leaves the old one in the open menu.
+test("two tickets with the same title each keep a control of their own", async () => {
+  const twin = (id: string, more?: Partial<AgentView>) => agent("Pick a library", "running", { id, ...more });
+  tell([twin("one", { retry: nothing }), twin("two", { retry: nothing })]);
+  const answer = await openRunTab();
+  await openControls();
+  const controls = () => screen.getAllByRole("menuitem", { name: "Retry Pick a library" });
+  expect(controls()).toHaveLength(2);
+
+  tell([twin("one", { retry: nothing }), twin("two", { retry: nothing })], { stopped: { notStopped: [] } });
+  expect(controls()).toHaveLength(2);
+  await press(controls()[1]!);
+  await press(dialog("Pick a library").getByRole("button", { name: "Retry" }));
+  expect(answer).toHaveBeenCalledExactlyOnceWith("run.retry", expect.objectContaining({ agentId: "two" }));
+});
