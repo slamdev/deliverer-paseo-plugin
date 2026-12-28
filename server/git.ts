@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { execCommand } from "@getpaseo/plugin/server";
 
@@ -82,8 +82,31 @@ export const repositoryOf = (directory: string) =>
 const commitOf = (directory: string, branch: string) =>
   git(directory, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`);
 
-// Whether every commit of a branch is in the other one too. Deletes it then if it may, unless a worktree has it checked
-// out or it is the default branch.
+const readIfThere = async (file: string) => (existsSync(file) ? (await readFile(file, "utf8")).trim() : null);
+
+// Where Git notes the branch that a rebase or a bisect in a worktree goes back to. It lists that worktree as detached.
+const RETURNS_TO = ["rebase-merge/head-name", "rebase-apply/head-name", "BISECT_START"];
+
+// Whether a worktree has the branch checked out, or will again. One whose folder is gone doesn't.
+async function isInUse(directory: string, branch: string): Promise<boolean> {
+  const list = await git(directory, "worktree", "list", "--porcelain");
+  if (list === null) return true;
+  const names = [branch, `refs/heads/${branch}`];
+  for (const lines of list.split("\n\n").map((entry) => entry.split("\n"))) {
+    if (lines.some((line) => line.startsWith("prunable"))) continue;
+    if (lines.includes(`branch refs/heads/${branch}`)) return true;
+    const root = lines[0]?.slice("worktree ".length) ?? "";
+    const gitDir = existsSync(root) ? await gitDirOf(root) : null;
+    if (gitDir === null) continue;
+    for (const file of RETURNS_TO) {
+      if (names.includes((await readIfThere(path.join(gitDir, file))) ?? "")) return true;
+    }
+  }
+  return false;
+}
+
+// Whether every commit of a branch is in the other one too. Deletes it then if it may, unless a worktree uses it or it is
+// the default branch.
 export async function isMerged(
   directory: string,
   branch: string,
@@ -94,9 +117,8 @@ export async function isMerged(
   if (commit === null) return false;
   if ((await git(directory, "merge-base", "--is-ancestor", commit, `refs/heads/${into}`)) === null) return false;
   if (!mayDelete) return true;
-  const worktrees = await git(directory, "worktree", "list", "--porcelain");
-  const isInUse = worktrees?.split("\n").includes(`branch refs/heads/${branch}`) ?? true;
-  if (isInUse || branch === into || (await defaultBranches(directory)).includes(branch)) return true;
+  if (branch === into || (await defaultBranches(directory)).includes(branch)) return true;
+  if (await isInUse(directory, branch)) return true;
   // Not `git branch -D`, which would also delete a commit that was made since the look above.
   const deleted = await git(directory, "update-ref", "-d", `refs/heads/${branch}`, commit);
   if (deleted === null) return false;

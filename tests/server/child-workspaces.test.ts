@@ -282,6 +282,44 @@ test("the default branch is never deleted, nor one that is checked out elsewhere
   expect(play.branches()).toEqual(["leave", "main", "newsletter"]);
 });
 
+// Git lists its worktree as detached meanwhile.
+test("a merged branch that a stopped agent was rebasing or bisecting is not deleted", async ({ paseo, play }) => {
+  const children = [await play.startChild("sign-up"), await play.startChild("leave")];
+  const [rebasing, bisecting] = children.map(({ workspace }) => workspace.directory) as [string, string];
+  commit(rebasing, "form.txt");
+  commit(bisecting, "leave.txt");
+  git(play.root, "branch", "idea");
+  git(play.root, "merge", "--quiet", "sign-up", "leave");
+  git(play.root, "switch", "--quiet", "idea");
+  writeFileSync(path.join(play.root, "form.txt"), "Another one\n");
+  git(play.root, "add", ".");
+  git(play.root, "commit", "--quiet", "--message", "Add another form");
+  git(play.root, "switch", "--quiet", "newsletter");
+  expect(() => git(rebasing, "rebase", "--quiet", "idea")).toThrow();
+  git(bisecting, "bisect", "start", "leave", "leave~1");
+  git(bisecting, "switch", "--quiet", "--detach");
+  // Something of theirs that keeps their workspaces.
+  for (const directory of [rebasing, bisecting]) git(directory, "init", "--quiet", path.join(directory, "library"));
+  await play.report();
+  await expect.poll(play.leftovers).toMatchObject({ workspaces: { length: 2 } });
+  await aMoment();
+  expect(play.branches()).toEqual(expect.arrayContaining(["leave", "sign-up"]));
+  expect(paseo.workspaces).toEqual(expect.arrayContaining(children.map(({ workspace }) => workspace)));
+});
+
+// Git still lists such a worktree once its folder is gone with the one around it.
+test("the merged branch of a worktree inside a workspace is deleted with it", async ({ play }) => {
+  const { workspace } = await play.startChild("sign-up");
+  ignoreBuild(workspace.directory);
+  const inner = path.join(workspace.directory, "build/inner");
+  git(workspace.directory, "worktree", "add", "--quiet", "-b", "inner", inner);
+  commit(inner, "form.txt");
+  git(play.root, "merge", "--quiet", "inner");
+  await play.report();
+  await expect.poll(play.branches).toEqual(["newsletter"]);
+  expect(play.leftovers()).toBeUndefined();
+});
+
 test("a workspace that is archived already has its branch looked at all the same", async ({ paseo, play }) => {
   const [merged, unmerged] = [await play.startChild("sign-up"), await play.startChild("leave")];
   commit(merged.workspace.directory, "form.txt");
