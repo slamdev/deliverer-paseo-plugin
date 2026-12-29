@@ -331,9 +331,9 @@ from the start of PR to its end.
 - **The order of green and ready**, as below. The PR has to stay a draft in between.
 - **The PR's text** fits the code after the repair. The agent writes it before it waits, and nothing tells it to look at
   the text again. In the try it saw the red check at its first look, and repaired it before it wrote.
-- **How the agent waited.** It should end its turn and be woken by Paseo's watch, which no try has shown. The plugin sends
-  the reminder once to a stage agent that ends its turn without a question round or a report, also when it only waits for the
-  watch. In the try, the agent then waited with `gh pr checks --watch`.
+- **How the agent waited.** It should start a background command that ends with the checks, and end its turn. That command
+  then wakes it, as in the last try. Paseo's watch did not, because it takes longer to tell. The plugin sends the reminder
+  once to a stage agent that ends its turn without a question round or a report, also when it only waits for a command.
 - **The end**: `unsubscribe_change_request` comes before the report, and nothing after the agent's last message.
 
 ### Playing the PR reviewer for Ship
