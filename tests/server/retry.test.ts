@@ -27,6 +27,8 @@ const NOT_ACCEPTED = {
 };
 const STOPPED =
   "The user stopped this run and has now continued it. Carry on where you left off. A command that was cut off has to be started again.";
+const IS_REPLACED =
+  "The user has replaced you with a fresh agent, which has taken over your work, so the run no longer waits for you, and other agents may be at work in the same files. From now on, only answer what the user writes to you. Do not go on with the stage, and do not commit, push, merge or publish anything, even if the user allowed it before. The exception is what the user asks you for from now on. If you have not answered their last message yet, do that now.";
 const RUN_ENDS = "Where the rules below differ from it, the rules below hold.\n\n";
 
 // A first prompt with what a retry adds to it.
@@ -172,7 +174,10 @@ test("the replaced agent answers the human, and nobody else wakes or calls for i
   await aWhile();
   expect(states(shown("Refine"))).toEqual(["replaced, stopped", "running"]);
   expect(shown("Refine")).toMatchObject({ state: "running" });
-  expect(refine.messages).toEqual([]);
+  // With the first answer only.
+  await refine.hear("Is that all?");
+  await aWhile();
+  expect(refine.messages.map(({ text }) => text)).toEqual([IS_REPLACED]);
   expect(paseo.notifications).toEqual([]);
 });
 
@@ -418,7 +423,9 @@ test.for(["reload of the plugin", "restart of Paseo"])(
     }
     await untilCaughtUp();
     expect(refine.isInTurn).toBe(false);
-    expect([refine, child].map(({ messages }) => messages)).toEqual([[], []]);
+    // The human wrote to it before the restart.
+    const heard = what === "restart of Paseo" ? [IS_REPLACED] : [];
+    expect([refine, child].map(({ messages }) => messages.map(({ text }) => text))).toEqual([heard, []]);
     await expect.poll(() => states(shown("Refine"))).toEqual(["replaced, stopped", "running"]);
     expect(await refine.callTool("deliverer_report", { briefing: `${forge}/1` })).toEqual(NOT_ACCEPTED);
     expect(paseo.agents).toEqual([refine, child, fresh]);

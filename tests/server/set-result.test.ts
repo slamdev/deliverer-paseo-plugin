@@ -15,6 +15,8 @@ const NO_LONGER_WAITS = {
   isError: true,
   text: "Not accepted: the run no longer waits for you, because the user set the result of this stage by hand. Leave everything as it is and end your turn.",
 };
+const IS_SET =
+  "The user has set the result of this stage by hand, so the run no longer waits for you, and other agents may be at work in the same files. From now on, only answer what the user writes to you. Do not go on with the stage, and do not commit, push, merge or publish anything, even if the user allowed it before. The exception is what the user asks you for from now on. If you have not answered their last message yet, do that now.";
 const STOPPED =
   "The user stopped this run and has now continued it. Carry on where you left off. A command that was cut off has to be started again.";
 
@@ -495,7 +497,7 @@ test("an agent that is stopped for good reports, asks and starts nothing more", 
   refine.endTurn();
   await aWhile();
   expect(paseo.agents).toEqual([refine, child, spec]);
-  expect(refine.messages).toEqual([]);
+  expect(refine.messages.map(({ text }) => text)).toEqual([IS_SET]);
 });
 
 test("the child workspaces of the stage are cleared, and unmerged work stays on its branch", async ({
@@ -590,7 +592,7 @@ test("an agent whose stage was set by hand is not continued, also when the stop 
   await paseo.plugin.call(continueRunRpc, { workspaceId });
   await expect.poll(() => spec.messages.map(({ text }) => text)).toEqual([STOPPED]);
   await aWhile();
-  expect(refine.messages).toEqual([]);
+  expect(refine.messages.map(({ text }) => text)).toEqual([IS_SET]);
 });
 
 test("a stage that has reported can't be set, also while the run is stopped", async ({

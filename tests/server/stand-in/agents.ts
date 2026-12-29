@@ -37,6 +37,7 @@ interface HearOptions {
   from?: PluginAccount;
 }
 
+type Entry = Awaited<ReturnType<AgentHandle["timeline"]["refetch"]>>["entries"][number]["item"];
 type Queue = Awaited<ReturnType<AgentHandle["queue"]["list"]>>;
 type Queued = Queue["items"][number];
 
@@ -57,14 +58,11 @@ export class Agent {
   #archived = false;
   // What it waits for after its turn. A watch is one for a pull request, and a subagent one of its provider's.
   #waitsFor = { childAgents: 0, commands: 0, watches: 0, subagents: 0 };
-  // Whether the human has written to it.
-  #wasHeard = false;
   // Whether its first prompt is on its way to its provider, or was cancelled before it got there.
   firstPrompt: "none" | "on its way" | "lost" | "arrived" = "none";
-  // Whether it has not said or done anything yet.
+  // Whether it says or does nothing in its turns.
   isSilent = false;
-  // Whether Paseo lacks its provider at the moment.
-  providerUnavailable = false;
+  readonly #chat: Entry[] = [];
   #queue: Queued[] = [];
   readonly #queueListeners = new Set<(queue: Queue) => void>();
   #turnId = "";
@@ -115,12 +113,6 @@ export class Agent {
       nextTurnPending: undefined,
       waitingOn: childAgents + count,
       backgroundWork: { count },
-      lastUserMessageAt: this.#wasWrittenTo ? new Date(0).toISOString() : null,
-      persistence:
-        this.firstPrompt === "arrived" && !this.providerUnavailable
-          ? { provider: this.forHooks.provider, sessionId: this.id }
-          : null,
-      providerUnavailable: this.providerUnavailable || undefined,
       pendingPermissions: structuredClone(this.#permissions),
       archivedAt: this.#archived ? new Date(0).toISOString() : null,
       lastSettledTurnId: this.#settledTurnId,
@@ -198,15 +190,32 @@ export class Agent {
     return this.#paseo.addWorktree(this.workspaceId, branch, { exists });
   }
 
-  // Paseo doesn't count the first prompt of an agent that another one started, which that one wrote.
-  get #wasWrittenTo(): boolean {
-    const wasPrompted = this.firstPrompt === "arrived" || this.firstPrompt === "lost";
-    return this.#wasHeard || this.messages.length > 0 || (wasPrompted && !this.created.labels?.[PARENT]);
+  get timeline(): { item: Entry }[] {
+    return this.#chat.map((item) => ({ item }));
   }
 
-  get timeline(): { item: { type: string } }[] {
-    const prompt = { item: { type: "user_message" } };
-    return this.isSilent ? [prompt] : [prompt, { item: { type: "assistant_message" } }];
+  // It says something, and so has read all that came before.
+  say(text = "Done"): void {
+    this.#chat.push({ type: "assistant_message", text });
+  }
+
+  // Paseo stores what another agent wrote as a tool call, and also its own news.
+  #hearFrom(sender: "agent" | "human", id: string, text: string): void {
+    this.#chat.push(
+      sender === "human"
+        ? { type: "user_message", text, messageId: id, clientMessageId: id }
+        : only<Entry>("message of an agent", {
+            type: "tool_call",
+            callId: `paseo-agent-message:${id}`,
+            name: "agent_message",
+          }),
+    );
+  }
+
+  // Its first prompt shows also if that never gets to its provider.
+  showPrompt(): void {
+    const { labels, clientMessageId = crypto.randomUUID(), prompt = "" } = this.created;
+    this.#hearFrom(labels?.[PARENT] ? "agent" : "human", clientMessageId, prompt);
   }
 
   get backgroundWork(): { id: string }[] {
@@ -237,10 +246,31 @@ export class Agent {
     for (const listener of this.#queueListeners) listener(this.queue);
   }
 
-  // What was sent to it, but can't be handed on because Paseo can't open it.
-  hold(id: string, text: string): void {
-    const item = only<Queued>("queued message", { id, text, sender: { kind: "user" }, held: true, state: "queued" });
-    this.#changeQueue([...this.#queue, item]);
+  // What the plugin sent it. Paseo hands that on with the next turn, and in none at once. `held` where it can't open the
+  // agent.
+  enqueue(id: string, text: string, { held = false } = {}): void {
+    const state = held || this.isInTurn ? "queued" : "dispatching";
+    const item = only<Queued>("queued message", { id, text, sender: { kind: "user" }, held, state });
+    // It brings along what was held back before.
+    const waiting = this.#queue.map((other) => (held ? other : { ...other, held: false }));
+    this.#changeQueue([...waiting, item]);
+  }
+
+  // Stops what waits until something else is sent to it.
+  holdQueue(): void {
+    if (this.#queue.length > 0)
+      this.#changeQueue(this.#queue.map((item) => ({ ...item, held: true, state: "queued" })));
+  }
+
+  // Paseo marks what goes with a turn, begins that, and only then takes it out of the queue.
+  #dispatch(begin: () => void): void {
+    const going = this.#queue.filter(({ held }) => !held);
+    if (going.some(({ state }) => state !== "dispatching")) {
+      this.#changeQueue(this.#queue.map((item) => (item.held ? item : { ...item, state: "dispatching" })));
+    }
+    begin();
+    for (const { id, text } of going) this.#hearFrom("human", id, text);
+    if (going.length > 0) this.#changeQueue(this.#queue.filter(({ id }) => !going.some((item) => item.id === id)));
   }
 
   // The human writes it for the time after the running turn.
@@ -253,7 +283,20 @@ export class Agent {
     return id;
   }
 
-  // The human deletes it again, or its turn is about to begin.
+  // Somebody's client sends it into the turn that runs, or for one that the test begins.
+  join(id: string, text: string): void {
+    this.#hearFrom("human", id, text);
+  }
+
+  // The human sends it at once, into the turn that runs. Paseo calls no hook for that.
+  sendNow(id: string): void {
+    const item = this.#queue.find((queued) => queued.id === id);
+    if (!item) throw new Error(`No message ${id} waits`);
+    this.#hearFrom("human", id, item.text);
+    this.unqueue(id);
+  }
+
+  // The human deletes it again.
   unqueue(id: string): void {
     this.#changeQueue(this.#queue.filter((item) => item.id !== id));
   }
@@ -261,6 +304,13 @@ export class Agent {
   // Paseo starts one for each message, and also for news of a child agent. The hooks name whose message it was. Claude
   // also begins some `byItself`.
   startTurn(by = system, { byItself = false } = {}): void {
+    // What waits comes after a turn that Claude begins.
+    if (byItself) this.#beginTurn(by, byItself);
+    else this.#dispatch(() => this.#beginTurn(by, byItself));
+    if (!this.isSilent) this.say("I am at work");
+  }
+
+  #beginTurn(by: PluginAccount, byItself: boolean): void {
     this.#turnBy = by;
     this.#status = "running";
     this.firstPrompt = "arrived";
@@ -337,11 +387,15 @@ export class Agent {
     const message = { text, source: "user" as const, activeTurnBehavior, messageId: crypto.randomUUID() };
     await this.#paseo.admitMessage({ agent: this.forHooks, ...message }, from);
     await meanwhile?.();
-    this.#wasHeard = true;
+    this.#hearFrom("human", message.messageId, text);
     if (into && this.isInTurn) return;
     this.#archived = false;
     if (this.isInTurn) this.endTurn({ kind: "canceled", reason: "Interrupted" });
+    // What was held back comes after this turn.
+    const waiting = this.#queue;
+    this.#queue = [];
     this.startTurn(from);
+    if (waiting.length > 0) this.#changeQueue(waiting.map((item) => ({ ...item, held: false, state: "queued" })));
   }
 
   // In the middle of a turn, Paseo cancels that first, but not when it archives the agent with its workspace.
@@ -352,6 +406,10 @@ export class Agent {
     if (this.isInTurn && !withWorkspace) this.endTurn({ kind: "canceled", reason: "Interrupted" });
     this.#archived = true;
     this.#become("closed");
+    if (this.#queue.length > 0) this.#changeQueue([]);
+    // Those in a workspace that stays are archived with an agent, but not with its workspace.
+    if (withWorkspace) return;
+    for (const agent of this.#paseo.agents) if (agent.created.labels?.[PARENT] === this.id) agent.archive();
   }
 
   unarchive(): void {
@@ -400,7 +458,8 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
       await paseo.untilPluginStops(paseo.sendTakes);
       if (paseo.cannotSend) throw new Error(paseo.cannotSend);
       agent.unarchive();
-      if (paseo.cannotOpen && messageId) agent.hold(messageId, text);
+      if (options?.activeTurnBehavior === "queue") agent.enqueue(messageId ?? "", text, { held: paseo.cannotOpen });
+      else agent.join(messageId ?? "", text);
       agent.messages.push({ text, options: structuredClone(options) });
       await paseo.untilPluginStops(paseo.sendAnswerTakes);
     },
@@ -415,6 +474,7 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
       if (!agent.isInTurn) return;
       await new Promise(setImmediate);
       if (paseo.cannotStop) throw new Error(paseo.cannotStop);
+      agent.holdQueue();
       agent.endTurn({ kind: "canceled", reason: "Interrupted" });
       paseo.afterCancel?.(agent);
     },
@@ -501,6 +561,7 @@ async function create(paseo: Paseo, workspaceId: string, options: CreateOptions)
   paseo.tellOfAgent(agent);
   if (created.prompt) {
     agent.firstPrompt = "on its way";
+    agent.showPrompt();
     await paseo.untilRestart(paseo.promptTakes);
     if (!agent.hasLostItsPrompt) agent.startTurn(own);
   }

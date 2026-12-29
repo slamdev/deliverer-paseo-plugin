@@ -1,28 +1,24 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import type { PluginAccount, PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { Answer } from "../shared/questions";
-import { followQueue } from "./agent-queue";
-import { openAnswer } from "./open-answers";
+import { reasonOf } from "../shared/reason-of";
+import { followMessage, type Left } from "./agent-queue";
+import { type Kind, ownId } from "./chat";
+import type { PaseoAgents } from "./paseo-agents";
 import {
   findAnyAgent,
+  hasMail,
   isStageAgent,
+  type OfItsAgents,
   type Outgoing,
   type RunStore,
   type StoredAgent,
   type StoredChild,
   withChildren,
 } from "./run-store";
-import type { Turns } from "./turns";
 
 type Paseo = PluginServerContext["paseo"];
-
-// Marks the plugin's own messages, which Paseo tells of like the human's.
-const OWN = "deliverer-";
-
-// Whether another plugin sent it, by the ID that Paseo gives the account of a plugin. That the account is marked as a
-// service doesn't tell: so are those of Paseo's schedules and of Paseo itself.
-export const isOtherPlugin = ({ id }: PluginAccount) => id.startsWith("plugin:") && id !== "plugin:deliverer";
 
 // What a message about a question round changes there.
 interface AboutRound {
@@ -35,6 +31,10 @@ interface AboutRound {
 interface Options extends AboutRound {
   // Whose client sends it, which Paseo shows as its author. The plugin's own, unless given.
   paseo?: Paseo;
+  // What it is, where the agent has to get it again if it is cut off before it has read it.
+  kind?: Kind;
+  // What it tells of the agent's own agents. That is kept for a later message if this one doesn't arrive.
+  ofItsAgents?: OfItsAgents;
   // What else changes about the agent with the message. Stays if that doesn't arrive.
   note?: (agent: StoredAgent | StoredChild) => void;
 }
@@ -47,8 +47,18 @@ export interface Messages {
   sendAgain(agentId: string): Promise<void>;
 }
 
-// What the human reads, and the agent when the run is continued. Any later message brings the held one along.
-const HELD = "Paseo could not open this agent for its last message, and hands that on with the next one";
+// Whether Paseo has not confirmed a message to this agent yet.
+export const isUnconfirmed = ({ sending = [] }: StoredAgent | StoredChild) => sending.some(({ waits }) => !waits);
+
+// What Paseo answers while it stops. The next start of the plugin sends such a message again.
+const SHUTTING_DOWN = ["Agent manager is shutting down", "Agent message delivery is closed"];
+
+// Whether the client of a call has ended before Paseo's answer. Any other error is a refusal, for example by another
+// plugin, which a second try through the plugin's own client could get around.
+function hasEnded(error: unknown): boolean {
+  if (error instanceof Error && "code" in error && error.code === "DAEMON_CONNECTION_LOST") return true;
+  return /^Daemon client |^Transport not connected|timed out/.test(reasonOf(error));
+}
 
 function setAnswer(agent: StoredAgent, { roundId, question }: AboutAnswer, answer: Answer): void {
   const round = agent.rounds.find(({ id }) => id === roundId);
@@ -60,38 +70,84 @@ type AboutAnswer = Pick<NonNullable<AboutRound["changed"]>, "roundId" | "questio
 const isSameAnswer = (one: AboutAnswer, other: AboutAnswer | undefined) =>
   one.roundId === other?.roundId && one.question === other.question;
 
-// Takes back what a message changed that didn't arrive, and nothing that another one has changed since.
-function takeBack(agent: StoredAgent, { sentRound, ofItsAgents, changed }: Outgoing["before"]): void {
+// Takes back what a message changed that didn't arrive, and nothing that another one has changed since. `later` holds the
+// messages that came after it.
+function takeBack(agent: StoredAgent, { sentRound, changed }: Outgoing["before"], later: Outgoing[]): void {
   for (const round of agent.rounds) if (round.id === sentRound) round.sent = false;
-  if (ofItsAgents) agent.ofItsAgents = ofItsAgents;
   if (!changed) return;
-  const later = agent.sending?.find(({ before }) => isSameAnswer(changed, before.changed))?.before.changed;
-  if (later) {
+  const next = later.find(({ before }) => isSameAnswer(changed, before.changed))?.before.changed;
+  if (next) {
     // That one replaces what the agent was last told.
-    later.from = changed.from;
+    next.from = changed.from;
     return;
   }
   const now = agent.rounds.find(({ id }) => id === changed.roundId)?.answers[changed.question];
   if (isDeepStrictEqual(now, changed.to)) setAnswer(agent, changed, changed.from);
 }
 
-export function openMessages(own: Paseo, runs: RunStore): Messages {
+function setSending(agent: StoredAgent | StoredChild, sending: Outgoing[]): void {
+  if (sending.length > 0) agent.sending = sending;
+  else delete agent.sending;
+}
+
+// Takes a message off the list of those that the agent has not got yet. If it never got it, all is as before the message.
+function settle(agent: StoredAgent | StoredChild, messageId: string, arrived: boolean): void {
+  const { sending = [] } = agent;
+  const at = sending.findIndex(({ id }) => id === messageId);
+  const message = sending[at];
+  if (!message) return;
+  setSending(agent, sending.toSpliced(at, 1));
+  if (arrived) return;
+  const { lastTurn, byHuman, ofItsAgents, openAnswer } = message.before;
+  agent.lastTurn ??= lastTurn;
+  agent.byHuman ??= byHuman;
+  agent.ofItsAgents ??= ofItsAgents;
+  if (!isStageAgent(agent)) return;
+  takeBack(agent, message.before, sending.slice(at + 1));
+  if (!openAnswer && !agent.byHuman && !hasMail(agent)) delete agent.openAnswer;
+}
+
+// `moveOn` is called when a message has changed how the last turn of an agent counts, because its run can wait for that.
+export function openMessages(
+  own: Paseo,
+  runs: RunStore,
+  agents: PaseoAgents,
+  moveOn: (agentId: string) => void,
+): Messages {
+  async function noteLeft(agentId: string, messageId: string, how: Left): Promise<void> {
+    if (how !== "gone") {
+      runs.changeAnyAgent(agentId, (agent) => settle(agent, messageId, true));
+      return;
+    }
+    // Paseo empties the queue of an agent that is archived. Otherwise the human has taken the message back.
+    const { isGone } = await agents.look(agentId);
+    runs.changeAnyAgent(agentId, (agent) => {
+      if (!isGone) return settle(agent, messageId, false);
+      const message = agent.sending?.find(({ id }) => id === messageId);
+      if (!message) return;
+      // Paseo takes an id only once, and Continue sends it again.
+      message.id = message.id.replace(/[\da-f]{8}-[\da-f-]{27}$/, randomUUID());
+      delete message.waits;
+    });
+    if (!isGone) moveOn(agentId);
+  }
+
   // Paseo confirms a message once it has it. When it then can't open the agent, it only logs that.
-  function followUntilRead(agentId: string, messageId: string): void {
-    followQueue(
-      own,
-      agentId,
-      ({ id }) => id === messageId,
-      ([item]) => {
-        if (item && !item.held) return false;
-        if (item) {
-          runs.changeAnyAgent(agentId, (agent, run) => {
-            if (!agent.inTurn && !run.stopped) agent.lastTurn ??= { kind: "failed", message: HELD };
-          });
-        }
-        return true;
+  function follow(agentId: string, messageId: string): void {
+    followMessage(own, agentId, messageId, {
+      isQueued: true,
+      onHeld() {
+        runs.changeAnyAgent(agentId, (agent, run) => {
+          if (!agent.inTurn && !run.stopped) agent.lastTurn ??= { kind: "failed", code: "held" };
+        });
+        moveOn(agentId);
       },
-    );
+      onLeft(how) {
+        noteLeft(agentId, messageId, how).catch((error: unknown) =>
+          console.error(`Could not note that a message to agent ${agentId} is gone:`, error),
+        );
+      },
+    });
   }
 
   async function sendWith(paseo: Paseo, agentId: string, { id, text }: Outgoing): Promise<void> {
@@ -101,7 +157,7 @@ export function openMessages(own: Paseo, runs: RunStore): Messages {
     try {
       await send(paseo);
     } catch (error) {
-      if (paseo === own) throw error;
+      if (paseo === own || !hasEnded(error)) throw error;
       // The client of a call ends after 30 seconds, and Paseo can still have taken the message. It takes an ID only once.
       await send(own);
     }
@@ -109,63 +165,42 @@ export function openMessages(own: Paseo, runs: RunStore): Messages {
 
   async function deliver(paseo: Paseo, agentId: string, message: Outgoing): Promise<void> {
     const { id } = message;
-    let failure: { error: unknown } | null = null;
     try {
       await sendWith(paseo, agentId, message);
     } catch (error) {
-      failure = { error };
+      if (SHUTTING_DOWN.includes(reasonOf(error))) return;
+      runs.changeAnyAgent(agentId, (agent) => settle(agent, id, false));
+      moveOn(agentId);
+      throw error;
     }
     runs.changeAnyAgent(agentId, (agent) => {
       const sent = agent.sending?.find((other) => other.id === id);
-      agent.sending = agent.sending?.filter((other) => other !== sent);
-      if (agent.sending?.length === 0) delete agent.sending;
-      if (!failure || !sent) return;
-      const { lastTurn, byHuman } = sent.before;
-      agent.lastTurn ??= lastTurn;
-      agent.byHuman ??= byHuman;
-      if (!isStageAgent(agent)) return;
-      // No turn begins with this message.
-      if (agent.openAnswer && agent.byHuman !== "next turn") agent.openAnswer = "last turn";
-      takeBack(agent, sent.before);
+      if (sent) sent.waits = true;
     });
-    if (failure) throw failure.error;
-    followUntilRead(agentId, id);
+    // The agent can have been dismissed meanwhile.
+    if (findAnyAgent(runs.findByAgent(agentId), agentId)?.sending) follow(agentId, id);
   }
 
-  // One that was held before the plugin stopped.
-  for (const { id, created, inTurn, lastTurn, sending } of runs
-    .all()
-    .flatMap((run) => run.agents.flatMap(withChildren))) {
-    if (!created || inTurn || lastTurn || sending) continue;
-    followQueue(
-      own,
-      id,
-      (item) => item.id.startsWith(OWN),
-      ([item]) => {
-        if (item) followUntilRead(id, item.id);
-        return true;
-      },
-    );
+  // Those that Paseo had when the plugin stopped.
+  for (const { id: agentId, sending = [] } of runs.all().flatMap((run) => run.agents.flatMap(withChildren))) {
+    for (const { id, waits } of sending) if (waits) follow(agentId, id);
   }
 
   return {
-    async send(agentId, text, { paseo = own, sentRound, changed, note } = {}) {
+    async send(agentId, text, { paseo = own, kind = "other", sentRound, changed, ofItsAgents, note } = {}) {
       const message: Outgoing = {
-        id: `${OWN}${randomUUID()}`,
+        id: ownId(kind, randomUUID()),
         text,
-        before: { ...(sentRound && { sentRound }), ...(changed && { changed }) },
+        before: { ...(sentRound && { sentRound }), ...(changed && { changed }), ...(ofItsAgents && { ofItsAgents }) },
       };
       runs.changeAnyAgent(agentId, (agent) => {
         if (isStageAgent(agent)) {
           for (const round of agent.rounds) if (round.id === sentRound) round.sent = true;
-          if (sentRound && agent.ofItsAgents) {
-            message.before.ofItsAgents = agent.ofItsAgents;
-            delete agent.ofItsAgents;
-          }
           if (changed) setAnswer(agent, changed, changed.to);
+          message.before.openAnswer = agent.openAnswer;
         }
+        if (ofItsAgents) delete agent.ofItsAgents;
         note?.(agent);
-        if (isStageAgent(agent) && agent.openAnswer) agent.openAnswer = "next turn";
         message.before.lastTurn = agent.lastTurn;
         message.before.byHuman = agent.byHuman;
         // Its state follows from its next turn from now on, although that begins a moment later.
@@ -176,76 +211,12 @@ export function openMessages(own: Paseo, runs: RunStore): Messages {
       await deliver(paseo, agentId, message);
     },
     async sendAgain(agentId) {
-      const agents = runs.findByAgent(agentId)?.agents.flatMap(withChildren);
-      for (const message of agents?.find(({ id }) => id === agentId)?.sending ?? []) {
+      const { sending = [] } = findAnyAgent(runs.findByAgent(agentId), agentId) ?? {};
+      for (const message of sending.filter(({ waits }) => !waits)) {
         await deliver(own, agentId, message).catch((error: unknown) =>
           console.error(`A message did not reach agent ${agentId}:`, error),
         );
       }
     },
   };
-}
-
-// How long after it left the queue a message begins its turn at the latest.
-const TURN_BEGINS_WITHIN_MS = 2_000;
-
-// Notes what the human writes to an agent of a run. Paseo waits for this before it hands the message on, and would lose
-// it in a turn that is being cancelled.
-export function noteMessages(
-  server: PluginServerContext,
-  runs: RunStore,
-  whenNotBeingStopped: (agentId: string) => Promise<void>,
-  turns: Turns,
-): void {
-  // The human can cancel or edit a message that waits for the end of a turn, or have it put into that turn. Then no turn
-  // begins with it.
-  function followUntilTurn(agentId: string): void {
-    const drop = () => {
-      const { byHuman, sending } = findAnyAgent(runs.findByAgent(agentId), agentId) ?? {};
-      if (byHuman !== "next turn") return;
-      runs.changeAnyAgent(agentId, (agent) => {
-        delete agent.byHuman;
-        if (isStageAgent(agent) && agent.openAnswer && !sending) agent.openAnswer = "last turn";
-      });
-    };
-    followQueue(
-      server.paseo,
-      agentId,
-      ({ id, sender }) => sender.kind === "user" && !id.startsWith(OWN),
-      (waiting) => {
-        if (waiting.length > 0) return false;
-        setTimeout(() => {
-          try {
-            drop();
-          } catch (error) {
-            console.error(`Could not note that a message to agent ${agentId} is gone:`, error);
-          }
-        }, TURN_BEGINS_WITHIN_MS).unref();
-        return true;
-      },
-    );
-  }
-  for (const { id, byHuman } of runs.all().flatMap((run) => run.agents.flatMap(withChildren))) {
-    if (byHuman === "next turn") followUntilTurn(id);
-  }
-
-  server.addHook("agent.message.before", async ({ request }, { account }) => {
-    const { agent, source, messageId, activeTurnBehavior } = request;
-    if (source === "agent" || messageId?.startsWith(OWN) || isOtherPlugin(account)) return;
-    await whenNotBeingStopped(agent.id);
-    runs.changeAnyAgent(agent.id, (current) => {
-      // That is its first prompt, which comes from the plugin without a mark.
-      if (!current.created) return;
-      if (isStageAgent(current)) current.reminded = false;
-      // Paseo puts such a message into the turn that runs, so no turn begins with it.
-      if (current.inTurn && activeTurnBehavior === "steer") {
-        openAnswer(current, "last turn");
-        turns.expectOneMore(agent.id);
-        return;
-      }
-      current.byHuman = "next turn";
-      openAnswer(current, "next turn");
-      if (source === "queue") followUntilTurn(agent.id);
-    });
-  });
 }

@@ -158,7 +158,7 @@ This replaces the earlier answer. You have reported already, so change no code b
 
 const UNREAD = {
   isError: true,
-  text: "Not accepted: the user has written to you or changed an answer meanwhile. End your turn to receive it. Do what it asks, then report again.",
+  text: "Not accepted: a message waits for you. End your turn to receive it. Do what it asks, then report again.",
 };
 
 test("a report is refused while a changed answer waits for the agent's next turn", async ({
@@ -184,10 +184,9 @@ test("a report is refused while a changed answer waits for the agent's next turn
 });
 
 test("a report is refused while a message of the human waits for the agent's next turn", async ({ refine }) => {
-  const id = await refine.queueUp("Say it in one sentence");
+  await refine.queueUp("Say it in one sentence");
   expect(await report(refine, briefing)).toEqual(UNREAD);
   refine.endTurn();
-  refine.unqueue(id);
   refine.startTurn(human);
   expect(await report(refine, briefing)).toEqual(ACCEPTED);
 });

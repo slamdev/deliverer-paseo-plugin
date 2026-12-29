@@ -1,7 +1,8 @@
 import { type AgentState, agentStates, type Reason, type StageState } from "../shared/run";
-import type { StageId } from "../shared/stages";
+import { isFinished, type StageId } from "../shared/stages";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
+  hasMail,
   isHalted,
   isLeftOut,
   isMapComplete,
@@ -34,6 +35,9 @@ export const childrenAtUsageLimit = (
 ): StoredChild[] =>
   report || dismissed ? [] : children.filter((child) => isAtUsageLimit(child, agents.get(child.id)));
 
+// What the human reads.
+const HELD = "Paseo could not open this agent for its last message, and hands that on with the next one.";
+
 function whyFailed(agent: StoredAgent, seen: Seen): Reason[] {
   if (agent.startFaults) return agent.startFaults;
   if (isInTurn(agent, seen)) return [];
@@ -43,8 +47,13 @@ function whyFailed(agent: StoredAgent, seen: Seen): Reason[] {
       { title: "This agent was archived", detail: "Unarchive it in its chat, then write to it.", inSettings: false },
     ];
   if (agent.lastTurn?.kind !== "failed") return [];
-  return [{ title: "Its last turn failed", detail: agent.lastTurn.message ?? "", inSettings: false }];
+  const { code, message = "" } = agent.lastTurn;
+  return [{ title: "Its last turn failed", detail: code === "held" ? HELD : message, inSettings: false }];
 }
+
+// Whether an answer to the human failed that it owes beside its stage.
+const owesFailed = ({ openAnswer, lastTurn }: StoredAgent, seen: Seen) =>
+  openAnswer === true && lastTurn?.kind === "failed" && !seen.isGone;
 
 function waitsForHuman(agent: StoredAgent, seen: Seen): boolean {
   if (openRound(agent)) return true;
@@ -102,6 +111,7 @@ export function needsReminder(agent: StoredAgent, seen: Seen): boolean {
     !openRound(agent) &&
     !agent.reminded &&
     !agent.byHuman &&
+    !hasMail(agent) &&
     !seen.isGone &&
     seen.prompts.length === 0 &&
     !seen.waitsForAgents
@@ -118,8 +128,9 @@ export function readState(
   agent: StoredAgent,
   agents: Pick<PaseoAgents, "get">,
 ): { state: AgentState; failure: Reason[] } {
-  if (hasFinished(agent)) return { state: "finished", failure: [] };
   const seen = seenWithChildren(agents, agent, agent.children);
+  const isDone = agent.dismissed !== undefined || isFinished(run) || !owesFailed(agent, seen);
+  if (hasFinished(agent) && isDone) return { state: "finished", failure: [] };
   // The human can still talk to it.
   if (agent.dismissed) return { state: isInTurn(agent, seen) ? "running" : "stopped", failure: [] };
   const failure = whyFailed(agent, seen);
@@ -161,7 +172,8 @@ export function readOwnState(child: StoredChild, seen: Seen): AgentState {
   // Also while it waits, so that the run shows every agent that has to be continued.
   if (isAtUsageLimit(child, seen)) return "failed";
   if (isInTurn(child, seen) || seen.waitsForAgents || seen.waitsForCommands || !child.lastTurn) return "running";
-  if (child.lastTurn.kind === "failed") return "failed";
+  // Its work is still to do, although the plugin has archived it.
+  if (child.lastTurn.kind === "failed" || (child.promptLost && seen.isGone)) return "failed";
   // Paseo doesn't say whether the human, its parent or the clearing of its workspace cancelled it. The human need not deal
   // with it, because its parent hears of it.
   return child.lastTurn.kind === "canceled" && !seen.isGone ? "stopped" : "finished";

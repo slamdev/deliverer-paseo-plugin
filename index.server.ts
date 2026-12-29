@@ -8,7 +8,9 @@ import { followArchives } from "./server/child-workspaces";
 import { openClearing } from "./server/clear-workspaces";
 import { continueRuns } from "./server/continue-run";
 import { openDismissing } from "./server/dismiss";
-import { noteMessages, openMessages } from "./server/messages";
+import { noteHumanMessages } from "./server/human-messages";
+import { noteLostPrompts } from "./server/lost-prompts";
+import { openMessages } from "./server/messages";
 import { moveRunsOn } from "./server/move-on";
 import { notifyHuman } from "./server/notifications";
 import { closeAnswers } from "./server/open-answers";
@@ -37,27 +39,30 @@ export default async function contribute(server: PluginServerContext) {
   await adoptChildren(server.paseo, runs, agents);
   const start = followStart(server);
   const copies = openSkillCopies(server.dataDir);
-  const messages = openMessages(server.paseo, runs);
   const clear = openClearing(server.paseo, runs, agents);
   const parts = { server, runs, copies, settings, agents, clear, start };
   workMaps(parts);
-  const moving = { moveOn: moveRunsOn(parts), ...startAgentsAgain(parts) };
-  const turns = noteTurns(server, runs, agents, start, moving.moveOn);
-  offerAgentTools(server, runs, copies, settings, moving.moveOn);
+  const moveOn = moveRunsOn(parts);
+  const messages = openMessages(server.paseo, runs, agents, moveOn);
+  const starting = startAgentsAgain(parts, messages);
+  const moving = { moveOn, ...starting };
+  const lostPrompts = noteLostPrompts(server.paseo, runs, starting);
+  noteTurns(server, runs, agents, start, moveOn, lostPrompts.look);
+  offerAgentTools(server, runs, copies, settings, moveOn);
   // Before the hooks that look at and clear child workspaces: Paseo calls the hooks for an event one after another, and
   // those take their time.
   const stopping = stopRuns(server, runs, agents);
-  const { countStops, whenNotBeingStopped, stopArchived } = stopping;
+  const { countStops, whenNotBeingStopped, stopArchived, stopUnheard } = stopping;
   const others = { clear, messages, moving, start, countStops, whenNotBeingStopped };
   const continueRun = continueRuns(server, runs, settings, agents, others);
   const dismiss = openDismissing(runs, stopping, clear, continueRun);
   retryAgents(server, runs, copies, moving, dismiss);
-  handleSetResult(server, runs, { copies, dismiss, moveOn: moving.moveOn });
+  handleSetResult(server, runs, { copies, dismiss, moveOn });
   const clearArchived = followArchives(server, runs, agents, clear);
   noteChosenSettings(server);
   declineOtherQuestionTools(server, runs);
   noteCreatedAgents(server, runs);
-  noteMessages(server, runs, whenNotBeingStopped, turns);
+  noteHumanMessages(server, runs, stopping, lostPrompts.repeat);
   remindAgents(runs, agents, messages, start);
   closeAnswers(runs, agents, start);
   handleStartRun(parts);
@@ -69,7 +74,7 @@ export default async function contribute(server: PluginServerContext) {
     stopArchived(workspaceId);
     clearArchived(workspaceId);
   });
-  await catchUp(server, runs, agents, messages, start);
+  await catchUp(server, runs, agents, { messages, starting, start, stopUnheard });
   const stopNotifying = notifyHuman(server, runs, agents);
   return () => {
     start.stop();

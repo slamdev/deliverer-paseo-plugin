@@ -4,13 +4,16 @@ import { reasonOf } from "../shared/reason-of";
 import { continueRunRpc } from "../shared/run";
 import type { StageId } from "../shared/stages";
 import { agentText } from "./agent-texts";
-import { isWithoutPrompt, type Start } from "./catch-up";
-import type { Messages } from "./messages";
+import type { Start } from "./catch-up";
+import { type Chat, readChat } from "./chat";
+import { addNews, isNews, NOTHING, tellOfItsAgents, valuesOfItsAgents } from "./its-agents";
+import { isUnconfirmed, type Messages } from "./messages";
 import type { Moving } from "./move-on";
 import type { Settings } from "./parts";
 import type { PaseoAgents } from "./paseo-agents";
 import {
   findAgent,
+  findStageAgent,
   isLeftOut,
   isStageAgent,
   nameOfChild,
@@ -22,8 +25,9 @@ import {
   type StoredRun,
   withChildren,
 } from "./run-store";
+import { valuesOfUnheard } from "./start-agents";
 import { findRowFaults } from "./start-checks";
-import { hitUsageLimit, readOwnState, readState } from "./states";
+import { hitUsageLimit, isAtWork, readOwnState, readState } from "./states";
 import type { Stopping } from "./stop-run";
 
 // Paseo tells an agent two seconds later that a turn of its child agent has ended, also when that was stopped.
@@ -34,30 +38,23 @@ const LONGEST_WAIT_MS = 20_000;
 // Paseo ends a call after 30 seconds. What the run still needs goes on without it.
 const ANSWER_MS = 25_000;
 
-// What a chat holds from an agent that has begun to work.
-const WORK = ["reasoning", "assistant_message", "tool_call"];
-
-const NOTHING: OfItsAgents = { workspacesGone: false, branches: [], agentsContinue: [], unstarted: [] };
-
-const isNews = ({ workspacesGone, agentsContinue, unstarted }: OfItsAgents) =>
-  workspacesGone || agentsContinue.length > 0 || unstarted.length > 0;
-
-/** What the texts about an agent's own agents need. */
-export const valuesOfItsAgents = ({ workspacesGone, branches, agentsContinue, unstarted }: OfItsAgents = NOTHING) => ({
-  workspacesGone,
-  branches: branches.join(", "),
-  someContinue: agentsContinue.length > 0,
-  agentsContinue: agentsContinue.map(({ child, childId }) => ({ child, childId })),
-  unstarted: unstarted.join(", "),
-});
-
-const carryOn = ({ lastTurn }: StoredAgent | StoredChild, ofItsAgents: OfItsAgents) =>
-  agentText("messages/after-continue", {
-    hasFailed: lastTurn?.kind === "failed",
+const carryOn = ({ lastTurn }: StoredAgent | StoredChild, ofItsAgents: OfItsAgents, unread: string[]) => {
+  const wasHeld = lastTurn?.code === "held";
+  return agentText("messages/after-continue", {
+    wasHeld,
+    hasFailed: lastTurn?.kind === "failed" && !wasHeld,
     // Most messages of providers end with a full stop of their own.
     failure: lastTurn?.message?.trim().replace(/\.$/, "") ?? null,
+    ...valuesOfUnheard(unread),
     ...valuesOfItsAgents(ofItsAgents),
   });
+};
+
+// What an agent is sent, and what of that has to be kept if it doesn't arrive.
+interface Letter {
+  text: string;
+  ofItsAgents: OfItsAgents;
+}
 
 interface Others extends Pick<Stopping, "countStops" | "whenNotBeingStopped"> {
   clear: (workspaceId: string) => Promise<void>;
@@ -106,23 +103,25 @@ export function continueRuns(
     return new Set(found.flat());
   }
 
-  // The agents that were stopped before they said or did anything. Claude keeps no prompt that is cancelled just after it
-  // got it, although Paseo shows it. Nothing tells, but nothing is lost with a fresh one either.
-  async function findSilent(run: StoredRun): Promise<Set<string>> {
-    const stopped = run.agents.flatMap(withChildren).filter(({ created, stoppedAtWork }) => created && stoppedAtWork);
+  // What the chats of the agents show that Paseo still has.
+  async function readChats(run: StoredRun): Promise<Map<string, Chat>> {
+    const created = run.agents
+      .filter((agent) => !isLeftOut(agent) && (!agent.finished || agent.openAnswer))
+      .flatMap(withChildren);
     const found = await Promise.all(
-      stopped.map(async ({ id }) => {
-        if (agents.get(id).isGone) return [];
-        try {
-          const { entries } = await paseo.agents.ref(id).timeline.refetch({ direction: "tail" });
-          return entries.some(({ item }) => WORK.includes(item.type)) ? [] : [id];
-        } catch (error) {
-          console.error(`Could not read what agent ${id} has done:`, error);
-          return [];
-        }
-      }),
+      created
+        .filter((agent) => agent.created)
+        .map(async ({ id }): Promise<[string, Chat][]> => {
+          try {
+            const { isGone } = await agents.look(id);
+            return isGone && !findAgent(run, id) ? [] : [[id, await readChat(paseo, id)]];
+          } catch (error) {
+            console.error(`Could not read what agent ${id} has done:`, error);
+            return [];
+          }
+        }),
     );
-    return new Set(found.flat());
+    return new Map(found.flat());
   }
 
   async function continueRun(workspaceId: string): Promise<void> {
@@ -135,7 +134,7 @@ export function continueRuns(
     // Only then is it known what is left of the workspaces that went with an archived run.
     await clear(workspaceId);
     const gone = await findGone(before);
-    const silent = await findSilent(before);
+    const chats = await readChats(before);
     const stored = await settings.read();
     const faults = new Map<StageId, Awaited<ReturnType<typeof findRowFaults>>>();
     for (const { stage, startFaults } of before.agents) {
@@ -145,37 +144,60 @@ export function continueRuns(
     // The human's last word counts. Nothing waits from here on.
     if (countStops(workspaceId) !== stopsBefore) return;
 
-    const texts = new Map<string, string>();
+    const letters = new Map<string, Letter>();
+    // For those that wait on, such as for answers.
+    const newsToTell = new Map<string, OfItsAgents>();
     // The last turns of the child agents that are stopped at a usage limit.
     const limits = new Map<string, StoredChild["lastTurn"]>();
     const toSendAgain: string[] = [];
     const toStart: string[] = [];
-    const toStartAnew: string[] = [];
+    // Each with what the human wrote to it that it hasn't read.
+    const toStartAnew = new Map<string, string[]>();
+    const toPrompt = new Map<string, string[]>();
     const toUnarchive: string[] = [];
     const toArchive: string[] = [];
 
+    const unreadOf = ({ id }: StoredAgent | StoredChild) => chats.get(id)?.unread ?? [];
+
     // One that answers the human at the moment gets its message after that.
-    function write(agent: StoredAgent | StoredChild, text: string): void {
+    function write(agent: StoredAgent | StoredChild, news: OfItsAgents): void {
       // What a restart cut off comes first, and is enough if no turn has begun since.
-      if (agent.sending) toSendAgain.push(agent.id);
-      if (!agent.sending || agent.lastTurn) texts.set(agent.id, text);
+      const isCutOff = isUnconfirmed(agent);
+      if (isCutOff) toSendAgain.push(agent.id);
+      if (!isCutOff || agent.lastTurn || isNews(news)) {
+        letters.set(agent.id, { text: carryOn(agent, news, unreadOf(agent)), ofItsAgents: news });
+      }
       if (!isStageAgent(agent) && hitUsageLimit(agent)) limits.set(agent.id, agent.lastTurn);
       // It counts as running from now on.
       delete agent.lastTurn;
       delete agent.byHuman;
     }
 
-    // Whether Paseo has it although it may not know its first prompt, which nobody but its parent can repeat.
+    // Whether it doesn't know its first prompt. That of a child agent only its parent can repeat.
     const isUnstarted = (agent: StoredAgent | StoredChild) =>
-      silent.has(agent.id) || isWithoutPrompt(agent, agents.get(agent.id));
+      agent.promptLost || (chats.get(agent.id)?.isPromptUnread ?? false);
 
     function mayContinue({ report }: StoredAgent, child: StoredChild): boolean {
       const { id, created, stoppedAtWork, notStopped, workspaceId: where } = child;
       if (!created || notStopped || gone.has(where ?? "")) return false;
       const seen = agents.get(id);
-      // The agent that started a failed one archives it when it is done with it.
-      const hasFailed = !report && !seen.isGone && readOwnState(child, seen) === "failed";
-      return stoppedAtWork || hasFailed;
+      // Whoever archived it is done with it, and a message would bring it back.
+      if (seen.isGone) return false;
+      return stoppedAtWork || (!report && readOwnState(child, seen) === "failed");
+    }
+
+    const { stopped: wasStopped = false } = before;
+
+    // What an agent has to know about its own agents, with what it should have heard earlier.
+    function takeNews(run: StoredRun, agent: StoredAgent | StoredChild, news: OfItsAgents): OfItsAgents {
+      const { ofItsAgents: earlier } = agent;
+      delete agent.ofItsAgents;
+      if (!earlier) return news;
+      const children = findStageAgent(run, agent.id)?.children ?? [];
+      const isAtWorkStill = (childId: string) =>
+        children.some((child) => child.id === childId && !agents.get(childId).isGone && isAtWork(child, [], agents));
+      const agentsContinue = earlier.agentsContinue.filter(({ childId }) => isAtWorkStill(childId));
+      return addNews({ ...earlier, agentsContinue }, news);
     }
 
     function continueChildren(run: StoredRun, agent: StoredAgent): Map<string, OfItsAgents> {
@@ -183,6 +205,7 @@ export function continueRuns(
       const unstarted = continued.filter(isUnstarted);
       const newsFor = (parentId: string): OfItsAgents => ({
         ...NOTHING,
+        wasStopped,
         agentsContinue: continued
           .filter((child) => child.parentId === parentId && !unstarted.includes(child))
           .map((child) => ({ child: nameOfChild(child), childId: child.id })),
@@ -192,15 +215,22 @@ export function continueRuns(
       for (const child of unstarted) {
         toArchive.push(child.id);
         child.lastTurn = { kind: "canceled" };
+        child.promptLost = true;
       }
       for (const child of continued) {
         if (unstarted.includes(child)) continue;
-        write(child, carryOn(child, news.get(child.id) ?? NOTHING));
+        write(child, takeNews(run, child, news.get(child.id) ?? NOTHING));
         delete child.cleared;
         // It could not be cleared after an archive, and is in use again.
         const workspace = run.childWorkspaces?.find((one) => one.id === child.workspaceId);
         delete workspace?.clearing;
         delete workspace?.kept;
+      }
+      for (const child of agent.children) {
+        const its = news.get(child.id);
+        // One that has ended its own turn may never look after them otherwise.
+        const { isGone } = agents.get(child.id);
+        if (its?.unstarted.length && !continued.includes(child) && !isGone) newsToTell.set(child.id, its);
       }
       return news;
     }
@@ -209,10 +239,10 @@ export function continueRuns(
     function whatIsLost(run: StoredRun, { children, report }: StoredAgent): Partial<OfItsAgents> {
       const lost = children.filter(
         ({ cleared, stoppedAtWork, workspaceId: where }) =>
-          cleared &&
           gone.has(where ?? "") &&
-          // The others of one that has reported are cleared at the end of its stage, and nobody needs them again.
-          (!report || stoppedAtWork),
+          // Those of one that has reported are cleared at the end of its stage, and nobody needs them again. The human can
+          // also have archived the workspace of one that was at work.
+          (stoppedAtWork || (cleared && !report)),
       );
       const branches = (run.childWorkspaces ?? [])
         .filter((workspace) => lost.some((child) => child.workspaceId === workspace.id))
@@ -239,19 +269,25 @@ export function continueRuns(
         toStart.push(id);
         return;
       }
-      const news = { ...NOTHING, ...continueChildren(run, agent).get(id) };
+      const ofChildren = { ...NOTHING, ...continueChildren(run, agent).get(id) };
       const hasFailed = readState(run, agent, agents).failure.length > 0;
       const goesOn = (stoppedAtWork && !notStopped) || hasFailed;
+      const news = takeNews(run, agent, { ...ofChildren, ...whatIsLost(run, agent) });
       if (goesOn && isUnstarted(agent)) {
-        toStartAnew.push(id);
+        // Claude can't go on with a conversation that it hasn't saved. One that somebody has talked with since is saved,
+        // and one whose program still runs needs no file.
+        const isLost = agents.get(id).isClosed && !chats.get(id)?.hasWork;
+        (isLost ? toStartAnew : toPrompt).set(id, unreadOf(agent));
       } else if (openRound(agent)) {
-        const all = { ...news, ...whatIsLost(run, agent) };
-        if (isNews(all)) agent.ofItsAgents = all;
         // The answers bring it back, so it waits for them again.
         if (agent.lastTurn?.kind === "failed") delete agent.lastTurn;
         if (agents.get(id).isGone) toUnarchive.push(id);
+        if (isNews(news)) newsToTell.set(id, news);
       } else if (goesOn) {
-        write(agent, carryOn(agent, { ...news, ...whatIsLost(run, agent) }));
+        write(agent, news);
+      } else if (news.workspacesGone || news.unstarted.length > 0 || news.unreached.length > 0) {
+        // It waits for these agents, or for the human.
+        newsToTell.set(id, news);
       }
     }
 
@@ -261,10 +297,11 @@ export function continueRuns(
       for (const agent of run.agents) {
         if (isLeftOut(agent)) continue;
         // For anything else, one that has reported would only get in the way of the active stage.
-        const owesAnswer = agent.openAnswer && agent.stoppedAtWork && !agent.dismissed;
+        const wasCutOff = agent.stoppedAtWork || agent.lastTurn?.kind === "failed" || isUnconfirmed(agent);
+        const owesAnswer = agent.openAnswer && wasCutOff && !agent.dismissed;
         if (!agent.report || owesAnswer) continueAgent(run, agent);
         // A message to it that a restart cut off has nothing more to bring about.
-        else if (agent.sending && !agent.inTurn && !agent.finished) {
+        else if (isUnconfirmed(agent) && !agent.inTurn && !agent.finished) {
           delete agent.sending;
           agent.lastTurn ??= { kind: "canceled" };
         }
@@ -280,7 +317,7 @@ export function continueRuns(
 
     for (const { id, report, finished } of continued.agents) if (report && !finished) moving.moveOn(id);
     for (const id of toStart) moving.startAgain(workspaceId, id);
-    for (const id of toStartAnew) moving.startAnew(workspaceId, id);
+    for (const [id, unread] of toStartAnew) moving.startAnew(workspaceId, id, unread);
     for (const id of toArchive) {
       paseo.agents
         .ref(id)
@@ -294,23 +331,35 @@ export function continueRuns(
         .catch((error: unknown) => console.error(`Could not unarchive agent ${id}:`, error));
     }
     for (const id of toSendAgain) void messages.sendAgain(id);
-    for (const [id, text] of texts) {
-      const sent = messages.send(id, text).catch((error: unknown) => {
-        const message = reasonOf(error);
-        runs.changeAnyAgent(id, (agent) => {
-          if (!isStageAgent(agent)) {
-            // It is still stopped at its usage limit, or at one that it has hit since.
-            agent.lastTurn ??= limits.get(id);
-            if (hitUsageLimit(agent)) return;
-          }
-          // So that the human sees it and can try again.
-          agent.lastTurn = { kind: "failed", message };
-        });
-        // The run doesn't wait for the answer of one that has reported.
-        moving.moveOn(id);
+
+    async function noteUnreached(id: string, error: unknown): Promise<void> {
+      const message = reasonOf(error);
+      let parentId: string | undefined;
+      let name = "";
+      runs.changeAnyAgent(id, (agent) => {
+        if (!isStageAgent(agent)) {
+          // It is still stopped at its usage limit, or at one that it has hit since. Continue is offered for it.
+          agent.lastTurn ??= limits.get(id);
+          if (hitUsageLimit(agent)) return;
+          ({ parentId } = agent);
+          name = nameOfChild(agent);
+        }
+        // So that the human sees it and can try again.
+        agent.lastTurn = { kind: "failed", message };
       });
-      sent.catch((error: unknown) => console.error(`Could not note that agent ${id} was not reached:`, error));
+      // The run doesn't wait for the answer of one that has reported.
+      moving.moveOn(id);
+      // It has just heard that this agent goes on.
+      if (parentId === undefined) return;
+      await tellOfItsAgents(runs, agents, messages, parentId, { ...NOTHING, wasStopped, unreached: [name] });
     }
+    const reach = (id: string, sent: Promise<void>) =>
+      void sent
+        .catch((error: unknown) => noteUnreached(id, error))
+        .catch((error: unknown) => console.error(`Could not note that agent ${id} was not reached:`, error));
+    for (const [id, unread] of toPrompt) reach(id, moving.promptAgain(id, unread));
+    for (const [id, { text, ofItsAgents }] of letters) reach(id, messages.send(id, text, { ofItsAgents }));
+    for (const [id, news] of newsToTell) void tellOfItsAgents(runs, agents, messages, id, news);
   }
 
   server.handle(continueRunRpc, async ({ workspaceId }) => {

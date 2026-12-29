@@ -1,13 +1,21 @@
 import { isDeepStrictEqual } from "node:util";
-import { type AgentToolDefinition, type AgentToolResult, defineAgentTool } from "@getpaseo/plugin/server";
+import {
+  type AgentToolDefinition,
+  type AgentToolResult,
+  defineAgentTool,
+  type PluginServerContext,
+} from "@getpaseo/plugin/server";
 import { agentText } from "./agent-texts";
 import { readBranches } from "./branches";
 import { noLongerWaits } from "./dismiss";
 import { currentBranch, defaultBranches, git, uncommittedFiles, wasRenamed } from "./git";
 import { closeTicket } from "./map-tickets";
 import { findFault, type Reference } from "./references";
-import { openRound, type Report, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
+import { isUnconfirmed } from "./messages";
+import { findAgent, openRound, type Report, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { findStage } from "./stages";
+
+type Paseo = PluginServerContext["paseo"];
 
 interface Worktree {
   root: string;
@@ -60,7 +68,7 @@ export function accept(
 ): void {
   agent.report = report;
   // The report is the answer to what this turn began with.
-  if (agent.openAnswer === "last turn") delete agent.openAnswer;
+  delete agent.openAnswer;
   if (agent.ticket && report.outcome === "closed") closeTicket(run, agent.ticket.reference);
   run.branch = branch;
   if (branchCreated === null) delete run.branchCreated;
@@ -75,6 +83,7 @@ function answer(
   report: Report,
   worktree: Worktree,
   references: (report: Report) => Reference[],
+  messageWaits: boolean,
 ): AgentToolResult {
   if (agent.dismissed) return refuse(noLongerWaits(agent.dismissed));
   if (agent.report) {
@@ -91,6 +100,13 @@ function answer(
       `this stage already reported ${first.join(", ")} and the run has moved on. Tell the user what changed. They can pass it on to the next stage or retry that stage.`,
     );
   }
+  // Also in a stopped run, because Continue tells an agent with open questions nothing of the report.
+  const open = openRound(agent)?.questions.length;
+  if (open) {
+    return refuse(
+      `the user has not answered ${open} of your questions. Wait for the answers, or close questions that no longer matter with an empty \`deliverer_ask\`, then report again.`,
+    );
+  }
   if (run.stopped) {
     // So that Continue tells it.
     agent.stoppedAtWork = true;
@@ -98,10 +114,8 @@ function answer(
       "the user stopped this run. Leave everything as it is, tell the user that you are ready to report, and end your turn. Report again when the run is continued.",
     );
   }
-  if (agent.openAnswer === "next turn") {
-    return refuse(
-      "the user has written to you or changed an answer meanwhile. End your turn to receive it. Do what it asks, then report again.",
-    );
+  if (messageWaits) {
+    return refuse("a message waits for you. End your turn to receive it. Do what it asks, then report again.");
   }
   const { branch, runBranch, isRunBranch, fault, uncommitted } = worktree;
   if (branch === null || !isRunBranch) {
@@ -111,12 +125,6 @@ function answer(
     );
   }
   if (fault) return refuse(`${fault} Correct it and report again.`);
-  const open = openRound(agent)?.questions.length;
-  if (open) {
-    return refuse(
-      `the user has not answered ${open} of your questions. Wait for the answers, or close questions that no longer matter with an empty \`deliverer_ask\`, then report again.`,
-    );
-  }
   // Last, because it is said only once. On Work the map, they may be another agent's, which is still at work on them.
   if (agent.stage !== "workTheMap" && uncommitted.length > 0 && !agent.heardOfFiles) {
     agent.heardOfFiles = true;
@@ -127,6 +135,16 @@ function answer(
   }
   accept(run, agent, report, branch, worktree);
   return { text: "Accepted. The run moves on without you. End your turn." };
+}
+
+// Whether something that the agent has not read yet comes with its next turn. What Paseo holds back comes only with yet
+// another message.
+async function findWaiting(paseo: Paseo, runs: RunStore, agentId: string): Promise<boolean> {
+  const { items } = await paseo.agents.ref(agentId).queue.list();
+  if (items.some(({ state, held, sender }) => state === "queued" && !held && sender.kind === "user")) return true;
+  const agent = findAgent(runs.findByAgent(agentId), agentId);
+  // Those that Paseo's queue doesn't have.
+  return agent !== undefined && (isUnconfirmed(agent) || (agent.humanWrote ?? []).some(({ how }) => how !== "queued"));
 }
 
 // `afterReport` is called for refused reports too.
@@ -140,11 +158,12 @@ export function createReportTool(
     name: "deliverer_report",
     description: agentText("tools/report"),
     input: fields,
-    async execute(report, { agent: { id, cwd } }) {
+    async execute(report, { agent: { id, cwd }, paseo }) {
       const worktree = await lookAtWorktree(cwd, runs.findByAgent(id), references(report));
+      const messageWaits = await findWaiting(paseo, runs, id);
       let result = refuse("this agent belongs to no run.");
       runs.changeAgent(id, (agent, run) => {
-        result = answer(run, agent, report, worktree, references);
+        result = answer(run, agent, report, worktree, references, messageWaits);
       });
       afterReport(id);
       return result;

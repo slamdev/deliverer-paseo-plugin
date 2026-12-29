@@ -340,7 +340,7 @@ test("a stage fails when Paseo holds back the answers for its agent, also after 
     failure: [
       {
         title: "Its last turn failed",
-        detail: "Paseo could not open this agent for its last message, and hands that on with the next one",
+        detail: "Paseo could not open this agent for its last message, and hands that on with the next one.",
       },
     ],
   };
@@ -362,8 +362,7 @@ test("answers that Paseo began to hold back while the plugin was away fail the s
   await ask(refine, size);
   refine.endTurn();
   await answer(paseo, refine, openRound(), [{ picks: ["Ten"], text: "" }]);
-  const id = refine.messages[0]?.options?.messageId ?? "";
-  await paseo.reloadPlugin(() => refine.hold(id, "Answers to round 1"));
+  await paseo.reloadPlugin(() => refine.holdQueue());
   await expect.poll(() => firstAgent(paseo, workspaceId)?.state).toBe("failed");
 });
 

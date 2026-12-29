@@ -21,10 +21,6 @@ export interface Seen {
   isGone: boolean;
   // Whether its program runs no longer, as after every restart of Paseo.
   isClosed: boolean;
-  // Whether its provider has begun a session with it. Some do that before its first prompt.
-  hasSession: boolean;
-  // Whether anyone but an agent has written to it. Its first prompt counts only if no agent started it.
-  wasWrittenTo: boolean;
   // The id of its last turn that has ended. One that a restart cut off is not among them.
   endedTurnId?: string;
   // Why that turn failed.
@@ -40,8 +36,6 @@ const NOTHING: Seen = {
   watchesPr: false,
   isGone: false,
   isClosed: false,
-  hasSession: true,
-  wasWrittenTo: true,
 };
 
 const GONE: Seen = { ...NOTHING, isGone: true };
@@ -66,9 +60,6 @@ function read(agent: Snapshot): Seen {
     watchesPr: false,
     isGone: Boolean(archivedAt),
     isClosed: status === "closed",
-    // Paseo doesn't show it for a provider that it doesn't have at the moment.
-    hasSession: agent.persistence !== null || agent.providerUnavailable === true,
-    wasWrittenTo: agent.lastUserMessageAt !== null,
     ...(agent.lastSettledTurnId && { endedTurnId: agent.lastSettledTurnId }),
     ...(agent.lastError && { error: agent.lastError }),
   };

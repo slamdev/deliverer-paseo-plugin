@@ -135,15 +135,11 @@ for (const [when, end] of [
   });
 }
 
-// Paseo puts it into the turn that has begun meanwhile, so no other turn is a reply.
-test("a message into a turn that the plugin's own message starts is answered by that turn", async ({ refine }) => {
+// Paseo puts it into the turn that has begun meanwhile. That still works on the stage, and no other turn is a reply.
+test("a message into a turn that the plugin's own message starts makes no turn a mere reply", async ({ refine }) => {
   refine.endTurn();
   await expect.poll(() => heard(refine)).toEqual([REMINDER]);
   await refine.hear("Use the old address", { into: "running turn", meanwhile: () => refine.startTurn(own) });
-  refine.endTurn();
-  await aWhile();
-  expect(heard(refine)).toEqual([REMINDER]);
-  refine.startTurn();
   refine.endTurn();
   await expect.poll(() => heard(refine)).toEqual([REMINDER, REMINDER]);
 });

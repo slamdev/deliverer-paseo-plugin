@@ -1,24 +1,24 @@
 import type { Start } from "./catch-up";
 import type { PaseoAgents } from "./paseo-agents";
-import { findStageAgent, isStageAgent, type RunStore, type StoredAgent, type StoredChild } from "./run-store";
+import { findStageAgent, hasMail, isStageAgent, type RunStore, type StoredAgent, type StoredChild } from "./run-store";
 import { isAtWork } from "./states";
 
 // Notes that something of the human goes to a stage agent. While that isn't answered, Continue lets it go on also after its
 // report, when its stage no longer needs it.
-export function openAnswer(agent: StoredAgent | StoredChild, turn: StoredAgent["openAnswer"]): void {
+export function openAnswer(agent: StoredAgent | StoredChild): void {
   if (!isStageAgent(agent)) return;
   // Whatever a stop cut off before was not for the human.
   if (agent.report && !agent.openAnswer) delete agent.stoppedAtWork;
-  // One that still waits for its turn outlasts the turn that runs.
-  agent.openAnswer = agent.openAnswer === "next turn" ? "next turn" : turn;
+  agent.openAnswer = true;
 }
 
-// Whether nothing is left that belongs, or could belong, to the answer.
+// Whether nothing is left that belongs, or could belong, to the answer. A turn that failed is no answer.
 function isAnswered(agent: StoredAgent, agents: PaseoAgents): boolean {
   return (
-    agent.openAnswer === "last turn" &&
+    agent.openAnswer === true &&
+    !hasMail(agent) &&
     !agent.stoppedAtWork &&
-    !agent.sending &&
+    agent.lastTurn?.kind !== "failed" &&
     !isAtWork(agent, [], agents) &&
     agent.children.every((child) => agents.get(child.id).isGone || !isAtWork(child, [], agents))
   );

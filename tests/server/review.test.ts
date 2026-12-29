@@ -613,6 +613,15 @@ test("a Review whose start is tried again by Continue has the reviewers of today
   await expect(review.createChild(asCode)).rejects.toThrow("The reviewer “Security review” uses");
 });
 
+// Paseo can still be creating the agent that it was asked for before, so the plugin gives that a minute.
+async function failsToStart(failure: () => unknown, pass: (seconds: number) => Promise<void>): Promise<void> {
+  await pass(1);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(failure()).toEqual([]);
+  await pass(61);
+  await expect.poll(failure).toMatchObject([{ title: "Its start failed" }]);
+}
+
 // Paseo takes nothing else for an agent that it was asked for already.
 test("a Review whose start a restart of Paseo cut off has the reviewers of today once it is continued", async ({
   paseo,
@@ -620,6 +629,7 @@ test("a Review whose start a restart of Paseo cut off has the reviewers of today
   finish,
   failure,
   goOn,
+  pass,
 }) => {
   paseo.settings = codeAlone;
   paseo.createTakes = new Promise(() => {});
@@ -627,8 +637,9 @@ test("a Review whose start a restart of Paseo cut off has the reviewers of today
   await finish(settle, { pr });
   await expect.poll(() => paseo.creations.size).toBe(asked + 1);
   paseo.createTakes = undefined;
+  await pass(0);
   await paseo.restart(() => (paseo.settings = securityAlone));
-  await expect.poll(failure).toMatchObject([{ title: "Its start failed" }]);
+  await failsToStart(failure, pass);
   await goOn();
   const review = await paseo.waitForAgent("Review");
   expect(review.created.prompt).not.toContain("### Code review");
@@ -650,7 +661,8 @@ test("a Review that Paseo was creating during a reload of the plugin keeps the r
   await finish(settle, { pr });
   await expect.poll(() => paseo.creations.size).toBe(asked + 1);
   await paseo.reloadPlugin(() => (paseo.settings = securityAlone));
-  await expect.poll(failure).toMatchObject([{ title: "Its start failed" }]);
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  expect(failure()).toEqual([]);
   start();
   const review = await paseo.waitForAgent("Review");
   await expect.poll(failure).toEqual([]);
@@ -663,7 +675,7 @@ test("a Review that Paseo was creating during a reload of the plugin keeps the r
 // Continue starts another one, because nothing tells that Paseo is still creating the first.
 test.for(["later", "during another reload of the plugin"])(
   "of two Reviews, the one that Paseo was still creating is archived when it turns up %s",
-  async (when, { paseo, settle, finish, failure, goOn }) => {
+  async (when, { paseo, settle, finish, failure, goOn, pass }) => {
     paseo.settings = codeAlone;
     let start = () => {};
     paseo.createTakes = new Promise((resolve) => (start = resolve));
@@ -671,8 +683,9 @@ test.for(["later", "during another reload of the plugin"])(
     await finish(settle, { pr });
     await expect.poll(() => paseo.creations.size).toBe(asked + 1);
     paseo.createTakes = undefined;
+    await pass(0);
     await paseo.reloadPlugin(() => (paseo.settings = securityAlone));
-    await expect.poll(failure).toMatchObject([{ title: "Its start failed" }]);
+    await failsToStart(failure, pass);
     await goOn();
     const review = await paseo.waitForAgent("Review");
     const bothThere = () => expect.poll(() => titlesAfter(paseo.agents, settle)).toEqual(["Review", "Review"]);
@@ -708,6 +721,7 @@ test("a Review that turns up while Continue starts it again stays the only one, 
   finish,
   failure,
   goOn,
+  pass,
 }) => {
   paseo.settings = codeAlone;
   let start = () => {};
@@ -715,8 +729,9 @@ test("a Review that turns up while Continue starts it again stays the only one, 
   const asked = paseo.creations.size;
   await finish(settle, { pr });
   await expect.poll(() => paseo.creations.size).toBe(asked + 1);
+  await pass(0);
   await paseo.reloadPlugin(() => (paseo.settings = securityAlone));
-  await expect.poll(failure).toMatchObject([{ title: "Its start failed" }]);
+  await failsToStart(failure, pass);
   // Continue reads the settings before it looks for the agent, and once more after that.
   const [beforeLook, afterLook] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
   paseo.settingsTake = beforeLook.promise;

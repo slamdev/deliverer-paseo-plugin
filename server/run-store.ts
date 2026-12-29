@@ -62,19 +62,21 @@ const lastTurnSchema = z.looseObject({
   // the human stopped it.
   byItself: z.boolean().optional(),
   // Paseo's code of the failure. A turn that failed without the plugin has none, because Paseo's client doesn't tell it.
-  // Nor has the failure that Continue stores for an agent that its message didn't reach.
+  // Nor has the failure that Continue stores for an agent that its message didn't reach. The plugin's own is "held", for
+  // an agent that Paseo could not open for a message, which it hands on with the next one.
   code: z.string().optional(),
 });
 
-// Which turn begins, or began, with something of the human.
-const byHumanSchema = z.enum(["next turn", "last turn"]);
-
-// What a continued run tells an agent about its own agents.
+// What became of an agent's own agents that it has to know.
 const ofItsAgentsSchema = z.looseObject({
+  // Whether that is so because the human stopped the run and has continued it.
+  wasStopped: z.boolean(),
   workspacesGone: z.boolean(),
   branches: z.array(z.string()),
   agentsContinue: z.array(z.looseObject({ child: z.string(), childId: z.string() })),
   unstarted: z.array(z.string()),
+  // Those that Continue could not reach.
+  unreached: z.array(z.string()),
 });
 
 // A message of the plugin.
@@ -82,12 +84,16 @@ const outgoingSchema = z.looseObject({
   // Paseo takes a message once, however often it is sent with the same id.
   id: z.string(),
   text: z.string(),
+  // Whether Paseo has it and still has to hand it to the agent.
+  waits: z.boolean().optional(),
   // What is true again if it doesn't arrive.
   before: z.looseObject({
     lastTurn: lastTurnSchema.optional(),
-    byHuman: byHumanSchema.optional(),
-    // The round that it sent, with what else it told.
+    byHuman: z.boolean().optional(),
+    // The round that it sent.
     sentRound: z.string().optional(),
+    openAnswer: z.boolean().optional(),
+    // What it told of the agent's own agents.
     ofItsAgents: ofItsAgentsSchema.optional(),
     // The answer that it changed.
     changed: z
@@ -112,10 +118,22 @@ const anyAgentShape = {
   lastTurn: lastTurnSchema.optional(),
   // Paseo's id of the last one that has ended. A turn that Paseo's restart cuts off never ends for Paseo.
   endedTurnId: z.string().optional(),
-  // What Paseo has not confirmed yet, and so is sent again after a restart.
+  // The plugin's messages that the agent has not got yet, in order. What Paseo has not confirmed is sent again after a
+  // restart.
   sending: z.array(outgoingSchema).optional(),
-  // Only for what the human wrote in the chat.
-  byHuman: byHumanSchema.optional(),
+  // Whether its last turn, or the one that runs, answers what the human wrote in the chat.
+  byHuman: z.boolean().optional(),
+  // What the human wrote in the chat that has not reached a turn yet, in order. Paseo puts one that is to `steer` into the
+  // turn that runs or is about to begin, and one that is `queued` waits for the end of that turn.
+  humanWrote: z.array(z.looseObject({ id: z.string(), how: z.enum(["direct", "steer", "queued"]) })).optional(),
+  // Whether something that the human wrote went into its last turn, or the one that runs, after that had begun. If Claude
+  // is already writing its last text then, it begins one more turn for that by itself.
+  heard: z.boolean().optional(),
+  // Whether its first turn ended before it had taken in its first prompt. Its provider doesn't know the prompt then,
+  // although Paseo shows it.
+  promptLost: z.boolean().optional(),
+  // What it has to be told about its own agents, because a message with that didn't reach it.
+  ofItsAgents: ofItsAgentsSchema.optional(),
   // Whether Stop run found it at work: in a turn, or waiting for a child agent or a command.
   stoppedAtWork: z.boolean().optional(),
   // Whether its turn goes on although the plugin tried to stop it.
@@ -212,6 +230,8 @@ const storedRunSchema = z.looseObject({
       stage: stageIdSchema,
       // What a ticket agent works on.
       ticket: storedTicketSchema.optional(),
+      // What was written to the agent whose place it took because that one had lost its first prompt.
+      unheard: z.array(z.string()).optional(),
       // The id of the agent whose place it took through Retry.
       replaces: z.string().optional(),
       // Whether it was handed the answers that the human had given to that one.
@@ -220,6 +240,8 @@ const storedRunSchema = z.looseObject({
       corrected: reportSchema.optional(),
       // Why the run no longer waits for it. Its chat stays, and what it reports or asks from then on doesn't count.
       dismissed: z.enum(["replaced", "set by hand"]).optional(),
+      // Whether it was told so.
+      knowsDismissed: z.boolean().optional(),
       // Whether the human set its report. One that was stopped after its own report has that one.
       setByHand: z.boolean().optional(),
       // What it started with, and works with until its end.
@@ -232,8 +254,6 @@ const storedRunSchema = z.looseObject({
       // Its question rounds, in order. The last one is open if it isn't sent. An earlier one that isn't sent never
       // reached the agent, which had asked again before the sending failed.
       rounds: z.array(storedRoundSchema),
-      // What it is told with the answers to its open question round, because Continue writes it nothing until then.
-      ofItsAgents: ofItsAgentsSchema.optional(),
       // Whether it was reminded since the human last wrote or answered.
       reminded: z.boolean().optional(),
       // Whether it waits for a background command that ends with Paseo.
@@ -244,7 +264,7 @@ const storedRunSchema = z.looseObject({
       told: z.array(z.string()).optional(),
       report: reportSchema.optional(),
       // There while it has not fully answered what the human wrote, answered or changed. Only counts after its report.
-      openAnswer: byHumanSchema.optional(),
+      openAnswer: z.boolean().optional(),
       // References of workable tickets in its report that were closed before its turn ended.
       closedSince: z.array(z.string()).optional(),
       // Whether a report was refused because of uncommitted files, which happens once.
@@ -286,6 +306,10 @@ export function openRound({ rounds }: StoredAgent): StoredRound | undefined {
 }
 
 export const isStageAgent = (agent: StoredAgent | StoredChild): agent is StoredAgent => !("parentId" in agent);
+
+// Whether something is on its way to an agent that it has not got yet.
+export const hasMail = ({ sending, humanWrote }: StoredAgent | StoredChild) =>
+  sending !== undefined || humanWrote !== undefined;
 
 export const withChildren = (agent: StoredAgent): (StoredAgent | StoredChild)[] => [agent, ...agent.children];
 

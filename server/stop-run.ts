@@ -31,9 +31,12 @@ export interface Stopping {
   countStops(workspaceId: string): number;
   // Stops a run whose workspace was archived while the plugin was away.
   stopArchived(workspaceId: string): void;
-  // Stops these stage agents with their child agents, and stores in the same step what `edit` does to the run. Returns
-  // the ids of all that it stops.
-  stopAgents(workspaceId: string, agentIds: string[], edit: (run: StoredRun) => void): string[];
+  // Stops these stage agents with their child agents, and stores in the same step what `edit` does to the run.
+  stopAgents(workspaceId: string, agentIds: string[], edit: (run: StoredRun) => void): void;
+  // Stops the turn of an agent in a stopped run, unless it answers the human.
+  stopUnlessAnswering(agentId: string): void;
+  // Does so for every agent, also where the plugin has not heard of the turn.
+  stopUnheard(): void;
 }
 
 // Stops a run or some of its agents, and keeps them stopped: Paseo starts a turn in an agent whose child agent or command has ended, also
@@ -43,10 +46,11 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
   const stops = new Map<string, number>();
   const countStops = (workspaceId: string) => stops.get(workspaceId) ?? 0;
 
-  // Whether its turn, or the one about to begin, answers the human.
+  // Whether its turn answers the human. While something they wrote is on its way, no turn is stopped, because it could be
+  // the one that this goes into, and Paseo would lose the message or hold it back.
   function isAnswering(agentId: string): boolean {
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
-    return agent?.byHuman === "next turn" || (agent?.byHuman === "last turn" && agent.inTurn);
+    return agent?.humanWrote !== undefined || (agent?.byHuman === true && agent.inTurn);
   }
 
   // Leaves an agent alone that is in no turn.
@@ -105,7 +109,7 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     agentIds: string[],
     edit: (run: StoredRun) => void,
     { archived = false } = {},
-  ): string[] {
+  ): void {
     const chosen = (run: StoredRun | undefined) => run?.agents.filter(({ id }) => agentIds.includes(id)) ?? [];
     const atWork = new Set(
       chosen(runs.get(workspaceId)).flatMap((agent) =>
@@ -120,17 +124,14 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
       for (const agent of chosen(current).flatMap(withChildren)) {
         // A message from before the stop doesn't let a turn go on after it. That the last turn was a reply to the human
         // still counts once the run is continued.
-        if (agent.inTurn || agent.byHuman === "next turn") delete agent.byHuman;
+        if (agent.inTurn) delete agent.byHuman;
+        delete agent.humanWrote;
+        delete agent.heard;
         if (atWork.has(agent.id)) agent.stoppedAtWork = true;
       }
       if (archived) endTurnsIn(current);
     });
-    const ids = chosen(stopped)
-      .flatMap(withChildren)
-      .filter(({ created }) => created)
-      .map(({ id }) => id);
-    ids.forEach(cancelTurn);
-    return ids;
+    for (const { id, created } of chosen(stopped).flatMap(withChildren)) if (created) cancelTurn(id);
   }
 
   function stop(workspaceId: string, options?: { archived: boolean }): void {
@@ -156,16 +157,19 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
     return {};
   });
 
-  // After the hook that notes who began the turn.
-  server.addHook("agent.turn.before", async ({ agent: { id } }) => {
-    const run = runs.findByAgent(id);
-    const stageAgent = findStageAgent(run, id);
-    if (!run || !stageAgent || !isHalted(run, stageAgent) || isAnswering(id)) return;
-    runs.changeAnyAgent(id, (agent) => {
+  function stopUnlessAnswering(agentId: string): void {
+    const run = runs.findByAgent(agentId);
+    const stageAgent = findStageAgent(run, agentId);
+    if (!run || !stageAgent || !isHalted(run, stageAgent) || isAnswering(agentId)) return;
+    if (!findAnyAgent(run, agentId)?.inTurn) return;
+    runs.changeAnyAgent(agentId, (agent) => {
       agent.stoppedAtWork = true;
     });
-    cancelTurn(id);
-  });
+    cancelTurn(agentId);
+  }
+
+  // After the hook that notes who began the turn.
+  server.addHook("agent.turn.before", async ({ agent: { id } }) => stopUnlessAnswering(id));
 
   function catchUpAll(run: StoredRun): void {
     for (const agent of run.agents.filter((one) => isHalted(run, one))) {
@@ -175,10 +179,13 @@ export function stopRuns(server: PluginServerContext, runs: RunStore, agents: Pa
       }
     }
   }
-  runs.all().forEach(catchUpAll);
+  const stopUnheard = () => runs.all().forEach(catchUpAll);
+  stopUnheard();
 
   return {
     stopAgents,
+    stopUnlessAnswering,
+    stopUnheard,
     countStops,
     async whenNotBeingStopped(agentId) {
       const givesUp = Date.now() + LONGEST_WAIT_MS;

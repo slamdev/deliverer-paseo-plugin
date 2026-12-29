@@ -3,7 +3,9 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { reasonOf } from "../shared/reason-of";
 import type { StageId } from "../shared/stages";
 import { agentSettings, providerAndModel } from "./agent-config";
-import { lostItsPrompt } from "./catch-up";
+import { agentText } from "./agent-texts";
+import { ownId } from "./chat";
+import type { Messages } from "./messages";
 import type { Parts } from "./parts";
 import {
   findAgent,
@@ -43,6 +45,9 @@ const OUTCOME_UNKNOWN = "agent_request_outcome_unknown";
 // What Paseo answers if an earlier try asked for something else with this id, also when that one failed.
 const ASKED_OTHERWISE = "agent_request_key_conflict";
 
+// How long the agent of an earlier try may take to turn up.
+const TURNS_UP_WITHIN_MS = 60_000;
+
 // What Paseo answers while it stops. The next start of the plugin begins such an agent again.
 const SHUTTING_DOWN = "Agent manager is shutting down";
 
@@ -56,16 +61,31 @@ interface Retake {
   underNewId(): void;
 }
 
+/** The values of the text that repeats what was written to an agent. */
+export const valuesOfUnheard = (unheard: string[]) => ({
+  someUnheard: unheard.length > 0,
+  unheard: unheard.map((message) => ({ message })),
+});
+
+// The first prompt, with what the human wrote since an earlier agent or an earlier try got it.
+function promptFor({ copies }: Parts, run: StoredRun, agent: StoredAgent, rows: Rows, unheard: string[]): string {
+  const prompt = firstPrompt(findStage(agent), copies.read(agent.skills.copy), run, rows, agent);
+  return unheard.length > 0 ? `${prompt}\n\n${agentText("messages/unheard", valuesOfUnheard(unheard))}` : prompt;
+}
+
+const storeReviewers = (runs: RunStore, agentId: string, { reviewers }: Rows) =>
+  runs.changeAgent(agentId, (current) => {
+    current.reviewers = reviewers.map(({ row, ...reviewer }) => ({ ...reviewer, row: { ...row } }));
+  });
+
 // Returns before the agent runs: Paseo can take longer for that than the client part may wait for its call. `retake`
 // is called instead of noting a failure when Paseo takes this id no more, because of an earlier try.
-export function createAgent(
-  { server: { paseo }, runs, copies }: Parts,
-  run: StoredRun,
-  agent: StoredAgent,
-  rows: Rows,
-  retake?: Retake,
-): void {
-  const { id, stage, ticket, skills } = agent;
+export function createAgent(parts: Parts, run: StoredRun, agent: StoredAgent, rows: Rows, retake?: Retake): void {
+  const { server, runs, start } = parts;
+  const { paseo } = server;
+  const { id, stage, ticket, unheard = [] } = agent;
+  // Nothing is stored any more once the plugin stops, and its next start would begin a second one.
+  if (!findAgent(runs.get(run.workspaceId), id)) return;
   const create = async () =>
     paseo.workspaces.ref(run.workspaceId).agents.create({
       agentId: id,
@@ -80,14 +100,11 @@ export function createAgent(
         ...(ticket && { "deliverer/ticket": ticket.reference }),
       },
       config: { provider: providerAndModel(rows.agent), ...agentSettings(rows.agent) },
-      prompt: firstPrompt(findStage(agent), copies.read(skills.copy), run, rows, agent),
+      prompt: promptFor(parts, run, agent, rows, unheard),
+      clientMessageId: ownId("first prompt", id),
     });
   starting.add(id);
-  if (stage === "review") {
-    runs.changeAgent(id, (current) => {
-      current.reviewers = rows.reviewers.map(({ row, ...reviewer }) => ({ ...reviewer, row: { ...row } }));
-    });
-  }
+  if (stage === "review") storeReviewers(runs, id, rows);
   const created = create().finally(() => starting.delete(id));
   const noted = created.then(
     // Also when the hook that tells of it came during a reload.
@@ -98,12 +115,18 @@ export function createAgent(
       // The agent of the earlier try can have turned up since.
       const isThere = findAgent(runs.get(run.workspaceId), id)?.created;
       if (retake?.ifRefused.some((code) => code === detail) && !isThere) return retake.underNewId();
-      runs.changeAgent(id, (failed) => {
-        // Paseo can still be creating the agent of the earlier try, whose prompt has the reviewers of that time.
-        if (detail === ASKED_OTHERWISE) failed.reviewers = agent.reviewers;
-        // The call can also fail, for example time out, after the agent has started.
-        if (!failed.created) failed.startFaults = [{ title: "Its start failed", detail, inSettings: false }];
+      const noteFailure = () =>
+        runs.changeAgent(id, (failed) => {
+          // The call can also fail, for example time out, after the agent has started.
+          if (!failed.created) failed.startFaults = [{ title: "Its start failed", detail, inSettings: false }];
+        });
+      if (detail !== ASKED_OTHERWISE) return noteFailure();
+      // Paseo can still be creating the agent of the earlier try, whose prompt has the reviewers of that time.
+      runs.changeAgent(id, (current) => {
+        current.reviewers = agent.reviewers;
       });
+      if (retake) start.later(TURNS_UP_WITHIN_MS, `note how agent ${id} started`, async () => noteFailure());
+      else noteFailure();
     },
   );
   noted.catch((error: unknown) => console.error(`Could not note how agent ${id} started:`, error));
@@ -142,41 +165,67 @@ export function noteCreatedAgents(server: PluginServerContext, runs: RunStore): 
 export interface Starting {
   // Starts an agent that Paseo doesn't have yet, with today's settings.
   startAgain(workspaceId: string, agentId: string): void;
-  // Puts another agent in the place of one that Paseo has and that never got its first prompt.
-  startAnew(workspaceId: string, agentId: string): void;
+  // Puts another agent in the place of one that Paseo has and that never got its first prompt. It also gets what was
+  // written to that one, if anything was.
+  startAnew(workspaceId: string, agentId: string, unheard: string[]): void;
+  // Gives an agent its first prompt once more, in the same chat, with what it hasn't read since. Rejects if that doesn't
+  // arrive.
+  promptAgain(agentId: string, unheard: string[]): Promise<void>;
 }
 
 // Agents whose start was cut off when the plugin or Paseo stopped are started by themselves.
-export function startAgentsAgain(parts: Parts): Starting {
-  const { server, runs, settings, agents, clear, start } = parts;
-
-  // Whether nobody has begun its work, although Paseo can have it.
-  const isUnstarted = (agent: StoredAgent) => !agent.created || lostItsPrompt(agent, agents.get(agent.id));
+export function startAgentsAgain(parts: Parts, messages: Messages): Starting {
+  const { server, runs, settings, clear, start } = parts;
 
   async function startAgain(workspaceId: string, agentId: string, ifRefused: RefusedId[]): Promise<void> {
     if (starting.has(agentId)) return;
     const found = await server.paseo.agents.ref(agentId).refresh();
-    const agent = findAgent(runs.get(workspaceId), agentId);
-    if (!agent || !isUnstarted(agent) || agent.dismissed) return;
+    const run = runs.get(workspaceId);
+    const agent = findAgent(run, agentId);
+    if (!agent || agent.created || agent.dismissed || run?.stopped) return;
     // It never got its first prompt, and Paseo cannot give that again.
     if (found) return startUnderNewId(workspaceId, agentId);
     await startStored(workspaceId, agentId, {
       ifRefused,
-      underNewId: () => startAnew(workspaceId, agentId),
+      underNewId: () => startAnew(workspaceId, agentId, []),
     });
   }
 
-  async function startUnderNewId(workspaceId: string, agentId: string): Promise<void> {
-    const id = randomUUID();
+  async function startUnderNewId(workspaceId: string, agentId: string, heard: string[] = []): Promise<void> {
+    let id: string | undefined;
     runs.changeAgent(agentId, (agent, run) => {
-      agent.id = id;
-      agent.created = false;
-      agent.inTurn = false;
-      delete agent.lastTurn;
+      const { stage, skills, ticket, replaces, withAnswers, corrected, unheard = [], dismissed } = agent;
+      // The one that took its place names it.
+      if (dismissed) return;
+      const all = [...unheard, ...heard];
+      const fresh: StoredAgent = {
+        ...newAgent(stage, skills, ticket),
+        ...(replaces !== undefined && { replaces }),
+        ...(withAnswers && { withAnswers }),
+        ...(corrected && { corrected }),
+        ...(all.length > 0 && { unheard: all }),
+      };
+      ({ id } = fresh);
+      run.agents[run.agents.indexOf(agent)] = fresh;
       run.givenUp = [...(run.givenUp ?? []), agentId];
     });
+    if (id === undefined) return;
     void archiveGivenUp(server, runs, agentId);
     await startStored(workspaceId, id);
+  }
+
+  async function promptAgain(agentId: string, unheard: string[]): Promise<void> {
+    const stored = await settings.read();
+    const run = runs.findByAgent(agentId);
+    const agent = findAgent(run, agentId);
+    if (!run || !agent) return;
+    const rows = rowsFor(stored, agent.stage);
+    if (!rows) throw new Error("The settings of this stage cannot be read");
+    if (agent.stage === "review") storeReviewers(runs, agentId, rows);
+    await messages.send(agentId, promptFor(parts, run, agent, rows, unheard), { kind: "first prompt" });
+    runs.changeAgent(agentId, (current) => {
+      delete current.promptLost;
+    });
   }
 
   async function startStored(workspaceId: string, agentId: string, retake?: Retake): Promise<void> {
@@ -198,8 +247,8 @@ export function startAgentsAgain(parts: Parts): Starting {
 
   const logFailure = (agentId: string) => (error: unknown) => console.error(`Could not start agent ${agentId}:`, error);
 
-  function startAnew(workspaceId: string, agentId: string): void {
-    startUnderNewId(workspaceId, agentId).catch(logFailure(agentId));
+  function startAnew(workspaceId: string, agentId: string, unheard: string[]): void {
+    startUnderNewId(workspaceId, agentId, unheard).catch(logFailure(agentId));
   }
 
   const startOne = (
@@ -214,7 +263,7 @@ export function startAgentsAgain(parts: Parts): Starting {
     .all()
     .flatMap(({ workspaceId, agents: stageAgents }) =>
       stageAgents
-        .filter((agent) => isUnstarted(agent) && !agent.startFaults && !agent.dismissed)
+        .filter(({ created, startFaults, dismissed }) => !created && !startFaults && !dismissed)
         .map(({ id }) => ({ id, workspaceId })),
     );
   void start.caughtUp.then(() => {
@@ -224,5 +273,5 @@ export function startAgentsAgain(parts: Parts): Starting {
     // a second agent.
     for (const { id, workspaceId } of cutOffStarts) startOne(workspaceId, id, [OUTCOME_UNKNOWN]);
   });
-  return { startAgain: startOne, startAnew };
+  return { startAgain: startOne, startAnew, promptAgain };
 }

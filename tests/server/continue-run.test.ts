@@ -17,6 +17,14 @@ const failedWith = (message: string) =>
 // Time for what must not happen, longer than the plugin holds a notification back.
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 300));
 
+// What an agent hears that has asked a question round.
+const whileItWaits = (child: Agent) =>
+  [
+    "The user stopped this run and has now continued it. Your questions are still open, and the answers will reach you in a message of their own. Do not ask them again.",
+    agentsContinue(child),
+    "See to these agents, and leave everything else as it was. Then end your turn, if that is how you waited before.",
+  ].join("\n\n");
+
 const textsOf = (agent: Agent) => agent.messages.map(({ text }) => text);
 
 const hitLimit = (agent: Agent) =>
@@ -173,7 +181,12 @@ test("a failed run goes on without a stop, and each agent hears why its turn fai
   refine.endTurn({ kind: "failed", error: { message: "Please log in." } });
   await expect.poll(states).toEqual(["failed", "failed"]);
   await goOn();
-  await expect.poll(() => textsOf(refine)).toEqual([`${failedWith("Please log in")}\n\n${agentsContinue(child)}`]);
+  // Nobody stopped them.
+  const theirs = agentsContinue(child).replace(
+    "were stopped with you and are continuing too",
+    "had stopped and are continuing",
+  );
+  await expect.poll(() => textsOf(refine)).toEqual([`${failedWith("Please log in")}\n\n${theirs}`]);
   expect(textsOf(child)).toEqual([failedWith("You've hit your limit")]);
   expect(states()).toEqual(["running", "running"]);
 });
@@ -328,7 +341,7 @@ test("an agent that was archived before it reported goes on", async ({ refine, g
 const question = (title: string) => ({ title, body: "Decide this", recommended: "Yes" });
 const answers = [{ picks: ["Yes"], text: "" }, null];
 
-test("an open question round is open again with its drafts, and its agent hears nothing", async ({
+test("an open question round is open again with its drafts, and its agent hears only of its child agents", async ({
   paseo,
   refine,
   stop,
@@ -349,7 +362,7 @@ test("an open question round is open again with its drafts, and its agent hears 
   await expect.poll(() => textsOf(child)).toEqual([STOPPED]);
   expect(round()).toMatchObject({ id: target.roundId, answers: [answers[0], { picks: [], text: "" }] });
   expect(states()).toEqual(["waiting", "running"]);
-  expect(refine.messages).toEqual([]);
+  await expect.poll(() => textsOf(refine)).toEqual([whileItWaits(child)]);
 });
 
 test.for(["failed", "was archived"])(
@@ -980,7 +993,7 @@ test("a stage that a restart cut off after its report moves on with Continue", a
 });
 
 // Paseo drops the first prompt when it stops an agent that is still starting.
-test("an agent that was stopped before it got its first prompt is started anew", async ({
+test("an agent that was stopped before it got its first prompt gets it again in the same chat", async ({
   paseo,
   workspaceId,
   stop,
@@ -995,24 +1008,29 @@ test("an agent that was stopped before it got its first prompt is started anew",
   await expect.poll(() => unused.hasLostItsPrompt).toBe(true);
   paseo.promptTakes = undefined;
   await goOn();
-  await expect.poll(() => paseo.agents).toHaveLength(2);
-  const refine = await paseo.waitForAgent("Refine");
-  expect(refine.created.prompt).toBe(unused.created.prompt);
-  await expect.poll(() => refine.isInTurn).toBe(true);
-  await expect.poll(() => unused.snapshot.archivedAt).not.toBeNull();
-  expect(unused.messages).toEqual([]);
-  expect(run()?.stages[0]?.agents).toMatchObject([{ id: refine.id, state: "running" }]);
+  await expect.poll(() => textsOf(unused)).toEqual([unused.created.prompt]);
+  expect(run()?.stages[0]?.agents).toMatchObject([{ id: unused.id, state: "running" }]);
+  await aWhile();
+  expect(paseo.agents).toEqual([unused]);
 });
 
 // Claude keeps no prompt that is cancelled a moment after it got it.
-test("an agent that was stopped before it said or did anything is started anew", async ({
+test("an agent that was stopped before it said or did anything is started anew once its program has ended", async ({
   paseo,
-  refine,
+  workspaceId,
   stop,
   goOn,
 }) => {
+  let begin = () => {};
+  paseo.promptTakes = new Promise((resolve) => (begin = resolve));
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const refine = await paseo.waitForAgent("Refine");
   refine.isSilent = true;
+  begin();
+  await expect.poll(() => refine.isInTurn).toBe(true);
   await stop();
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  refine.close();
   await goOn();
   await expect.poll(() => paseo.agents).toHaveLength(2);
   const fresh = await paseo.waitForAgent("Refine");
@@ -1045,7 +1063,7 @@ test("an agent hears which child agents were stopped before they got their task"
   expect(unused.messages).toEqual([]);
 });
 
-test("an agent that asked before the stop hears of its child agents with the answers", async ({
+test("an agent that asked before the stop hears of its child agents at once, and once", async ({
   paseo,
   refine,
   stop,
@@ -1058,7 +1076,9 @@ test("an agent that asked before the stop hears of its child agents with the ans
   await stop();
   await goOn();
   await expect.poll(() => textsOf(child)).toEqual([STOPPED]);
-  expect(textsOf(refine)).toEqual([]);
+  await expect.poll(() => textsOf(refine)).toEqual([whileItWaits(child)]);
+  refine.startTurn();
+  refine.endTurn();
   const target = { agentId: refine.id, roundId: run()?.stages[0]?.agents[0]?.round?.id ?? "" };
   await paseo.plugin.call(saveAnswersRpc, { ...target, answers: [{ picks: [], text: "No" }] });
   const send = () => paseo.plugin.call(sendAnswersRpc, target);
@@ -1066,9 +1086,7 @@ test("an agent that asked before the stop hears of its child agents with the ans
   expect((await send()).refused).not.toBeNull();
   paseo.cannotSend = undefined;
   expect(await send()).toEqual({ refused: null });
-  expect(textsOf(refine)).toEqual([
-    `Answers to round 1 (1 of 1)\n\n**By mail?**\nNo\n\nThe user stopped this run in the meantime and has continued it.\n\n${agentsContinue(child)}`,
-  ]);
+  expect(textsOf(refine).slice(1)).toEqual(["Answers to round 1 (1 of 1)\n\n**By mail?**\nNo"]);
 });
 
 test.for([

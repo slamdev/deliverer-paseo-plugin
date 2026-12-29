@@ -1,5 +1,5 @@
 import { markForClearing } from "./child-workspaces";
-import { openRound, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
+import { openRound, type RunStore, type StoredAgent, type StoredRun, withChildren } from "./run-store";
 import type { Stopping } from "./stop-run";
 
 // Why the run no longer waits for an agent, as the agent reads it.
@@ -36,11 +36,14 @@ export function openDismissing(
 ): Dismiss {
   return ({ workspaceId, agentIds, why, edit, goOn }) => {
     const wasStopped = runs.get(workspaceId)?.stopped;
-    const stopped = stopAgents(workspaceId, agentIds, (run) => {
+    stopAgents(workspaceId, agentIds, (run) => {
       for (const agent of run.agents.filter(({ id }) => agentIds.includes(id))) {
         agent.dismissed = why;
         while (openRound(agent)) agent.rounds.pop();
-        for (const one of [agent, ...agent.children]) delete one.sending;
+        for (const one of [agent, ...agent.children]) {
+          delete one.sending;
+          delete one.ofItsAgents;
+        }
       }
       // Once all are dismissed, so that a workspace which only they share counts as used by none.
       for (const id of agentIds) markForClearing(run, id);
@@ -48,7 +51,9 @@ export function openDismissing(
     });
     const carryOn = async () => {
       if (wasStopped) return continueRun(workspaceId);
-      await Promise.all(stopped.map(whenNotBeingStopped));
+      // Also those that an earlier call dismissed, because all work in the same folder.
+      const all = runs.get(workspaceId)?.agents.flatMap(withChildren) ?? [];
+      await Promise.all(all.map(({ id }) => whenNotBeingStopped(id)));
       await clear(workspaceId);
       goOn();
     };

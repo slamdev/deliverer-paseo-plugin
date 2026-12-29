@@ -11,7 +11,6 @@ import {
 import { reasonOf } from "../shared/reason-of";
 import { reportsLast } from "../shared/stages";
 import { agentText } from "./agent-texts";
-import { valuesOfItsAgents } from "./continue-run";
 import type { Messages } from "./messages";
 import { openAnswer } from "./open-answers";
 import {
@@ -32,7 +31,7 @@ const whileStopped = (what: string) => ({ refused: `This run is stopped. ${what}
 
 const questionAndAnswer = ({ title }: Question, answer: Answer) => ({ question: title, answer: answerText(answer) });
 
-function answersMessage(number: number, { questions, answers }: StoredRound, { ofItsAgents }: StoredAgent): string {
+function answersMessage(number: number, { questions, answers }: StoredRound): string {
   const answered: ReturnType<typeof questionAndAnswer>[] = [];
   const missing: string[] = [];
   for (const [index, question] of questions.entries()) {
@@ -46,8 +45,6 @@ function answersMessage(number: number, { questions, answers }: StoredRound, { o
     all: questions.length,
     answered,
     missing: missing.join(", "),
-    wasStopped: ofItsAgents !== undefined,
-    ...valuesOfItsAgents(ofItsAgents),
   });
 }
 
@@ -55,7 +52,7 @@ function answersMessage(number: number, { questions, answers }: StoredRound, { o
 function note(agent: StoredAgent | StoredChild): void {
   if (!isStageAgent(agent)) return;
   agent.reminded = false;
-  openAnswer(agent, "next turn");
+  openAnswer(agent);
 }
 
 export function handleAnswers(server: PluginServerContext, runs: RunStore, messages: Messages): void {
@@ -78,8 +75,8 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore, messa
     if (!round || round.id !== roundId) return GONE;
     try {
       // Nothing waits in between, so that of two devices that send at once only one does.
-      const text = answersMessage(agent.rounds.length, round, agent);
-      await messages.send(agentId, text, { paseo, sentRound: roundId, note });
+      const text = answersMessage(agent.rounds.length, round);
+      await messages.send(agentId, text, { paseo, kind: "answers", sentRound: roundId, note });
       return { refused: null };
     } catch (error) {
       return { refused: `The answers did not reach the agent: ${reasonOf(error)}` };
@@ -103,7 +100,7 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore, messa
     });
     const changed = { roundId, question: at, from: earlier, to: answer };
     try {
-      await messages.send(agentId, message, { paseo, changed, note });
+      await messages.send(agentId, message, { paseo, kind: "answers", changed, note });
       return { refused: null };
     } catch (error) {
       return { refused: `The change did not reach the agent: ${reasonOf(error)}` };

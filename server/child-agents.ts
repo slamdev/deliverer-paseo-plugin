@@ -58,7 +58,7 @@ function whyRefused(chosen: Partial<SettingsRow>, { children, reviewers }: Rows)
   return `This agent was not created. ${right.join(" ")} Create it again with exactly these.`;
 }
 
-interface Child extends Pick<StoredChild, "id" | "parentId" | "title" | "workspaceId"> {
+interface Child extends Pick<StoredChild, "id" | "parentId" | "title" | "workspaceId" | "created"> {
   cwd: string;
 }
 
@@ -71,7 +71,7 @@ async function readChild(paseo: Paseo, run: StoredRun, { cwd, ...child }: Child)
   ]);
   return (children: StoredChild[], current: StoredRun) => {
     if (workspace) addChildWorkspace(current, workspace);
-    children.push({ ...child, branch, created: false, inTurn: false });
+    children.push({ ...child, branch, inTurn: false });
   };
 }
 
@@ -85,8 +85,8 @@ export async function adoptChildren(paseo: Paseo, runs: RunStore, agents: PaseoA
       const { id, title, workspaceId = null, cwd } = agent;
       try {
         if (!findAnyAgent(run, id)) {
-          const add = await readChild(paseo, run, { id, parentId, title, workspaceId, cwd });
-          await agents.look(id);
+          const { isGone } = await agents.look(id);
+          const add = await readChild(paseo, run, { id, parentId, title, workspaceId, cwd, created: !isGone });
           runs.change(run.workspaceId, (current) => {
             const stageAgent = findStageAgent(current, parentId);
             if (stageAgent && !findAnyAgent(current, id)) add(stageAgent.children, current);
@@ -136,7 +136,7 @@ export async function admitChild(
       'This agent was not created. The run cannot see its workspace. Create one with `isolation: "worktree"` and start the agent there.',
     );
   }
-  const add = await readChild(paseo, run, { id: agentId, parentId, title, workspaceId, cwd });
+  const add = await readChild(paseo, run, { id: agentId, parentId, title, workspaceId, cwd, created: false });
   let isStopped = false;
   let dismissed: StoredAgent["dismissed"];
   runs.changeAgent(stageAgent.id, (current, currentRun) => {
