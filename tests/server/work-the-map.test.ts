@@ -166,6 +166,22 @@ test("a lower cap stops nobody, and holds the next ticket back", async ({ paseo,
   expect(await started(paseo)).toEqual(titles(wording, form, rhythm));
 });
 
+test("a cap that is lowered while Paseo still loads its providers counts for the tickets about to start", async ({
+  paseo,
+  refine,
+  finish,
+}) => {
+  paseo.settings = parallel(3);
+  let load = () => {};
+  paseo.providersTake = new Promise((resolve) => (load = resolve));
+  await finish(refine, { map, workable: [wording, form, rhythm] });
+  await aWhile();
+  paseo.settings = parallel(1);
+  await aWhile();
+  load();
+  expect(await started(paseo)).toEqual(titles(wording));
+});
+
 test("a higher cap starts waiting tickets at once", async ({ paseo, refine, finish }) => {
   await finish(refine, { map, workable: [wording, form, rhythm, account] });
   expect(await started(paseo)).toHaveLength(2);
@@ -729,6 +745,29 @@ test("a retry while the row is still broken makes no other ticket fail", async (
   await expect.poll(() => shown()?.agents.map(({ id, state }) => [id === agentId, state])).toEqual([[false, "failed"]]);
   await aWhile();
   expect(shown()?.waitingTickets).toMatchObject([{ title: measure.title }]);
+});
+
+// The settings of the fresh agent are checked only once the child workspaces are cleared, which can take seconds.
+test("a retry while the row is still broken doesn't store the run again and again", async ({
+  paseo,
+  workspaceId,
+  refine,
+  finish,
+  shown,
+}) => {
+  paseo.settings = settings({ default: fake, mapTicket: { ...fake, model: "gone" } });
+  await finish(refine, { map, workable: [law, measure] });
+  await expect.poll(() => shown()?.state).toBe("failed");
+  const agentId = shown()?.agents[0]?.id ?? "";
+  let answer = () => {};
+  paseo.lookUpTakes = new Promise((resolve) => (answer = resolve));
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  await paseo.plugin.call(retryRpc, { agentId, withAnswers: false, corrections: [] });
+  await aWhile();
+  await aWhile();
+  expect(events.length).toBeLessThan(5);
+  answer();
+  await expect.poll(() => shown()?.state).toBe("failed");
 });
 
 test.for([

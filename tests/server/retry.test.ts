@@ -759,6 +759,25 @@ test("PR gets the corrected pull request of Settle", async ({ paseo, implement, 
   expect((await freshAfter(fresh)).created.prompt).toBe(fresh.created.prompt);
 });
 
+// The run would stand still otherwise, with nothing to see.
+test("a fresh agent fails with the reason when Paseo can't look it up, until Continue", async ({
+  paseo,
+  workspaceId,
+  refine,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  paseo.cannotLookUpAny = "Timed out waiting for the daemon";
+  await retry(refine);
+  await expect
+    .poll(() => shown("Refine")?.agents.at(-1)?.failure)
+    .toEqual([{ title: "Its start failed", detail: "Timed out waiting for the daemon", inSettings: false }]);
+  paseo.cannotLookUpAny = undefined;
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await freshAfter(refine);
+});
+
 const map = `${folder}/map.md`;
 const ticket = (file: string, title: string, type: string) => ({
   reference: `${folder}/issues/${file}.md`,

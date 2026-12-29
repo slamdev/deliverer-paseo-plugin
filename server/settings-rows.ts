@@ -1,7 +1,14 @@
+import { reasonOf } from "../shared/reason-of";
 import { type ActiveReviewer, activeReviewers, rowInEffect, type SettingsRow } from "../shared/settings";
 import type { StageId } from "../shared/stages";
-import type { StoredSettings } from "./parts";
+import type { Settings, StoredSettings } from "./parts";
 import { rowNamesOf } from "./stages";
+
+// A file that can't be opened counts like one that can't be understood, so that the human is told why nothing goes on.
+export const readable = ({ read, subscribe }: Settings): Settings => ({
+  read: () => read().catch((error: unknown) => ({ status: "invalid", revision: "", error: reasonOf(error) })),
+  subscribe,
+});
 
 export interface Rows {
   agent: SettingsRow;

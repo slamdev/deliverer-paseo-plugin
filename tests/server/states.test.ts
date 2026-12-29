@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { vi } from "vitest";
 import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
-import { type RunView, runSubscription, startRunRpc } from "../../shared/run";
+import { continueRunRpc, type RunView, runSubscription, startRunRpc } from "../../shared/run";
 import { system } from "./stand-in/accounts";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
@@ -448,6 +448,24 @@ test("a stage whose settings row cannot be checked fails with the reason", async
     },
   ];
   await expect.poll(() => stage("Spec")).toMatchObject({ state: "failed", agents: [{ failure }] });
+});
+
+test("a stage whose settings the plugin fails to read fails with the reason, until Continue", async ({
+  paseo,
+  workspaceId,
+  refine,
+  stage,
+}) => {
+  await refine.callTool("deliverer_report", { briefing });
+  paseo.cannotReadSettings = "EMFILE: too many open files";
+  refine.endTurn();
+  await expect.poll(() => stage("Spec")?.state).toBe("failed");
+  expect(stage("Spec")?.agents[0]?.failure).toMatchObject([
+    { title: "The settings cannot be read", detail: expect.stringContaining("EMFILE: too many open files") },
+  ]);
+  paseo.cannotReadSettings = undefined;
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await paseo.waitForAgent("Spec");
 });
 
 // Right after a restart, a provider that no row uses can take that long.

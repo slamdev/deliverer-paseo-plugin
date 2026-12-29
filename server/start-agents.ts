@@ -176,7 +176,7 @@ export function startAgentsAgain(parts: Parts): Starting {
       run.givenUp = [...(run.givenUp ?? []), agentId];
     });
     void archiveGivenUp(server, runs, agentId);
-    await startStored(workspaceId, id);
+    await startStored(workspaceId, id).catch(noteFailure(id));
   }
 
   async function startStored(workspaceId: string, agentId: string, retake?: Retake): Promise<void> {
@@ -198,8 +198,17 @@ export function startAgentsAgain(parts: Parts): Starting {
 
   const logFailure = (agentId: string) => (error: unknown) => console.error(`Could not start agent ${agentId}:`, error);
 
+  // The run would stand still otherwise, with nothing to see.
+  const noteFailure = (agentId: string) => (error: unknown) => {
+    logFailure(agentId)(error);
+    runs.changeAgent(agentId, (agent) => {
+      if (!isUnstarted(agent) || agent.dismissed) return;
+      agent.startFaults = [{ title: "Its start failed", detail: reasonOf(error), inSettings: false }];
+    });
+  };
+
   function startAnew(workspaceId: string, agentId: string): void {
-    startUnderNewId(workspaceId, agentId).catch(logFailure(agentId));
+    startUnderNewId(workspaceId, agentId).catch(noteFailure(agentId)).catch(logFailure(agentId));
   }
 
   const startOne = (
@@ -207,7 +216,7 @@ export function startAgentsAgain(parts: Parts): Starting {
     agentId: string,
     ifRefused: RefusedId[] = [OUTCOME_UNKNOWN, ASKED_OTHERWISE],
   ) => {
-    startAgain(workspaceId, agentId, ifRefused).catch(logFailure(agentId));
+    startAgain(workspaceId, agentId, ifRefused).catch(noteFailure(agentId)).catch(logFailure(agentId));
   };
 
   const cutOffStarts = runs

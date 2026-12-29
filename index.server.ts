@@ -19,6 +19,7 @@ import { handleReviewRules } from "./server/review-rules";
 import { followReviewSwitch } from "./server/review-switch";
 import { openRunStore } from "./server/run-store";
 import { handleSetResult } from "./server/set-result";
+import { readable } from "./server/settings-rows";
 import { openSkillCopies } from "./server/skills";
 import { noteCreatedAgents, startAgentsAgain } from "./server/start-agents";
 import { handleStartRun } from "./server/start-run";
@@ -30,7 +31,7 @@ import { workMaps } from "./server/work-maps";
 import { settingsDocument } from "./shared/settings";
 
 export default async function contribute(server: PluginServerContext) {
-  const settings = server.registerSettings(settingsDocument);
+  const settings = readable(server.registerSettings(settingsDocument));
   const review = await followReviewSwitch(settings);
   const runs = openRunStore(server.dataDir);
   const agents = await watchPaseoAgents(server.paseo, runs);
