@@ -286,6 +286,33 @@ test("names a child agent that waits for the human, and leads to it", async () =
 const replaced = (id: string, more: Partial<AgentView> = {}) =>
   agent("Implement", "stopped", { id, replaced: true, ...more });
 
+// The human can still write to it, and a notification says so.
+test("names an agent of an earlier stage that needs a permission, and a child agent of one", async () => {
+  const children = [{ id: "child", name: "Explore", state: "waiting" as const, depth: 1 }];
+  tell(stage("Refine", "finished", { needsPermission: true }), stage("Spec", "running", { children }));
+  tell(
+    stage("Refine", "finished", { needsPermission: true }),
+    stage("Spec", "finished", { children }),
+    stage("Trim", "running"),
+  );
+  await openRunTab();
+  expect(shownChat()).toBe("Chat of Trim");
+  expect(stripLines()).toEqual(["Refine: finished · needs a permissionOpen", "Explore: waits for youOpen"]);
+  expect(lines()[0]).toBe("Refinefinished · needs a permission0123456 · 2026-12-24");
+  press(strip().getByRole("button", { name: "Open Refine" }));
+  expect(shownChat()).toBe("Chat of Refine");
+});
+
+test("on a phone, names a child agent at a usage limit, and no other that failed", async () => {
+  const child = (name: string, more = {}) => ({ id: name, name, state: "failed" as const, depth: 1, ...more });
+  tell(
+    stage("Implement", "running", { children: [child("Sign up", { atUsageLimit: true }), child("Explore")] }),
+    later("Settle"),
+  );
+  await openRunTab({ layout: { compact: true, platform: "web" } });
+  expect(stripLines()).toEqual(["Sign up: at a usage limitOpen"]);
+});
+
 test("lists a replaced agent under its stage, which stays one line with the fresh one", async () => {
   const old = replaced("Old", { children: children.slice(0, 1) });
   tell({ name: "Implement", state: "running", agents: [old, agent("Implement", "running")] });

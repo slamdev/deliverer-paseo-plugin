@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
-import { type RunView, runSubscription, startRunRpc } from "../../shared/run";
+import { allRunsSubscription, type RunView, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
 import { system } from "./stand-in/accounts";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
@@ -269,6 +269,44 @@ test("a parent whose child agent failed for another reason is reminded", async (
   child.endTurn({ kind: "failed", error: { message: "Overloaded", code: "server_error" } });
   refine.endTurn();
   await expect.poll(() => heard(refine)).toEqual([REMINDER]);
+});
+
+test("a child agent at a usage limit is told from one that failed, as long as the run needs it", async ({
+  paseo,
+  workspaceId,
+  refine,
+  stage,
+}) => {
+  hitLimit(await refine.createChild(explore));
+  const other = await refine.createChild(explore);
+  other.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+  const marks = () => stage("Refine")?.agents[0]?.children.map((child) => [child.state, child.atUsageLimit]);
+  await expect.poll(marks).toEqual([
+    ["failed", true],
+    ["failed", undefined],
+  ]);
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => marks()?.map(([, atUsageLimit]) => atUsageLimit)).toEqual([undefined, undefined]);
+});
+
+test("an agent that has finished still says that it needs a permission, and so does the badge", async ({
+  paseo,
+  refine,
+  stage,
+}) => {
+  const { events } = paseo.plugin.watch(allRunsSubscription, {});
+  const badge = () => events.at(-1)?.runs[0];
+  await refine.callTool("deliverer_report", { briefing });
+  refine.endTurn();
+  await paseo.waitForAgent("Spec");
+  await expect.poll(() => stage("Spec")?.state).toBe("running");
+  await refine.hear("Correct the briefing");
+  await refine.askPermission({ kind: "tool", name: "Bash" });
+  await expect.poll(() => stage("Refine")?.agents[0]).toMatchObject({ state: "finished", needsPermission: true });
+  await expect.poll(badge).toMatchObject({ stage: "Spec", state: "waiting" });
+  refine.allow();
+  await expect.poll(() => stage("Refine")?.agents[0]?.needsPermission).toBeUndefined();
+  await expect.poll(badge).toMatchObject({ stage: "Spec", state: "running" });
 });
 
 const comesFirst: [string, string, (agent: Agent) => unknown][] = [
