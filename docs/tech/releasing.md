@@ -1,55 +1,48 @@
 # Releasing
 
-Every merge to `main` is a release, because Paseo's plain update and its Update buttons install the newest commit of
-`main`, whether it is released or not. So the human's merge is the approval, and there is no separate release step.
+Every merge to `main` is a release, because Paseo installs the newest commit of `main`, whatever its tags say. The
+`check` workflow runs again on the merged commit and, once green, gives it the next version as a tag and a GitHub
+release.
 
-## What a merge triggers
-
-The `check` workflow runs the full check again on the merged commit. If it passes, that commit gets the next version
-number as a tag and a GitHub release, with notes made from the titles of the merged pull requests.
-
-- **The title is the release note.** Write it as a plain description of the change, without a prefix.
-- **The number says nothing about the size of a change.** It counts up by one and exists only in the tag and the
-  release: the package version stays `0.0.0`, there is no changelog file, and no bot commits to `main`.
-- **Merges in quick succession wait for each other**, and each gets its own release.
-- **Starting a run again is safe.** A commit that is already in a release gets no second one.
+- **The version exists only in the tag and the release.** `package.json` stays at `0.0.0`, and there is no changelog.
+  The number counts up by one, however large the change.
 - **Keep every tag, also a bad release's.** The next number comes from the highest tag, so a deleted one can be given to
   another commit.
 
 ## Updating the live Paseo
 
-Only when the human says so: an update restarts the plugin's server part. The human presses Update in Paseo's app or
-asks an agent. The shells of agents in the live Paseo reach it with a bare `paseo` command.
+Only when the human says so.
 
-1. **Check that the newest commit of `main` has a release.** An update does not look at tags, so it also takes a commit
-   whose check is still running or has failed.
-2. **`paseo plugin update deliverer --yes`**, or once, for the first installation,
-   `paseo plugin install git:slamdev/deliverer-paseo-plugin`. Without `--yes` the update stops, because an agent's shell
-   cannot answer its question. Paseo uses the Git login the machine already has.
-3. **`paseo plugin ls deliverer`** shows the commit that runs now, not a version. `git tag --points-at <commit>` names its
-   release.
-4. **After a release that changes UI**, ask the human to look at the panel in the phone's Paseo app. No test and no
-   agent reaches it. The way there: open the workspace, then the menu at the top left, the magnifying glass at its
-   bottom, and "Open Deliverer". A panel opened on the desktop is not in the phone's tab list.
+1. **Check that the newest commit of `main` is released**: after `git fetch origin --tags`,
+   `git tag --points-at origin/main` prints a version. If it prints nothing, the commit's check is still running or has
+   failed, and an update would install it all the same: wait, or go to [A red `main`](#a-red-main).
+2. **`paseo plugin update deliverer --yes`**. Where the plugin is not installed yet:
+   `paseo plugin install git:slamdev/deliverer-paseo-plugin`.
+3. **Check the commit** that `paseo plugin ls deliverer` shows as the revision: it is the one from step 1. Tell the
+   human its version.
+4. **If the update changes UI**, ask the human to look at the Run tab in the phone's Paseo app, which no test and no
+   agent reaches. Give them the way: open the workspace, then the menu at the top left, the magnifying glass at its
+   bottom, and "Open Deliverer". A Run tab opened on the desktop is not in the phone's tab list.
 
-An update that fails to start changes nothing: the version before it keeps running. When Paseo refuses the update with
-`requires Paseo >=…`, follow `paseo-updates.md`.
+When an update fails, the version before it keeps running. For `requires Paseo >=…`, follow "When Paseo refuses the
+plugin" in `paseo-updates.md`.
 
-Do not remove and install the plugin again to repair it: removing deletes its settings.
+Repair an installation in place, with an update or `paseo plugin reload deliverer`: `paseo plugin remove` deletes the
+human's settings.
 
 ## A red `main`
 
-The commit gets no tag and no release, and GitHub's own email is the only notice.
+The commit has no release, and the next green merge releases everything since the last one.
 
-1. **Do not update the live Paseo** until `main` is green, because the update would install the failed commit.
-2. **Repair it or revert it before any other merge**, in a pull request. The next green merge releases everything since
-   the last release.
-3. **Start the failed run again only when the cause was outside the repo**, for example an outage at GitHub. A test that
-   fails only sometimes gets fixed.
+- **The cause is in the repo**, a flaky test included: open a pull request that repairs or reverts it, and tell the
+  human to merge that one before any other.
+- **The cause is outside the repo**, for example an outage at GitHub: start the failed run again.
 
 ## A bad release
 
-The normal way is a pull request that reverts it. Merging that makes a new release, which is installed like any other.
+Open a pull request that reverts it. Its merge is a new release, installed like any other. Going back changes only the
+code: a run that the bad version stored in a newer format stays an unreadable run until a version that knows the format
+is installed.
 
 If that cannot wait, and the human says so, go back at once:
 
@@ -57,28 +50,32 @@ If that cannot wait, and the human says so, go back at once:
 paseo plugin update deliverer --ref <older tag>
 ```
 
-This applies without asking. It needs the network, because Paseo keeps no copy of older versions. Paseo goes on offering
-the bad version until the revert is merged, and "Update all" installs it again.
-
-Going back swaps the code only. Data that the newer version stored stays as it left it. A run in a format that the older
-version doesn't know can't be read until the plugin is updated again.
+Then tell the human that Paseo goes on offering the bad version until the revert is merged, and that "Update all"
+installs it again.
 
 ## Stored data
 
-Each run is a file of its own in the plugin's data folder, `runs/<workspace id>.json`, and carries a format number. There
-is only format 1 so far. These rules keep going back possible:
+The plugin's data folder outlives every update, and going back has to stay possible. So a change to what is stored has
+to work in both directions: this version reads what older ones wrote, and older ones cope with what this one writes.
 
-- **A field that older versions can ignore** is no new format. They keep it when they write the file. It has to be
-  optional, because their files lack it.
-- **A new value in a field they know** is a new format, for example another way for a turn to end. Without a new number,
-  they would take the file for a damaged one.
-- **A change to a run's stages** is a new format. Its conversion says where every unfinished run lands.
-- **A version that changes the format** converts every older one, in steps that are never deleted, each with a test on a
-  stored example. It writes the new format only when the run next changes, and keeps a copy of the old file first.
-- **A run that a version cannot read**, because its format is newer or its file is damaged, keeps its file as it is. The
-  Run tab says why and still shows the chats of its agents, and no report, question round or `/deliver` is taken there.
-  The other runs go on. The plugin reads the files when it starts, so a repaired one needs `paseo plugin reload deliverer`.
-- **Until the first installation** the stored form still changes without a new number.
-- **The copies of skills**, `skills/<hash>.json`, have no format number. A copy is named after its content and never
-  changed, and a run names the copies that its agents use.
-- **The names of the plugin's tools never change**, because agents that already work were told the old ones.
+A run is one file, `runs/<workspace id>.json`, with a format number, `FORMAT` in `server/run-store.ts`:
+
+- **The number stays for a new optional field**, which older versions ignore and keep when they write the file.
+  Optional, because their files lack it.
+- **The number goes up for whatever older versions would reject or misread**: a new value in a field they know, for
+  example another way for a turn to end, or any change to a run's stages. Without a new number they call the file
+  damaged, instead of asking for an update.
+
+A new format comes with:
+
+1. **A conversion from the format before it**, added to the chain of earlier ones, which are never deleted. After a
+   change to the stages, it says where every unfinished run lands.
+2. **A test of that conversion** on a stored example of the old format.
+3. **A late write**: a run is written in the new format only when it next changes, after a copy of its old file is made.
+
+What never changes:
+
+- **The file of an unreadable run**, so that a version that can read it finds it as it was.
+- **A copy of skills**, `skills/<hash>.json`. It is named after its content, and the agents of old runs still read it.
+  It has no format number, so every later version has to read it as it is.
+- **The names of the plugin's agent tools**, because agents that already work were told the old ones.
