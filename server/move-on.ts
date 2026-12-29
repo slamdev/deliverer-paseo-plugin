@@ -52,6 +52,11 @@ export function moveRunsOn(parts: Parts): Moving["moveOn"] {
   const check = (agentId: string) => {
     moveOn(agentId).catch((error: unknown) => console.error(`Could not move on after agent ${agentId}:`, error));
   };
-  void start.caughtUp.then(() => runs.all().forEach((run) => run.agents.forEach(({ id }) => check(id))));
+  const agents = () => runs.all().flatMap((run) => run.agents);
+  // Whoever dismisses another one from now on moves the run on, once all have stopped.
+  const dismissedBefore = new Set(agents().flatMap(({ id, dismissed }) => (dismissed ? [id] : [])));
+  void start.caughtUp.then(() => {
+    for (const { id, dismissed } of agents()) if (!dismissed || dismissedBefore.has(id)) check(id);
+  });
   return check;
 }
