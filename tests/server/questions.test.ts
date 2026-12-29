@@ -418,9 +418,10 @@ test.for([
     async function changeTwice({ secondFails, secondIsFirst = false }: Record<string, boolean>): Promise<void> {
       const releases: (() => void)[] = [];
       const send = async (at: number, number: number) => {
+        const before = paseo.heldSends;
         paseo.sendTakes = new Promise((resolve) => releases.push(resolve));
         const sent = paseo.plugin.call(changeAnswerRpc, { ...target, question: at, answer: words(number) });
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await expect.poll(() => paseo.heldSends).toBe(before + 1);
         paseo.sendTakes = undefined;
         return { sent };
       };
