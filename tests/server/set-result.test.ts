@@ -500,6 +500,22 @@ test("an agent that is stopped for good reports, asks and starts nothing more", 
   expect(refine.messages.map(({ text }) => text)).toEqual([IS_SET]);
 });
 
+// The turn of the stage agent itself ends first.
+test("the next stage starts only once the child agents have stopped too", async ({ paseo, start, set }) => {
+  const refine = await start();
+  const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
+  let end = () => {};
+  paseo.cancelTakes = new Promise((resolve) => (end = resolve));
+  expect(await set("refine", "briefing", issue(1))).toBeNull();
+  refine.endTurn({ kind: "canceled", reason: "Interrupted" });
+  await aWhile();
+  expect(child.isInTurn).toBe(true);
+  expect(paseo.agents).toEqual([refine, child]);
+  end();
+  await paseo.waitForAgent("Spec");
+  expect(child.isInTurn).toBe(false);
+});
+
 test("the child workspaces of the stage are cleared, and unmerged work stays on its branch", async ({
   directory,
   start,
