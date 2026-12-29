@@ -15,7 +15,9 @@ import { human, own, system } from "./accounts";
 import type { Paseo, Workspace } from "./paseo";
 
 type Handle = ReturnType<PluginServerContext["paseo"]["workspaces"]["ref"]>;
-type CreateOptions = Parameters<Handle["agents"]["create"]>[0];
+type OwnOptions = Parameters<Handle["agents"]["create"]>[0];
+// An agent that starts another can also set the options of the provider.
+type CreateOptions = OwnOptions & { config: { providerOptions?: Record<string, unknown> } };
 type AgentHandle = Awaited<ReturnType<Handle["agents"]["create"]>>;
 type SendOptions = Parameters<AgentHandle["send"]>[1];
 type Snapshot = NonNullable<Awaited<ReturnType<AgentHandle["refresh"]>>>["agent"];
@@ -30,7 +32,7 @@ interface ChildOptions {
   title: string;
   // In the form "provider/model".
   provider: string;
-  settings?: { modeId?: string; thinkingOptionId?: string };
+  settings?: { modeId?: string; thinkingOptionId?: string; features?: Record<string, unknown> };
   // Its parent's, unless given.
   workspaceId?: string;
 }
@@ -181,14 +183,19 @@ export class Agent {
 
   // Calls Paseo's tool `create_agent`. Rejects with what the tool answers when no agent was created.
   async createChild({ title, provider, settings = {}, workspaceId = this.workspaceId }: ChildOptions): Promise<Agent> {
-    const { modeId: ownMode, provider: own } = this.created.config;
-    // Paseo passes the parent's mode on to a child of the same provider.
-    const inherited = provider.split("/")[0] === own.split("/")[0] ? ownMode : undefined;
+    const { modeId: ownMode, provider: own, providerOptions: ownOptions } = this.created.config;
+    // Paseo passes the parent's mode and options on to a child of the same provider.
+    const inherits = provider.split("/")[0] === own.split("/")[0];
     const { id } = await createAgent(this.#paseo, workspaceId, {
       title,
       background: this.created.background,
       labels: { [PARENT]: this.id },
-      config: { provider, modeId: settings.modeId ?? inherited, thinkingOptionId: settings.thinkingOptionId },
+      config: {
+        provider,
+        modeId: settings.modeId ?? (inherits ? ownMode : undefined),
+        thinkingOptionId: settings.thinkingOptionId,
+        providerOptions: { ...(inherits && ownOptions), ...settings.features },
+      },
       prompt: `Do what "${title}" says`,
     });
     const child = this.#paseo.agents.find((agent) => agent.id === id);
@@ -475,17 +482,20 @@ async function create(paseo: Paseo, workspaceId: string, options: CreateOptions)
   const created = structuredClone(rest);
   const [, provider, model] = /^([^/]+)\/(.+)$/.exec(created.config.provider) ?? [];
   if (!provider || !model) throw new Error('Expected config.provider in "provider/model" format');
-  const { modeId, thinkingOptionId } = created.config;
+  // Paseo puts this level in another form before it asks the plugin.
+  if (created.config.thinkingOptionId === "ultracode") {
+    created.config.thinkingOptionId = "xhigh";
+    created.config.providerOptions = { ...created.config.providerOptions, ultracode: true };
+  }
+  const { modeId, thinkingOptionId, providerOptions } = created.config;
   // The agent it is for isn't known here: neither its id nor its labels.
   const { metadata } = await paseo.before("agent.create.before", {
     config: {
       provider,
       model,
       modeId,
-      // Paseo puts this level in another form before it asks the plugin.
-      ...(thinkingOptionId === "ultracode"
-        ? { thinkingOptionId: "xhigh", providerOptions: { ultracode: true } }
-        : { thinkingOptionId }),
+      thinkingOptionId,
+      providerOptions,
       cwd: paseo.workspace(workspaceId).directory,
     },
     metadata: created.metadata ?? {},

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { copyFileSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { vi } from "vitest";
 import { saveAnswersRpc } from "../../shared/questions";
@@ -45,6 +45,20 @@ test("a run is there again after a reload of the plugin", async ({ paseo, worksp
   const again = await paseo.plugin.call(startRunRpc, { workspaceId, work });
   expect(again.reasons).toMatchObject([{ title: "This workspace already has a run" }]);
   expect(paseo.agents).toHaveLength(1);
+});
+
+// The human can have made a copy of a run, before they try something.
+test("other files beside those of the runs count for nothing", async ({ paseo, workspaceId }) => {
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const refine = await paseo.waitForAgent("Refine");
+  const folder = path.join(paseo.dataDir, "runs");
+  copyFileSync(path.join(folder, `${workspaceId}.json`), path.join(folder, `${workspaceId}_backup.json`));
+  writeFileSync(path.join(folder, "100% broken.json"), "{");
+  await finish(refine, { briefing: `${forge}/issues/1` });
+  await paseo.waitForAgent("Spec");
+  await paseo.reloadPlugin();
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  await expect.poll(() => events.at(-1)?.run?.stages.find(({ name }) => name === "Spec")?.state).toBe("running");
 });
 
 // Leaves the run as a version without this stage has stored it.

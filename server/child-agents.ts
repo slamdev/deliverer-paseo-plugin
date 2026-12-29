@@ -29,8 +29,10 @@ const CHOSEN = "deliverer/chosen";
 export function noteChosenSettings(server: PluginServerContext): void {
   server.addHook("agent.create.before", async ({ request }) => {
     const { provider, model = null, thinkingOptionId = null, modeId: mode = null, providerOptions } = request.config;
-    // Paseo has already put another level in the place of this one.
-    const thinking = providerOptions?.ultracode === true ? "ultracode" : thinkingOptionId;
+    // Paseo has already put another level in the place of this one. A child agent also inherits the option alone, from a
+    // parent with this level.
+    const isUltracode = providerOptions?.ultracode === true && thinkingOptionId === "xhigh";
+    const thinking = isUltracode ? "ultracode" : thinkingOptionId;
     return { ...request, metadata: { ...request.metadata, [CHOSEN]: { provider, model, thinking, mode } } };
   });
 }
@@ -42,13 +44,16 @@ function follows(chosen: Partial<SettingsRow>, row: SettingsRow): boolean {
   return FIELDS.every((field) => row[field] === null || row[field] === chosen[field]);
 }
 
-const inWords = (row: SettingsRow) =>
-  `provider \`${providerAndModel(row)}\` with settings \`${JSON.stringify(agentSettings(row))}\``;
-
 // Why a child agent with these settings is refused, or `null` if it is not. The plugin doesn't look which reviewer one
 // under Review is meant to be, if any, so each of these rows will do there.
 function whyRefused(chosen: Partial<SettingsRow>, { children, reviewers }: Rows): string | null {
   if ([children, ...reviewers.map(({ row }) => row)].some((row) => follows(chosen, row))) return null;
+  const inWords = (row: SettingsRow) => {
+    // Only this keeps an agent from inheriting Ultra Code, which would turn this level into that one.
+    const isInherited = chosen.thinking === "ultracode" && row.thinking === "xhigh" && chosen.provider === row.provider;
+    const right = { ...agentSettings(row), ...(isInherited && { features: { ultracode: false } }) };
+    return `provider \`${providerAndModel(row)}\` with settings \`${JSON.stringify(right)}\``;
+  };
   const right = [
     ...reviewers.map(({ name, row }) => `The reviewer “${name}” uses ${inWords(row)}.`),
     reviewers.length > 0

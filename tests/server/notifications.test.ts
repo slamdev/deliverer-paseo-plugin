@@ -631,6 +631,23 @@ test("the reason of a failure is there also for work in one long paragraph", asy
   expect(why).toEqual(["Its last turn failed: Please log in"]);
 });
 
+// Paseo cuts the title after 160 characters.
+test("what an agent needs is there also for a ticket with a long title", async ({ paseo, refine, titles }) => {
+  const title = "What the law asks of a newsletter, ".repeat(6).trim();
+  const reference = "https://github.com/slamdev/newsletter/issues/3";
+  await refine.callTool("deliverer_report", {
+    map: "https://github.com/slamdev/newsletter/issues/2",
+    workable: [{ reference, title, type: "grilling" }],
+  });
+  refine.endTurn();
+  await expect.poll(() => paseo.agents).toHaveLength(2);
+  await paseo.agents[1]?.askPermission({ kind: "tool", name: "Bash" });
+  await expect
+    .poll(titles)
+    .toEqual([expect.stringMatching(/^(What the law asks of a newsletter, ){2}What.*… needs a permission$/)]);
+  expect(titles()[0]?.length).toBeLessThanOrEqual(160);
+});
+
 test("a stage that could not be started calls the human", async ({ paseo, refine }) => {
   paseo.settings = settings({ default: fake, spec: { ...fake, model: "fable" } });
   await refine.callTool("deliverer_report", { briefing: "https://github.com/slamdev/newsletter/issues/7" });
