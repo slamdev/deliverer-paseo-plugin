@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { type AgentView, retryRpc } from "../shared/run";
 import { Button, type Look, useStyles, Work } from "./look";
+import { pressOnSpace } from "./press-on-space";
 import { useSending } from "./use-sending";
 
 interface Props {
@@ -23,10 +24,15 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
   const { questions = 0, answers = 0, references = [] } = agent.retry ?? {};
   const [withAnswers, setWithAnswers] = useState(answers > 0);
   const [values, setValues] = useState(references.map(({ value }) => value));
-  const { sending, problem, setProblem, send, dialog } = useSending();
+  const { sending, problem, setProblem, send, dialog } = useSending(onClose);
 
-  const corrections = references.map(({ id }, index) => ({ id, value: values[index] ?? "" }));
-  const press = () => send(() => retry({ agentId: agent.id, withAnswers, corrections }), onClose);
+  // Not what the human left as it was: it can have been corrected elsewhere since.
+  const corrections = references.flatMap(({ id, value: old }, index) => {
+    const value = values[index] ?? old;
+    return value === old ? [] : [{ id, value }];
+  });
+  const press = () => send(() => retry({ agentId: agent.id, withAnswers, corrections }));
+  const switchAnswers = () => setWithAnswers(!withAnswers);
 
   const consequences = [
     "A fresh agent takes over and carries on from what is there. This conversation is not carried over. Its chat stays, marked “replaced”, and so does everything the agent has made.",
@@ -36,7 +42,7 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
   ];
 
   return (
-    <Modal title={`Retry ${agent.name}?`} {...dialog(onClose)}>
+    <Modal title={`Retry ${agent.name}?`} {...dialog}>
       <Modal.Content>
         {consequences.map((consequence) => (
           <Text key={consequence} style={text}>
@@ -69,7 +75,8 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
             role="checkbox"
             aria-label="Hand over my answers"
             aria-checked={withAnswers}
-            onPress={() => setWithAnswers(!withAnswers)}
+            onPress={switchAnswers}
+            {...pressOnSpace(switchAnswers)}
             style={{ ...field, flexDirection: "row", alignItems: "center", gap: 10 }}
           >
             <Icon

@@ -180,9 +180,14 @@ const STOPS = "These agents still work on it. They are stopped, and their open q
 
 test("on the map, one ticket is closed, and only its agents are named", async () => {
   await openForm(onMap);
+  // Whom it stops depends on the choice.
+  expect(notes()).toEqual([]);
+  const inTracker = "Close it in the tracker as well. Otherwise the next agent finds it open, and it starts again.";
+  expect(form().queryByText(inTracker)).toBeNull();
   await press(form().getByRole("radio", { name: "One ticket is closed" }));
   expect(canSend()).toBe(false);
   expect(notes()).toEqual([]);
+  expect(form().getByText(inTracker)).toBeTruthy();
   await press(form().getByRole("radio", { name: "Which tables have a window" }));
   expect(notes()).toEqual([`${STOPS}Which tables have a windowExplore`]);
   await press(form().getByRole("radio", { name: "What a guest sees" }));
@@ -273,7 +278,10 @@ test("a refused result stays in the form with the reason, and can be put right",
 });
 
 test("a result that doesn't reach the server comes back, also when the form was closed meanwhile", async () => {
-  await openForm(only("spec"));
+  const retry = { questions: 0, answers: 0, references: [] };
+  await openForm(only("spec"), {
+    stages: [{ name: "Spec", state: "running", agents: [agent("Spec", "running", { retry })] }],
+  });
   type("Spec", "docs/spec.md");
   let fail = (_error: Error) => {};
   answer.mockImplementation(() => new Promise((_resolve, reject) => (fail = reject)));
@@ -281,8 +289,9 @@ test("a result that doesn't reach the server comes back, also when the form was 
   expect(canSend()).toBe(false);
   await press(form().getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+  // Until its call has ended there is no second dialog, which could then be open beside it.
   await press(screen.getByRole("button", { name: "Run controls" }));
-  await press(screen.getByRole("menuitem", { name: "Set result by hand" }));
+  await press(screen.getByRole("menuitem", { name: "Retry Spec" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   await act(async () => fail(new Error("Paseo is not reachable")));
   expect(form().getByRole<HTMLInputElement>("textbox", { name: "Spec" }).value).toBe("docs/spec.md");

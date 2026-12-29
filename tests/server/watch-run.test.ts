@@ -1,6 +1,6 @@
 import { allRunsSubscription, runSubscription, startRunRpc } from "../../shared/run";
 import { triedSkills } from "../../server/skills";
-import { expect, test } from "./test";
+import { expect, git, test } from "./test";
 
 const { commit, date } = triedSkills;
 const work = "Visitors leave their address to get the newsletter";
@@ -96,7 +96,9 @@ test("the workspace list gets where every run stands, whenever that changes", as
   const { events } = paseo.plugin.watch(allRunsSubscription, {});
   expect(events).toEqual([{ runs: [] }]);
   const stands = async (standing: object) =>
-    expect.poll(() => events.at(-1)).toEqual({ runs: [{ workspaceId, stage: "Refine", questions: 0, ...standing }] });
+    expect
+      .poll(() => events.at(-1))
+      .toEqual({ runs: [{ workspaceId, stage: "Refine", questions: 0, ...standing }], isChange: true });
 
   await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const refine = await paseo.waitForAgent("Refine");
@@ -119,5 +121,23 @@ test("the workspace list gets where every run stands, whenever that changes", as
   // Never "finished" between two stages, and nothing is said twice.
   expect(events.flatMap(({ runs }) => runs).map(({ state }) => state)).not.toContain("finished");
   events.forEach((event, index) => expect(event).not.toEqual(events[index - 1]));
-  expect(paseo.plugin.watch(allRunsSubscription, {}).events).toEqual([events.at(-1)]);
+  expect(paseo.plugin.watch(allRunsSubscription, {}).events).toEqual([{ runs: events.at(-1)?.runs }]);
+});
+
+// There can be hundreds of runs, and nothing ever removes one.
+test("the workspace list gets only the run that has changed", async ({ paseo, workspaceId }) => {
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const refine = await paseo.waitForAgent("Refine");
+  const { directory } = paseo.workspace(workspaceId);
+  const other = "wks_2";
+  git(directory, "worktree", "add", "--quiet", "-b", "flyer", `${directory}-2`);
+  paseo.workspaces.push({ id: other, directory: `${directory}-2` });
+  await paseo.plugin.call(startRunRpc, { workspaceId: other, work: "Something else" });
+  await expect.poll(() => paseo.agents.length).toBe(2);
+  const { events } = paseo.plugin.watch(allRunsSubscription, {});
+  const named = () => events.map(({ runs }) => runs.map((run) => run.workspaceId));
+  expect(named()).toEqual([[workspaceId, other]]);
+  await refine.callTool("deliverer_ask", { questions: [question] });
+  await expect.poll(() => events.at(-1)?.runs[0]?.questions).toBe(1);
+  expect(new Set(named().slice(1).flat())).toEqual(new Set([workspaceId]));
 });

@@ -35,6 +35,8 @@ const childSchema = z.object({
   state: z.enum(agentStates),
   // 1 for one that the stage agent started, 2 for a child agent of that one, and so on.
   depth: z.number(),
+  // Only while it is stopped at a usage limit and the run still needs it. Its state is "failed" then.
+  atUsageLimit: z.boolean().optional(),
 });
 
 // How a run with a PR ended.
@@ -78,6 +80,8 @@ const agentSchema = z.object({
     })
     .optional(),
   state: z.enum(agentStates),
+  // Only while it has an open permission prompt of its own, which can be after it has finished.
+  needsPermission: z.boolean().optional(),
   // What the stage began with: the typed work, or what the stage before it reported.
   startedWith: z.string(),
   skills: skillsSchema,
@@ -255,8 +259,8 @@ export type Standing = z.infer<typeof standingSchema>;
 export const allRunsSubscription = defineSubscription({
   name: "runs.watch",
   input: z.object({}),
-  // Always every run, at the start and after every change of one of these.
-  event: z.object({ runs: z.array(standingSchema) }),
+  // Every run at the start, and then each one that has changed, with `isChange`.
+  event: z.object({ runs: z.array(standingSchema), isChange: z.boolean().optional() }),
 });
 
 // What a notification carries, so that a tap on it opens the Run tab.

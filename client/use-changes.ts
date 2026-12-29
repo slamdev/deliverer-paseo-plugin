@@ -2,7 +2,7 @@ import { settingsRpc } from "@getpaseo/plugin";
 import { useRpc, useSettings } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { type Settings, settingsDocument } from "../shared/settings";
 
 type Change = (now: Settings) => Settings;
@@ -23,6 +23,10 @@ interface Batch {
   saved: Promise<boolean>;
 }
 
+// What a screen that went away still saves. It is kept here, because a screen that opens meanwhile has to wait for it:
+// Paseo refuses the second of two saves that began with the same revision.
+let lateSave: Promise<void> | undefined;
+
 const readSettings = settingsRpc(settingsDocument.id).read;
 
 const applied = (changes: Change[], values: Settings) => changes.reduce((now, change) => change(now), values);
@@ -42,11 +46,16 @@ export function useChanges() {
   const [typed, setTyped] = useState<Typed[]>([]);
   const [pressed, setPressed] = useState<Change[]>([]);
   const storing = useRef<Batch>(null);
+  const [looks, lookAgain] = useReducer((count: number) => count + 1, 0);
 
   useEffect(() => {
     const left = typed.filter(({ isLeft }) => isLeft);
     const isWaiting = pressed.length > 0 || left.some(({ isRefused }) => !isRefused);
     if (settings.status !== "ready" || storing.current || !isWaiting) return;
+    if (lateSave) {
+      void lateSave.then(lookAgain);
+      return;
+    }
     const { values, revision, save } = settings;
     const next = tidy(applied([...left.map(({ change }) => change), ...pressed], values));
     const done = (saved: boolean) => {
@@ -60,7 +69,7 @@ export function useChanges() {
     const saved = isSame ? Promise.resolve(true) : save(next, revision);
     storing.current = { typed: left, pressed, saved };
     void saved.then(done);
-  }, [settings, typed, pressed]);
+  }, [settings, typed, pressed, looks]);
 
   const read = useRpc(readSettings);
   const toast = useToast();
@@ -73,7 +82,7 @@ export function useChanges() {
       ...typed.filter((entry) => !isStored || !batch?.typed.includes(entry)).map(({ change }) => change),
       ...pressed.slice(isStored ? batch?.pressed.length : 0),
     ];
-    if (rest.length === 0 || settings.status !== "ready") return;
+    if (rest.length === 0) return;
     // The save before it has changed the revision.
     const now = await read({});
     if (now.status !== "ready") throw new Error(now.error);
@@ -84,8 +93,15 @@ export function useChanges() {
   }
   const onGone = useRef(() => {});
   useEffect(() => {
-    onGone.current = () =>
-      void saveTheRest().catch(() => toast.error("Your last change to the settings was not saved."));
+    onGone.current = () => {
+      const save = Promise.resolve(lateSave)
+        .then(saveTheRest)
+        .catch(() => toast.error("Your last change to the settings was not saved."))
+        .finally(() => {
+          if (lateSave === save) lateSave = undefined;
+        });
+      lateSave = save;
+    };
   });
   useEffect(() => () => onGone.current(), []);
 

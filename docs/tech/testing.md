@@ -182,6 +182,7 @@ a panel and a settings screen. `OpenPanel` puts a panel in a tab that remembers 
   `send` gives a contract's event to every open subscription, and to later ones as their first. `fail` ends them with an
   error. As in Paseo, an event that breaks the contract ends the subscription too. `stopPlugin` and then `reconnect` play
   a restart of Paseo: what was open ends, what is new is refused, and then the page is connected again.
+  After `loseConnection`, what is opened hears of no connection until `reconnect`.
 - **What the client entry adds to Paseo**, such as a panel, a slash command or a card in the chat, comes from
   `loadClientPart` in `tests/ui/client-part.tsx`, which runs the real `index.client.tsx`. `submit` beside it types a
   command. What the entry itself subscribes to, for the badges and for the run that the Run tab and the cards show, comes

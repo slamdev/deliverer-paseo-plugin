@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import { answerText, isAnswered, type RoundView } from "../shared/questions";
 import { AnswerFields } from "./answer-fields";
 import { Button, type Look, useStyles } from "./look";
+import { pressOnSpace } from "./press-on-space";
 import { useAnswers } from "./use-answers";
 
 interface Props {
@@ -36,13 +37,15 @@ export function QuestionSheet({ look, workspaceId, agentId, round, problem, onPr
 
   function step(index: number, label: string, done: boolean) {
     const selected = index === at;
+    const open = () => setAt(index);
     return (
       <Pressable
         key={index}
         role="tab"
         aria-label={label}
         aria-selected={selected}
-        onPress={() => setAt(index)}
+        onPress={open}
+        {...pressOnSpace(open)}
         style={{
           minWidth: touch,
           height: touch,
@@ -121,7 +124,7 @@ export function QuestionSheet({ look, workspaceId, agentId, round, problem, onPr
         )}
       </ScrollView>
       {problem !== null && (
-        <Text accessibilityRole="alert" style={{ ...styles.danger, paddingHorizontal: 16 }}>
+        <Text accessibilityRole="alert" style={{ ...styles.danger, paddingHorizontal: 16 }} selectable>
           {problem}
         </Text>
       )}

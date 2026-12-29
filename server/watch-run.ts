@@ -16,6 +16,7 @@ import {
   asOf,
   findHandedOn,
   handedOn,
+  isHalted,
   isLeftOut,
   nameOf,
   nameOfChild,
@@ -62,6 +63,7 @@ function toSummary(run: StoredRun): Summary | null {
 }
 
 function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): ChildView[] {
+  const limited = isHalted(run, agent) ? [] : childrenAtUsageLimit(agent, seen);
   const startedBy = (parentId: string, depth: number): ChildView[] =>
     agent.children
       // The others are about to start, or never did.
@@ -72,6 +74,7 @@ function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): Chil
           name: nameOfChild(child),
           state: readChildState(run, agent, child, seenWithChildren(seen, child, agent.children)),
           depth,
+          ...(limited.includes(child) && { atUsageLimit: true }),
         },
         ...startedBy(child.id, depth + 1),
       ]);
@@ -135,6 +138,7 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView
           ...(agent.dismissed === "replaced" && { replaced: true }),
           ...(canBeReplaced(agent) && { retry: toRetry(run, agent) }),
           ...readState(run, agent, seen),
+          ...(!isHalted(run, agent) && seen.get(agent.id).prompts.length > 0 && { needsPermission: true }),
           startedWith: findStage(agent).startedWith(asOf(run, agent), agent),
           skills: agent.skills,
           created: agent.created,

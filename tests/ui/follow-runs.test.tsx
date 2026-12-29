@@ -70,6 +70,18 @@ test("a workspace without a run has no badge, until one starts there", () => {
   expect(screen.getByText("Spec")).toBeTruthy();
 });
 
+test("a change of one run leaves the others as they were", () => {
+  const other = { ...standing, workspaceId: "workspace-2", stage: "Spec", childWorkspaces: ["workspace-9"] };
+  stand(standing, other);
+  server.send(allRunsSubscription, { runs: [{ ...standing, stage: "Trim" }], isChange: true });
+  drawBadge();
+  expect(screen.getByText("Trim")).toBeTruthy();
+  drawBadge("workspace-2");
+  expect(screen.getByText("Spec")).toBeTruthy();
+  drawBadge("workspace-9");
+  expect(screen.getByText("Part of a run")).toBeTruthy();
+});
+
 // Paseo throws when a workspace gets the same button twice.
 test("only a workspace with a run has the header button, which opens the Run tab", async () => {
   expect(client.headerButtons.size).toBe(0);

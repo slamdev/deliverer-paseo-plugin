@@ -1,5 +1,5 @@
-import { AgentChat } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
+import { AgentChat, useToast } from "@getpaseo/plugin/client/ui";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import type { AgentView } from "../shared/run";
 import { Button, type Look } from "./look";
@@ -16,7 +16,17 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
   // The round that the human left for the message box. The next one opens the sheet again.
   const [left, setLeft] = useState<string>();
   const [problem, setProblem] = useState<{ roundId: string; text: string }>();
+  const toast = useToast();
+  const isGone = useRef(false);
+  useEffect(() => () => void (isGone.current = true), []);
   const inChat = round === null || round.id === left;
+
+  function note(roundId: string, text: string | null): void {
+    setProblem(text === null ? undefined : { roundId, text });
+    // The human looks at another chat by now, which can have questions of its own.
+    if (text !== null && isGone.current) toast.error(`${name}: ${text}`);
+  }
+
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
@@ -35,7 +45,7 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
           agentId={id}
           round={round}
           problem={problem?.roundId === round.id ? problem.text : null}
-          onProblem={(text) => setProblem(text === null ? undefined : { roundId: round.id, text })}
+          onProblem={(text) => note(round.id, text)}
           hidden={inChat}
           onChat={() => setLeft(round.id)}
         />

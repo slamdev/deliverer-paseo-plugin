@@ -1,11 +1,12 @@
 import { useRpc } from "@getpaseo/plugin/client";
-import { Icon, useToast } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { reasonOf } from "../shared/reason-of";
 import { type AgentView, continueRunRpc, type RunView, stopRunRpc } from "../shared/run";
 import type { StageId } from "../shared/stages";
 import { Header, type Look, useStyles } from "./look";
+import { pressOnSpace } from "./press-on-space";
 import { RetryDialog } from "./retry-dialog";
 import { SetResult } from "./set-result";
 import { STATES } from "./state-words";
@@ -86,29 +87,32 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
         <View
           role="menu"
           aria-label="Run controls"
-          style={{ padding: 8, borderBottomWidth: 1, borderColor: colors.border }}
+          style={{ maxHeight: "50%", borderBottomWidth: 1, borderColor: colors.border }}
         >
-          {controls.map(({ id, label, icon, disabled = false, act }) => (
-            <Pressable
-              key={id ?? label}
-              role="menuitem"
-              disabled={disabled}
-              onPress={() => void press(act)}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-                minHeight: touch,
-                paddingHorizontal: 8,
-                opacity: disabled ? 0.5 : 1,
-              }}
-            >
-              <Icon name={icon} size={16} color={colors.foreground} />
-              <Text style={{ ...text, flex: 1 }} numberOfLines={1}>
-                {label}
-              </Text>
-            </Pressable>
-          ))}
+          <ScrollView contentContainerStyle={{ padding: 8 }}>
+            {controls.map(({ id, label, icon, disabled = false, act }) => (
+              <Pressable
+                key={id ?? label}
+                role="menuitem"
+                disabled={disabled}
+                onPress={() => void press(act)}
+                {...(!disabled && pressOnSpace(() => void press(act)))}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                  minHeight: touch,
+                  paddingHorizontal: 8,
+                  opacity: disabled ? 0.5 : 1,
+                }}
+              >
+                <Icon name={icon} size={16} color={colors.foreground} />
+                <Text style={{ ...text, flex: 1 }} numberOfLines={1}>
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
         </View>
       )}
       {toRetry && (

@@ -159,6 +159,35 @@ test("a question that comes again in a new round keeps its answer", async ({ pas
   expect(openRound()?.answers).toEqual([nothing, nothing, ofGuests]);
 });
 
+// A page that was offline saves late, and the human can have gone on with another device meanwhile.
+test("an answer that was made on another one than the stored one is not saved", async ({
+  paseo,
+  refine,
+  openRound,
+}) => {
+  await ask(refine, cancel, reminders, size);
+  const target = { agentId: refine.id, roundId: openRound()?.id ?? "" };
+  const phone = { picks: ["Two hours before"], text: "" };
+  await save(paseo, refine, openRound(), [phone, null, null]);
+  const guests = { picks: ["Guests"], text: "" };
+  const late = { ...target, answers: [{ picks: [], text: "Until noo" }, guests, null] };
+  expect(await paseo.plugin.call(saveAnswersRpc, { ...late, madeOn: [nothing, nothing, null] })).toEqual({
+    refused: null,
+    overtakenBy: [phone, null, null],
+  });
+  expect(openRound()?.answers).toEqual([phone, guests, nothing]);
+
+  // The same answer again is no other one.
+  const again = { ...target, answers: [phone, null, null], madeOn: [nothing, null, null] };
+  expect(await paseo.plugin.call(saveAnswersRpc, again)).toEqual({ refused: null });
+  const noon = { picks: [], text: "Until noon" };
+  await paseo.plugin.call(saveAnswersRpc, { ...target, answers: [noon, null, null], madeOn: [phone, null, null] });
+  expect(openRound()?.answers).toEqual([noon, guests, nothing]);
+  // A page from before an update of the plugin doesn't say what its answers were made on.
+  expect(await save(paseo, refine, openRound(), [phone, null, null])).toEqual({ refused: null });
+  expect(openRound()?.answers).toEqual([phone, guests, nothing]);
+});
+
 // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
 test("the same round again counts as the first one", async ({ paseo, refine, openRound }) => {
   await ask(refine, cancel, size);

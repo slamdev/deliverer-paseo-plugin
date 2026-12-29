@@ -233,6 +233,7 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   expect(events.at(-1)).toEqual(finished);
   expect(all.events.at(-1)).toEqual({
     runs: [{ workspaceId, stage: "Ship", state: "finished", ending: "shipped", questions: 0 }],
+    isChange: true,
   });
 
   await paseo.reloadPlugin();

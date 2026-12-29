@@ -4,6 +4,7 @@ import {
   answerText,
   changeAnswerRpc,
   isAnswered,
+  isSameAnswer,
   type Question,
   saveAnswersRpc,
   sendAnswersRpc,
@@ -56,15 +57,24 @@ function note(agent: StoredAgent | StoredChild): void {
 }
 
 export function handleAnswers(server: PluginServerContext, runs: RunStore, messages: Messages): void {
-  server.handle(saveAnswersRpc, ({ agentId, roundId, answers }) => {
+  server.handle(saveAnswersRpc, ({ agentId, roundId, answers, madeOn }) => {
     let saved = false;
+    const overtakenBy = answers.map((): Answer | null => null);
     runs.changeAgent(agentId, (agent) => {
       const round = openRound(agent);
       if (round?.id !== roundId) return;
       saved = true;
-      round.answers = round.answers.map((old, index) => answers[index] ?? old);
+      round.answers = round.answers.map((old, index) => {
+        const answer = answers[index];
+        if (!answer || isSameAnswer(answer, old)) return old;
+        const seen = madeOn?.[index];
+        if (!seen || isSameAnswer(seen, old)) return answer;
+        overtakenBy[index] = old;
+        return old;
+      });
     });
-    return saved ? { refused: null } : GONE;
+    if (!saved) return GONE;
+    return { refused: null, ...(overtakenBy.some(Boolean) && { overtakenBy }) };
   });
 
   server.handle(sendAnswersRpc, async ({ agentId, roundId }, { paseo }) => {

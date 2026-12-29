@@ -1,5 +1,5 @@
 import { countQuestions } from "../shared/questions";
-import type { AgentView, Ending, StageState, StageView } from "../shared/run";
+import type { AgentView, ChildView, Ending, StageState, StageView } from "../shared/run";
 
 interface Shown {
   words: string;
@@ -47,11 +47,17 @@ export const describeStage = ({ state, agents, setByHand }: StageView) =>
 
 const SET_BY_HAND = "set by hand";
 
-// The state of a stage with all its agents, or of one agent, with the number of open questions.
+export const describeChild = ({ state, atUsageLimit }: ChildView) =>
+  atUsageLimit ? "at a usage limit" : STATES[state].words;
+
+// The state of a stage with all its agents, or of one agent, with what else is open there.
 export function describe(state: StageState, agents: AgentView[]): string {
   const { words } = STATES[state];
   const open = agents.reduce((sum, { round }) => sum + (round?.questions.length ?? 0), 0);
-  if (open === 0) return words;
-  const questions = countQuestions(open);
-  return state === "waiting" ? questions : `${words} · ${questions}`;
+  if (open > 0) {
+    const questions = countQuestions(open);
+    return state === "waiting" ? questions : `${words} · ${questions}`;
+  }
+  const isPrompting = state !== "waiting" && agents.some(({ needsPermission }) => needsPermission);
+  return isPrompting ? `${words} · needs a permission` : words;
 }

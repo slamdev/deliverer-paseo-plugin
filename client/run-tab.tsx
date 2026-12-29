@@ -1,8 +1,9 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { Loading } from "@getpaseo/plugin/client/ui";
+import { useEffect } from "react";
 import { Text, View } from "react-native";
 import { STAGE_NAMES } from "../shared/stages";
-import { USAGE, useStart } from "./deliver";
+import { forgetStart, USAGE, useStart } from "./deliver";
 import { Button, Page, useStyles } from "./look";
 import { HasRunNotice, RefusedStart } from "./refused-start";
 import { Run, Starting } from "./run";
@@ -19,9 +20,15 @@ interface Props extends PluginWorkspacePanelProps {
 export function RunTab({ theme, layout, workspaceId, tab, openSettings, openRun }: Props) {
   const look = { theme, layout };
   const styles = useStyles(look);
-  const start = useStart(workspaceId);
-  const refused = start && start.reasons !== null ? start : null;
   const { run, unreadable, error, tryAgain } = useRun(workspaceId);
+  const asked = useStart(workspaceId);
+  // Whether the run that is there is the one that was asked for.
+  const isThere = run != null && (asked?.state === "accepted" || (asked?.state === "lost" && asked.work === run.work));
+  useEffect(() => {
+    if (isThere) forgetStart(workspaceId);
+  }, [isThere, workspaceId]);
+  const start = isThere ? undefined : asked;
+  const refused = start?.state === "refused" || start?.state === "lost" ? start : null;
 
   function content() {
     // Also before the first answer about the run, because this page has the typed work.
@@ -47,10 +54,7 @@ export function RunTab({ theme, layout, workspaceId, tab, openSettings, openRun 
     if (run) {
       return (
         <>
-          {/* The same work has its run here, also where only the answer to the start was lost. */}
-          {refused && refused.work !== run.work && (
-            <HasRunNotice look={look} workspaceId={workspaceId} work={refused.work} />
-          )}
+          {refused && <HasRunNotice look={look} workspaceId={workspaceId} work={refused.work} />}
           {run.summary && (
             <RunSummary look={look} workspaceId={workspaceId} summary={run.summary} leftovers={run.leftovers} />
           )}

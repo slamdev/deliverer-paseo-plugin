@@ -86,9 +86,12 @@ export function followRuns(client: PluginClientContext): void {
   }
 
   function followStandings() {
-    const subscription = client.subscribe(allRunsSubscription, {}, ({ runs }) => {
-      standings = new Map(runs.map((standing) => [standing.workspaceId, standing]));
-      runOfChild = new Map(runs.flatMap((run) => (run.childWorkspaces ?? []).map((id) => [id, run.workspaceId])));
+    const subscription = client.subscribe(allRunsSubscription, {}, ({ runs, isChange }) => {
+      if (!isChange) standings = new Map();
+      for (const standing of runs) standings.set(standing.workspaceId, standing);
+      runOfChild = new Map(
+        [...standings.values()].flatMap((run) => (run.childWorkspaces ?? []).map((id) => [id, run.workspaceId])),
+      );
       addMissingButtons();
       for (const listener of listeners) listener();
     });

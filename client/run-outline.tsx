@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { AgentView, ChildView, Leftovers, RunView, SkillsView, StageState, StageView } from "../shared/run";
 import { type Look, useStyles } from "./look";
-import { describe, describeAgent, describeStage, STATES } from "./state-words";
+import { describeAgent, describeChild, describeStage, STATES } from "./state-words";
 
 const nameSkills = (skills: SkillsView) =>
   skills.from === "tried" ? `${skills.commit.slice(0, 7)} · ${skills.date}` : `${skills.directory} · not tried`;
@@ -32,7 +32,7 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
         under={under + child.depth}
         name={child.name}
         state={child.state}
-        words={describe(child.state, [])}
+        words={describeChild(child)}
         {...chatOf(child)}
       />
     ));
