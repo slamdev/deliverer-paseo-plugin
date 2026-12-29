@@ -16,7 +16,7 @@
     "check:e2e": "playwright test"
   },
   "devDependencies": {
-    "@agentclientprotocol/sdk": "2.16.0",
+    "@agentclientprotocol/sdk": "2.16.1",
     "@getpaseo/cli": "0.23.0",
     "@getpaseo/plugin": "0.23.0",
     "@getpaseo/server": "0.23.0",
