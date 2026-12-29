@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import "./tests/without-outer-git.ts";
+import "./dev/without-outer-git.ts";
 
 export default defineConfig({
   testDir: "tests/e2e",

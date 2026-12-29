@@ -2,6 +2,7 @@ import path from "node:path";
 import { type AgentToolDefinition, defineAgentTool } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import { agentText } from "./agent-texts";
+import { decode } from "../shared/skills";
 import { type SkillCopies, withoutFrontmatter } from "./skills";
 
 const MAIN_FILE = "SKILL.md";
@@ -21,8 +22,10 @@ export function createSkillTool(copies: SkillCopies, copy: string): AgentToolDef
           text: `The plugin does not have a skill "${name}". If your own Skill tool has it, use that.`,
         };
       }
-      const key = path.posix.normalize(file.replace(/#.*$/, ""));
-      const text = Object.hasOwn(files, key) ? files[key] : undefined;
+      const link = path.posix.normalize(file.replace(/#.*$/, ""));
+      // A file has its decoded name, and the link that the agent takes the path from can be escaped.
+      const key = [link, decode(link)].find((one) => Object.hasOwn(files, one));
+      const text = key === undefined ? undefined : files[key];
       if (text === undefined) {
         const others =
           Object.keys(files)

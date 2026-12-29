@@ -25,7 +25,7 @@ function linkedFiles(markdown: string): string[] {
   ).filter((link) => link !== "" && !/^(?:[a-z][a-z+.-]*:|\/)/i.test(link));
 }
 
-function decode(link: string): string {
+export function decode(link: string): string {
   try {
     return decodeURIComponent(link);
   } catch {
@@ -62,6 +62,8 @@ export function readSkills(read: (file: string) => string | null | undefined): {
         return;
       }
       files[file] = text;
+      // In a script or an HTML template, code can look like a link.
+      if (!file.endsWith(".md")) return;
       for (const link of linkedFiles(text)) add(follow(link, file), file);
     };
     add("SKILL.md", null);

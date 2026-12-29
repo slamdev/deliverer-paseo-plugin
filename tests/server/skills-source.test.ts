@@ -2,7 +2,6 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { onTestFinished } from "vitest";
 import { type Reason, runSubscription, startRunRpc } from "../../shared/run";
-import { readOwnSkills } from "../../server/skills";
 import bundled from "../../server/skills.generated.json";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
@@ -215,18 +214,4 @@ test("an agent keeps its skills over an update of the plugin, also for child age
     { agents: [{ skills: { from: "tried", commit, date } }] },
     { agents: [{ skills: { from: "tried", commit: "f".repeat(40), date: "2027-01-02" } }] },
   ]);
-});
-
-test("links to folders, with escaped characters and in angle brackets name what is there", async ({ paseo }) => {
-  const own = ownSkills(paseo);
-  const skill = path.join(own.directory, "skills/engineering/tdd");
-  mkdirSync(path.join(skill, "examples"));
-  writeFileSync(path.join(skill, "good tests.md"), "Good tests");
-  writeFileSync(
-    path.join(skill, "SKILL.md"),
-    "[1](examples/) [2](examples) [3](good%20tests.md) [4](<good tests.md>) [5](/etc/hosts) [6](#top) [7](mailto:a@b.c)",
-  );
-  const { skills, reasons } = readOwnSkills(own.directory);
-  expect(reasons).toEqual([]);
-  expect(skills.tdd).toHaveProperty(["good tests.md"], "Good tests");
 });

@@ -1,9 +1,10 @@
 // Imports only Node's own modules, also through other files: Paseo runs this in an installation from Git, which has no
 // `node_modules`.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { readSkills } from "../shared/skills.ts";
+import "./without-outer-git.ts";
 import { writeGenerated } from "./write-generated.ts";
 
 export function bundleSkills(): void {
@@ -19,7 +20,9 @@ export function bundleSkills(): void {
   const [commit, date] = git("-C", submodule, "log", "-1", "--format=%H %cs").trim().split(" ");
   const { skills, missing } = readSkills((file) => {
     const source = path.join(submodule, "skills", file);
-    return existsSync(source) ? readFileSync(source, "utf8") : null;
+    const found = statSync(source, { throwIfNoEntry: false });
+    if (found?.isDirectory()) return undefined;
+    return found ? readFileSync(source, "utf8") : null;
   });
   if (missing.length > 0) throw new Error(`The skills lack ${missing.join(", ")}`);
 

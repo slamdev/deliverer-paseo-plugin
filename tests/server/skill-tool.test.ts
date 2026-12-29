@@ -46,6 +46,14 @@ test("an agent gets the files that a skill links to", async ({ paseo, workspaceI
   }
 });
 
+// Links are stored under the names of the files.
+test("an agent can pass the path of a file as an escaped link has it", async ({ paseo, workspaceId }) => {
+  const refine = await startRefine(paseo, workspaceId);
+  expect(await refine.callTool("deliverer_skill", { name: "tdd", file: "mocking%2Emd" })).toEqual({
+    text: expect.stringContaining("# When to Mock"),
+  });
+});
+
 test("the skill tool is described word for word", async ({ paseo, workspaceId }) => {
   const refine = await startRefine(paseo, workspaceId);
   expect(refine.describe("deliverer_skill")).toBe(

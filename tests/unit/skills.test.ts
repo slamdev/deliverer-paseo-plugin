@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test } from "vitest";
 import type { StoredRun } from "../../server/run-store";
 import type { Rows } from "../../server/settings-rows";
-import { triedSkills } from "../../server/skills";
+import { readOwnSkills, triedSkills } from "../../server/skills";
 import { firstPrompt, handoffSuffix, type Stage, STAGES } from "../../server/stages";
 import { isFirstPrompt } from "../../shared/first-prompt";
 import { readSkills } from "../../shared/skills";
@@ -214,4 +214,28 @@ test("skips links inside code", () => {
   );
   write("engineering/tdd/tests.md", "Good tests");
   expect(Object.keys(readMadeUp().skills.tdd ?? {})).toEqual(["SKILL.md", "tests.md"]);
+});
+
+// In code, an index before a call reads like a link.
+test("follows no link in a file that isn't Markdown", () => {
+  write("engineering/tdd/SKILL.md", "Run [the check](check.mjs)");
+  write("engineering/tdd/check.mjs", "handlers[name](event);");
+  const { skills, missing } = readMadeUp();
+  expect(Object.keys(skills.tdd ?? {})).toEqual(["SKILL.md", "check.mjs"]);
+  expect(missing).toEqual([]);
+});
+
+test("links to folders, with escaped characters and in angle brackets name what is there", () => {
+  write("engineering/tdd/examples/one.md", "Nobody links here");
+  write("engineering/tdd/good tests.md", "Good tests");
+  write(
+    "engineering/tdd/SKILL.md",
+    "[1](examples/) [2](examples) [3](good%20tests.md) [4](<good tests.md>) [5](/etc/hosts) [6](#top) [7](mailto:a@b.c)",
+  );
+  const directory = mkdtempSync(path.join(tmpdir(), "own-skills-"));
+  onTestFinished(() => rmSync(directory, { recursive: true }));
+  cpSync(madeUp, path.join(directory, "skills"), { recursive: true });
+  const { skills, reasons } = readOwnSkills(directory);
+  expect(reasons).toEqual([]);
+  expect(Object.keys(skills.tdd ?? {})).toEqual(["SKILL.md", "good tests.md"]);
 });
