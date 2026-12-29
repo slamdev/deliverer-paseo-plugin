@@ -1,5 +1,5 @@
 import type { PluginHostNavigationActions, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { type Reason, type RunView, runSubscription } from "../../shared/run";
@@ -184,6 +184,34 @@ test("says nothing of a failed call when the run that is there has the same work
       "This workspace already has a run. New work needs a new workspace with the isolation “New worktree”.",
     ),
   ).toBeNull();
+});
+
+// The run with that work can be long over.
+test("says that the workspace has a run also when the same work is typed again", async () => {
+  server.send(runSubscription, { run: { ...run, work } });
+  deliver(work, refusedFor(hasRun));
+  openRunTab(refusedFor());
+  expect(
+    await screen.findByText(
+      "This workspace already has a run. New work needs a new workspace with the isolation “New worktree”.",
+    ),
+  ).toBeTruthy();
+});
+
+test.each([
+  { how: "worked", answer: refusedFor() },
+  { how: "lost its answer", answer: () => Promise.reject(new Error("Paseo is not reachable")) },
+])("a tab that is opened again knows nothing more of a start that $how", async ({ answer }) => {
+  server.send(runSubscription, { run: { ...run, work } });
+  deliver(work, answer);
+  openRunTab(refusedFor());
+  await screen.findByLabelText("Chat of agent-1");
+  await act(async () => {});
+  cleanup();
+  server.stopPlugin();
+  openRunTab(refusedFor());
+  await act(async () => {});
+  expect(screen.getByText("Loading file...")).toBeTruthy();
 });
 
 test("says when the typed work could not be copied", async () => {

@@ -18,12 +18,17 @@ interface Entry {
   choice: string;
   // Missing for what is not typed.
   hint?: string;
+  // What to know about one that is not typed.
+  note?: string;
 }
 
 const ENTRIES: Record<ResultField, Entry> = {
   briefing: { choice: "Briefing", hint: ISSUE },
   map: { choice: "Map", hint: `${ISSUE}. A map agent then looks for the tickets that can be worked.` },
-  ticket: { choice: "One ticket is closed" },
+  ticket: {
+    choice: "One ticket is closed",
+    note: "Close it in the tracker as well. Otherwise the next agent finds it open, and it starts again.",
+  },
   complete: { choice: "The whole map is complete" },
   spec: { choice: "Spec", hint: ISSUE },
   tickets: {
@@ -51,7 +56,7 @@ const NOTHING: Omit<Settable, "stage"> = { working: [], tickets: [] };
 
 // Asks for what a stage's agent would report. To send it is the confirmation.
 export function SetResult({ look, workspaceId, run, stage, onClose }: Props) {
-  const { sending, problem, setProblem, send, dialog } = useSending();
+  const { sending, problem, setProblem, send, dialog } = useSending(onClose);
   const styles = useStyles(look);
   const setResult = useRpc(setResultRpc);
   const listFiles = useRpc(uncommittedFilesRpc);
@@ -79,18 +84,24 @@ export function SetResult({ look, workspaceId, run, stage, onClose }: Props) {
   const [values, setValues] = useState<Partial<Record<ResultField, string>>>({});
 
   const value = (field && values[field]) ?? "";
-  const hint = field && ENTRIES[field].hint;
+  const { hint, note } = field ? ENTRIES[field] : {};
   const needsValue = field === "ticket" || hint !== undefined;
-  const stopped = field === "ticket" ? (tickets.find(({ reference }) => reference === value)?.working ?? []) : working;
+  // On Work the map, it depends on the choice whom this stops.
+  const stopped =
+    field === "ticket"
+      ? (tickets.find(({ reference }) => reference === value)?.working ?? [])
+      : field || stage !== "workTheMap"
+        ? working
+        : [];
   const enter = (entered: string) => {
     if (field) setValues({ ...values, [field]: entered });
     setProblem(null);
   };
 
-  const press = (sent: ResultField) => send(() => setResult({ workspaceId, stage, field: sent, value }), onClose);
+  const press = (sent: ResultField) => send(() => setResult({ workspaceId, stage, field: sent, value }));
 
   return (
-    <Modal title={`Set the result of ${STAGE_NAMES[stage]}`} {...dialog(onClose)}>
+    <Modal title={`Set the result of ${STAGE_NAMES[stage]}`} {...dialog}>
       <Modal.Content>
         <Text style={styles.text}>
           {isLast
@@ -118,6 +129,7 @@ export function SetResult({ look, workspaceId, run, stage, onClose }: Props) {
             onChoose={enter}
           />
         )}
+        {note && <Text style={styles.detail}>{note}</Text>}
         {field && (!needsChoice || hint) && (
           <View style={{ gap: 4 }}>
             {!needsChoice && <Text style={styles.text}>{ENTRIES[field].choice}</Text>}

@@ -23,10 +23,14 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
   const { questions = 0, answers = 0, references = [] } = agent.retry ?? {};
   const [withAnswers, setWithAnswers] = useState(answers > 0);
   const [values, setValues] = useState(references.map(({ value }) => value));
-  const { sending, problem, setProblem, send, dialog } = useSending();
+  const { sending, problem, setProblem, send, dialog } = useSending(onClose);
 
-  const corrections = references.map(({ id }, index) => ({ id, value: values[index] ?? "" }));
-  const press = () => send(() => retry({ agentId: agent.id, withAnswers, corrections }), onClose);
+  // Not what the human left as it was: it can have been corrected elsewhere since.
+  const corrections = references.flatMap(({ id, value: old }, index) => {
+    const value = values[index] ?? old;
+    return value === old ? [] : [{ id, value }];
+  });
+  const press = () => send(() => retry({ agentId: agent.id, withAnswers, corrections }));
 
   const consequences = [
     "A fresh agent takes over and carries on from what is there. This conversation is not carried over. Its chat stays, marked “replaced”, and so does everything the agent has made.",
@@ -36,7 +40,7 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
   ];
 
   return (
-    <Modal title={`Retry ${agent.name}?`} {...dialog(onClose)}>
+    <Modal title={`Retry ${agent.name}?`} {...dialog}>
       <Modal.Content>
         {consequences.map((consequence) => (
           <Text key={consequence} style={text}>

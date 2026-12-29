@@ -124,10 +124,8 @@ test("shows the references, and says what is wrong with a correction", async () 
   expect(answer).toHaveBeenCalledExactlyOnceWith("run.retry", {
     agentId: "Implement",
     withAnswers: false,
-    corrections: [
-      { id: "spec", value: "docs/spce.md" },
-      { id: "tickets.0", value: "docs/01.md" },
-    ],
+    // Only what was changed here: the other one can have been corrected elsewhere since.
+    corrections: [{ id: "spec", value: "docs/spce.md" }],
   });
   expect(asked.getByRole("alert").textContent).toBe(why);
   // What was typed stays, to be put right.
@@ -140,7 +138,9 @@ test("shows the references, and says what is wrong with a correction", async () 
 });
 
 test("a Retry that doesn't reach the server is said, also when its dialog was closed meanwhile", async () => {
-  tell([agent("Implement", "running", { retry: nothing })]);
+  tell([agent("Implement", "running", { retry: nothing })], {
+    settable: { stage: "implement", working: [], tickets: [] },
+  });
   let fail: (error: Error) => void = () => {};
   const answer = await openRunTab(vi.fn(() => new Promise<object>((_, reject) => (fail = reject))));
   await ask();
@@ -149,8 +149,9 @@ test("a Retry that doesn't reach the server is said, also when its dialog was cl
   expect(answer).toHaveBeenCalledTimes(1);
   await press(dialog().getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+  // Until its call has ended there is no second one, which could then be open beside it.
   await openControls();
-  await press(screen.getByRole("menuitem", { name: "Retry Implement" }));
+  await press(screen.getByRole("menuitem", { name: "Set result by hand" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   await act(async () => fail(new Error("Paseo is not reachable")));
   expect(dialog().getByRole("alert").textContent).toContain("Paseo is not reachable");

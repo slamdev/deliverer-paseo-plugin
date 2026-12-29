@@ -182,6 +182,52 @@ test("a change is sent once, and comes back with the reason when it does not rea
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+// Paseo keeps a tab that the human has left, and closes the dialog there as soon as it opens again.
+test("a refused change is said also after the human has gone to another tab", async () => {
+  toast.error.mockClear();
+  tell(first, second);
+  showMessage();
+  await summary();
+  press("button", CHANGE);
+  press("radio", "Two hours before");
+  let answerNow = () => {};
+  const held = new Promise<void>((resolve) => (answerNow = resolve));
+  change = () => held.then(() => ({ refused: "This answer can no longer be changed." }));
+  press("button", "Send change");
+  press("button", "Close");
+  await act(async () => answerNow());
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith("This answer can no longer be changed.");
+
+  // One that stayed open says it itself.
+  press("button", "Send change");
+  await screen.findByRole("alert");
+  expect(toast.error).toHaveBeenCalledTimes(1);
+});
+
+test("a dialog that was closed stays closed once the change is accepted, whatever was typed last", async () => {
+  tell(first, second);
+  showMessage();
+  await summary();
+  const start = () => {
+    press("button", CHANGE);
+    press("radio", "Two hours before");
+    let answerNow = () => {};
+    const held = new Promise<void>((resolve) => (answerNow = resolve));
+    change = () => held.then(() => ({ refused: null }));
+    press("button", "Send change");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "At the latest" } });
+    return () => act(async () => answerNow());
+  };
+  const closed = start();
+  press("button", "Close");
+  await closed();
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  // One that is still open keeps it as the next change.
+  await start()();
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("At the latest");
+});
+
 test("a refused change is said also after the human has left the chat", async () => {
   toast.error.mockClear();
   tell(first, second);

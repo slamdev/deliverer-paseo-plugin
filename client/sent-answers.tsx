@@ -95,14 +95,13 @@ function SentAnswer({ look, workspaceId, target, question, answer, canChange }: 
   const change = useRpc(changeAnswerRpc);
   // The new answer, while the human works on it.
   const [draft, setDraft] = useState<Answer | null>(null);
-  const { sending, problem, setProblem, send, dialog } = useSending();
+  const { sending, problem, setProblem, send, dialog } = useSending(() => edit(null));
 
   function edit(next: Answer | null) {
     setDraft(next);
     setProblem(null);
   }
 
-  const { open, onOpenChange } = dialog(() => edit(null));
   const press = (changed: Answer) =>
     send(
       () => change({ ...target, answer: changed }),
@@ -125,7 +124,7 @@ function SentAnswer({ look, workspaceId, target, question, answer, canChange }: 
         />
       )}
       {/* Not in the chat itself: at its end, a chat follows whatever grows in it, and would push this out of sight. */}
-      <Modal title={question.title} open={open && draft !== null} onOpenChange={onOpenChange}>
+      <Modal title={question.title} {...dialog} open={dialog.open && draft !== null}>
         {draft && (
           <Modal.Content>
             <Markdown workspace={workspaceId}>{question.body}</Markdown>

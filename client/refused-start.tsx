@@ -20,7 +20,7 @@ export function RefusedStart({ look, workspaceId, start, openSettings, openRun }
   return (
     <Page look={look} title="The run did not start">
       <Work look={look} work={work} />
-      <Reasons look={look} reasons={reasons ?? []} openSettings={openSettings} openRun={openRun} />
+      <Reasons look={look} reasons={reasons} openSettings={openSettings} openRun={openRun} />
       <Button look={look} label="Start again" main onPress={() => begin(startRun, workspaceId, work)} />
     </Page>
   );

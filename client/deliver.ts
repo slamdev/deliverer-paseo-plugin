@@ -6,11 +6,14 @@ import { type Reason, startRunRpc } from "../shared/run";
 
 export const USAGE = "/deliver <work>";
 
-// A start that this device has asked for, and that is no run yet or didn't become one.
+// A start that this page has asked for. An accepted one stays until the Run tab has its run, which can come after the
+// answer.
 export interface Start {
   work: string;
-  // Why it was refused. `null` until the server part has answered.
-  reasons: Reason[] | null;
+  // "lost" is a call that failed. The server part can have started the run all the same.
+  state: "asked" | "accepted" | "refused" | "lost";
+  // Why there is no run, as far as this page knows.
+  reasons: Reason[];
 }
 
 type StartRun = (input: z.input<typeof startRunRpc.input>) => Promise<z.output<typeof startRunRpc.output>>;
@@ -39,18 +42,17 @@ export function forgetStart(workspaceId: string): void {
 }
 
 export function begin(startRun: StartRun, workspaceId: string, work: string): void {
-  const start: Start = { work, reasons: null };
+  const start: Start = { work, state: "asked", reasons: [] };
   setStart(workspaceId, start);
   // Unless a later command has taken its place.
-  const refuse = (reasons: Reason[]) => {
-    if (starts.get(workspaceId) === start) setStart(workspaceId, { ...start, reasons });
+  const note = (state: Start["state"], reasons: Reason[]) => {
+    if (starts.get(workspaceId) === start) setStart(workspaceId, { work, state, reasons });
   };
   startRun({ workspaceId, work }).then(
-    // A start that worked stays until the tab has the run, which can come after this answer.
-    ({ reasons }) => reasons.length > 0 && refuse(reasons),
+    ({ reasons }) => note(reasons.length > 0 ? "refused" : "accepted", reasons),
     (error: unknown) => {
       const detail = reasonOf(error);
-      refuse([{ title: "The plugin could not check or start the run", detail, inSettings: false }]);
+      note("lost", [{ title: "The plugin could not check or start the run", detail, inSettings: false }]);
     },
   );
 }
