@@ -82,14 +82,13 @@ function readPushedBranches(clone: string): string[] {
 const CREATES_ISSUE = /\bgh issue (?:create|new)\b/;
 
 // The issues that a shell command which creates some has printed. In six runs these were all that they had made, and none
-// of a run beside them.
+// of a run beside them. The help of the command shows it with the address of a real issue.
 function readCreatedIssues(chats: Known["chats"]): Set<string> {
   const outputs = [...chats.values()].flat().flatMap(({ detail: { command, output } = {} }) => {
     return typeof command === "string" && CREATES_ISSUE.test(command) && typeof output === "string" ? [output] : [];
   });
-  return new Set(
-    outputs.flatMap((output) => output.match(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+/g) ?? []),
-  );
+  const lines = outputs.flatMap((output) => output.split("\n")).filter((line) => !CREATES_ISSUE.test(line));
+  return new Set(lines.flatMap((line) => line.match(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+/g) ?? []));
 }
 
 /** Finds what a run made, once its agents can't make more. A fault is something that could not be read. */

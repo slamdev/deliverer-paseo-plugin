@@ -179,6 +179,20 @@ test("clears the issues that an agent created and never reported", () => {
 });
 
 // Its agent looked at the map, and it was made after the submit of this run too.
+// `gh issue create --help` shows how to name a parent, with an issue of another repository.
+test("takes no address in the help of a command for an issue that an agent created", () => {
+  const help = "$ gh issue create --parent https://github.com/cli/go-gh/issues/42";
+  const { made: found } = findMade(madeUpGitHub(others()), {
+    run: { agents: [] },
+    chats: new Map([["agent-1", [{ type: "tool_call", detail: { command: "gh issue create --help", output: help } }]]]),
+    clone: clonePushing(),
+    name: "own",
+    submittedAt: SUBMITTED,
+    branchesBefore: others().branches,
+  });
+  expect(found).toEqual(made({}));
+});
+
 test("leaves alone and lists the map of a run that plays at the same time", () => {
   const contents = others();
   contents.issues.push({ number: 11, createdAt: LATER, subIssues: [issue(12)] }, { number: 12, createdAt: LATER });
