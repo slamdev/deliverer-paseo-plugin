@@ -630,7 +630,10 @@ test("Settle starts again from the PR and the spec with the human's answers, and
       {
         retry: {
           answers: 1,
-          references: [reference("pr", "PR", `${pulls}/8`), reference("spec", "Spec", `${forge}/2`)],
+          references: [
+            reference("pr", "PR from the run's branch", `${pulls}/8`),
+            reference("spec", "Spec", `${forge}/2`),
+          ],
         },
       },
     ],
@@ -699,7 +702,10 @@ test("Review starts again from the PR and the spec with the human's answers", as
     agents: [
       {
         startedWith: `${pr}\n${forge}/2`,
-        retry: { answers: 1, references: [reference("pr", "PR", pr), reference("spec", "Spec", `${forge}/2`)] },
+        retry: {
+          answers: 1,
+          references: [reference("pr", "PR from the run's branch", pr), reference("spec", "Spec", `${forge}/2`)],
+        },
       },
     ],
   });
@@ -743,7 +749,16 @@ test("PR gets the corrected pull request of Settle", async ({ paseo, implement, 
   await finish(await paseo.waitForAgent("Settle"), { pr: `${pulls}/8` });
   const pr = await paseo.waitForAgent("PR");
   expect(shown("PR")).toMatchObject({
-    agents: [{ retry: { references: [reference("pr", "PR", `${pulls}/8`), reference("spec", "Spec", `${forge}/2`)] } }],
+    agents: [
+      {
+        retry: {
+          references: [
+            reference("pr", "PR from the run's branch", `${pulls}/8`),
+            reference("spec", "Spec", `${forge}/2`),
+          ],
+        },
+      },
+    ],
   });
   expect(await retry(pr, { corrections: [{ id: "pr", value: "9" }] })).toEqual({
     refused: '"9" is not the full web address of a PR.',

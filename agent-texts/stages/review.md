@@ -3,6 +3,7 @@ sent: First prompt of the Review agent, which has no skill
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
   merged-pr: What to do if the PR is merged already
+  pr-branch: What to do if the PR comes from another branch than the run's
   user: How to ask the user, and that a confirmation is a question too
   review-rules: What every custom reviewer is told after the human's prompt
   child-agents: How to start child agents and wait for them, with the child rules
@@ -38,6 +39,8 @@ Have the reviewers below look at this code, have what they rightly find fixed, a
 
 A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, which need not be the default branch.
 {{#pr}}
+
+{{> pr-branch}}
 
 {{> merged-pr}}
 {{/pr}}

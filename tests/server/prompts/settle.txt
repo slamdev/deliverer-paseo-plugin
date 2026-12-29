@@ -10,6 +10,8 @@ Where the spec and the tickets were silent, the agents that built this decided a
 
 A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, normally the default branch.
 
+**If the PR comes from another branch than `newsletter`**, its code is not in this workspace, and this run works and reports only on `newsletter`. Tell the user which branch the PR comes from, and ask how to go on before you do anything else.
+
 **If the PR is merged already**, push nothing more to it, because nobody would get that. Ask the user what to do with what is left. Either open a new draft PR from this branch into the same target, after you have merged the target branch into it. You go on with that one and report it. Or leave it, and report the merged PR.
 
 ## What you check

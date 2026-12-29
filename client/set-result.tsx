@@ -30,7 +30,7 @@ const ENTRIES: Record<ResultField, Entry> = {
     choice: "Tickets",
     hint: "One per line, blockers first: the ticket's web address or path, a space, its title",
   },
-  pr: { choice: "PR", hint: "Its web address" },
+  pr: { choice: "PR", hint: "Its web address. It has to come from the run's branch." },
   branch: { choice: "Branch, without a forge", hint: "Its name" },
   shipped: { choice: ENDING_NAMES.shipped },
   reverted: { choice: ENDING_NAMES.reverted },

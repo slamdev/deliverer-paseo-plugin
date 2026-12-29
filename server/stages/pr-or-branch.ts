@@ -26,7 +26,9 @@ export function branchOf({ branch }: StoredRun): string {
 
 function codeInput(run: StoredRun, stage: StageId): Input {
   const { pr, branch = "" } = codeOf(run, stage);
-  const [kind, label, value] = pr === undefined ? (["branch", "Branch", branch] as const) : (["pr", "PR", pr] as const);
+  // The later stages look at the run's own branch, also where the human corrects the PR.
+  const [kind, label, value] =
+    pr === undefined ? (["branch", "Branch", branch] as const) : (["pr", "PR from the run's branch", pr] as const);
   return {
     id: kind,
     label,
