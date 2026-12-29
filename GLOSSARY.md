@@ -121,7 +121,7 @@ The plugin tool an agent calls once to hand on what its stage produced, which mo
 _Avoid_: Result tool, handoff tool
 
 **Child rules**:
-The fixed text a stage agent copies into the prompt of every child agent it starts.
+The fixed text a stage agent copies into the prompt of every child agent it starts, except a reviewer.
 _Avoid_: Child suffix, subagent prompt
 
 **Briefing**:

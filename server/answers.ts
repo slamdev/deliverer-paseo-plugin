@@ -9,6 +9,7 @@ import {
   sendAnswersRpc,
 } from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
+import { reportsLast } from "../shared/stages";
 import { agentText } from "./agent-texts";
 import { valuesOfItsAgents } from "./continue-run";
 import type { Messages } from "./messages";
@@ -88,13 +89,18 @@ export function handleAnswers(server: PluginServerContext, runs: RunStore, messa
   server.handle(changeAnswerRpc, async ({ agentId, roundId, question: at, answer }, { paseo }) => {
     const run = runs.findByAgent(agentId);
     if (run?.stopped) return whileStopped("The answer can be changed");
-    const { rounds = [], dismissed } = findAgent(run, agentId) ?? {};
+    const agent = findAgent(run, agentId);
+    const { rounds = [], dismissed } = agent ?? {};
     if (dismissed) return NOT_SENT;
     const index = rounds.findIndex(({ id, sent }) => id === roundId && sent);
     const question = rounds[index]?.questions[at];
     const earlier = rounds[index]?.answers[at];
     if (!question || !earlier || !isAnswered(earlier)) return NOT_SENT;
-    const message = agentText("messages/changed-answer", { round: index + 1, ...questionAndAnswer(question, answer) });
+    const message = agentText("messages/changed-answer", {
+      round: index + 1,
+      ...questionAndAnswer(question, answer),
+      hasHandedOn: agent?.report !== undefined && !reportsLast(agent),
+    });
     const changed = { roundId, question: at, from: earlier, to: answer };
     try {
       await messages.send(agentId, message, { paseo, changed, note });

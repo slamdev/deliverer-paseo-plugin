@@ -54,7 +54,6 @@ export const review: Stage = {
       securityReview,
       hasCommand: codeReview !== null || securityReview !== null,
       hasCustom: customReviewers.length > 0,
-      hasOthers: codeReview !== null || customReviewers.length > 0,
       customReviewers,
       ...childAgentValues(rows),
     };

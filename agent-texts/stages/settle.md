@@ -84,7 +84,7 @@ An answer is a verdict: accept or overrule. If the user wrote something else, su
 5. **Give each overruled thread its verdict**, with the fix's commit. Until then it stays open, so that an open thread always means unfinished work.
 6. **Check the new assumptions** like the first ones and ask about them in another round. Go on until a fix brings none.
 
-If the user changes an answer that they had sent, the new one counts. If the code has to change for it, reopen the thread until that is done, then give it the new verdict.
+If the user changes an answer that they had sent, the new one counts. If the code has to change for it, reopen the thread until that is done, then give it the new verdict. After your report, the code is no longer yours to change: reopen the thread, reply with what the user decided, and leave it open.
 
 ## Posting assumptions
 

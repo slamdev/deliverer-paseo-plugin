@@ -263,5 +263,6 @@ test("recognises the answers as the agent text puts them, and no change", () => 
     wasStopped: false,
   });
   expect(drawMessage(client, answers)).not.toBeNull();
-  expect(drawMessage(client, agentText("messages/changed-answer", { round: 2, question, answer }))).toBeNull();
+  const change = agentText("messages/changed-answer", { round: 2, question, answer, hasHandedOn: false });
+  expect(drawMessage(client, change)).toBeNull();
 });

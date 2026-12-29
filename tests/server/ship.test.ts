@@ -8,7 +8,7 @@ import {
   startRunRpc,
   stopRunRpc,
 } from "../../shared/run";
-import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
+import { changeAnswerRpc, saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import { type ResultField, setResultRpc } from "../../shared/set-result";
 import type { StageId } from "../../shared/stages";
 import type { Agent } from "./stand-in/agents";
@@ -419,8 +419,26 @@ test("Ship starts again from a corrected PR and spec with the human's answers, a
   expect(fresh.created.prompt).toContain(`PR handed on ${pulls}/12, ready for review and with green checks.`);
   expect(fresh.created.prompt).toContain(`The spec is ${issues}/2. Read both`);
   expect(fresh.created.prompt).toContain(
-    "The user already answered these questions. Do not ask them again:\n\n**Who should review?**\nRolled out means a release\n\nAnswer: Nobody, merge it",
+    "The user already answered these questions, in this order. A later answer replaces an earlier one to the same question. Do not ask them again:\n\n**Who should review?**\nRolled out means a release\n\nAnswer: Nobody, merge it",
   );
   await finish(fresh, { ending: "shipped" });
   await expect.poll(() => run()?.summary).toMatchObject({ pr: `${pulls}/12`, spec: `${issues}/2` });
+});
+
+// No other agent works after the last stage.
+test("an answer that is changed after Ship's report is still Ship's to carry out", async ({
+  paseo,
+  ship,
+  finish,
+  stage,
+}) => {
+  await ship.callTool("deliverer_ask", { questions: [question] });
+  const target = { agentId: ship.id, roundId: stage("Ship")?.agents[0]?.round?.id ?? "" };
+  await paseo.plugin.call(saveAnswersRpc, { ...target, answers: [{ picks: ["Nobody, merge it"], text: "" }] });
+  await paseo.plugin.call(sendAnswersRpc, target);
+  ship.startTurn();
+  await finish(ship, { ending: "shipped" });
+  const answer = { picks: [], text: "Dana" };
+  expect(await paseo.plugin.call(changeAnswerRpc, { ...target, question: 0, answer })).toEqual({ refused: null });
+  expect(ship.messages.at(-1)?.text).toContain("Rework what followed from it");
 });

@@ -136,7 +136,8 @@ function partsOf(prompt: string) {
 const FIRST_STEP =
   "1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this, and the highest round in them is the one it was in. Finish that round first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then start the next round with all reviewers, whatever that one found, and go on counting from there. This holds also if it comes after the third, or if the user agreed with the earlier agent to stop or to go on without a reviewer that had failed.";
 const OTHER_REMOTE =
-  "**If the PR merges into a repository that is another remote here than `origin`**, as in a clone of a fork, `origin/<target>` is not what it is compared with. `git remote -v` shows it. Then put that remote's name in place of `origin` in every prompt, and in the fetch below. If that repository is no remote here, ask the user.";
+  "**If the PR merges into a repository that is another remote here than `origin`**, as in a clone of a fork or where no remote has that name, `origin/<target>` is not what it is compared with. `git remote -v` shows it. Then put that remote's name in place of `origin` before the target, in every prompt and in the fetch below. If that repository is no remote here, ask the user.";
+const NO_ORIGIN = "Without `origin`, `/security-review` can't run at all, so leave that reviewer out.";
 const howToStart = (places: string) => `## Reviewers
 
 A reviewer is a subagent too, but four things from the section above are different for it:
@@ -167,9 +168,7 @@ Always give a command its target, because it compares with the default branch ot
 
 ${FIRST_STEP}
 2. **Look for a skill or command with the name \`code-review\`** that would run in place of Claude's: a folder \`skills/<name>\` or a file \`<name>.md\` anywhere under \`commands\`, in the folder \`.claude\` of this repository and in \`~/.claude\`, or in \`$CLAUDE_CONFIG_DIR\` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
-3. **Without a remote called \`origin\`**, leave out \`origin/\` before the target in every prompt.
-
-${OTHER_REMOTE}
+3. ${OTHER_REMOTE}
 
 If every reviewer is left out, report, and say so in your last message.
 
@@ -195,9 +194,7 @@ Always give a command its target, because it compares with the default branch ot
 
 ${FIRST_STEP}
 2. **Look for a skill or command with the name \`security-review\`** that would run in place of Claude's: a folder \`skills/<name>\` or a file \`<name>.md\` anywhere under \`commands\`, in the folder \`.claude\` of this repository and in \`~/.claude\`, or in \`$CLAUDE_CONFIG_DIR\` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
-3. **Without a remote called \`origin\`**, \`/security-review\` can't run, so leave that reviewer out.
-
-${OTHER_REMOTE}
+3. ${OTHER_REMOTE} ${NO_ORIGIN}
 
 If every reviewer is left out, report, and say so in your last message.
 
@@ -213,6 +210,7 @@ const RULES = `\`\`\`markdown
 - **Change nothing**: no file, no commit and no branch. Push nothing, and post nothing on the pull request or anywhere else. This also holds where the text above or a skill asks for it.
 - **Subagents**: you may use those of your own kind, but don't create agents with Paseo's tool \`create_agent\`.
 - **Nobody answers questions.** Decide yourself, and say what you took for granted.
+- **Commands**: before you end your turn with your findings, stop every command that you left running, such as a server. As long as one runs, nobody gets them.
 - **Result**: your last message is all that counts. It lists every finding, each with its file and line, what goes wrong in which case, and how severe it is. If there are none, it says so.
 \`\`\``;
 
@@ -244,15 +242,13 @@ Look for code that gets slow with many readers.
   expect(firstRound).toBe(`## Before the first round
 
 ${FIRST_STEP}
-2. **Without a remote called \`origin\`**, leave out \`origin/\` before the target in every prompt.
-
-${OTHER_REMOTE}
+2. ${OTHER_REMOTE}
 
 If every reviewer is left out, report, and say so in your last message.
 
 `);
   expect(around).toBe(partsOf(storedPrompt("review")).around);
-  expect(suffix).not.toMatch(/Claude|code review\b(?! covers)|security review|code-review|security-review/i);
+  expect(suffix).not.toMatch(/Claude's|code review\b(?! covers)|security review|code-review|security-review/i);
 });
 
 // The settings screen shows them where no run is, so there is no branch to name.
@@ -277,9 +273,7 @@ test("with the security review and a custom reviewer on, only the first is left 
   });
   await finish(settle, { pr });
   const suffix = suffixOf(await paseo.waitForAgent("Review"));
-  expect(suffix).toContain(
-    "\n3. **Without a remote called `origin`**, `/security-review` can't run, so leave that reviewer out. In every other prompt, leave out `origin/` before the target.\n",
-  );
+  expect(suffix).toContain(`\n3. ${OTHER_REMOTE} ${NO_ORIGIN}\n`);
   expect(suffix).not.toMatch(/code-review/);
 });
 

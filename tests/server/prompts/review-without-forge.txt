@@ -28,8 +28,8 @@ Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agen
 - **Its prompt** is the task in your own words, followed by the block "Rules for this agent" below, copied word for word.
 - **Settings**: create every agent with provider `fake/small` and settings `{"modeId":"default","thinkingOptionId":"high"}`, and never detached. With other settings it is refused, and the refusal names the right ones.
 - **Waiting**: when only your agents have work left, end your turn. Paseo wakes you when one of them is done.
-- **A usage limit**: if one of your agents stops with the error of a usage or rate limit, its work is not lost, and it is continued without you. Start no other agent in its place, don't write to it and don't archive it. The same holds for an agent whose last message says that it waits for one like that. When nothing else is left to do, end your turn. Paseo wakes you when there is news.
-- **A failed one**: if one of your agents stopped with any other error and you want another one in its place, archive it with `archive_agent` first. Otherwise it goes on beside that one once the user continues the run.
+- **A usage limit of Claude**: if one of your agents that runs on Claude stops with the error of a usage or rate limit, its work is not lost, and it is continued without you. Start no other agent in its place, don't write to it and don't archive it. The same holds for an agent whose last message says that it waits for one like that. When nothing else is left to do, end your turn. Paseo wakes you when there is news.
+- **A failed one**: if one of your agents stopped with any other error, such as a limit of another provider, and you want another one in its place, archive it with `archive_agent` first. Otherwise it goes on beside that one once the user continues the run.
 - **A permission prompt** of one of your agents is the user's to answer, and they see it already. When Paseo tells you of one, never answer it with `respond_to_permission` and don't ask the user about it. If nothing else is left to do, end your turn.
 - **Its questions** come to you as its last message. Answer from your input where that settles it. Otherwise ask the user, then send the answer on with `send_agent_prompt`.
 
@@ -39,12 +39,12 @@ Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agen
 - **Skills**: wherever your task or a skill says to call the Skill tool with a name, call the tool `deliverer_skill` with that name and follow what it returns. It also returns the files a skill links to.
 - **Subagents**: whatever a skill calls a subagent is a Paseo agent. Create it with Paseo's `create_agent` tool, not with a subagent tool of your own, and copy this block word for word to the end of its prompt.
 - **Settings**: create every agent with provider `fake/small` and settings `{"modeId":"default","thinkingOptionId":"high"}`, and never detached. With other settings it is refused, and the refusal names the right ones.
-- **A usage limit**: if an agent that you started stops with the error of a usage or rate limit, its work is not lost, and it is continued without you. Start no other agent in its place, don't write to it and don't archive it. The same holds for an agent whose last message says that it waits for one like that. When nothing else is left to do, end your turn. Your last message then says that you are not done, and that you wait for an agent at its usage limit.
-- **A failed agent**: if an agent that you started stopped with any other error and you want another one in its place, archive it with `archive_agent` first. Otherwise both go on later.
+- **A usage limit of Claude**: if an agent that you started and that runs on Claude stops with the error of a usage or rate limit, its work is not lost, and it is continued without you. Start no other agent in its place, don't write to it and don't archive it. The same holds for an agent whose last message says that it waits for one like that. When nothing else is left to do, end your turn. Your last message then says that you are not done, and that you wait for an agent at its usage limit.
+- **A failed agent**: if an agent that you started stopped with any other error, such as a limit of another provider, and you want another one in its place, archive it with `archive_agent` first. Otherwise both go on later.
 - **A permission prompt** of an agent that you started is the user's to answer, and they see it already. When Paseo tells you of one, never answer it with `respond_to_permission`. If nothing else is left to do, end your turn.
 - **Questions**: you do not talk to the user, also where a skill says to ask them or to confirm with them. When only they can decide something, end your turn with the question as your last message. The answer arrives as your next message.
 - **Branch**: stay on the branch you start on.
-- **Commands**: before you end your turn with your result, stop every command that you left running, such as a server. As long as one runs, the agent who started you hears nothing.
+- **Commands**: before you end your turn with your result or a question, stop every command that you left running, such as a server. As long as one runs, the agent who started you hears nothing.
 - **Result**: your last message is all that the agent who started you gets.
 ```
 
@@ -84,6 +84,7 @@ The prompt of each one below is the text between its two fences, copied word for
 - **Change nothing**: no file, no commit and no branch. Push nothing, and post nothing on the pull request or anywhere else. This also holds where the text above or a skill asks for it.
 - **Subagents**: you may use those of your own kind, but don't create agents with Paseo's tool `create_agent`.
 - **Nobody answers questions.** Decide yourself, and say what you took for granted.
+- **Commands**: before you end your turn with your findings, stop every command that you left running, such as a server. As long as one runs, nobody gets them.
 - **Result**: your last message is all that counts. It lists every finding, each with its file and line, what goes wrong in which case, and how severe it is. If there are none, it says so.
 ```
 
@@ -109,7 +110,7 @@ Only what a reader sees.
 
 1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this, and the highest round in them is the one it was in. Finish that round first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then start the next round with all reviewers, whatever that one found, and go on counting from there. This holds also if it comes after the third, or if the user agreed with the earlier agent to stop or to go on without a reviewer that had failed.
 2. **Look for a skill or command with the name `code-review` or `security-review`** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
-3. **Without a remote called `origin`**, `/security-review` can't run, so leave that reviewer out. In every other prompt, leave out `origin/` before the target.
+3. **Without a remote called `origin`**, leave out `origin/` before the target in every prompt. Without `origin`, `/security-review` can't run at all, so leave that reviewer out.
 
 If every reviewer is left out, report, and say so in your last message.
 
@@ -117,7 +118,7 @@ If every reviewer is left out, report, and say so in your last message.
 
 1. **Fetch the target branch**: `git fetch origin <target>`. If `git rev-parse origin/HEAD` fails, run `git remote set-head origin --auto`.
 2. **Start all reviewers that are due at once**, in this workspace, and end your turn. In the first round all are due. Each is a fresh subagent, also one that has reviewed before. Go on when all are done.
-3. **Look whether each really reviewed.** Paseo cuts a long last message and says so at its end. Read such a one in full first, with `get_agent_activity` and a small `limit`. A reviewer failed if its turn failed for another reason than a usage limit, if its last message is an error or a question, or if it compared with something other than the target. Archive it with `archive_agent`, then start a fresh one in its place, once. If that fails too, ask the user whether to go on without it. If they agree, it is not due again.
+3. **Look whether each really reviewed.** Paseo cuts a long last message and says so at its end. Read such a one in full first, with `get_agent_activity` and a small `limit`. A reviewer failed if its turn failed for another reason than a usage limit of Claude, if its last message is an error or a question, or if it compared with something other than the target. Archive it with `archive_agent`, then start a fresh one in its place, once. If that fails too, ask the user whether to go on without it. If they agree, it is not due again.
 4. **Check every finding**, as described below.
 5. **Post them all**, before anything is fixed. Then answer and resolve those that need no fix.
 6. **Have the rest fixed**, push, and answer those.

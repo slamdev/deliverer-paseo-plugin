@@ -250,7 +250,8 @@ test("a child's own question tool is declined with the way to ask", async ({ sta
   const child = await refine.createChild({ title: "Explore", provider: "fake/large" });
   expect(await child.askPermission({ kind: "question", name: "AskUserQuestion" })).toEqual({
     type: "deny",
-    message: "Not shown to the user. End your turn with the question as your last message.",
+    message:
+      "Not shown to the user. If your rules say that nobody answers questions, decide yourself and say so in your result. Otherwise end your turn with the question as your last message.",
   });
 });
 

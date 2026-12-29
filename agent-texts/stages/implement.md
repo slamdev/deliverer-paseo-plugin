@@ -62,7 +62,7 @@ Without a forge, post nothing: the entries stay in the commit messages.
 
 ## Reporting
 
-When every ticket is merged, the review's findings are fixed, the assumptions are posted, the implementers' workspaces are archived, and everything is committed and pushed, report the draft as `pr`. Without a forge, report the `branch`.
+When every ticket is merged, the review's findings are fixed, the assumptions are posted, the implementers' workspaces are archived, and everything is committed and pushed, report the draft as `pr`. Without a forge, report the `branch`. If Paseo refuses to archive a workspace because of uncommitted files, leave it as it is, without `force` and without asking the user: once you have reported, its files are saved and it is archived.
 
 In your last message, give the number of assumptions posted, any that aren't on their line, and any you skipped because they were reversed. Without a forge, only say how many the commit messages hold.
 

@@ -23,7 +23,7 @@ These branches of its subagents were not merged: {{unmergedBranches}}
 {{/unmergedBranches}}
 {{#hasAnswers}}
 
-The user already answered these questions. Do not ask them again:
+The user already answered these questions, in this order. A later answer replaces an earlier one to the same question. Do not ask them again:
 {{/hasAnswers}}
 {{#answers}}
 

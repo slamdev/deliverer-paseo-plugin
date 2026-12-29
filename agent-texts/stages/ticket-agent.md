@@ -45,7 +45,7 @@ Work through the map {{map}}, with this ticket: {{reference}} ({{title}}). Other
 
 ## Reporting
 
-Keep this order, because another agent may close a ticket at the same moment: commit, close your ticket, bring the map up to date, then look up which tickets are workable now, then report.
+Keep this order, because another agent may close a ticket at the same moment: close your ticket, bring the map up to date, commit, then look up which tickets are workable now, then report.
 
 - `outcome`: `closed` when the ticket is answered or ruled out of scope, otherwise `handed back` with the `reason`
 - `workable`: every ticket of the map that can be worked now, not only those you unblocked

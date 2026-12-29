@@ -17,7 +17,6 @@ values:
   securityReview: The reviewer that runs Claude's `/security-review`, if the run has it
   hasCommand: Whether the run has one of the two that run a command of Claude's
   hasCustom: Whether the run has a custom reviewer
-  hasOthers: Whether the run has a reviewer beside the one that runs `/security-review`
   customReviewers: The custom reviewers that the run has
   name: Name of this custom reviewer, on one line
   prompt: The prompt that the human wrote for this custom reviewer
@@ -107,11 +106,7 @@ Provider `{{provider}}` and settings `{{settings}}`. Its prompt begins with:
 
 1. **Look for threads on the PR that begin with `FINDING`.** If there are any, an earlier agent began this, and the highest round in them is the one it was in. Finish that round first: look for fixes among the commits, answer what has no answer, and resolve what is answered. Then start the next round with all reviewers, whatever that one found, and go on counting from there. This holds also if it comes after the third, or if the user agreed with the earlier agent to stop or to go on without a reviewer that had failed.
 2. {{#hasCommand}}**Look for a skill or command with the name {{#codeReview}}`code-review`{{#securityReview}} or {{/securityReview}}{{/codeReview}}{{#securityReview}}`security-review`{{/securityReview}}** that would run in place of Claude's: a folder `skills/<name>` or a file `<name>.md` anywhere under `commands`, in the folder `.claude` of this repository and in `~/.claude`, or in `$CLAUDE_CONFIG_DIR` where that is set. If there is one, ask the user whether to use it or to leave that reviewer out.
-3. {{/hasCommand}}**Without a remote called `origin`**, {{#securityReview}}`/security-review` can't run, so leave that reviewer out.{{#hasOthers}} In every other prompt, leave out `origin/` before the target.{{/hasOthers}}{{/securityReview}}{{^securityReview}}leave out `origin/` before the target in every prompt.{{/securityReview}}
-{{#pr}}
-
-**If the PR merges into a repository that is another remote here than `origin`**, as in a clone of a fork, `origin/<target>` is not what it is compared with. `git remote -v` shows it. Then put that remote's name in place of `origin` in every prompt, and in the fetch below. If that repository is no remote here, ask the user.
-{{/pr}}
+3. {{/hasCommand}}{{#pr}}**If the PR merges into a repository that is another remote here than `origin`**, as in a clone of a fork or where no remote has that name, `origin/<target>` is not what it is compared with. `git remote -v` shows it. Then put that remote's name in place of `origin` before the target, in every prompt and in the fetch below. If that repository is no remote here, ask the user.{{/pr}}{{^pr}}**Without a remote called `origin`**, leave out `origin/` before the target in every prompt.{{/pr}}{{#securityReview}} Without `origin`, `/security-review` can't run at all, so leave that reviewer out.{{/securityReview}}
 
 If every reviewer is left out, report, and say so in your last message.
 
@@ -119,7 +114,7 @@ If every reviewer is left out, report, and say so in your last message.
 
 1. **Fetch the target branch**: `git fetch origin <target>`. If `git rev-parse origin/HEAD` fails, run `git remote set-head origin --auto`.
 2. **Start all reviewers that are due at once**, in this workspace, and end your turn. In the first round all are due. Each is a fresh subagent, also one that has reviewed before. Go on when all are done.
-3. **Look whether each really reviewed.** Paseo cuts a long last message and says so at its end. Read such a one in full first, with `get_agent_activity` and a small `limit`. A reviewer failed if its turn failed for another reason than a usage limit, if its last message is an error or a question, or if it compared with something other than the target. Archive it with `archive_agent`, then start a fresh one in its place, once. If that fails too, ask the user whether to go on without it. If they agree, it is not due again.
+3. **Look whether each really reviewed.** Paseo cuts a long last message and says so at its end. Read such a one in full first, with `get_agent_activity` and a small `limit`. A reviewer failed if its turn failed for another reason than a usage limit of Claude, if its last message is an error or a question, or if it compared with something other than the target. Archive it with `archive_agent`, then start a fresh one in its place, once. If that fails too, ask the user whether to go on without it. If they agree, it is not due again.
 4. **Check every finding**, as described below.
 5. **Post them all**, before anything is fixed. Then answer and resolve those that need no fix.
 6. **Have the rest fixed**, push, and answer those.

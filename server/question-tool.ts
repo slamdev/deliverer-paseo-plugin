@@ -49,7 +49,7 @@ export function declineOtherQuestionTools(server: PluginServerContext, runs: Run
     if (request.kind !== "question" || !run) return;
     const instead = findAgent(run, agent.id)
       ? "Ask with `deliverer_ask` instead."
-      : "End your turn with the question as your last message.";
+      : "If your rules say that nobody answers questions, decide yourself and say so in your result. Otherwise end your turn with the question as your last message.";
     return { type: "deny", message: `Not shown to the user. ${instead}` };
   });
 }

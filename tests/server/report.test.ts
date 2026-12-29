@@ -141,7 +141,12 @@ test("an answer that is changed after the report reaches the agent and doesn't m
 
   const answer = { picks: [], text: "As a feed" };
   expect(await paseo.plugin.call(changeAnswerRpc, { ...target, question: 0, answer })).toEqual({ refused: null });
-  expect(refine.messages.at(-1)?.text).toContain("Answers to round 1 (changed)\n\n**How it is sent**\nAs a feed\n\n");
+  expect(refine.messages.at(-1)?.text).toBe(`Answers to round 1 (changed)
+
+**How it is sent**
+As a feed
+
+This replaces the earlier answer. You have reported already, so change no code because of it and start no agent that does. Correct what you published, and tell the user what to pass on to the agent that works now.`);
   refine.startTurn();
   refine.endTurn();
   await aWhile();

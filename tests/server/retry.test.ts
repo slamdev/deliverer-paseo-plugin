@@ -450,7 +450,7 @@ async function answer(paseo: Paseo, agent: Agent, answers: Record<string, string
 
 const known = (...lines: [string, string][]) =>
   [
-    "The user already answered these questions. Do not ask them again:",
+    "The user already answered these questions, in this order. A later answer replaces an earlier one to the same question. Do not ask them again:",
     ...lines.map(([title, text]) => `**${title}**\nDecide this\n\nAnswer: ${text}`),
   ].join("\n\n");
 
@@ -641,7 +641,7 @@ test("Settle starts again from the PR and the spec with the human's answers, and
   expect(fresh.created.prompt).toBe(
     retried(
       settle.created.prompt?.replaceAll(`${pulls}/8`, `${pulls}/9`),
-      "The user already answered these questions. Do not ask them again:",
+      "The user already answered these questions, in this order. A later answer replaces an earlier one to the same question. Do not ask them again:",
       "**Signing up twice**\nThe second one changes nothing\n\nAnswer: Accept",
     ),
   );
@@ -707,7 +707,11 @@ test("Review starts again from the PR and the spec with the human's answers", as
   expect(await retry(review, { withAnswers: true })).toEqual({ refused: null });
   const fresh = await freshAfter(review);
   const answered = "**Go on after the third round?**\nDecide this\n\nAnswer: Yes";
-  const added = [REPLACED, "The user already answered these questions. Do not ask them again:", answered].join("\n\n");
+  const added = [
+    REPLACED,
+    "The user already answered these questions, in this order. A later answer replaces an earlier one to the same question. Do not ask them again:",
+    answered,
+  ].join("\n\n");
   // Its first prompt has no skill, so this follows the first paragraph.
   const paragraphs = review.created.prompt?.split("\n\n") ?? [];
   expect(fresh.created.prompt).toBe([...paragraphs.slice(0, 2), added, ...paragraphs.slice(2)].join("\n\n"));
