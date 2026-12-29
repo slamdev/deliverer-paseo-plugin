@@ -499,6 +499,7 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
       if (known) return;
       const messageId = options?.messageId;
       await paseo.admitMessage({ agent: agent.forHooks, text, source: "user", messageId }, account);
+      if (paseo.sendTakes) paseo.heldSends += 1;
       await paseo.untilPluginStops(paseo.sendTakes);
       if (paseo.cannotSend) throw new Error(paseo.cannotSend);
       agent.unarchive();

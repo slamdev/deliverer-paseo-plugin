@@ -508,7 +508,8 @@ test("the next stage starts only once the child agents have stopped too", async 
   paseo.cancelTakes = new Promise((resolve) => (end = resolve));
   expect(await set("refine", "briefing", issue(1))).toBeNull();
   refine.endTurn({ kind: "canceled", reason: "Interrupted" });
-  await aWhile();
+  // Longer than the plugin takes to catch up after its start, which must not start the next stage either.
+  await new Promise((resolve) => setTimeout(resolve, 800));
   expect(child.isInTurn).toBe(true);
   expect(paseo.agents).toEqual([refine, child]);
   end();

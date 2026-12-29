@@ -239,7 +239,7 @@ test("a workspace that stayed is no longer named once the human has dealt with i
   await prAgent.callTool("deliverer_report", { pr });
   prAgent.endTurn();
   await expect.poll(play.leftovers).toBeUndefined();
-  expect(play.branches()).toEqual(["newsletter"]);
+  await expect.poll(play.branches).toEqual(["newsletter"]);
 });
 
 test("a folder that a newer workspace uses is not named as left behind", async ({ paseo, play }) => {
@@ -1275,7 +1275,7 @@ test("a worktree of the human keeps its branches, and is not named", async ({ pa
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await aMoment();
   expect(play.branches()).toEqual(["idea", "newsletter", "plan"]);
-  expect(play.leftovers()).toBeUndefined();
+  await expect.poll(play.leftovers).toBeUndefined();
 });
 
 test("a new branch with the name of one that is gone is not taken for that", async ({ paseo, play }) => {

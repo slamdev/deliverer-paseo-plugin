@@ -148,6 +148,8 @@ export class Paseo {
   cannotList: string | undefined;
   // What a message waits for before it reaches its agent or fails.
   sendTakes: Promise<void> | undefined;
+  // How many messages have begun to wait for one.
+  heldSends = 0;
   // What the plugin's call waits for after its message has reached the agent.
   sendAnswerTakes: Promise<void> | undefined;
   // What Paseo waits for between the plugin's cleanup and the end of its client.
