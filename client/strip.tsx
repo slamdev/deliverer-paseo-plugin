@@ -1,5 +1,5 @@
 import { useRpc } from "@getpaseo/plugin/client";
-import { Icon, useToast } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { reasonOf } from "../shared/reason-of";
@@ -19,24 +19,18 @@ export function Strip({ look, places }: { look: Look; places: Elsewhere[] }) {
   const { colors, band, text } = useStyles(look);
   if (places.length === 0) return null;
   return (
-    <View
-      role="list"
-      aria-label="Elsewhere in this run"
-      style={{
-        gap: 8,
-        ...band,
-        paddingVertical: 8,
-      }}
-    >
-      {places.map(({ name, state, words, onOpen }, index) => (
-        <View key={index} role="listitem" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Icon name={STATES[state].icon} size={16} color={colors[STATES[state].color]} />
-          <Text style={{ ...text, flex: 1 }}>
-            {name}: {words}
-          </Text>
-          <Button look={look} label="Open" name={`Open ${name}`} onPress={onOpen} />
-        </View>
-      ))}
+    <View role="list" aria-label="Elsewhere in this run" style={{ ...band, maxHeight: "25%" }}>
+      <ScrollView contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
+        {places.map(({ name, state, words, onOpen }, index) => (
+          <View key={index} role="listitem" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Icon name={STATES[state].icon} size={16} color={colors[STATES[state].color]} />
+            <Text style={{ ...text, flex: 1 }}>
+              {name}: {words}
+            </Text>
+            <Button look={look} label="Open" name={`Open ${name}`} onPress={onOpen} />
+          </View>
+        ))}
+      </ScrollView>
     </View>
   );
 }

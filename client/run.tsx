@@ -1,5 +1,5 @@
 import type { PluginTab } from "@getpaseo/plugin/client";
-import { AgentChat, Icon } from "@getpaseo/plugin/client/ui";
+import { AgentChat, Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { AgentView, ChildView, RunView, StageView } from "../shared/run";
@@ -150,14 +150,9 @@ function AgentPane({ look, workspaceId, agent, openSettings }: AgentPaneProps) {
   return (
     <View style={{ flex: 1 }}>
       {reasons && (
-        <View
-          role="alert"
-          style={{
-            ...band,
-            paddingVertical: 12,
-          }}
-        >
-          {reasons}
+        <View role="alert" style={{ ...band, maxHeight: "35%" }}>
+          {/* A provider's whole output can be in it. */}
+          <ScrollView contentContainerStyle={{ paddingVertical: 12 }}>{reasons}</ScrollView>
         </View>
       )}
       <StageChat look={look} workspaceId={workspaceId} agent={agent} />

@@ -157,6 +157,16 @@ test("a Retry that doesn't reach the server is said, also when its dialog was cl
   expect(dialog().getByRole("alert").textContent).toContain("Paseo is not reachable");
 });
 
+test("Space opens the dialog from the menu, and switches the answers off", async () => {
+  tell([agent("Implement", "running", { retry: { questions: 0, answers: 3, references: [] } })]);
+  await openRunTab();
+  await openControls();
+  const space = (element: HTMLElement) => act(async () => fireEvent.keyDown(element, { key: " " }));
+  await space(screen.getByRole("menuitem", { name: "Retry Implement" }));
+  await space(handOver()!);
+  expect(handOver()!.getAttribute("aria-checked")).toBe("false");
+});
+
 test("names each agent that can be replaced, and only those", async () => {
   const [law, wording] = ["What does the law ask?", "What does the mail say?"] as const;
   tell([

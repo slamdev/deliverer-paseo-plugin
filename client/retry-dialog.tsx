@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { type AgentView, retryRpc } from "../shared/run";
 import { Button, type Look, useStyles, Work } from "./look";
+import { pressOnSpace } from "./press-on-space";
 import { useSending } from "./use-sending";
 
 interface Props {
@@ -31,6 +32,7 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
     return value === old ? [] : [{ id, value }];
   });
   const press = () => send(() => retry({ agentId: agent.id, withAnswers, corrections }));
+  const switchAnswers = () => setWithAnswers(!withAnswers);
 
   const consequences = [
     "A fresh agent takes over and carries on from what is there. This conversation is not carried over. Its chat stays, marked “replaced”, and so does everything the agent has made.",
@@ -73,7 +75,8 @@ export function RetryDialog({ look, agent, isStopped, onClose }: Props) {
             role="checkbox"
             aria-label="Hand over my answers"
             aria-checked={withAnswers}
-            onPress={() => setWithAnswers(!withAnswers)}
+            onPress={switchAnswers}
+            {...pressOnSpace(switchAnswers)}
             style={{ ...field, flexDirection: "row", alignItems: "center", gap: 10 }}
           >
             <Icon

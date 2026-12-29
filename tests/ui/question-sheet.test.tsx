@@ -393,6 +393,23 @@ test("answers that did not reach the agent are said also after the human has lef
   );
 });
 
+test("Space picks an answer and opens a question, as a press does", async () => {
+  server.ask("round-1");
+  await openRunTab();
+  const space = (element: HTMLElement) => fireEvent.keyDown(element, { key: " " });
+  const option = () => screen.getByRole("radio", { name: /Two hours before/ });
+  // False, because the page would scroll otherwise.
+  expect(space(option())).toBe(false);
+  expect(option().getAttribute("aria-checked")).toBe("true");
+  // A key that is held down.
+  fireEvent.keyDown(option(), { key: " ", repeat: true });
+  expect(option().getAttribute("aria-checked")).toBe("true");
+  space(screen.getByRole("tab", { name: "Question 2: Who gets a reminder" }));
+  expect(screen.getByText("2 of 3: Who gets a reminder")).toBeTruthy();
+  space(screen.getByRole("checkbox", { name: "Nobody" }));
+  await saved({ picks: ["Two hours before"], text: "" }, { picks: ["Nobody"], text: "" }, nothing);
+});
+
 // The round is closed for a moment then, and opens again with its answers.
 test("a round that did not reach the agent comes back with the reason", async () => {
   const answers = [{ picks: ["Ten"], text: "" }];
