@@ -276,6 +276,33 @@ test("uncommitted files refuse a report once, with their names", async ({ paseo,
   expect(await report(refine, briefing)).toEqual(ACCEPTED);
 });
 
+// No agent has touched it, and none is to commit it.
+test("Paseo's own copy of a private paseo.json refuses no report, but a changed or staged one does", async ({
+  paseo,
+  directory,
+}) => {
+  const run = paseo.addWorktree("wks_1", "sign-up");
+  const copy = path.join(run.directory, "paseo.json");
+  for (const file of [path.join(directory, "paseo.json"), copy]) writeFileSync(file, "{}\n");
+  await paseo.plugin.call(startRunRpc, { workspaceId: run.id, work });
+  const refine = await paseo.waitForAgent("Refine");
+  const issue = "https://github.com/slamdev/newsletter/issues/7";
+  expect(await report(refine, issue)).toEqual(ACCEPTED);
+  refine.endTurn();
+  const refusal = { isError: true, text: expect.stringContaining("not committed: paseo.json.") };
+
+  git(run.directory, "add", "paseo.json");
+  const spec = await paseo.waitForAgent("Spec");
+  expect(await spec.callTool("deliverer_report", { spec: issue })).toEqual(refusal);
+  git(run.directory, "reset", "--quiet");
+  expect(await spec.callTool("deliverer_report", { spec: issue })).toEqual(ACCEPTED);
+  spec.endTurn();
+
+  writeFileSync(copy, '{ "worktree": {} }\n');
+  const trim = await paseo.waitForAgent("Trim");
+  expect(await trim.callTool("deliverer_report", { spec: issue })).toEqual(refusal);
+});
+
 // The next stage finds the work only on the run's branch, which is the one of the first report.
 test("a report from another branch is refused", async ({ paseo, directory, refine }) => {
   await report(refine, briefing);
@@ -297,11 +324,13 @@ test("a report from another branch is refused", async ({ paseo, directory, refin
 
 // Somebody can switch the checkout while the first stage works.
 test("the run's branch is the one that it was started on", async ({ paseo, directory, refine }) => {
-  git(directory, "checkout", "--quiet", "-b", "main");
-  expect(await report(refine, briefing)).toEqual({
-    isError: true,
-    text: "Not accepted: this worktree is on main, but the run's branch is newsletter. Another agent may be using it. Switch it back without losing anyone's changes, then report again.",
-  });
+  for (const branch of ["main", "experiment"]) {
+    git(directory, "checkout", "--quiet", "-b", branch);
+    expect(await report(refine, briefing)).toEqual({
+      isError: true,
+      text: `Not accepted: this worktree is on ${branch}, but the run's branch is newsletter. Another agent may be using it. Switch it back without losing anyone's changes, then report again.`,
+    });
+  }
   git(directory, "checkout", "--quiet", "newsletter");
   // Paseo names the branch of a new worktree after its first prompt.
   git(directory, "branch", "--move", "sign-up-for-news");
