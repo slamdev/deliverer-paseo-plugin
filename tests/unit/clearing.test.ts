@@ -160,6 +160,24 @@ test("leaves alone and lists what was there before the run, and what is in anoth
   expect(contents).toEqual(others());
 });
 
+// Stopped at its limit, for example.
+test("clears the issues that an agent created and never reported", () => {
+  const contents = others();
+  contents.issues.push({ number: 11, createdAt: LATER }, { number: 12, createdAt: LATER });
+  const github = madeUpGitHub(contents);
+  const { made, faults } = findMade(github, {
+    run: { agents: [{}] },
+    chats: chatsCreating(11, 12),
+    clone: clonePushing(),
+    name: "own",
+    submittedAt: SUBMITTED,
+    branchesBefore: contents.branches,
+  });
+  expect(faults).toEqual([]);
+  expect(clearMade(github, made)).toEqual({ cleared: [issue(11), issue(12)], left: [] });
+  expect(contents).toEqual(others());
+});
+
 // Its agent looked at the map, and it was made after the submit of this run too.
 test("leaves alone and lists the map of a run that plays at the same time", () => {
   const contents = others();

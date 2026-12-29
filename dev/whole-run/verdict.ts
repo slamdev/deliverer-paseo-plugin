@@ -240,7 +240,12 @@ const judgeChildren: Judge = (evidence, { wrong, missing, right }) => {
   const details = new Map(agentDetails.map((agent) => [agent.Id, agent]));
   const agents = agentsOf(storedRun);
   const known = new Set(agents.map(({ id }) => id));
-  for (const { Id, Name } of agentDetails) if (!known.has(Id)) wrong.push(`"${Name}" is no agent of the run`);
+  for (const { Id, Name } of agentDetails) {
+    if (known.has(Id)) continue;
+    // A restart can cut off an agent before it gets its first prompt. The plugin then starts another in its place.
+    if (sessions.some(({ agentId }) => agentId === Id)) wrong.push(`"${Name}" is no agent of the run`);
+    else right.push(`Fails nothing: "${Name}" is no agent of the run, and never began`);
+  }
 
   const children = storedRun.agents.flatMap(({ stage, children: ofStage }) =>
     ofStage.map((child) => {

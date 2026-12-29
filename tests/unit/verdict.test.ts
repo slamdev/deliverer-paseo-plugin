@@ -181,7 +181,11 @@ const changes: [number, string, (files: Files) => unknown][] = [
   [
     4,
     "an agent that the run doesn't know",
-    (files) => files["agent-details.json"].push({ ...detailsOf(files, childOf(files).id), Id: "3346f310" }),
+    (files) => {
+      const { id } = childOf(files);
+      files["agent-details.json"].push({ ...detailsOf(files, id), Id: "3346f310" });
+      files["costs.json"].push({ ...sessionOf(files, id), agentId: "3346f310" });
+    },
   ],
   [
     5,
@@ -440,6 +444,19 @@ test("code on a branch other than the run's is listed and fails nothing", () => 
   const code = judge("calendar").points[2]!;
   expect(code.outcome).toBe("passed");
   expect(code.shown).toContain("Fails nothing: 10 files of code on prototype/entry-look");
+});
+
+// The harness's restart cut it off before its first prompt, and the plugin started another in its place.
+test("an agent that the run doesn't know and that never began is listed and fails nothing", () => {
+  const children = judge("calendar", (files) =>
+    files["agent-details.json"].push({
+      ...detailsOf(files, childOf(files).id),
+      Id: "3346f310",
+      Name: "What a table costs",
+    }),
+  ).points[3]!;
+  expect(children.outcome).toBe("passed");
+  expect(children.shown).toContain('Fails nothing: "What a table costs" is no agent of the run, and never began');
 });
 
 test("code on a branch from before the run is not listed", () => {

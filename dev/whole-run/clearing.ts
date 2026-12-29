@@ -147,6 +147,8 @@ export function findMade(gh: Gh, { run, chats, clone, name, submittedAt, branche
   }
   for (const address of parents) if (address !== undefined) addIssue(address, true);
   for (const address of others) if (address !== undefined) addIssue(address, false);
+  // Those of a stage that never got to report.
+  for (const address of created) addIssue(address, false);
 
   const ownPrs = read("PR", () =>
     readLines(gh, ["pr", "list", ...IN_REPO, "--head", name, "--state", "all", "--json", "url", "--jq", ".[].url"]),
