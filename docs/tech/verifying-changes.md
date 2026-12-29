@@ -558,8 +558,10 @@ What surprises:
 
 - **No folder for a test, only `paseo`**: the plugin's server part did not load, so no test started. The error is in the
   log.
-- **"has timed out" on `npm run check:e2e`**: the check hung and was stopped. The artifact has Paseo's logs and the
-  folders of the tests that had failed by then. The test that was still running has only an unfinished trace, in the hidden
+- **"has timed out" on `npm run check:e2e`**: the check hung and was stopped. In place of `paseo`, the artifact has a
+  folder `paseo-dev-<12 hex digits>` for each Paseo that was still there: the shared one, and those that a test file has
+  for itself. Its `daemon.log` tells whose it is: the folders under `projects` in it are named after the tests. The
+  artifact also has the folders of the tests that had failed by then. The test that was still running has only an unfinished trace, in the hidden
   folder `.playwright-artifacts-*/traces`. `trace open` takes the `.trace` file there that has no `recording` in its
   name, and `trace actions` then shows the hanging step as `running`.
 - **No artifact**: an earlier step failed, Paseo itself did not start and its log is in the run's log, or the run was

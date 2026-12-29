@@ -15,7 +15,7 @@ jobs:
   check:
     name: check (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       # The parts of `npm run check`, each on a machine of its own. The end-to-end tests take two, because more workers
@@ -31,10 +31,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # Paseo runs this in an installation from Git, which has no `node_modules`, so an import of a package has to fail here.
+      - run: node dev/bundle.ts
       - run: npm ci
-      # Shorter than the job's limit, which would count as cancelled and keep nothing.
+      # Shorter than the job's limit, which would count as cancelled and keep nothing. The quick part has taken up to 7
+      # minutes, and how fast the machines are differs by almost half.
       - run: npm run ${{ matrix.script }}
-        timeout-minutes: 8
+        timeout-minutes: 12
       # A check stopped at its limit never reaches the end of the end-to-end tests, which otherwise copies these logs. What
       # is still there are the shared Paseo and those that a spec file has for itself.
       - if: failure() && startsWith(matrix.part, 'e2e')
