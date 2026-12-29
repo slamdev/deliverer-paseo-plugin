@@ -1,4 +1,5 @@
 ---
+# The delay is GitLab's own, seen on 19.7 in every merge that closes more than four issues.
 sent: First prompt of the Ship agent, which has no skill
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
@@ -174,7 +175,7 @@ If somebody else merged the PR while you were at work, a comment can be unanswer
 
 There is none for a PR that stays open. If the user wants to end there, tell them that Stop run or closing the PR does it.
 
-Never close or reopen an issue, also not after a revert. Don't change the spec, and don't add labels, files or documentation about this to the repository.
+Never close or reopen an issue, also not after a revert. On GitLab, a merge closes only four of its issues at once and the others about five minutes later. So one that is still open right after the merge is normal: don't wait for it, and don't tell the user to close it. Don't change the spec, and don't add labels, files or documentation about this to the repository.
 
 ## Reporting
 
