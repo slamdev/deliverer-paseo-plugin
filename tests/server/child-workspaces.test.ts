@@ -707,7 +707,7 @@ test("Implement hears of the branch whose workspace the human archived while the
   const other = await play.startChild("leave");
   await paseo.plugin.call(stopRunRpc, { workspaceId });
   await expect.poll(() => paseo.agents.some(({ isInTurn }) => isInTurn)).toBe(false);
-  await paseo.archiveWorkspace(workspace.id, { force: true });
+  expect((await paseo.archiveWorkspace(workspace.id)).error).toBeNull();
   await paseo.plugin.call(continueRunRpc, { workspaceId });
   const branches =
     "Some of your agents have lost their workspaces. Their work is on these branches: sign-up. Start new agents from them.";

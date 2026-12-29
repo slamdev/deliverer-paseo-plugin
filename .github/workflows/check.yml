@@ -19,10 +19,11 @@ jobs:
     strategy:
       fail-fast: false
       # The parts of `npm run check`, each on a machine of its own. The end-to-end tests take two, because more workers
-      # save nothing on one: a single worker already keeps both its cores busy.
+      # save nothing on one: a single worker already keeps both its cores busy. So do the server tests among the unit tests.
       matrix:
         include:
-          - { part: quick, script: "check:quick" }
+          - { part: quick-1, script: "check:quick -- -- --shard=1/2" }
+          - { part: quick-2, script: "check:unit -- --shard=2/2" }
           - { part: e2e-1, script: "check:e2e -- --shard=1/2" }
           - { part: e2e-2, script: "check:e2e -- --shard=2/2" }
     steps:
@@ -34,8 +35,8 @@ jobs:
       # Paseo runs this in an installation from Git, which has no `node_modules`, so an import of a package has to fail here.
       - run: node dev/bundle.ts
       - run: npm ci
-      # Shorter than the job's limit, which would count as cancelled and keep nothing. The quick part has taken up to 7
-      # minutes, and how fast the machines are differs by almost half.
+      # Shorter than the job's limit, which would count as cancelled and keep nothing. All unit tests on one machine
+      # took up to 10 minutes, and how fast the machines are differs by almost half.
       - run: npm run ${{ matrix.script }}
         timeout-minutes: 12
       # A check stopped at its limit never reaches the end of the end-to-end tests, which otherwise copies these logs. What

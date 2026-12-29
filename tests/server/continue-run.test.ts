@@ -1059,7 +1059,7 @@ test("an agent hears which child agents were stopped before they got their task"
 }) => {
   const child = await refine.createChild({ ...explore, title: "Look" });
   paseo.promptTakes = new Promise(() => {});
-  void refine.createChild(explore);
+  refine.createChild(explore).catch(() => {});
   const unused = await paseo.waitForAgent("Explore");
   await expect.poll(states).toEqual(["running", "running", "running"]);
   await stop();

@@ -543,8 +543,9 @@ replaces them.
 ## Reading a failed CI run
 
 CI runs the parts of `npm run check` side by side: the end-to-end tests are `check:e2e`, split over two machines, and
-all the rest is `check:quick`. The run's log names the step that failed. Format, lint, type and unit errors are complete
-there. For an end-to-end test the run also keeps an artifact for a while, one per machine:
+all the rest is `check:quick`, whose unit tests are split over two more. The run's log names the step that failed. Format,
+lint, type and unit errors are complete there. For an end-to-end test the run also keeps an artifact for a while, one per
+machine:
 
 1. **`gh run view <run id> --log-failed`** shows which test failed and what it expected.
 2. **`gh run download <run id> --dir <empty folder>`** fetches the artifacts, each into a folder of its own. A folder per

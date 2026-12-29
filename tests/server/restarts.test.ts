@@ -667,7 +667,7 @@ test("a restart starts nobody anew in a stopped run", async ({ paseo, workspaceI
 // Only the agent that wrote it knows what it was to do.
 test("an agent hears which child agent a restart cut off before it got its task", async ({ paseo, refine, states }) => {
   paseo.promptTakes = never;
-  void refine.createChild(explore);
+  refine.createChild(explore).catch(() => {});
   const child = await paseo.waitForAgent("Explore");
   await expect.poll(states).toEqual(["running", "running"]);
   paseo.promptTakes = undefined;
@@ -700,7 +700,7 @@ test("a child agent that a woken agent of a stopped run started without the plug
 
 test("a child agent that is closed before its first turn has ended", async ({ paseo, refine, states, pass }) => {
   paseo.promptTakes = never;
-  void refine.createChild(explore);
+  refine.createChild(explore).catch(() => {});
   const child = await paseo.waitForAgent("Explore");
   await expect.poll(states).toEqual(["running", "running"]);
   await aWhile();
