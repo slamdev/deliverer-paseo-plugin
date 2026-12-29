@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type {
   AgentToolDefinition,
   AgentToolResult,
@@ -18,6 +19,9 @@ type CreateOptions = Parameters<Handle["agents"]["create"]>[0];
 type AgentHandle = Awaited<ReturnType<Handle["agents"]["create"]>>;
 type SendOptions = Parameters<AgentHandle["send"]>[1];
 type Snapshot = NonNullable<Awaited<ReturnType<AgentHandle["refresh"]>>>["agent"];
+// What an agent can wait for. A watch is one for a pull request, and a subagent one of its provider's.
+const NOTHING = { childAgents: 0, commands: 0, watches: 0, heartbeats: 0, subagents: 0 };
+
 // Paseo's label for the agent that started this one.
 const PARENT = "paseo.parent-agent-id";
 
@@ -55,8 +59,7 @@ export class Agent {
   #status: Snapshot["status"] = "initializing";
   #permissions: Snapshot["pendingPermissions"] = [];
   #archived = false;
-  // What it waits for after its turn. A watch is one for a pull request, and a subagent one of its provider's.
-  #waitsFor = { childAgents: 0, commands: 0, watches: 0, subagents: 0 };
+  #waitsFor = NOTHING;
   // Whether the human has written to it.
   #wasHeard = false;
   // Whether its first prompt is on its way to its provider, or was cancelled before it got there.
@@ -103,8 +106,8 @@ export class Agent {
 
   // What Paseo's client says about it, as far as the plugin reads it.
   get snapshot(): Snapshot {
-    const { childAgents } = this.#waitsFor;
-    const count = this.backgroundWork.length;
+    const { childAgents, commands, watches } = this.#waitsFor;
+    const runningCount = commands + watches;
     return only<Snapshot>("agent snapshot", {
       id: this.id,
       workspaceId: this.workspaceId,
@@ -113,8 +116,8 @@ export class Agent {
       labels: { ...this.created.labels },
       status: this.#status,
       nextTurnPending: undefined,
-      waitingOn: childAgents + count,
-      backgroundWork: { count },
+      waitingOn: childAgents + runningCount,
+      backgroundWork: { count: this.backgroundWork.length, runningCount },
       lastUserMessageAt: this.#wasWrittenTo ? new Date(0).toISOString() : null,
       persistence:
         this.firstPrompt === "arrived" && !this.providerUnavailable
@@ -210,10 +213,11 @@ export class Agent {
   }
 
   get backgroundWork(): { id: string }[] {
-    const { commands, watches } = this.#waitsFor;
+    const { commands, watches, heartbeats } = this.#waitsFor;
     return [
       ...Array.from({ length: commands }, (_, index) => ({ id: `command-${index}` })),
       ...Array.from({ length: watches }, (_, index) => ({ id: `daemon:change-request-watch:${index}` })),
+      ...Array.from({ length: heartbeats }, (_, index) => ({ id: `heartbeat:${index}` })),
     ];
   }
 
@@ -272,37 +276,34 @@ export class Agent {
 
   endTurn(
     outcome: PluginHookPayload<"agent.turn.after">["outcome"] = { kind: "completed" },
-    { withoutId = false } = {},
+    { withoutId = false, followedAtOnce = false } = {},
   ): void {
     this.#permissions = [];
     this.#settledTurnId = this.#turnId;
     if (outcome.kind === "failed") this.#lastError = outcome.error.message;
     const turnId = withoutId ? null : this.#turnId;
     this.#paseo.emit("agent.turn.after", { agent: this.forHooks, turnId, outcome }, this.#turnBy);
-    this.#become(outcome.kind === "failed" ? "error" : "idle");
+    // With a message that waited for this, Paseo tells only of the turn that this one starts.
+    if (followedAtOnce) this.startTurn();
+    else this.#become(outcome.kind === "failed" ? "error" : "idle");
   }
 
   // Whatever it was doing, Paseo stops. No hook tells of the turn that this cuts off, and what the agent waited for is
-  // gone, which Paseo tells of first.
+  // gone, which Paseo tells of first. Only what Paseo itself looks after goes on.
   close(): void {
     this.#permissions = [];
-    this.#waitsFor = { childAgents: 0, commands: 0, watches: this.#waitsFor.watches, subagents: 0 };
-    const { watches } = this.#waitsFor;
-    this.#waitsFor.watches = 0;
+    const { watches, heartbeats } = this.#waitsFor;
+    this.#waitsFor = { ...NOTHING, watches, heartbeats };
     if (!this.isInTurn) this.#paseo.tellOfAgent(this);
     this.#become("closed");
     this.#paseo.emit("agent.close.after", { agent: this.forHooks });
-    this.#watchesToRestore = watches;
   }
 
-  #watchesToRestore = 0;
-
-  // Paseo does this once all plugins have started.
-  restoreWatches(): void {
-    if (this.#watchesToRestore === 0) return;
-    this.#waitsFor.watches = this.#watchesToRestore;
-    this.#watchesToRestore = 0;
-    this.#paseo.tellOfAgent(this);
+  // Paseo itself has stopped. Returns what brings back what it looked after, which it does once all plugins have started.
+  forgetWork(): () => void {
+    const before = this.#waitsFor;
+    this.#waitsFor = NOTHING;
+    return () => this.waitFor(before);
   }
 
   // Paseo continues it with a message of its own, which no hook tells of.
@@ -316,9 +317,12 @@ export class Agent {
     this.#paseo.tellOfAgent(this);
   }
 
-  waitFor(what: { childAgents?: number; commands?: number; watches?: number; subagents?: number }): void {
-    this.#waitsFor = { childAgents: 0, commands: 0, watches: 0, subagents: 0, ...what };
-    this.#paseo.tellOfAgent(this);
+  waitFor(what: Partial<typeof NOTHING>): void {
+    const { subagents: _, ...before } = this.#waitsFor;
+    this.#waitsFor = { ...NOTHING, ...what };
+    const { subagents: _subagents, ...now } = this.#waitsFor;
+    // Of its provider's subagents, Paseo tells only those who follow them.
+    if (!isDeepStrictEqual(before, now)) this.#paseo.tellOfAgent(this);
   }
 
   get hasLostItsPrompt(): boolean {
@@ -348,7 +352,7 @@ export class Agent {
   archive({ withWorkspace = false } = {}): void {
     if (this.#archived) return;
     if (this.firstPrompt === "on its way") this.firstPrompt = "lost";
-    this.#waitsFor = { childAgents: 0, commands: 0, watches: 0, subagents: 0 };
+    this.#waitsFor = NOTHING;
     if (this.isInTurn && !withWorkspace) this.endTurn({ kind: "canceled", reason: "Interrupted" });
     this.#archived = true;
     this.#become("closed");
@@ -426,6 +430,7 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
     },
     refresh: async () => {
       const agent = paseo.agents.find((known) => known.id === id);
+      if (paseo.cannotLookUpAny) throw new Error(paseo.cannotLookUpAny);
       if (agent && agent === paseo.cannotLookUp) throw new Error("The entry of this agent is damaged");
       const found = agent ? { agent: agent.snapshot, project: null } : null;
       await paseo.lookUpTakes;

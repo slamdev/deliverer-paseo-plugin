@@ -75,6 +75,7 @@ export class Plugin {
         type Handle = PluginSettings<typeof definition.schema>;
         const read: Handle["read"] = async () => {
           await this.#paseo.settingsTake;
+          if (this.#paseo.cannotReadSettings) throw new Error(this.#paseo.cannotReadSettings);
           const { data, error } = definition.schema.safeParse(wire(this.#paseo.settings));
           if (error) return { status: "invalid", revision: "1", error: error.message };
           return { status: "ready", revision: "1", values: data };
@@ -165,6 +166,8 @@ export class Plugin {
         } catch (error) {
           // Paseo only logs it too.
           console.error(`A hook for ${name} failed:`, error);
+          // What the process still does after its end is no fault.
+          if (!this.#stopped.signal.aborted) this.#paseo.hookErrors.push(error);
         }
       }
     };

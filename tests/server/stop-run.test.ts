@@ -250,8 +250,7 @@ test("a start of the plugin writes no stopped run again", async ({ paseo, worksp
   await stop();
   await expect.poll(() => refine.isInTurn).toBe(false);
   await aWhile();
-  // The store puts a new file in the place of the old one.
-  const fileOfRun = () => statSync(path.join(paseo.dataDir, "runs", `${workspaceId}.json`)).ino;
+  const fileOfRun = () => statSync(path.join(paseo.dataDir, "runs", `${workspaceId}.json`)).mtimeMs;
   const before = fileOfRun();
   await paseo.reloadPlugin();
   await new Promise((resolve) => setTimeout(resolve, 800));
@@ -277,6 +276,16 @@ test("an agent that cannot be stopped is named until its turn ends", async ({ pa
   await expect.poll(() => run()?.stopped).toEqual({ notStopped: ["Explore"] });
   child.endTurn();
   await expect.poll(() => run()?.stopped).toEqual({ notStopped: [] });
+});
+
+// Paseo ends its turn alone.
+test("an agent whose provider's subagents go on after a stop is named", async ({ refine, stop, run }) => {
+  const child = await refine.createChild(explore);
+  child.waitFor({ subagents: 1 });
+  await stop();
+  await expect.poll(() => run()?.stopped).toEqual({ notStopped: ["Explore"] });
+  expect(child.isInTurn).toBe(false);
+  expect(run()?.stages[0]?.agents[0]?.children).toMatchObject([{ state: "stopped" }]);
 });
 
 // Paseo creates it at that moment, which takes a while.

@@ -16,6 +16,9 @@ export interface Seen {
   waitsForCommands: boolean;
   // Whether something among those ends with Paseo. A watch doesn't. Known only while it is in no turn.
   runsCommand: boolean;
+  // Whether subagents of its provider still work. Known only while it is in no turn.
+  runsSubagents: boolean;
+  // Stays through a turn, and for a while after the watch is gone.
   watchesPr: boolean;
   // Archived or deleted.
   isGone: boolean;
@@ -37,6 +40,7 @@ const NOTHING: Seen = {
   waitsForAgents: false,
   waitsForCommands: false,
   runsCommand: false,
+  runsSubagents: false,
   watchesPr: false,
   isGone: false,
   isClosed: false,
@@ -49,9 +53,17 @@ const GONE: Seen = { ...NOTHING, isGone: true };
 // How Paseo's ids of what an agent waits for begin where that is a pull request.
 const WATCH = "daemon:change-request-watch:";
 
-// Paseo takes a watch away when the pull request is merged or closed, and tells the agent up to 30 seconds later. After a
-// restart it brings the watches back only once all plugins have started.
-const WATCH_NEWS_TAKES_MS = 35_000;
+// The same for all that Paseo itself looks after, which outlives the agent's program and a restart of Paseo.
+const OF_PASEO = ["daemon:", "heartbeat:"];
+
+// Paseo takes a watch away when the pull request is merged or closed. It tells the agent up to 30 seconds later, holds
+// that back for 2 to 10 more, and may have to start the agent's program first. After a restart it brings the watches back
+// only once all plugins have started.
+const WATCH_NEWS_TAKES_MS = 60_000;
+
+// Paseo tells nothing when a subagent of a provider ends, unless that starts a turn. Following them would also bring
+// every word that they write.
+const LOOK_AGAIN_MS = 60_000;
 
 function read(agent: Snapshot): Seen {
   const { status, nextTurnPending, pendingPermissions, backgroundWork, waitingOn = 0, archivedAt } = agent;
@@ -63,6 +75,7 @@ function read(agent: Snapshot): Seen {
     waitsForAgents: waitingOn > commands,
     waitsForCommands: commands > 0,
     runsCommand: false,
+    runsSubagents: false,
     watchesPr: false,
     isGone: Boolean(archivedAt),
     isClosed: status === "closed",
@@ -101,21 +114,38 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   const listeners = new Set<(agentId: string) => void>();
   // The agents whose watch is gone and who have not heard why.
   const unheard = new Map<string, NodeJS.Timeout>();
+  // The agents that are looked at again, because nothing else may tell of them.
+  const later = new Map<string, NodeJS.Timeout>();
 
-  // Counts them as watching until their next turn.
+  function lookLater(agentId: string): void {
+    clearTimeout(later.get(agentId));
+    later.set(agentId, setTimeout(() => lookUntilSeen(agentId), LOOK_AGAIN_MS).unref());
+  }
+
+  function lookUntilSeen(agentId: string): void {
+    look(agentId).catch((error: unknown) => {
+      console.error(`Could not look at agent ${agentId}:`, error);
+      lookLater(agentId);
+    });
+  }
+
+  // Counts them as watching until a turn tells them.
   function holdWatch(agentId: string, seen: Seen): Seen {
     const last = agents.get(agentId);
-    const watched = last ? last.watchesPr && !last.inTurn : findAgent(runs.findByAgent(agentId), agentId)?.watchesPr;
+    const watched = (last ?? findAgent(runs.findByAgent(agentId), agentId))?.watchesPr;
     if (!watched || seen.watchesPr || seen.inTurn || seen.isGone) {
+      // The news either began this turn, or waited for the end of the one before.
+      const isNext = last?.inTurn && last.endedTurnId !== seen.endedTurnId && !seen.waitsForCommands;
+      const hasHeard = unheard.has(agentId) || isNext;
       clearTimeout(unheard.get(agentId));
       unheard.delete(agentId);
-      return seen;
+      return watched && seen.inTurn && !hasHeard ? { ...seen, watchesPr: true } : seen;
     }
     const held = { ...seen, waitsForCommands: true, watchesPr: true };
     if (!unheard.has(agentId)) {
       const giveUp = () => {
         agents.set(agentId, { ...held, watchesPr: false });
-        look(agentId).catch((error: unknown) => console.error(`Could not look at agent ${agentId}:`, error));
+        lookUntilSeen(agentId);
       };
       unheard.set(agentId, setTimeout(giveUp, WATCH_NEWS_TAKES_MS).unref());
     }
@@ -124,6 +154,7 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
 
   function note(agentId: string, news: Seen): void {
     const seen = holdWatch(agentId, news);
+    if (seen.runsSubagents) lookLater(agentId);
     if (isDeepStrictEqual(agents.get(agentId), seen)) return;
     agents.set(agentId, seen);
     for (const listener of listeners) listener(agentId);
@@ -140,10 +171,12 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
     ]);
     const watchesPr = items.some(({ id }) => id.startsWith(WATCH));
     const runsSubagents = subagents.some(({ status }) => status === "running");
+    const endsWithPaseo = ({ id }: { id: string }) => !OF_PASEO.some((start) => id.startsWith(start));
     return {
       ...seen,
       waitsForCommands: seen.waitsForCommands || runsSubagents,
-      runsCommand: runsSubagents || (seen.waitsForCommands && !items.every(({ id }) => id.startsWith(WATCH))),
+      runsCommand: runsSubagents || items.some(endsWithPaseo),
+      runsSubagents,
       watchesPr,
     };
   }
@@ -192,13 +225,16 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
     filter: { includeBackground: true, includeArchived: true },
     page: { limit: 1 },
   });
-  // A finished one only while it may still show the human something, or answers them.
+  // A finished one only while it may still show the human something, or answers them. The state of one that was cancelled
+  // depends on whether it was archived.
   const known = runs
     .all()
     .flatMap((run) => run.agents)
     .flatMap((agent) => {
       const isDone = agent.finished && !agent.told?.length && !agent.openAnswer;
-      return [agent, ...agent.children].filter((one) => !isDone || one.inTurn || one.sending?.length);
+      return [agent, ...agent.children].filter(
+        (one) => !isDone || one.inTurn || one.sending?.length || one.lastTurn?.kind === "canceled",
+      );
     });
   // One that Paseo can't look up is no reason for the others to go without the plugin.
   await Promise.all(

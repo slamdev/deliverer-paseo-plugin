@@ -447,8 +447,13 @@ timed("a child agent that was closed in the middle of a turn has ended", async (
   await expect.poll(() => heard(refine)).toEqual([[REMINDER]]);
 });
 
-test("a restart of Paseo wakes no agent that watches a pull request", async ({ paseo, refine, states }) => {
-  refine.waitFor({ watches: 1 });
+// Paseo looks after both itself, so neither ends with it.
+test("a restart of Paseo wakes no agent that watches a pull request and has a heartbeat", async ({
+  paseo,
+  refine,
+  states,
+}) => {
+  refine.waitFor({ watches: 1, heartbeats: 1 });
   refine.endTurn();
   await expect.poll(() => heard(refine)).toEqual([[REMINDER]]);
   refine.startTurn();
@@ -459,6 +464,30 @@ test("a restart of Paseo wakes no agent that watches a pull request", async ({ p
   expect(heard(refine)).toEqual([[REMINDER]]);
   expect(states()).toEqual(["running"]);
   expect(paseo.notifications).toEqual([]);
+});
+
+// Paseo then doesn't say that it has a session.
+test("an agent whose provider is missing at a restart is continued and not started anew", async ({ paseo, refine }) => {
+  await paseo.restart(() => (refine.providerUnavailable = true));
+  await expect.poll(() => heard(refine)).toEqual([[CARRY_ON]]);
+  await aWhile();
+  expect(paseo.agents).toEqual([refine]);
+});
+
+test("a child agent that was archived at work stays finished after its stage, also when the plugin starts again", async ({
+  paseo,
+  refine,
+  states,
+}) => {
+  const child = await refine.createChild(explore);
+  child.archive();
+  await refine.callTool("deliverer_report", { briefing });
+  refine.endTurn();
+  await paseo.waitForAgent("Spec");
+  await expect.poll(states).toEqual(["finished", "finished"]);
+  await paseo.reloadPlugin();
+  await aWhile();
+  expect(states()).toEqual(["finished", "finished"]);
 });
 
 test("one agent that Paseo can't look up keeps no other from going on", async ({ paseo, refine, states }) => {
@@ -502,6 +531,8 @@ test("the plugin outlives a run that can't be stored", async ({ paseo, refine })
     start();
     await expect.poll(() => logged.mock.calls.flat().map(String).join()).toContain("ENOENT");
     await aWhile();
+    // The hook of the agent's start is one of those that could not store it.
+    for (const error of paseo.hookErrors.splice(0)) expect(String(error)).toContain("ENOENT");
   } finally {
     logged.mockRestore();
   }

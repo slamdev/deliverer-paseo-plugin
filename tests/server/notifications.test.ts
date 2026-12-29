@@ -164,7 +164,7 @@ const timed = test.extend<{ pass: (seconds: number) => Promise<void> }>({
   },
 });
 
-// Paseo takes the watch away at once, and tells the agent up to half a minute later.
+// Paseo takes the watch away at once. It tells the agent up to 40 seconds later, and may have to start its program first.
 timed(
   "the end of a pull request that the agent watched calls the human only if no turn follows",
   async ({ refine, titles, pass }) => {
@@ -176,7 +176,7 @@ timed(
       refine.endTurn();
       await pass(1);
       refine.waitFor({});
-      await pass(30);
+      await pass(50);
       expect(titles()).toEqual([]);
     };
     await watch();
@@ -184,7 +184,88 @@ timed(
     await pass(10);
     expect(titles()).toEqual([]);
     await watch();
-    await pass(10);
+    await pass(15);
+    expect(titles()).toEqual(["Refine needs your reply"]);
+  },
+);
+
+// An agent that watches a pull request, in its next turn.
+async function wakeWatching(refine: Agent, pass: (seconds: number) => Promise<void>): Promise<void> {
+  refine.waitFor({ watches: 1 });
+  refine.endTurn();
+  await pass(1);
+  refine.startTurn();
+  await pass(1);
+}
+
+timed(
+  "the end of a watched pull request during a turn calls the human only if no turn follows",
+  async ({ refine, titles, pass }) => {
+    await wakeWatching(refine, pass);
+    refine.waitFor({});
+    await pass(5);
+    refine.endTurn();
+    await pass(50);
+    expect(titles()).toEqual([]);
+    refine.startTurn();
+    await pass(1);
+    refine.endTurn();
+    await pass(1);
+    expect(titles()).toEqual(["Refine needs your reply"]);
+  },
+);
+
+// Paseo hands on what waited for the end of a turn without saying that the agent was idle in between.
+timed(
+  "the news of a pull request that came during a turn is not waited for again",
+  async ({ refine, titles, pass }) => {
+    await wakeWatching(refine, pass);
+    refine.waitFor({});
+    await pass(35);
+    refine.endTurn({ kind: "completed" }, { followedAtOnce: true });
+    await pass(1);
+    refine.endTurn();
+    await pass(1);
+    expect(titles()).toEqual(["Refine needs your reply"]);
+  },
+);
+
+timed(
+  "an agent whose watch the human ended calls them also when Paseo fails to answer once",
+  async ({ paseo, refine, titles, pass }) => {
+    await wakeWatching(refine, pass);
+    refine.endTurn();
+    await pass(1);
+    refine.waitFor({});
+    await pass(1);
+    paseo.cannotLookUp = refine;
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await pass(65);
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
+    paseo.cannotLookUp = undefined;
+    expect(titles()).toEqual([]);
+    await pass(65);
+    expect(titles()).toEqual(["Refine needs your reply"]);
+  },
+);
+
+// Paseo tells nothing of that by itself.
+timed(
+  "the end of the last subagent of a provider calls the human for an agent that stands still",
+  async ({ refine, titles, pass }) => {
+    refine.endTurn();
+    await pass(1);
+    refine.startTurn();
+    refine.waitFor({ subagents: 1 });
+    refine.endTurn();
+    await pass(130);
+    expect(titles()).toEqual([]);
+    refine.waitFor({});
+    await pass(65);
     expect(titles()).toEqual(["Refine needs your reply"]);
   },
 );

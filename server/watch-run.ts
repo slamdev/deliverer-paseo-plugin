@@ -22,6 +22,7 @@ import {
   openRound,
   type RunStore,
   type StoredAgent,
+  type StoredChild,
   type StoredRun,
 } from "./run-store";
 import { toSettable } from "./set-result";
@@ -85,11 +86,14 @@ function toLeftovers({ childWorkspaces = [] }: StoredRun): Leftovers | null {
   return workspaces.length + branches.length > 0 ? { workspaces, branches } : null;
 }
 
-const namesOfNotStopped = ({ agents }: StoredRun) =>
-  agents.flatMap((agent) => [
-    ...(agent.notStopped ? [nameOf(agent)] : []),
-    ...agent.children.filter(({ notStopped }) => notStopped).map(nameOfChild),
+function namesOfNotStopped({ agents }: StoredRun, seen: PaseoAgents): string[] {
+  // Paseo ends only an agent's own turn, and leaves the subagents that its provider runs in the background at work.
+  const goesOn = ({ id, notStopped }: StoredAgent | StoredChild) => notStopped || seen.get(id).runsSubagents;
+  return agents.flatMap((agent) => [
+    ...(goesOn(agent) ? [nameOf(agent)] : []),
+    ...agent.children.filter(goesOn).map(nameOfChild),
   ]);
+}
 
 const toRetry = (run: StoredRun, agent: StoredAgent): AgentView["retry"] => ({
   questions: openRound(agent)?.questions.length ?? 0,
@@ -148,7 +152,7 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView
       };
     }),
     ...(leftovers && { leftovers }),
-    ...(run.stopped && { stopped: { notStopped: namesOfNotStopped(run) } }),
+    ...(run.stopped && { stopped: { notStopped: namesOfNotStopped(run, seen) } }),
     ...(run.agents.some((agent) => childrenAtUsageLimit(agent, seen).length > 0) && { childAtUsageLimit: true }),
     ...(settable && { settable }),
     summary: toSummary(run),
