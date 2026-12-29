@@ -2,6 +2,7 @@
 sent: To an agent that Retry starts, right behind how its handoff suffix begins
 values:
   unmergedBranches: The branches with work of the replaced agents' child agents that is not in the run's branch, separated by commas
+  keptFolders: The folders of the replaced agents' child agents that could not be cleared, separated by commas
   hasAnswers: Whether the human hands over answers that they gave the replaced agents
   answers: Those answers, the oldest first, each with its question
   question: Title of the question
@@ -21,6 +22,10 @@ An earlier agent of this run was replaced on this work. What it published, commi
 
 These branches of its subagents were not merged: {{unmergedBranches}}
 {{/unmergedBranches}}
+{{#keptFolders}}
+
+These workspaces of its subagents could not be cleared, and may hold work that is on no branch: {{keptFolders}}
+{{/keptFolders}}
 {{#hasAnswers}}
 
 The user already answered these questions. Do not ask them again:

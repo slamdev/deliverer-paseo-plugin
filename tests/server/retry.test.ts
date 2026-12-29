@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 import { changeAnswerRpc, saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import {
   allRunsSubscription,
@@ -269,6 +271,27 @@ test("before the first report, a branch without work of a child agent is deleted
   expect((await freshAfter(refine)).created.prompt).toBe(retried(refine.created.prompt));
   expect(git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads")).toBe("mail\n");
   expect(leftovers()).toBeUndefined();
+});
+
+test("the fresh agent hears of the workspaces that could not be cleared", async ({
+  paseo,
+  workspaceId,
+  implement,
+  retry,
+  freshAfter,
+}) => {
+  const { workspace } = await startChild(implement, "left");
+  write(workspace.directory, "draft.txt");
+  const hook = path.join(paseo.workspace(workspaceId).directory, ".git/hooks/pre-commit");
+  writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  await retry(implement);
+  expect((await freshAfter(implement)).created.prompt).toBe(
+    retried(
+      implement.created.prompt,
+      "These branches of its subagents were not merged: left",
+      `These workspaces of its subagents could not be cleared, and may hold work that is on no branch: ${workspace.directory}`,
+    ),
+  );
 });
 
 // The agent was cut off between creating the workspace and starting an agent in it. Paseo hides such a workspace.
