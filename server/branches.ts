@@ -22,7 +22,7 @@ const BEGINS = /^branch: Created from |^commit \(initial\)|: storing head$/;
 
 // What moves HEAD to a commit that was there already.
 const MAKES_NOTHING =
-  /^$|^(checkout|reset|Branch): |: Fast-forward$|^(pull|rebase).*(\((start|finish|abort)\)|finished: )/;
+  /^$|^(checkout|clone|reset|Branch): |: Fast-forward$|^(pull|rebase).*(\((start|finish|abort)\)|finished: )/;
 
 // What a rebase makes of commits that were there before.
 const REBASES = /^rebase|^pull.*\([a-z]+\): /;
@@ -76,16 +76,18 @@ export function currentNameOf(branches: Branches, { name, created }: Pick<KnownB
   return null;
 }
 
-// The same for the run's own branch. `null` too before the first report.
-export const currentRunBranch = (branches: Branches, { branch, branchCreated }: StoredRun): string | null =>
-  branch === undefined ? null : currentNameOf(branches, { name: branch, created: branchCreated ?? null });
+// The same for the run's own branch. Until the first report that is the one it started on.
+export function currentRunBranch(branches: Branches, { branch, startedOn, branchCreated }: StoredRun): string | null {
+  const name = branch ?? startedOn;
+  return name === undefined ? null : currentNameOf(branches, { name, created: branchCreated ?? null });
+}
 
 // When a worktree was created, in seconds.
 export const worktreeBegan = async (root: string) => (await readLog(root, "HEAD"))?.[0]?.time;
 
-// The branches that work done in a worktree can be on: each one that holds a commit made in it and not in `into`. In one
-// that was made for a workspace also the one that is checked out, and those created for it or in it. A branch that was
-// only looked at doesn't count.
+// The branches that work done in a worktree can be on: each one that holds a commit made in it and not in `into`, which
+// has work. In one that was made for a workspace also the one that is checked out, and those created for it or in it,
+// because they may have to be deleted. A branch that was only looked at doesn't count.
 export async function branchesSeenIn(
   root: string,
   branches: Branches,
@@ -118,13 +120,22 @@ export async function branchesSeenIn(
   const found = new Set(own);
   if (isMade && current && branches.has(current)) found.add(current);
   const made = [...new Set(log.filter(({ subject }) => !MAKES_NOTHING.test(subject)).map(({ commit }) => commit))];
-  for (const name of await holdersOf(root, made, into)) if (branches.has(name)) found.add(name);
-  return [...found].map((name) => ({ name, created: branches.get(name)?.created ?? null, isOwn: own.has(name) }));
+  const holders = new Set((await holdersOf(root, made, into)).filter((name) => branches.has(name)));
+  return [...new Set([...found, ...holders])].map((name) => ({
+    name,
+    created: branches.get(name)?.created ?? null,
+    isOwn: own.has(name),
+    hasWork: holders.has(name),
+  }));
 }
 
 // The last ones of the commits made in a worktree that would be lost with its reflog, because no branch, tag or remote
 // has them. What was on a branch once and was replaced there, for example by an amend or a rebase, was meant to go.
-export async function findLostCommits(root: string): Promise<string[]> {
+// `kept` says otherwise what stays, for a clone whose own branches go with it.
+export async function findLostCommits(
+  root: string,
+  kept: string[] = ["--branches", "--remotes", "--tags"],
+): Promise<string[]> {
   const [log, branchLog] = await Promise.all([readLog(root, "HEAD"), readLog(root, "--branches")]);
   if (!log || !branchLog) throw new Error("Git cannot tell which commits were made in it.");
   const made = new Set<string>();
@@ -142,7 +153,7 @@ export async function findLostCommits(root: string): Promise<string[]> {
   if (lost.size === 0) return [];
   const since = (log[0]?.time ?? 0) - SAME_MOMENT;
   const replaced = new Set(branchLog.filter(({ time }) => time >= since).map(({ commit }) => commit));
-  const list = await git(root, "rev-list", ...lost, "--not", "--branches", "--remotes", "--tags", ...replaced);
+  const list = await git(root, "rev-list", ...lost, "--not", ...kept, ...replaced);
   if (list === null) throw new Error("Git cannot tell which commits of it are on no branch.");
   const missing = list.split("\n").filter((commit) => lost.has(commit));
   if (missing.length < 2) return missing;
@@ -175,7 +186,9 @@ export function mergeBranches(branches: Branches, known: KnownBranch[], seen: Kn
     const before = isAnother ? undefined : last;
     // Git can have dropped since how it began.
     const created = branch.created ?? before?.created ?? null;
-    all.set(name, { ...before, ...branch, name, created, isOwn: branch.isOwn || (before?.isOwn ?? false) });
+    const isOwn = branch.isOwn || (before?.isOwn ?? false);
+    const hasWork = branch.hasWork || (before?.hasWork ?? false);
+    all.set(name, { ...before, ...branch, name, created, isOwn, hasWork });
   }
   return [...all.values()];
 }

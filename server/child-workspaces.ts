@@ -12,7 +12,9 @@ import {
   readBranches,
   worktreeBegan,
 } from "./branches";
-import { createBranch, currentBranch, git, hasInnerWork, isOnBranches, repositoryOf, worktreesInside } from "./git";
+import type { CopyCommit } from "./copied-config";
+import { createBranch, currentBranch, git, isKeptByRef, repositoryOf } from "./git";
+import { hasInnerWork, ignoredRepositories, worktreesAmong } from "./inner-repositories";
 import type { PaseoAgents } from "./paseo-agents";
 import {
   isLeftOut,
@@ -58,24 +60,25 @@ export async function readChildWorkspace(
 ): Promise<StoredChildWorkspace | null> {
   if (workspaceId === null || workspaceId === run.workspaceId) return null;
   const found = await paseo.workspaces.ref(workspaceId).refresh();
-  const family = [run.workspaceId, ...(run.childWorkspaces ?? []).map(({ id }) => id)];
-  if (!found?.workspaceDirectory || !family.includes(found.parentWorkspaceId ?? "")) return null;
+  if (!found?.workspaceDirectory || !familyOf(run).includes(found.parentWorkspaceId ?? "")) return null;
   const directory = found.workspaceDirectory;
   if (!existsSync(directory)) return null;
   const isWorktree = found.worktreeSlug !== undefined;
   const since = Math.floor(Date.parse(found.createdAt ?? "") / 1000) || Math.floor(Date.now() / 1000);
   const [root, runFolder] = await Promise.all([topOf(directory), paseo.workspaces.ref(run.workspaceId).refresh()]);
   const began = isWorktree ? await worktreeBegan(root) : undefined;
-  // Without the run's own folder, it can't be told whether this is the same one, which is never cleared.
-  if (!runFolder?.workspaceDirectory) return null;
+  // It is gone once the run's workspace is archived. Without it, it can't be told whether this is the same one.
+  const runRoot = runFolder?.workspaceDirectory ? await topOf(runFolder.workspaceDirectory) : run.root;
+  if (runRoot === undefined) return null;
   const others = isWorktree ? await othersIn(paseo, root, workspaceId) : [];
   const isFirst = !others.some((createdAt) => createdAt < Date.parse(found.createdAt ?? ""));
   const workspace: StoredChildWorkspace = {
     id: workspaceId,
     directory,
+    root,
     isWorktree,
     isMade: isFirst && began !== undefined && Math.abs(since - began) <= LONGEST_CREATION,
-    ...(root === (await topOf(runFolder.workspaceDirectory)) && { isRunFolder: true }),
+    ...(root === runRoot && { isRunFolder: true }),
     since,
     repository: await repositoryOf(directory),
     branches: [],
@@ -87,7 +90,38 @@ export async function readChildWorkspace(
 // Several child agents can work in one workspace.
 export function addChildWorkspace(run: StoredRun, added: StoredChildWorkspace): void {
   run.childWorkspaces ??= [];
-  if (!run.childWorkspaces.some(({ id }) => id === added.id)) run.childWorkspaces.push(added);
+  const known = run.childWorkspaces.find(({ id }) => id === added.id);
+  if (!known) run.childWorkspaces.push(added);
+  // It is in use, whatever was said of it before.
+  else if (added.kept === undefined) delete known.kept;
+}
+
+// The workspaces that agents of a run created and that no child agent was started in, for example because the one that
+// created them was cut off. Paseo hides most of them, so nobody else would name them.
+export async function findUnusedWorkspaces(
+  paseo: Paseo,
+  runs: RunStore,
+  workspaceId: string,
+): Promise<StoredChildWorkspace[]> {
+  const { entries } = await paseo.workspaces.list({ filter: { includeBackground: true }, page: { limit: 200 } });
+  const isArchived = (await paseo.workspaces.ref(workspaceId).refresh()) === null;
+  // After the list, so that an agent that began meanwhile created none of those in it.
+  const run = runs.get(workspaceId);
+  if (!run) return [];
+  // An agent at work may be about to use them.
+  if (!isArchived && run.agents.some(({ created, finished, dismissed }) => created && !finished && !dismissed))
+    return [];
+  const family = familyOf(run);
+  const unused: StoredChildWorkspace[] = [];
+  for (const { id, parentWorkspaceId } of entries) {
+    if (!family.includes(parentWorkspaceId ?? "") || family.includes(id) || runs.get(id)) continue;
+    const workspace = await readChildWorkspace(paseo, run, id);
+    if (!workspace) continue;
+    if (isArchived) workspace.clearing = true;
+    else if (!workspace.isRunFolder) workspace.kept = "No child agent was started in it.";
+    unused.push(workspace);
+  }
+  return unused;
 }
 
 export interface Seen {
@@ -98,39 +132,41 @@ export interface Seen {
 // What can be known of the branches of a child workspace while its folder is there. `inner` are worktrees inside it, and
 // `saved` branches that the plugin created for commits without one.
 export async function lookAtBranches(
-  { directory, isMade, since }: StoredChildWorkspace,
+  { root, isMade, since }: StoredChildWorkspace,
   run: StoredRun,
   { inner = [], saved = [] }: { inner?: string[]; saved?: string[] } = {},
 ): Promise<Seen | null> {
-  if (!existsSync(directory) || (await repositoryOf(directory)) === null) return null;
-  const branches = await readBranches(directory);
+  if (!existsSync(root) || (await repositoryOf(root)) === null) return null;
+  const branches = await readBranches(root);
   const into = currentRunBranch(branches, run);
   const seen: KnownBranch[] = [];
-  for (const root of [directory, ...inner]) {
-    seen.push(...(await branchesSeenIn(root, branches, { isMade, since, into })));
+  for (const folder of [root, ...inner]) {
+    seen.push(...(await branchesSeenIn(folder, branches, { isMade, since, into })));
   }
-  for (const name of saved) seen.push({ name, created: branches.get(name)?.created ?? null, isOwn: true });
+  for (const name of saved)
+    seen.push({ name, created: branches.get(name)?.created ?? null, isOwn: true, hasWork: true });
   return { branches, seen };
 }
 
-// Why a worktree cannot be deleted without losing something that a commit on its branch would not save.
-export async function whyItMustStay(root: string | null): Promise<string | null> {
+// Why a worktree cannot be deleted without losing something that a commit on its branch would not save. `ignored` are the
+// repositories in its ignored folders. The plugin's own commit there, if any, is not one to keep.
+export async function whyItMustStay(
+  root: string | null,
+  ignored: string[],
+  copyCommit?: CopyCommit,
+): Promise<string | null> {
   if (root === null) return "Git cannot read it.";
-  if ((await currentBranch(root)) === null && !(await isOnBranches(root))) {
+  const isCopy = copyCommit && (await git(root, "rev-parse", "HEAD")) === copyCommit.after;
+  if ((await currentBranch(root)) === null && !(await isKeptByRef(root, isCopy ? copyCommit.before : "HEAD"))) {
     return "No branch is checked out in it, so its commits belong to none.";
   }
-  if (await hasInnerWork(root)) return "It has another repository inside, with work that a commit here would not save.";
+  if (await hasInnerWork(root, ignored))
+    return "It has another repository inside, with work that a commit here would not save.";
   return null;
 }
 
-// The commits that would be lost with the folder of a workspace, and where each was made. `inner` are worktrees inside it.
-async function lostWith(
-  paseo: Paseo,
-  { id, isWorktree }: StoredChildWorkspace,
-  root: string,
-  inner: string[],
-): Promise<{ folder: string; commit: string }[]> {
-  if (!isWorktree || (await othersIn(paseo, root, id)).length > 0) return [];
+// The commits that would be lost with a worktree, and where each was made. `inner` are worktrees inside it.
+async function lostWith(root: string, inner: string[]): Promise<{ folder: string; commit: string }[]> {
   const lost: { folder: string; commit: string }[] = [];
   for (const folder of [root, ...inner]) {
     for (const commit of await findLostCommits(folder)) lost.push({ folder, commit });
@@ -138,35 +174,27 @@ async function lostWith(
   return lost;
 }
 
-// Gives a branch to each of those commits.
-export async function saveCommits(
-  paseo: Paseo,
-  workspace: StoredChildWorkspace,
-  root: string,
-  inner: string[],
-): Promise<{ saved: string[]; failure: string | null }> {
-  const saved: string[] = [];
-  for (const { folder, commit } of await lostWith(paseo, workspace, root, inner)) {
+// Gives a branch to each of those commits, and adds its name to `saved`. Returns why that failed, or `null`.
+export async function saveCommits(root: string, inner: string[], saved: string[]): Promise<string | null> {
+  for (const { folder, commit } of await lostWith(root, inner)) {
     const name = `detached-${commit.slice(0, 12)}`;
     const failure = await createBranch(folder, name, commit);
-    if (failure !== null) return { saved, failure };
+    if (failure !== null) return failure;
     saved.push(name);
   }
-  return { saved, failure: null };
+  return null;
 }
 
 // What an agent or the human would lose by archiving a child workspace, and Paseo doesn't warn of itself.
 async function lossWarnings(
   paseo: Paseo,
-  workspace: StoredChildWorkspace,
+  { id, root, isWorktree, copyCommit }: StoredChildWorkspace,
+  ignored: string[],
 ): Promise<{ code: string; message: string }[]> {
-  const { id, directory, isWorktree, isRunFolder } = workspace;
-  if (isRunFolder || !isWorktree || !existsSync(directory)) return [];
-  const root = await topOf(directory);
-  if ((await othersIn(paseo, root, id)).length > 0) return [];
-  const lost = await lostWith(paseo, workspace, root, await worktreesInside(root));
+  if (!isWorktree || !existsSync(root) || (await othersIn(paseo, root, id)).length > 0) return [];
+  const lost = await lostWith(root, await worktreesAmong(ignored, root));
   const names = lost.map(({ commit }) => commit.slice(0, 12)).join(", ");
-  const why = await whyItMustStay(root);
+  const why = await whyItMustStay(root, ignored, copyCommit);
   return [
     ...(lost.length > 0
       ? [
@@ -181,11 +209,16 @@ async function lossWarnings(
 }
 
 // Notes them, because an agent or the human can archive the workspace before it is cleared.
-async function noteBranches(runs: RunStore, runId: string, workspaceId: string | null): Promise<void> {
+async function noteBranches(
+  runs: RunStore,
+  runId: string,
+  workspaceId: string | null,
+  inner: string[] = [],
+): Promise<void> {
   const run = runs.get(runId);
   const workspace = run?.childWorkspaces?.find(({ id }) => id === workspaceId);
   if (!run || !workspace || workspace.isRunFolder) return;
-  const look = await lookAtBranches(workspace, run);
+  const look = await lookAtBranches(workspace, run, { inner });
   if (!look) return;
   const merge = (known: KnownBranch[]) => mergeBranches(look.branches, known, look.seen);
   if (isDeepStrictEqual(merge(workspace.branches), workspace.branches)) return;
@@ -196,16 +229,17 @@ async function noteBranches(runs: RunStore, runId: string, workspaceId: string |
 }
 
 // Marks the workspaces that the child agents of a stage agent work in, without those that it shares with an unfinished
-// one, or all of the run. They stay marked until they are cleared, so that a restart in the middle doesn't leave any
-// behind.
+// one. Without an agent all of the run, once its own workspace is archived: then also those in the same folder, which
+// Paseo deletes only with the last one. They stay marked until they are cleared, so that a restart in the middle doesn't
+// leave any behind.
 export function markForClearing(run: StoredRun, agentId?: string): void {
   const usedBy = (agents: StoredAgent[]) =>
     new Set(agents.flatMap(({ children }) => children.map(({ workspaceId }) => workspaceId)));
   const used = usedBy(run.agents.filter(({ id }) => id === agentId));
   const stillUsed = usedBy(run.agents.filter((agent) => agent.id !== agentId && !agent.finished && !isLeftOut(agent)));
   for (const workspace of run.childWorkspaces ?? []) {
-    if (workspace.isRunFolder) continue;
-    if (agentId === undefined || (used.has(workspace.id) && !stillUsed.has(workspace.id))) workspace.clearing = true;
+    const isDone = !workspace.isRunFolder && used.has(workspace.id) && !stillUsed.has(workspace.id);
+    if (agentId === undefined || isDone) workspace.clearing = true;
   }
 }
 
@@ -328,30 +362,32 @@ export function followArchives(
     if (run.childWorkspaces) runs.change(workspaceId, (current) => markForClearing(current));
     await clear(workspaceId);
   }
-  const note = async (workspaceId: string | null) => {
+  const note = async (workspaceId: string | null, inner?: string[]) => {
     const run = workspaceId === null ? undefined : findByChildWorkspace(runs, workspaceId);
     if (!run) return;
-    await noteBranches(runs, run.workspaceId, workspaceId).catch((error: unknown) =>
+    await noteBranches(runs, run.workspaceId, workspaceId, inner).catch((error: unknown) =>
       console.error(`Could not look at the branches of ${workspaceId}:`, error),
     );
   };
   server.addHook("agent.turn.after", ({ agent }) => note(agent.workspaceId));
   // Also for a mere look at what archiving would do, which can't be told apart, so nothing is changed here but the notes.
   server.addHook("workspace.archive.before", async ({ workspace: { id } }) => {
-    await note(id);
     const run = runs.get(id);
     if (run) return { warnings: [...childrenWarnings(run, agents), ...shipWarnings(run)] };
     const child = findByChildWorkspace(runs, id)?.childWorkspaces?.find((one) => one.id === id);
+    if (!child) return { warnings: [] };
     // An error is a warning too: Paseo then says that the workspace couldn't be checked.
-    return { warnings: child ? await lossWarnings(server.paseo, child) : [] };
+    const ignored = child.isWorktree && existsSync(child.root) ? await ignoredRepositories(child.root) : [];
+    await note(id, await worktreesAmong(ignored, child.root));
+    return { warnings: await lossWarnings(server.paseo, child, ignored) };
   });
   server.addHook("workspace.archive.after", ({ workspace }) => clearAll(workspace.id));
   return (workspaceId) => {
     const run = runs.get(workspaceId);
     const children = run?.agents.flatMap((agent) => agent.children) ?? [];
     // Those that were cleared before stay in the run.
-    const isLeft = ({ id, isRunFolder }: StoredChildWorkspace) =>
-      !isRunFolder && children.some((child) => child.workspaceId === id && !child.cleared);
+    const isLeft = ({ id }: StoredChildWorkspace) =>
+      children.some((child) => child.workspaceId === id && !child.cleared);
     if (!run?.childWorkspaces?.some(isLeft)) return;
     clearAll(workspaceId).catch((error: unknown) =>
       console.error(`Could not clear the child workspaces of ${workspaceId}:`, error),
