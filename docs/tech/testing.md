@@ -99,6 +99,8 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **What the outside does**, such as a provider that can't start or a message that takes long, is a field of the class
   `Paseo` in `tests/server/stand-in/paseo.ts`, to set before the call. Two of them are functions that Paseo calls at that
   moment, for what comes in between or breaks off there.
+- **An error that a hook of the plugin throws** fails the test at its end, because Paseo only logs it. A test that brings
+  one about on purpose takes it out of `paseo.hookErrors`.
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
   none has to wait longer than that. That of a usage limit, a turn that fails with the code `rate_limit`, waits two
   minutes, which `pass` in `notifications.test.ts` lets go by on a fake clock.
