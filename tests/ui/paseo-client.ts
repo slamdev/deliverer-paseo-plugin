@@ -15,7 +15,14 @@ export const useSettings: typeof Paseo.useSettings = (definition) => {
   const reset = useRpc(rpc.reset);
   const queries = useQueryClient();
   const queryKey = ["settings", definition.id];
-  const stored = useQuery({ queryKey, queryFn: () => read({}), retry: false });
+  // Paseo reads them again only when it hears of a change, which a test plays with the window's focus.
+  const stored = useQuery({
+    queryKey,
+    queryFn: () => read({}),
+    staleTime: Infinity,
+    refetchOnWindowFocus: "always",
+    retry: false,
+  });
   const change = useMutation({
     mutationFn: async (send: () => ReturnType<typeof write>) => {
       const result = await send();

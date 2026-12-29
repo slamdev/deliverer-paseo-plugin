@@ -285,6 +285,23 @@ test("a choice that is gone can be replaced", async () => {
   expect((await row("default")).queryByRole("alert")).toBeNull();
 });
 
+test.each([
+  { field: "Model", stored: { model: "old" } },
+  { field: "Thinking", stored: { thinking: "high" } },
+  { field: "Mode", stored: { mode: "yolo" } },
+])("a $field that is gone can be given up where there is nothing else to choose", async ({ field, stored }) => {
+  const nothingChosen = { provider: "plain", model: null, thinking: null, mode: null };
+  const model = "thinking" in stored ? { model: "one" } : {};
+  const saved = store({ rows: { default: { ...nothingChosen, ...model, ...stored } } });
+  const models = "thinking" in stored ? [{ provider: "plain", id: "one", label: "One" }] : [];
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering({ ...plain, models }));
+  expect((await (await row("default")).findByRole("alert")).textContent).toBe(gone);
+  await choose("default", field, "Provider's choice");
+  await shows("default", { [field]: "Provider's choice" });
+  expect((await row("default")).queryByRole("alert")).toBeNull();
+  expect(saved.values.rows.default).toEqual({ ...nothingChosen, ...model });
+});
+
 const onCodex = { provider: "codex", model: "gpt", thinking: null, mode: "full-access" };
 
 const optionalRows = [
@@ -1118,6 +1135,46 @@ test("what waits for a save is saved after it, also when the human has left the 
   await letThrough();
   await waitFor(() => expect(saved.values.skillsDirectory).toBe("/home/ada/skills"));
   expect(saved.values.review.custom).toMatchObject([{ name: "Speed" }, { name: "" }]);
+});
+
+// Each save carries the whole document, and Paseo refuses the second of two with the same revision.
+test("what is pressed in settings that were opened again waits for what was typed before", async () => {
+  toast.error.mockClear();
+  const saved = store({ rows: { default: onClaude }, review: { custom: [lens] } });
+  const { answer, waiting, letThrough } = slowly(saved);
+  renderInPaseo(<Leavable />, answer, offering(claude));
+  await typeIn("lens", "Prompt", "Look for slow loops.");
+  await press("Leave");
+  await press("Open");
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  await press("More parallel conversations");
+  await letThrough();
+  await letThrough();
+  await waitFor(() => expect(saved.values.parallelConversations).toBe(3));
+  expect(saved.values.review.custom[0]?.prompt).toBe("Look for slow loops.");
+  expect(screen.queryByText("The last change was not saved")).toBeNull();
+  expect(toast.error).not.toHaveBeenCalled();
+});
+
+test("says so also when the settings could not be loaded again before the human left them", async () => {
+  toast.error.mockClear();
+  const saved = store({ rows: { default: onClaude } });
+  let isAway = false;
+  const answer = async (method: string, input: unknown) => {
+    if (isAway) throw new Error("Connection lost");
+    return saved.answer(method, input);
+  };
+  renderInPaseo(<Leavable />, answer, offering(claude));
+  await directoryField();
+  isAway = true;
+  await nameDirectory("/home/ada/skills");
+  await screen.findByText("The last change was not saved");
+  await press("Reload");
+  await screen.findByText("Could not load the settings");
+  await press("Leave");
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Your last change to the settings was not saved."),
+  );
 });
 
 test("says so when what was typed could not be saved after the human had left the settings", async () => {

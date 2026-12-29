@@ -80,11 +80,16 @@ export function offeredProviders(providers: Provider[]): Choice[] {
     .map(({ provider, label }) => ({ id: provider, label: label ?? provider }));
 }
 
+// The way out for a field whose choice is gone and that has nothing else to choose from. `choose` takes its empty id
+// for `null`.
+const PROVIDERS_CHOICE: Choice = { id: "", label: "Provider's choice" };
+
 // The row after a choice, with what depends on that choice filled in. Without a row, the choice is its provider.
 export function choose(row: SettingsRow | null, field: Field, id: string, providers: Provider[]): SettingsRow {
-  if (row && (field === "thinking" || field === "mode")) return { ...row, [field]: id };
+  if (row && (field === "thinking" || field === "mode")) return { ...row, [field]: id || null };
   if (row && field === "model") {
-    return { ...row, model: id, thinking: defaultThinking(findModel(findProvider(providers, row.provider), id)) };
+    const model = findModel(findProvider(providers, row.provider), id);
+    return { ...row, model: id || null, thinking: defaultThinking(model) };
   }
   const provider = findProvider(providers, id);
   const models = selectable(provider);
@@ -104,12 +109,15 @@ export function readRow(row: SettingsRow, providers: Provider[]): Record<Field, 
   const model = findModel(provider, row.model);
   const thinking = model?.thinkingOptions ?? [];
   const modes = provider?.modes ?? [];
-  const field = (chosen: string | null, found: Choice | undefined, judged: boolean, choices: Choice[]): FieldState => ({
-    chosen,
-    label: found?.label ?? chosen,
-    offered: !judged || chosen === null || found !== undefined,
-    choices,
-  });
+  const field = (chosen: string | null, found: Choice | undefined, judged: boolean, choices: Choice[]): FieldState => {
+    const offered = !judged || chosen === null || found !== undefined;
+    return {
+      chosen,
+      label: found?.label ?? chosen,
+      offered,
+      choices: offered || choices.length > 0 ? choices : [PROVIDERS_CHOICE],
+    };
+  };
   return {
     provider: {
       chosen: row.provider,
