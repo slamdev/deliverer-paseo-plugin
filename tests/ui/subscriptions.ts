@@ -29,6 +29,7 @@ export class Subscriptions {
   readonly #last = new Map<string, unknown>();
   readonly #watching = new Set<Parameters<Events["subscribe"]>[0]>();
   #away = false;
+  #isConnected = true;
 
   inputs(contract: PluginSubscriptionContract): unknown[] {
     return [...this.#open].filter(({ name }) => name === contract.name).map(({ input }) => input);
@@ -59,9 +60,15 @@ export class Subscriptions {
     });
   }
 
-  // The end of a restart of Paseo: the page connects again, and the plugin runs.
+  // What is opened from now on hears of no connection before the page has it back.
+  loseConnection(): void {
+    this.#isConnected = false;
+  }
+
+  // The page connects again, and the plugin runs. A restart of Paseo ends like this too.
   reconnect(): void {
     this.#away = false;
+    this.#isConnected = true;
     act(() => this.#watching.forEach((observer) => observer.snapshot(connected)));
   }
 
@@ -76,7 +83,7 @@ export class Subscriptions {
       closed,
       subscribe: (observer) => {
         this.#watching.add(observer);
-        void ready.then(() => observer.snapshot(connected));
+        void ready.then(() => this.#isConnected && observer.snapshot(connected));
         const stop = () => void this.#watching.delete(observer);
         own.add(stop);
         return stop;

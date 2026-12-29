@@ -121,7 +121,7 @@ export function QuestionSheet({ look, workspaceId, agentId, round, problem, onPr
         )}
       </ScrollView>
       {problem !== null && (
-        <Text accessibilityRole="alert" style={{ ...styles.danger, paddingHorizontal: 16 }}>
+        <Text accessibilityRole="alert" style={{ ...styles.danger, paddingHorizontal: 16 }} selectable>
           {problem}
         </Text>
       )}

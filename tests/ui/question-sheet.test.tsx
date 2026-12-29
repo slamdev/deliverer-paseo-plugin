@@ -1,10 +1,11 @@
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test } from "vitest";
-import type { Answer, Question, RoundView } from "../../shared/questions";
+import { type Answer, isSameAnswer, type Question, type RoundView } from "../../shared/questions";
 import { type AgentView, runSubscription } from "../../shared/run";
 import { loadClientPart } from "./client-part";
+import { toast } from "./paseo-ui";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
@@ -35,6 +36,8 @@ class Server {
   calls = 0;
   // Why it does nothing at the moment, or a call that it doesn't answer yet.
   refused: string | null = null;
+  // Whether it saves, and the connection is lost before its reply.
+  loseReply = false;
   hold: Promise<void> | undefined;
   // What it does instead of sending the answers.
   whenSent: (() => { refused: string }) | undefined;
@@ -69,12 +72,24 @@ class Server {
   readonly answer = async (method: string, input: unknown): Promise<unknown> => {
     this.calls += 1;
     await this.hold;
-    const { agentId, roundId, answers } = input as { agentId: string; roundId: string; answers: (Answer | null)[] };
+    const { agentId, roundId, answers, madeOn } = input as {
+      agentId: string;
+      roundId: string;
+      answers: (Answer | null)[];
+      madeOn: (Answer | null)[];
+    };
     const { round, refused } = this;
     if (refused !== null) return { refused };
     if (agentId !== "agent-1" || roundId !== round?.id) throw new Error("Not the open round");
     if (method === "answers.save") {
-      this.show({ ...round, answers: round.answers.map((old, index) => answers[index] ?? old) });
+      const isOvertaken = (old: Answer, index: number) => madeOn[index] && !isSameAnswer(old, madeOn[index]);
+      const overtakenBy = round.answers.map((old, index) => (isOvertaken(old, index) ? old : null));
+      this.show({
+        ...round,
+        answers: round.answers.map((old, index) => (overtakenBy[index] ? old : (answers[index] ?? old))),
+      });
+      if (this.loseReply) throw new Error("Connection lost");
+      return { refused: null, overtakenBy };
     } else if (method === "answers.send") {
       if (this.whenSent) return this.whenSent();
       this.sent = round.answers;
@@ -90,7 +105,8 @@ beforeEach(() => {
   server = new Server();
 });
 
-async function openRunTab() {
+async function openRunTab(round = server.round) {
+  server.show(round);
   const RunTab = loadClientPart(server.subscriptions).panels.get("run")
     ?.Component as ComponentType<PluginWorkspacePanelProps>;
   renderInPaseo(<RunTab {...panelProps} />, server.answer, noPaseo, server.subscriptions);
@@ -287,6 +303,94 @@ test("an answer that could not be saved is saved once the page is connected agai
   const { calls } = server;
   server.subscriptions.reconnect();
   expect(server.calls).toBe(calls);
+});
+
+// Paseo then says that the page is connected only once it has the connection back.
+test("an answer in a chat that was opened without a connection is saved once the page has one", async () => {
+  await openRunTab(null);
+  server.subscriptions.loseConnection();
+  server.ask("round-1");
+  server.refused = "Connection lost";
+  type("Until noon");
+  await screen.findByRole("alert");
+
+  server.refused = null;
+  server.subscriptions.reconnect();
+  await saved({ picks: [], text: "Until noon" }, nothing, nothing);
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+test("an answer from another device since stays, and what was typed here meanwhile is named", async () => {
+  server.ask("round-1");
+  await openRunTab();
+  server.refused = "Connection lost";
+  press("tab", "Review");
+  press("button", "Agree with the rest");
+  press("tab", "Question 1: How late a table can be cancelled");
+  type("Until noo");
+  await screen.findByRole("alert");
+
+  // The other device, of which this page hears nothing until it is connected again.
+  const other = { picks: ["Two hours before"], text: "" };
+  server.round = { ...server.round!, answers: [other, nothing, nothing] };
+  server.refused = null;
+  server.subscriptions.reconnect();
+  await saved(other, { picks: ["Guests"], text: "" }, { picks: ["Ten"], text: "" });
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Not saved, because another answer was given elsewhere meanwhile: How late a table can be cancelled (here: The day before - Until noo)",
+  );
+  expect(screen.getByRole("radio", { name: /Two hours before/ }).getAttribute("aria-checked")).toBe("true");
+});
+
+test("Send sends nothing while the human hasn't seen that another answer took the place of theirs", async () => {
+  server.ask("round-1", questions.slice(2));
+  await openRunTab();
+  server.refused = "Connection lost";
+  type("Eleven");
+  await screen.findByRole("alert");
+  press("tab", "Review");
+
+  server.refused = null;
+  server.round = { ...server.round!, answers: [{ picks: ["Ten"], text: "" }] };
+  press("button", "Send answers");
+  await waitFor(() => expect(review()).toEqual(["1. The largest party: Ten"]));
+  expect(server.sent).toBeUndefined();
+  press("button", "Send answers");
+  await waitFor(() => expect(server.sent).toEqual([{ picks: ["Ten"], text: "" }]));
+});
+
+// The stored answer is then an earlier one of this page, and no other device's.
+test("typing goes on over a save whose reply was lost", async () => {
+  server.ask("round-1");
+  await openRunTab();
+  server.loseReply = true;
+  type("Until");
+  await screen.findByRole("alert");
+  expect(server.round?.answers[0]).toEqual({ picks: [], text: "Until" });
+  server.loseReply = false;
+  server.refused = "Connection lost";
+  type("Until noon");
+  await waitFor(() => expect(server.calls).toBe(2));
+
+  server.refused = null;
+  server.subscriptions.reconnect();
+  await saved({ picks: [], text: "Until noon" }, nothing, nothing);
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+test("answers that did not reach the agent are said also after the human has left its chat", async () => {
+  toast.error.mockClear();
+  server.ask("round-1", questions.slice(2), [{ picks: ["Ten"], text: "" }]);
+  await openRunTab();
+  let answerNow = () => {};
+  server.hold = new Promise((resolve) => (answerNow = resolve));
+  server.whenSent = () => ({ refused: "The answers did not reach the agent: The provider is switched off" });
+  press("button", "Send answers");
+  cleanup();
+  await act(async () => answerNow());
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+    "Refine: The answers did not reach the agent: The provider is switched off",
+  );
 });
 
 // The round is closed for a moment then, and opens again with its answers.

@@ -46,6 +46,11 @@ export type RoundView = z.infer<typeof roundSchema>;
 
 export const isAnswered = ({ picks, text }: Answer) => picks.length > 0 || text.trim() !== "";
 
+export const isSameAnswer = (one: Answer, other: Answer) =>
+  one.text === other.text &&
+  one.picks.length === other.picks.length &&
+  one.picks.every((pick, index) => pick === other.picks[index]);
+
 export const answerText = ({ picks, text }: Answer) => [picks.join(", "), text.trim()].filter(Boolean).join(" - ");
 
 // The options as the question sheet shows them, in that order. An agent can recommend something else, such as two of the
@@ -63,8 +68,17 @@ const output = z.object({ refused: z.string().nullable() });
 export const saveAnswersRpc = defineRpc({
   name: "answers.save",
   // One for each question, `null` where this device has nothing new: another device may have.
-  input: z.object({ ...target, answers: z.array(answerSchema.nullable()) }),
-  output,
+  input: z.object({
+    ...target,
+    answers: z.array(answerSchema.nullable()),
+    // For each of them the stored answer that it was given in place of. A page that is older than the server part sends
+    // none, and all its answers are saved.
+    madeOn: z.array(answerSchema.nullable()).optional(),
+  }),
+  output: output.extend({
+    // Where another answer is stored than the one in `madeOn`: that answer. The new one is not saved then.
+    overtakenBy: z.array(answerSchema.nullable()).optional(),
+  }),
 });
 
 // Sends the answers that are saved.

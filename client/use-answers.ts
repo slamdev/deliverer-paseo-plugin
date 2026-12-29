@@ -1,14 +1,28 @@
 import { usePaseo, useRpc } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState } from "react";
-import { type Answer, isAnswered, type RoundView, saveAnswersRpc, sendAnswersRpc } from "../shared/questions";
+import {
+  type Answer,
+  answerText,
+  isAnswered,
+  isSameAnswer,
+  type RoundView,
+  saveAnswersRpc,
+  sendAnswersRpc,
+} from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
-import { onReconnect } from "./plugin-away";
+import { onConnect } from "./plugin-away";
 
-type Changes = (Answer | null)[];
+interface Change {
+  answer: Answer;
+  // The stored answer that it was given in place of. Another device can have stored a newer one since, which stays.
+  madeOn: Answer;
+}
+type Changes = (Change | null)[];
 
-const check = ({ refused }: { refused: string | null }) => {
-  if (refused !== null) throw new Error(refused);
-};
+function check<Reply extends { refused: string | null }>(reply: Reply): Reply {
+  if (reply.refused !== null) throw new Error(reply.refused);
+  return reply;
+}
 
 // The answers to an open round. Each change is saved at once, so that it is there on another device. `onProblem` gets
 // what went wrong, and `null` once it works again.
@@ -22,7 +36,10 @@ export function useAnswers(agentId: string, round: RoundView, onProblem: (proble
   // The same, for a save that is under way while the human goes on typing.
   const latest = useRef(unsaved);
   const saving = useRef<Promise<void>>(null);
-  const answers = round.answers.map((saved, index) => unsaved[index] ?? saved);
+  // For each question, what this page has sent since the last answer that it knows to be stored, and that one. A save
+  // can arrive although its reply is lost.
+  const sent = useRef<Answer[][]>(questions.map(() => []));
+  const answers = round.answers.map((saved, index) => unsaved[index]?.answer ?? saved);
 
   function setChanges(changes: Changes) {
     latest.current = changes;
@@ -31,14 +48,36 @@ export function useAnswers(agentId: string, round: RoundView, onProblem: (proble
 
   // One call at a time, so that an earlier text can't arrive after a later one.
   async function saveChanges() {
+    const dropped: string[] = [];
     while (latest.current.some(Boolean)) {
       const batch = latest.current;
+      const given = batch.map((change) => change?.answer ?? null);
+      sent.current = sent.current.map((earlier, index) => [...earlier, ...(given[index] ? [given[index]] : [])]);
+      let overtakenBy: (Answer | null)[] = [];
       try {
-        check(await save({ agentId, roundId, answers: batch }));
+        const madeOn = batch.map((change) => change?.madeOn ?? null);
+        ({ overtakenBy = [] } = check(await save({ agentId, roundId, answers: given, madeOn })));
       } catch (error) {
         throw new Error(`Your answers are not saved: ${reasonOf(error)}`, { cause: error });
       }
-      setChanges(latest.current.map((change, index) => (change === batch[index] ? null : change)));
+      setChanges(
+        latest.current.map((change, index) => {
+          const saved = given[index];
+          if (!change || !saved) return change;
+          const stored = overtakenBy[index];
+          if (!stored) {
+            sent.current[index] = [saved];
+            return change === batch[index] ? null : { ...change, madeOn: saved };
+          }
+          // An earlier one of this page, so this is tried again in place of that.
+          if (sent.current[index]?.some((own) => isSameAnswer(own, stored))) return { ...change, madeOn: stored };
+          dropped.push(`${questions[index]?.title} (here: ${answerText(change.answer) || "no answer"})`);
+          return null;
+        }),
+      );
+    }
+    if (dropped.length > 0) {
+      throw new Error(`Not saved, because another answer was given elsewhere meanwhile: ${dropped.join(", ")}`);
     }
   }
 
@@ -63,10 +102,16 @@ export function useAnswers(agentId: string, round: RoundView, onProblem: (proble
       if (latest.current.some(Boolean)) void report(saveAll());
     };
   });
-  useEffect(() => onReconnect(paseo, () => saveAgain.current()), [paseo]);
+  useEffect(() => onConnect(paseo, () => saveAgain.current()), [paseo]);
 
-  function change(changes: Changes) {
-    setChanges(latest.current.map((old, index) => changes[index] ?? old));
+  function change(given: (Answer | null)[]) {
+    setChanges(
+      latest.current.map((old, index) => {
+        const answer = given[index];
+        const seen = round.answers[index];
+        return answer && seen ? { answer, madeOn: old?.madeOn ?? seen } : old;
+      }),
+    );
     void report(saveAll());
   }
 
@@ -83,7 +128,7 @@ export function useAnswers(agentId: string, round: RoundView, onProblem: (proble
       ),
     async send() {
       setSending(true);
-      await report(saveAll().then(async () => check(await send({ agentId, roundId }))));
+      await report(saveAll().then(async () => void check(await send({ agentId, roundId }))));
       setSending(false);
     },
   };
