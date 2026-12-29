@@ -151,6 +151,14 @@ test("a new call replaces the open round, and an empty one closes it", async ({ 
   expect(refine.messages).toEqual([]);
 });
 
+test("a question that comes again in a new round keeps its answer", async ({ paseo, refine, openRound }) => {
+  await ask(refine, cancel, reminders, size);
+  const ofGuests = { picks: ["Guests"], text: "Not on Mondays" };
+  await save(paseo, refine, openRound(), [{ picks: ["The day before"], text: "" }, ofGuests, null]);
+  await ask(refine, { ...cancel, body: "The kitchen buys fresh food the day before." }, size, reminders);
+  expect(openRound()?.answers).toEqual([nothing, nothing, ofGuests]);
+});
+
 // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
 test("the same round again counts as the first one", async ({ paseo, refine, openRound }) => {
   await ask(refine, cancel, size);

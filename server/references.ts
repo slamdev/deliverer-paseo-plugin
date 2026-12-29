@@ -10,7 +10,7 @@ interface Kind {
   exists(value: string, root: string): Promise<boolean>;
 }
 
-const isAddress = (value: string) => /^https?:\/\/[^\s/]+\/\S+$/.test(value);
+const isAddress = (value: string) => /^https?:\/\/[^\s/]+\/\S+$/.test(value) && URL.canParse(value);
 
 // A path has a slash or a dot, unlike a number or a sentence. "owner/repo#12" is how forges shorten an address.
 function isPath(value: string): boolean {
@@ -64,15 +64,16 @@ export const issue = reference("issue");
 export const pr = reference("pr");
 export const branch = reference("branch");
 
-// How forges end the address of an issue. GitLab has two for each.
-const FORGE_ISSUE = /^(.*\/)(?:issues|work_items)\/(\d+)\/?$/;
+// How trackers end the address of an issue: GitHub, GitLab with or without "/-" and also with "work_items", Bitbucket and
+// Linear with the title behind it, Jira with "browse". None of them minds upper and lower case.
+const ISSUE_PATH = /^(.*?)(?:\/-)?\/(?:issues?|work_items|browse)\/((?:[a-z]\w*-)?\d+)(?:\/[^/]*)?\/?$/;
 
-// The same for every spelling of the reference of one issue.
-export function normalIssue(value: string): string {
+// The same for every spelling of the reference of one issue. Only to compare with: it need not lead anywhere.
+export function issueKey(value: string): string {
   if (!isAddress(value)) return path.posix.normalize(value);
   const { origin, pathname, search, hash } = new URL(value);
-  const [, place, number] = FORGE_ISSUE.exec(pathname) ?? [];
-  if (place) return `${origin}${place}issues/${number}`;
+  const [, place, id] = ISSUE_PATH.exec(pathname.toLowerCase()) ?? [];
+  if (id) return `${origin}${place}/issues/${id}`;
   // Other trackers can name the issue in what follows the path.
   return origin + (search || hash ? pathname : pathname.replace(/\/$/, "")) + search + hash;
 }

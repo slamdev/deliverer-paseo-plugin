@@ -105,6 +105,8 @@ export class Paseo {
   ];
   // What the plugin waits for when it reads its settings.
   settingsTake: Promise<void> | undefined;
+  // Why the plugin can't read them, for example because too many files are open.
+  cannotReadSettings: string | undefined;
   // What it waits for before it says so.
   providersTake: Promise<void> | undefined;
   // Why it does not say so, for example because one of them did not answer in time.
@@ -129,6 +131,8 @@ export class Paseo {
   cannotOpen = false;
   // The agent that it can't look up, for example because its entry is damaged.
   cannotLookUp: Agent | undefined;
+  // Why it can look up no agent at all.
+  cannotLookUpAny: string | undefined;
   // What it waits for between reading what it knows of an agent and answering with that.
   lookUpTakes: Promise<void> | undefined;
   // Whether what it tells of agents is late. The hooks come before that.
@@ -149,6 +153,8 @@ export class Paseo {
   archiveTakes: Promise<void> | undefined;
   // Whether the plugin has sent so many notifications that Paseo drops the next ones.
   tooManyNotifications = false;
+  // What the plugin's hooks for events threw. A test that expects some takes them out.
+  readonly hookErrors: unknown[] = [];
   // What reached the human, in order.
   readonly notifications: Notification[] = [];
   // By their idempotency keys.
@@ -359,8 +365,8 @@ export class Paseo {
       },
     }),
     providers: only<Api["providers"]>("providers", {
-      waitForReady: async () => {
-        await this.providersTake;
+      waitForReady: async ({ timeoutMs = 60_000 } = {}) => {
+        await this.#untilReady(timeoutMs);
         if (this.providersLate) throw new Error(this.providersLate);
         return {
           entries: structuredClone(this.providers),
@@ -373,6 +379,15 @@ export class Paseo {
       get: async () => ({ requestId: "request-1", config: only<Config>("config", structuredClone(this.config)) }),
     }),
   });
+
+  async #untilReady(timeoutMs: number): Promise<void> {
+    if (!this.providersTake) return;
+    let timer: NodeJS.Timeout | undefined;
+    const isLate = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Timed out waiting for provider discovery")), timeoutMs);
+    });
+    await Promise.race([this.providersTake, isLate]).finally(() => clearTimeout(timer));
+  }
 
   // The same client for another account, which the messages sent through it come from.
   apiOf(account: PluginAccount): Api {
@@ -443,10 +458,11 @@ export class Paseo {
     this.#restarts = failure();
     this.agents.forEach((agent) => agent.close());
     await this.stopPlugin();
+    const restoreWork = this.agents.map((agent) => agent.forgetWork());
     await meanwhile?.();
     await this.startPlugin();
     for (const agent of this.agents) await agent.open("resume");
-    this.agents.forEach((agent) => agent.restoreWatches());
+    restoreWork.forEach((restore) => restore());
     if (continues) cutOff.forEach((agent) => agent.resume());
   }
 

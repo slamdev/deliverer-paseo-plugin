@@ -27,10 +27,11 @@ const RETRY_MS = 6_000;
 // seconds in between.
 const LIMIT_MS = 120_000;
 
-// Paseo cuts the text of a notification after 500 characters, and the reason comes after the work.
-const WORK_LENGTH = 100;
+// Paseo cuts the text of a notification after 500 characters and its title after 160. The reason comes after the work,
+// and what the agent needs after its name.
+const FIRST_LENGTH = 100;
 
-const shorten = (text: string) => (text.length > WORK_LENGTH ? `${text.slice(0, WORK_LENGTH - 1).trimEnd()}…` : text);
+const shorten = (text: string) => (text.length > FIRST_LENGTH ? `${text.slice(0, FIRST_LENGTH - 1).trimEnd()}…` : text);
 
 // Something that an agent calls the human for.
 interface Call {
@@ -44,7 +45,7 @@ interface Call {
 
 // `lasting` holds the ids of the agents that have been stopped at a usage limit for a while, the longest first.
 function callsOf(run: StoredRun, agent: StoredAgent, agents: PaseoAgents, lasting: string[]): Call[] {
-  const name = nameOf(agent);
+  const name = shorten(nameOf(agent));
   const calls: Call[] = [];
   const round = openRound(agent);
   if (round) calls.push({ key: round.id, title: `${name} · ${countQuestions(round.questions.length)}` });

@@ -1,5 +1,5 @@
 import { needsMapAgent, startableTickets } from "./map-tickets";
-import type { Parts } from "./parts";
+import type { Parts, StoredSettings } from "./parts";
 import type { StoredAgent, StoredRun } from "./run-store";
 import { rowsFor } from "./settings-rows";
 import { keepTriedSkills } from "./skills";
@@ -16,21 +16,24 @@ export function workMaps(parts: Parts): void {
     const run = runs.get(workspaceId);
     if (!run || !(run.waitingTickets?.length || needsMapAgent(run))) return;
     const stored = await settings.read();
-    const cap = stored.status === "ready" ? stored.values.parallelConversations : 1;
     // What each new agent works on. The map agent has no ticket.
-    const findWork = (current: StoredRun) => {
+    const findWork = (current: StoredRun, today: StoredSettings) => {
       if (current.stopped) return [];
+      const cap = today.status === "ready" ? today.values.parallelConversations : 1;
       return needsMapAgent(current) ? [undefined] : startableTickets(current, cap, agents);
     };
-    if (findWork(run).length === 0) return;
+    if (findWork(run, stored).length === 0) return;
     const rows = rowsFor(stored, "workTheMap");
     const faults = await findRowFaults(server.paseo, stored, "workTheMap");
+    // That can take a minute, and the human may have lowered the cap.
+    const today = await settings.read();
+    // One that a retry has just added can be about to fail for the same reason. Checked before the change, because each
+    // change brings the next look at the map, also one that changes nothing.
+    if (faults.length > 0 && runs.get(workspaceId)?.agents.some(isStarting)) return;
     const started: StoredAgent[] = [];
     const changed = runs.change(workspaceId, (current) => {
       // Anew, because another agent may have reported or failed meanwhile.
-      const work = findWork(current);
-      // One that a retry has just added can be about to fail for the same reason.
-      if (faults.length > 0 && current.agents.some(isStarting)) return;
+      const work = findWork(current, today);
       // One is enough to show why none can start.
       for (const ticket of faults.length > 0 ? work.slice(0, 1) : work) {
         const agent = newAgent("workTheMap", current.skills ?? keepTriedSkills(copies), ticket);

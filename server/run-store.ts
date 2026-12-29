@@ -258,14 +258,13 @@ const storedRunSchema = z.looseObject({
       reminded: z.boolean().optional(),
       // Whether it waits for a background command that ends with Paseo.
       waitsForCommand: z.boolean().optional(),
-      // Whether it watches a pull request.
       watchesPr: z.boolean().optional(),
       // What it calls the human for at the moment, as far as they were notified of it.
       told: z.array(z.string()).optional(),
       report: reportSchema.optional(),
       // There while it has not fully answered what the human wrote, answered or changed. Only counts after its report.
       openAnswer: z.boolean().optional(),
-      // References of workable tickets in its report that were closed before its turn ended.
+      // References of workable tickets in its report that were closed or handed back before its turn ended.
       closedSince: z.array(z.string()).optional(),
       // Whether a report was refused because of uncommitted files, which happens once.
       heardOfFiles: z.boolean().optional(),
@@ -405,16 +404,32 @@ function readRun(file: string): { run: StoredRun } | { why: Reason } {
   return damaged(file, [issue?.path.join("."), issue?.message].filter(Boolean).join(": "));
 }
 
+const fileNameOf = (workspaceId: string) => `${encodeURIComponent(workspaceId)}.json`;
+
+// Whose run a file in the folder is, or `null` for one that the store didn't name, such as a copy.
+function workspaceOfFile(name: string): string | null {
+  try {
+    const workspaceId = decodeURIComponent(path.basename(name, ".json"));
+    return fileNameOf(workspaceId) === name ? workspaceId : null;
+  } catch {
+    // It has a `%` that encodes nothing.
+    return null;
+  }
+}
+
 export function openRunStore(dataDir: string): RunStore {
   const folder = path.join(dataDir, "runs");
   mkdirSync(folder, { recursive: true });
   const listeners = new Set<(workspaceId: string) => void>();
   const runs = new Map<string, StoredRun>();
   const unreadable = new Map<string, Reason>();
-  for (const name of readdirSync(folder).filter((file) => file.endsWith(".json"))) {
+  for (const name of readdirSync(folder)) {
+    const workspaceId = workspaceOfFile(name);
+    if (workspaceId === null) continue;
     const read = readRun(path.join(folder, name));
-    if ("run" in read) runs.set(read.run.workspaceId, read.run);
-    else unreadable.set(decodeURIComponent(path.basename(name, ".json")), read.why);
+    if ("why" in read) unreadable.set(workspaceId, read.why);
+    // A copy can also have a name that the store could have given.
+    else if (read.run.workspaceId === workspaceId) runs.set(workspaceId, read.run);
   }
 
   // The workspace of each agent's run. A search through all runs that were ever stored would be too slow, because it is
@@ -428,7 +443,7 @@ export function openRunStore(dataDir: string): RunStore {
   let isClosed = false;
   function save(run: StoredRun): void {
     if (isClosed) return;
-    const file = path.join(folder, `${encodeURIComponent(run.workspaceId)}.json`);
+    const file = path.join(folder, fileNameOf(run.workspaceId));
     // Renamed into place, so that a crash leaves the old file or the new one, and never half of one.
     writeFileSync(`${file}.new`, JSON.stringify(run, null, 2));
     renameSync(`${file}.new`, file);

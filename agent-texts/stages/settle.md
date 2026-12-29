@@ -4,6 +4,7 @@ sent: First prompt of the Settle agent, after the skill `grilling`
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
   merged-pr: What to do if the PR is merged already
+  pr-branch: What to do if the PR comes from another branch than the run's
   user: How to ask the user, and that a confirmation is a question too
   tracker: Where issues live, and what to do where no tracker doc says it
   skills: How to get a skill that a skill names
@@ -27,6 +28,8 @@ Where the spec and the tickets were silent, the agents that built this decided a
 
 A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, normally the default branch.
 {{#pr}}
+
+{{> pr-branch}}
 
 {{> merged-pr}}
 {{/pr}}

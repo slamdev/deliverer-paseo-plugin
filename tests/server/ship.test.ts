@@ -401,7 +401,7 @@ test("Ship starts again from a corrected PR and spec with the human's answers, a
   await paseo.plugin.call(saveAnswersRpc, { agentId: ship.id, roundId, answers });
   await paseo.plugin.call(sendAnswersRpc, { agentId: ship.id, roundId });
   const references = [
-    { id: "pr", label: "PR", value: pr },
+    { id: "pr", label: "PR from the run's branch", value: pr },
     { id: "spec", label: "Spec", value: spec },
   ];
   expect(stage("Ship")?.agents).toMatchObject([

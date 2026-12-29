@@ -9,7 +9,7 @@ import { agentText } from "./agent-texts";
 import { readBranches } from "./branches";
 import { noLongerWaits } from "./dismiss";
 import { currentBranch, defaultBranches, git, uncommittedFiles, wasRenamed } from "./git";
-import { closeTicket } from "./map-tickets";
+import { endTicket } from "./map-tickets";
 import { findFault, type Reference } from "./references";
 import { isUnconfirmed } from "./messages";
 import { findAgent, openRound, type Report, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
@@ -21,7 +21,6 @@ interface Worktree {
   root: string;
   branch: string | null;
   branchCreated: string | null;
-  // What the run's branch is called, if that is known.
   runBranch: string | undefined;
   isRunBranch: boolean;
   fault: string | null;
@@ -69,7 +68,7 @@ export function accept(
   agent.report = report;
   // The report is the answer to what this turn began with.
   delete agent.openAnswer;
-  if (agent.ticket && report.outcome === "closed") closeTicket(run, agent.ticket.reference);
+  if (agent.ticket) endTicket(run, agent.ticket.reference);
   run.branch = branch;
   if (branchCreated === null) delete run.branchCreated;
   else run.branchCreated = branchCreated;

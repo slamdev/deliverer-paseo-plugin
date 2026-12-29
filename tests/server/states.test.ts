@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { vi } from "vitest";
 import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
-import { type RunView, runSubscription, startRunRpc } from "../../shared/run";
+import { continueRunRpc, type RunView, runSubscription, startRunRpc } from "../../shared/run";
 import { system } from "./stand-in/accounts";
 import type { Agent } from "./stand-in/agents";
 import type { Paseo } from "./stand-in/paseo";
@@ -449,6 +450,42 @@ test("a stage whose settings row cannot be checked fails with the reason", async
   await expect.poll(() => stage("Spec")).toMatchObject({ state: "failed", agents: [{ failure }] });
 });
 
+test("a stage whose settings the plugin fails to read fails with the reason, until Continue", async ({
+  paseo,
+  workspaceId,
+  refine,
+  stage,
+}) => {
+  await refine.callTool("deliverer_report", { briefing });
+  paseo.cannotReadSettings = "EMFILE: too many open files";
+  refine.endTurn();
+  await expect.poll(() => stage("Spec")?.state).toBe("failed");
+  expect(stage("Spec")?.agents[0]?.failure).toMatchObject([
+    { title: "The settings cannot be read", detail: expect.stringContaining("EMFILE: too many open files") },
+  ]);
+  paseo.cannotReadSettings = undefined;
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await paseo.waitForAgent("Spec");
+});
+
+// Right after a restart, a provider that no row uses can take that long.
+test("a stage starts once every provider is ready, also after half a minute", async ({ paseo, refine, stage }) => {
+  await refine.callTool("deliverer_report", { briefing });
+  let load = () => {};
+  paseo.providersTake = new Promise((resolve) => (load = resolve));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  try {
+    refine.endTurn();
+    await new Promise(setImmediate);
+    await vi.advanceTimersByTimeAsync(40_000);
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(stage("Spec")?.state).toBe("not started");
+  load();
+  await paseo.waitForAgent("Spec");
+});
+
 test("a broken row of a later stage does not fail this one", async ({ paseo, refine }) => {
   paseo.settings = settings({ default: fake, tickets: fable });
   await refine.callTool("deliverer_report", { briefing });
@@ -464,6 +501,9 @@ test("an agent that waits for subagents of its provider is running", async ({ re
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(stage("Refine")?.agents[0]?.children[0]?.state).toBe("running");
   child.waitFor({});
+  // Paseo tells of its next turn at the latest.
+  await child.hear("Anything else?");
+  child.endTurn();
   await expect.poll(() => stage("Refine")?.agents[0]?.children[0]?.state).toBe("finished");
 });
 

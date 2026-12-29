@@ -381,16 +381,43 @@ test("a child with the thinking level Ultra Code is created where its row has th
     { id: "xhigh", label: "Extra high" },
     { id: "ultracode", label: "Ultra Code" },
   );
+  const small = { ...fake, model: "small" };
   const withLevel = (thinkingOptionId: string) => ({
     title: "Explore",
     provider: "fake/small",
     settings: { modeId: "auto", thinkingOptionId },
   });
-  paseo.settings = settings({ default: { ...fake, model: "small", thinking: "ultracode" } });
-  const refine = await startStage("Refine");
-  await expect(refine.createChild(withLevel("xhigh"))).rejects.toThrow("not created");
-  const child = await refine.createChild(withLevel("ultracode"));
-  expect(paseo.agents).toEqual([refine, child]);
-  paseo.settings = settings({ default: { ...fake, model: "small", thinking: "xhigh" } });
-  await expect(refine.createChild(withLevel("ultracode"))).rejects.toThrow("not created");
+  const childrenHave = (thinking: string) => settings({ default: fake, implementer: { ...small, thinking } });
+  paseo.settings = childrenHave("ultracode");
+  const implement = await startStage("Implement");
+  await expect(implement.createChild(withLevel("xhigh"))).rejects.toThrow("not created");
+  await implement.createChild(withLevel("ultracode"));
+  paseo.settings = childrenHave("xhigh");
+  await expect(implement.createChild(withLevel("ultracode"))).rejects.toThrow("not created");
+});
+
+test("a stage agent with the thinking level Ultra Code can create child agents with a lower one", async ({
+  paseo,
+  startStage,
+}) => {
+  const [provider] = paseo.providers;
+  provider?.models?.[1]?.thinkingOptions?.push(
+    { id: "medium", label: "Medium" },
+    { id: "xhigh", label: "Extra high" },
+    { id: "ultracode", label: "Ultra Code" },
+  );
+  const small = { ...fake, model: "small" };
+  const childrenHave = (thinking: string) =>
+    settings({ default: { ...small, thinking: "ultracode" }, implementer: { ...small, thinking } });
+  paseo.settings = childrenHave("medium");
+  const implement = await startStage("Implement");
+  const child = { title: "Explore", provider: "fake/small" };
+  await implement.createChild({ ...child, settings: { modeId: "auto", thinkingOptionId: "medium" } });
+
+  // It inherits the rest of Ultra Code, which makes that of this level.
+  paseo.settings = childrenHave("xhigh");
+  const lower = { modeId: "auto", thinkingOptionId: "xhigh" };
+  const right = { ...lower, features: { ultracode: false } };
+  await expect(implement.createChild({ ...child, settings: lower })).rejects.toThrow(JSON.stringify(right));
+  await implement.createChild({ ...child, settings: right });
 });

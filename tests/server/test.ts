@@ -108,6 +108,7 @@ export const test = base.extend<{
       await paseo.startPlugin();
       await use(paseo);
       await paseo.stopPlugin();
+      expect(paseo.hookErrors, "errors that hooks threw").toEqual([]);
     } finally {
       // A Git command of the plugin can outlive it for a moment, and still write there.
       rmSync(folder, { recursive: true, maxRetries: 10, retryDelay: 50 });

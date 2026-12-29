@@ -2,6 +2,7 @@
 sent: First prompt of the Ship agent, which has no skill
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
+  pr-branch: What to do if the PR comes from another branch than the run's
   user: How to ask the user, and that a confirmation is a question too
   child-agents: How to start child agents and wait for them, with the child rules
   answer-thread: The commands that list, answer, resolve and reopen the threads on the PR
@@ -17,6 +18,8 @@ values:
 ## Your task
 
 PR handed on {{pr}}, ready for review and with green checks. The spec is {{spec}}. Read both with their comments. The PR's code is on the branch `{{branch}}`, checked out in this workspace. Stay on it.
+
+{{> pr-branch}}
 
 Take this PR to its verified rollout. You do the legwork: comments, checks, review requests, the merge and the look at what arrived. The user decides who reviews and whether to merge. You change no code yourself: fresh subagents do.
 

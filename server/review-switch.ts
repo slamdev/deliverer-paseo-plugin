@@ -16,8 +16,7 @@ export async function followReviewSwitch(settings: Settings): Promise<ReviewSwit
     isOn = isReviewOn(stored);
     if (isOn !== before) for (const listener of listeners) listener();
   });
-  // Off where they can't even be read as text, because the plugin has to start all the same.
-  const atStart = await settings.read().then(isReviewOn, () => false);
+  const atStart = isReviewOn(await settings.read());
   // A change during that is newer.
   isOn ??= atStart;
   return {

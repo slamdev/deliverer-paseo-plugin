@@ -2,7 +2,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { retryRpc } from "../shared/run";
 import type { Dismiss } from "./dismiss";
 import type { Moving } from "./move-on";
-import { findFault } from "./references";
+import { findFault, issueKey } from "./references";
 import { findAgent, type RunStore, type StoredAgent, type StoredRun } from "./run-store";
 import { newAgent } from "./start-agents";
 import { keepTriedSkills, type SkillCopies } from "./skills";
@@ -18,7 +18,8 @@ async function whyNot(run: StoredRun, replaced: StoredAgent, corrected: Input[])
   const others = run.agents.filter(({ id, report, dismissed }) => id !== replaced.id && !report && !dismissed);
   const taken = [...(run.waitingTickets ?? []), ...others.map(({ ticket }) => ticket)];
   const twice = corrected.find(
-    ({ id, value }) => id === "ticket" && taken.some((ticket) => ticket?.reference === value),
+    ({ id, value }) =>
+      id === "ticket" && taken.some((ticket) => ticket && issueKey(ticket.reference) === issueKey(value)),
   );
   if (twice) return `Another agent of this run works on ${twice.value} or will do so.`;
   // Only what an agent has reported can be corrected, and with the first report the folder is known.

@@ -30,7 +30,7 @@ const FIELD_NAMES: Record<Field, string> = {
   mode: "mode",
 };
 
-// The client part waits 30 seconds for the answer to Start and to Continue, and a run must not start after that.
+// The client part waits 30 seconds for the answer to Start, and a run must not start after that.
 const PROVIDERS_TAKE_MS = 20_000;
 
 // Paseo's own tools that the handoff suffixes tell agents to use.
@@ -147,7 +147,8 @@ export async function findRowFaults(paseo: Paseo, settings: StoredSettings, stag
   const used = usedRows(settings, [stage]);
   if ([...used.values()].includes(null)) return defaultRowReasons(settings);
   try {
-    const { entries } = await paseo.providers.waitForReady({ timeoutMs: PROVIDERS_TAKE_MS });
+    // As long as Paseo itself does. Right after a restart, a single provider can take half a minute, and nobody waits here.
+    const { entries } = await paseo.providers.waitForReady();
     return [
       ...[...used].flatMap(([name, row]) => (row ? rowReasons(ROW_LABELS[name], row, entries) : [])),
       ...(stage === "review" ? reviewerReasons(settings, entries) : []),

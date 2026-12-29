@@ -637,7 +637,10 @@ test("Settle starts again from the PR and the spec with the human's answers, and
       {
         retry: {
           answers: 1,
-          references: [reference("pr", "PR", `${pulls}/8`), reference("spec", "Spec", `${forge}/2`)],
+          references: [
+            reference("pr", "PR from the run's branch", `${pulls}/8`),
+            reference("spec", "Spec", `${forge}/2`),
+          ],
         },
       },
     ],
@@ -706,7 +709,10 @@ test("Review starts again from the PR and the spec with the human's answers", as
     agents: [
       {
         startedWith: `${pr}\n${forge}/2`,
-        retry: { answers: 1, references: [reference("pr", "PR", pr), reference("spec", "Spec", `${forge}/2`)] },
+        retry: {
+          answers: 1,
+          references: [reference("pr", "PR from the run's branch", pr), reference("spec", "Spec", `${forge}/2`)],
+        },
       },
     ],
   });
@@ -754,7 +760,16 @@ test("PR gets the corrected pull request of Settle", async ({ paseo, implement, 
   await finish(await paseo.waitForAgent("Settle"), { pr: `${pulls}/8` });
   const pr = await paseo.waitForAgent("PR");
   expect(shown("PR")).toMatchObject({
-    agents: [{ retry: { references: [reference("pr", "PR", `${pulls}/8`), reference("spec", "Spec", `${forge}/2`)] } }],
+    agents: [
+      {
+        retry: {
+          references: [
+            reference("pr", "PR from the run's branch", `${pulls}/8`),
+            reference("spec", "Spec", `${forge}/2`),
+          ],
+        },
+      },
+    ],
   });
   expect(await retry(pr, { corrections: [{ id: "pr", value: "9" }] })).toEqual({
     refused: '"9" is not the full web address of a PR.',
@@ -768,6 +783,25 @@ test("PR gets the corrected pull request of Settle", async ({ paseo, implement, 
   // A second one keeps the correction.
   await retry(fresh);
   expect((await freshAfter(fresh)).created.prompt).toBe(fresh.created.prompt);
+});
+
+// The run would stand still otherwise, with nothing to see.
+test("a fresh agent fails with the reason when Paseo can't look it up, until Continue", async ({
+  paseo,
+  workspaceId,
+  refine,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  paseo.cannotLookUpAny = "Timed out waiting for the daemon";
+  await retry(refine);
+  await expect
+    .poll(() => shown("Refine")?.agents.at(-1)?.failure)
+    .toEqual([{ title: "Its start failed", detail: "Timed out waiting for the daemon", inSettings: false }]);
+  paseo.cannotLookUpAny = undefined;
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await freshAfter(refine);
 });
 
 const map = `${folder}/map.md`;
@@ -930,6 +964,26 @@ mapTest(
     await expect
       .poll(() => shown("Work the map")?.agents.at(-1)?.retry?.references)
       .toEqual([reference("map", "Map", other)]);
+  },
+);
+
+// The human copies an address from the browser, and an agent reports another one.
+mapTest(
+  "another spelling of a ticket gets no second agent after a correction either",
+  async ({ paseo, refine, finish, retry, freshAfter }) => {
+    const at = (number: number, end = "") => `${forge}/${number}${end}`;
+    await finish(refine, { map, workable: [law, { ...wording, reference: at(3) }] });
+    const lawyer = await paseo.waitForAgent(law.title);
+    const writer = await paseo.waitForAgent(wording.title);
+    const taken = at(3, "#issuecomment-1");
+    expect(await retry(lawyer, { corrections: [{ id: "ticket", value: taken }] })).toEqual({
+      refused: `Another agent of this run works on ${taken} or will do so.`,
+    });
+    await retry(lawyer, { corrections: [{ id: "ticket", value: at(4, "#issuecomment-2") }] });
+    await freshAfter(lawyer);
+    await finish(writer, { outcome: "closed", workable: [{ ...law, reference: at(4) }] });
+    await aWhile();
+    expect(titlesOf(paseo)).toEqual(["Refine", law.title, wording.title, law.title]);
   },
 );
 

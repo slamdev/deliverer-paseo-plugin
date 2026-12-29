@@ -81,9 +81,12 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
   and subagents of its provider it waits for after its turn. `hear` is a message that the human types in its chat,
   `archive` and `unarchive` what they do to it there. `isInTurn` says whether it works or was stopped. `close` ends its
   program in the middle of whatever it does, which no hook tells of as the end of a turn.
-- **A message that waits for the end of a turn**: `queueUp` is one that the human writes. `unqueue` takes it out of the
-  queue, which is where Paseo tells of it before its turn begins, and also when the human takes it back. `startTurn(human)`
-  after it plays the first. With `paseo.cannotOpen`, Paseo keeps what the plugin sends in the queue.
+- **A message that waits for the end of a turn**: `queueUp` is one that the human writes. `startTurn` hands on what waits,
+  in Paseo's order: the turn begins first, and only then do the messages leave the queue. `sendNow` puts one into the
+  running turn, of which no hook tells, and `unqueue` is the human taking one back. `holdQueue` and `paseo.cannotOpen`
+  play a queue that Paseo holds back until somebody sends the agent something else.
+- **What an agent's chat shows**: the messages it got, and a line of its own for each turn unless `isSilent` is set. The
+  plugin reads there what an agent that was cut off had taken in. `say` adds another line.
 - **Whose message it is**: the hooks of a message, and of the turn that it starts, name the sender's account, as in Paseo.
   The accounts are in `tests/server/stand-in/accounts.ts`. `hear` is the human's unless `from` names another one, such as
   `pluginAccount("other")` for a message of another plugin. `startTurn` is Paseo's own news unless it is given an
@@ -99,9 +102,11 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **What the outside does**, such as a provider that can't start or a message that takes long, is a field of the class
   `Paseo` in `tests/server/stand-in/paseo.ts`, to set before the call. Two of them are functions that Paseo calls at that
   moment, for what comes in between or breaks off there.
+- **An error that a hook of the plugin throws** fails the test at its end, because Paseo only logs it. A test that brings
+  one about on purpose takes it out of `paseo.hookErrors`.
 - **`paseo.notifications`** holds what called the human. The plugin holds each back for a moment, so a test that expects
   none has to wait longer than that. That of a usage limit, a turn that fails with the code `rate_limit`, waits two
-  minutes, which `pass` in `notifications.test.ts` lets go by on a fake clock.
+  minutes, which `pass` lets go by on a fake clock.
 - **`fake` and `claude`** beside `test` are settings rows. `claude` names a provider that extends Claude, as a second
   account does. Only Claude's two reviewers need that type. **`bothOn()`** as the second argument of `settings` switches
   both on with that row, or with the one it is given, and Review then runs. `bothOff()` keeps their rows.
@@ -116,7 +121,9 @@ test("Refine can ask for a skill", async ({ paseo, workspaceId }) => {
 - **`paseo.restart()`** restarts Paseo itself: every agent is closed, and no hook tells of a turn that this cuts off. If
   `config.resumeOnStartup` was set when it stopped, Paseo then continues those agents, which their `resumed` counts.
   Pull requests are watched again only after that. The plugin catches up in two
-  steps, the second one half a second after its start, so a test waits longer than that for what must not happen.
+  steps, the second one half a second after its start, so a test waits longer than that for what must not happen. It
+  looks once more after 60 seconds for agents whose turn was cut off, and after 130 for those whose first turn never
+  began, and writes to them itself. A test lets that time go by with `pass`, on a fake clock.
 - **"The stand-in for Paseo has no …"** means that the plugin uses a part of Paseo for the first time. Add it in
   `tests/server/stand-in`, after looking up in Paseo's code what the real one does, in which order, and how it fails.
   Its types are Paseo's published ones, so an update that changes them fails `npm run check:types`.

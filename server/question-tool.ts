@@ -5,7 +5,7 @@ import { z } from "zod";
 import { questionSchema } from "../shared/questions";
 import { agentText } from "./agent-texts";
 import { noLongerWaits } from "./dismiss";
-import { findAgent, openRound, type RunStore, type StoredAgent } from "./run-store";
+import { findAgent, openRound, type RunStore, type StoredAgent, type StoredRound } from "./run-store";
 
 export function createQuestionTool(runs: RunStore): AgentToolDefinition {
   return defineAgentTool({
@@ -22,10 +22,20 @@ export function createQuestionTool(runs: RunStore): AgentToolDefinition {
         const open = openRound(asking);
         // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
         if (open && isDeepStrictEqual(open.questions, questions)) return;
+        const replaced: StoredRound[] = [];
         // Also an earlier one that never reached the agent, which would be open again otherwise.
-        while (openRound(asking)) asking.rounds.pop();
+        for (let round = open; round; round = openRound(asking)) {
+          replaced.push(round);
+          asking.rounds.pop();
+        }
         if (questions.length === 0) return;
-        const answers = questions.map(() => ({ picks: [], text: "" }));
+        // What the human has already answered stays, where the agent asks it again.
+        const answers = questions.map(
+          (question) =>
+            replaced.flatMap((round) =>
+              round.answers.filter((_, index) => isDeepStrictEqual(round.questions[index], question)),
+            )[0] ?? { picks: [], text: "" },
+        );
         asking.rounds.push({ id: randomUUID(), questions, answers, sent: false });
       });
       if (dismissed) return { isError: true, text: `Not shown to the user: ${noLongerWaits(dismissed)}` };
