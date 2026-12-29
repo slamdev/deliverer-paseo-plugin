@@ -231,3 +231,24 @@ test("archiving the workspace of an unreadable run leaves its file and every oth
   expect(paseo.workspaces).toEqual([child]);
   expect(git(child.directory, "status", "--porcelain")).toBe("?? form.txt\n");
 });
+
+// Nobody knows whether it is finished, and its agents go on without the plugin.
+test("no other run starts in the folder of an unreadable one", async ({ paseo, workspaceId }) => {
+  const workspace = paseo.workspace(workspaceId);
+  workspace.name = "Newsletter";
+  await start(paseo, workspaceId);
+  await paseo.waitForAgent("Refine");
+  await replaceFile(paseo, workspaceId, inNewerFormat);
+  paseo.workspaces.push({ id: "wks_2", directory: workspace.directory });
+  expect((await start(paseo, "wks_2")).reasons).toEqual([
+    {
+      title: "The run “Newsletter” works in this folder",
+      detail:
+        "The plugin cannot read that run, so its agents may still be at work. Two runs would change the same files on the same branch. New work needs a new workspace with the isolation “New worktree”.",
+      inSettings: false,
+      run: workspaceId,
+    },
+  ]);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
+  expect((await start(paseo, "wks_2")).reasons).toEqual([]);
+});

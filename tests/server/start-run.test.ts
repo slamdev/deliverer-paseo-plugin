@@ -1,5 +1,5 @@
 import { startRunRpc } from "../../shared/run";
-import { expect, fake, settings, suffixOf, test } from "./test";
+import { expect, fake, git, settings, suffixOf, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
 
@@ -55,4 +55,35 @@ test("Refine leaves to the provider what the row leaves to it", async ({ paseo, 
   expect(refine.created.config).not.toHaveProperty("modeId");
   expect(refine.created.config).not.toHaveProperty("thinkingOptionId");
   expect(refine.created.prompt).toContain("provider `plain/default` and settings `{}`");
+});
+
+// The providers can take half a minute just after a start of Paseo.
+test("of two starts in one folder at the same time, the second is refused", async ({ paseo, workspaceId }) => {
+  let answer = () => {};
+  paseo.providersTake = new Promise((resolve) => (answer = resolve));
+  paseo.workspaces.push({ id: "wks_2", directory: paseo.workspace(workspaceId).directory });
+  const starts = [workspaceId, "wks_2"].map((id) => paseo.plugin.call(startRunRpc, { workspaceId: id, work }));
+  answer();
+  const reasons = (await Promise.all(starts)).flatMap((start) => start.reasons);
+  expect(reasons).toMatchObject([{ title: expect.stringMatching(/^The run “.*” works in this folder$/) }]);
+  await paseo.waitForAgent("Refine");
+  expect(paseo.agents).toHaveLength(1);
+});
+
+test("a start is refused when another branch is checked out during the check", async ({ paseo, workspaceId }) => {
+  let answer = () => {};
+  paseo.providersTake = new Promise((resolve) => (answer = resolve));
+  const start = paseo.plugin.call(startRunRpc, { workspaceId, work });
+  // Long enough for the look at the branch.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  git(paseo.workspace(workspaceId).directory, "switch", "--quiet", "--create", "main");
+  answer();
+  expect((await start).reasons).toEqual([
+    {
+      title: "The branch has changed during the check",
+      detail: "It was “newsletter”, and is “main” now. Start the run again if that is right.",
+      inSettings: false,
+    },
+  ]);
+  expect(paseo.agents).toEqual([]);
 });

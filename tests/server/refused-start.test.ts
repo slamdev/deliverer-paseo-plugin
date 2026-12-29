@@ -1,5 +1,8 @@
-import { rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { vi } from "vitest";
 import { type Reason, runSubscription, startRunRpc } from "../../shared/run";
 import type { Settings } from "../../shared/settings";
 import type { Paseo } from "./stand-in/paseo";
@@ -442,6 +445,39 @@ test("a default branch that the remote has renamed since counts under its new na
   expect(await start(paseo)).toEqual([]);
 });
 
+// The checked-out branch of a remote that is a working copy.
+test("what the remote answers and what Git has noted both count", async ({ paseo }) => {
+  const folder = addRemote(paseo);
+  git(folder, "fetch", "--quiet");
+  git(folder, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  for (const branch of ["main", "trunk"]) {
+    git(folder, "switch", "--quiet", branch);
+    expect(await titles(paseo)).toEqual(["This workspace is on the default branch"]);
+  }
+});
+
+// Nobody sits at the machine where Paseo runs.
+test("asking the remote opens no window for a login", async ({ paseo }) => {
+  const folder = folderOf(paseo);
+  const server = createServer((_request, response) => {
+    response.writeHead(401, { "WWW-Authenticate": 'Basic realm="Git"' }).end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  git(folder, "remote", "add", "origin", `http://127.0.0.1:${port}/newsletter.git`);
+  const [program, asked] = [path.join(paseo.dataDir, "ask"), path.join(paseo.dataDir, "asked")];
+  writeFileSync(program, `#!/bin/sh\ntouch "${asked}"\necho someone\n`, { mode: 0o755 });
+  vi.stubEnv("SSH_ASKPASS", program);
+  vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
+  try {
+    expect(await start(paseo)).toEqual([]);
+  } finally {
+    vi.unstubAllEnvs();
+    server.close();
+  }
+  expect(existsSync(asked)).toBe(false);
+});
+
 test("a remote that does not answer leaves main and master", async ({ paseo }) => {
   const folder = folderOf(paseo);
   git(folder, "remote", "add", "origin", path.join(folder, "../nowhere.git"));
@@ -465,6 +501,53 @@ test("the folder has to be a Git repository", async ({ paseo }) => {
       inSettings: false,
     },
   ]);
+});
+
+// Such as one that belongs to another user, or one with a damaged configuration.
+test("a repository that Git refuses to work in is named with Git's own reason", async ({ paseo }) => {
+  writeFileSync(path.join(folderOf(paseo), ".git/config"), "[core\n");
+  expect(await start(paseo)).toEqual([
+    {
+      title: "Git cannot work in this folder",
+      detail: expect.stringMatching(/^fatal: bad config line 1 in file .*config$/),
+      inSettings: false,
+    },
+  ]);
+});
+
+// Its disk is not mounted, or the human has deleted it.
+test("a run whose folder is gone keeps no other from starting", async ({ paseo, workspaceId }) => {
+  const own = path.join(paseo.dataDir, "own");
+  git(folderOf(paseo), "worktree", "add", "--quiet", "-b", "own", own);
+  paseo.workspaces.push({ id: "wks_own", directory: own });
+  await paseo.plugin.call(startRunRpc, { workspaceId: "wks_own", work });
+  await paseo.waitForAgent("Refine");
+  rmSync(own, { recursive: true });
+  expect((await paseo.plugin.call(startRunRpc, { workspaceId, work })).reasons).toEqual([]);
+});
+
+test("a finished run keeps no other from starting in its folder", async ({ paseo, workspaceId }) => {
+  await start(paseo);
+  const issue = "https://github.com/slamdev/newsletter/issues/1";
+  const pr = "https://github.com/slamdev/newsletter/pull/9";
+  for (const [stage, report] of [
+    ["Refine", { briefing: issue }],
+    ["Spec", { spec: issue }],
+    ["Trim", { spec: issue }],
+    ["Tickets", { tickets: [{ reference: issue, title: "Visitors sign up" }] }],
+    ["Implement", { pr }],
+    ["Settle", { pr }],
+    ["PR", { pr }],
+    ["Ship", { ending: "shipped" }],
+  ] as const) {
+    const agent = await paseo.waitForAgent(stage);
+    expect(await agent.callTool("deliverer_report", report)).not.toHaveProperty("isError");
+    agent.endTurn();
+  }
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  await expect.poll(() => events.at(-1)?.run?.summary).toBeTruthy();
+  paseo.workspaces.push({ id: "wks_2", directory: folderOf(paseo) });
+  expect((await paseo.plugin.call(startRunRpc, { workspaceId: "wks_2", work })).reasons).toEqual([]);
 });
 
 // Paseo offers the project's own folder first for a new workspace.

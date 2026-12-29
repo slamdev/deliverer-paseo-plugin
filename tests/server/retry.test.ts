@@ -297,6 +297,7 @@ test("an agent that Paseo is still starting is stopped as soon as it runs", asyn
   const [starting] = shown("Refine")?.agents ?? [];
   paseo.createTakes = undefined;
   await paseo.plugin.call(retryRpc, { agentId: starting?.id ?? "", ...AS_IT_IS });
+  await expect.poll(() => paseo.agents).toHaveLength(2);
   const fresh = await paseo.waitForAgent("Refine");
   run();
   await expect.poll(() => states(shown("Refine"))).toEqual(["replaced, stopped", "running"]);

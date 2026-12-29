@@ -44,6 +44,11 @@ export async function othersIn(paseo: Paseo, root: string, workspaceId: string):
 export const findByChildWorkspace = (runs: RunStore, workspaceId: string) =>
   runs.all().find(({ childWorkspaces = [] }) => childWorkspaces.some(({ id }) => id === workspaceId));
 
+const familyOf = ({ workspaceId, childWorkspaces = [] }: StoredRun) => [
+  workspaceId,
+  ...childWorkspaces.map(({ id }) => id),
+];
+
 // What the run notes about the workspace that a child agent starts in. `null` for the run's own, and for one that no
 // agent of the run created: the human may have files of their own there.
 export async function readChildWorkspace(
@@ -207,31 +212,61 @@ export function markForClearing(run: StoredRun, agentId?: string): void {
 // Another workspace in the same folder has the same branch, too.
 export const NEW_WORK = "New work needs a new workspace with the isolation “New worktree”.";
 
-// The unfinished run whose agents work in the folder of a workspace, if any do.
-async function findRunInFolder(paseo: Paseo, runs: RunStore, workspaceId: string): Promise<StoredRun | undefined> {
+interface OtherRun {
+  // Of its own workspace.
+  workspaceId: string;
+  name: string;
+  // Whether this version of the plugin can't read it, so that nobody knows whether it is finished.
+  isUnreadable: boolean;
+}
+
+// The other unfinished run whose agents work in the folder of a workspace, if any do.
+export async function findRunInFolder(
+  paseo: Paseo,
+  runs: RunStore,
+  workspaceId: string,
+): Promise<OtherRun | undefined> {
   const directoryOf = async (id: string) => (await paseo.workspaces.ref(id).refresh())?.workspaceDirectory;
   const directory = await directoryOf(workspaceId);
   if (!directory) return undefined;
   const root = await topOf(directory);
-  for (const run of runs.all()) {
-    if (run.workspaceId === workspaceId || isFinished(run)) continue;
-    // Not those that were archived, whose folder can be there still.
-    for (const id of [run.workspaceId, ...(run.childWorkspaces ?? []).map((child) => child.id)]) {
+  // Not one that was archived, whose folder can be there still.
+  const isHere = async (id: string) => {
+    try {
       const used = await directoryOf(id);
-      if (used && (await topOf(used)) === root) return run;
+      return Boolean(used && existsSync(used) && (await topOf(used)) === root);
+    } catch (error) {
+      // Such as a folder that Git may not enter. The others count all the same.
+      console.error(`Could not look at the folder of workspace ${id}:`, error);
+      return false;
+    }
+  };
+  const others = [
+    ...runs.all().flatMap((run) => (isFinished(run) ? [] : [{ id: run.workspaceId, all: familyOf(run) }])),
+    ...[...runs.unreadable.keys()].map((id) => ({ id, all: [id] })),
+  ];
+  for (const { id, all } of others.filter((other) => other.id !== workspaceId)) {
+    for (const used of all) {
+      if (await isHere(used)) {
+        return { workspaceId: id, name: await nameOfRun(paseo, runs, id), isUnreadable: runs.unreadable.has(id) };
+      }
     }
   }
   return undefined;
 }
 
+// Its workspace has none once the human has archived it.
+const nameOfRun = async (paseo: Paseo, runs: RunStore, id: string) =>
+  (await paseo.workspaces.ref(id).refresh())?.name ?? runs.get(id)?.work.split("\n")[0] ?? "";
+
 async function folderReasons(paseo: Paseo, runs: RunStore, workspaceId: string): Promise<Reason[]> {
   const run = await findRunInFolder(paseo, runs, workspaceId);
   if (!run) return [];
-  const name = (await paseo.workspaces.ref(run.workspaceId).refresh())?.name ?? run.work.split("\n")[0] ?? "";
+  const unknown = run.isUnreadable ? "The plugin cannot read that run, so its agents may still be at work. " : "";
   return [
     {
-      title: `The run “${name}” works in this folder`,
-      detail: `Two runs would change the same files on the same branch. ${NEW_WORK}`,
+      title: `The run “${run.name}” works in this folder`,
+      detail: `${unknown}Two runs would change the same files on the same branch. ${NEW_WORK}`,
       inSettings: false,
       run: run.workspaceId,
     },
@@ -241,11 +276,9 @@ async function folderReasons(paseo: Paseo, runs: RunStore, workspaceId: string):
 export async function childWorkspaceReasons(paseo: Paseo, runs: RunStore, workspaceId: string): Promise<Reason[]> {
   const run = findByChildWorkspace(runs, workspaceId);
   if (!run) return folderReasons(paseo, runs, workspaceId);
-  // None once the human has archived the run's workspace.
-  const name = (await paseo.workspaces.ref(run.workspaceId).refresh())?.name ?? run.work.split("\n")[0] ?? "";
   return [
     {
-      title: `This workspace belongs to the run “${name}”`,
+      title: `This workspace belongs to the run “${await nameOfRun(paseo, runs, run.workspaceId)}”`,
       detail: `Its child agents work here. ${NEW_WORK}`,
       inSettings: false,
       run: run.workspaceId,

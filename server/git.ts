@@ -26,13 +26,20 @@ async function runGit(
   }
 }
 
-// A look at the worktree must not lock it for the agent that works there.
-const LOOK = { env: { GIT_OPTIONAL_LOCKS: "0" }, timeout: 10_000 };
+// A look at the worktree must not lock it for the agent that works there. `LC_ALL` keeps what Git says in English.
+const LOOK = { env: { GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" }, timeout: 10_000 };
 
 // What Git prints, or `null` where it fails or takes too long.
 export async function git(directory: string, ...args: string[]): Promise<string | null> {
   const result = await runGit(directory, args, LOOK);
   return "output" in result ? result.output : null;
+}
+
+// Why Git cannot work in a folder, or `null` if it can.
+export async function findRepositoryFault(directory: string): Promise<{ isNone: boolean; failure: string } | null> {
+  const result = await runGit(directory, ["rev-parse", "--git-dir"], LOOK);
+  if ("output" in result) return null;
+  return { isNone: result.failure.startsWith("fatal: not a git repository (or any"), failure: result.failure };
 }
 
 export async function currentBranch(directory: string): Promise<string | null> {
@@ -186,24 +193,36 @@ export async function isMerged(
   return true;
 }
 
+// Without a window that asks for a login on the machine where Paseo runs, as in Paseo's own fetch in the background.
 async function askedDefaultBranch(directory: string, remote: string): Promise<string | undefined> {
-  const asked = await git(directory, "ls-remote", "--symref", remote, "HEAD");
-  return /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked ?? "")?.[1];
+  const { GIT_SSH, GIT_SSH_COMMAND } = process.env;
+  // A program of the human's own may not know the option.
+  const isPlainSsh = !GIT_SSH && !GIT_SSH_COMMAND && !(await git(directory, "config", "core.sshCommand"));
+  const env = {
+    ...LOOK.env,
+    GIT_ASKPASS: "",
+    SSH_ASKPASS: "",
+    SSH_ASKPASS_REQUIRE: "never",
+    GCM_INTERACTIVE: "0",
+    ...(isPlainSsh && { GIT_SSH_COMMAND: "ssh -o BatchMode=yes" }),
+  };
+  const args = ["-c", "credential.interactive=false", "ls-remote", "--symref", remote, "HEAD"];
+  const result = await runGit(directory, args, { ...LOOK, env });
+  return /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec("output" in result ? result.output : "")?.[1];
 }
 
 // The remote's, or the usual names where that isn't known. What a clone has noted of it stays when the forge renames it,
-// so `isFresh` asks the remote first, which can take a moment.
+// so `isFresh` also asks the remote, which can take a moment. Both count then: a remote that is a working copy answers
+// with whatever is checked out there.
 export async function defaultBranches(directory: string, { isFresh = false } = {}): Promise<string[]> {
   const remotes = (await git(directory, "remote"))?.split("\n") ?? [];
   const remote = remotes.includes("origin") ? "origin" : remotes[0];
   if (remote) {
-    const asked = isFresh ? await askedDefaultBranch(directory, remote) : undefined;
-    if (asked) return [asked];
     const head = `refs/remotes/${remote}/`;
-    const noted = await git(directory, "symbolic-ref", "--quiet", `${head}HEAD`);
-    if (noted) return [noted.slice(head.length)];
-    const branch = isFresh ? undefined : await askedDefaultBranch(directory, remote);
-    if (branch) return [branch];
+    const noted = (await git(directory, "symbolic-ref", "--quiet", `${head}HEAD`))?.slice(head.length);
+    const asked = isFresh || !noted ? await askedDefaultBranch(directory, remote) : undefined;
+    const known = [asked, noted].filter((branch) => branch !== undefined);
+    if (known.length > 0) return known;
   }
   return ["main", "master"];
 }

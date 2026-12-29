@@ -187,6 +187,7 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
     workspaceId,
     work,
     startedOn: "newsletter",
+    branchCreated: expect.stringMatching(/^[0-9a-f]{40} \d+$/),
     agents: [
       {
         id: refine.id,

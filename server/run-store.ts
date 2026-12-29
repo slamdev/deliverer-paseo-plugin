@@ -193,7 +193,7 @@ const storedRunSchema = z.looseObject({
   startedOn: z.string().optional(),
   // The branch that holds the run's work, from the first report on.
   branch: z.string().optional(),
-  // What tells it from another branch with that name, if Git knows.
+  // What tells that one from another branch with its name, if Git knows. Before the first report, that of `startedOn`.
   branchCreated: z.string().optional(),
   // The repository's folder on this machine, where reported paths start. From the first report on too.
   root: z.string().optional(),
