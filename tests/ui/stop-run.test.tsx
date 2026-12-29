@@ -123,7 +123,7 @@ test.each(["wide", "phone"])("one press above a stopped agent's chat continues t
   const layout = { ...surfaceProps.layout, ...(view === "phone" && phone) };
   const answer = await openRunTab(
     { layout },
-    vi.fn(() => new Promise<object>((resolve) => (done = () => resolve({})))),
+    vi.fn(() => new Promise<object>((resolve) => (done = () => resolve({ refused: null })))),
   );
   await press(strip().getByRole("button", { name: "Continue" }));
   // The server waits for an agent that is still being stopped.
@@ -132,6 +132,22 @@ test.each(["wide", "phone"])("one press above a stopped agent's chat continues t
   await act(async () => done());
   tell("running");
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+test.each(["the controls", "the strip above the chat"])("a refused Continue says why (%s)", async (place) => {
+  tell("stopped", { stopped: { notStopped: [] } });
+  const refused = "The run “Newsletter” works in the same folder";
+  await openRunTab(
+    {},
+    vi.fn(() => Promise.resolve({ refused })),
+  );
+  if (place === "the controls") {
+    await press(controls()!);
+    await press(screen.getByRole("menuitem", { name: "Continue" }));
+  } else {
+    await press(strip().getByRole("button", { name: "Continue" }));
+  }
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith(refused);
 });
 
 test("a Continue that the server doesn't take is said, and can be tried again", async () => {

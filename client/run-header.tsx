@@ -21,6 +21,11 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
   const [toRetry, setToRetry] = useState<AgentView | null>(null);
   const [stageToSet, setStageToSet] = useState<StageId | null>(null);
 
+  async function goOn(): Promise<void> {
+    const { refused } = await continueRun({ workspaceId });
+    if (refused !== null) toast.error(refused);
+  }
+
   // One dialog at a time, also while the call of one that the human has closed is under way: it can come back.
   const isAsking = toRetry !== null || stageToSet !== null;
   const controls: {
@@ -31,7 +36,7 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
     act: () => void | Promise<unknown>;
   }[] = [];
   if (run.stopped || run.childAtUsageLimit || run.stages.some(({ state }) => state === "failed")) {
-    controls.push({ label: "Continue", icon: "Play", act: () => continueRun({ workspaceId }) });
+    controls.push({ label: "Continue", icon: "Play", act: goOn });
   }
   if (!run.stopped && !run.summary) {
     controls.push({ label: "Stop run", icon: STATES.stopped.icon, act: () => stopRun({ workspaceId }) });

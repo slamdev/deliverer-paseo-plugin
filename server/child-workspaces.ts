@@ -259,6 +259,8 @@ export async function findRunInFolder(
   paseo: Paseo,
   runs: RunStore,
   workspaceId: string,
+  // Which of them count, from their stored form. The ones that cannot be read always do.
+  counts: (run: StoredRun) => boolean = () => true,
 ): Promise<OtherRun | undefined> {
   const directoryOf = async (id: string) => (await paseo.workspaces.ref(id).refresh())?.workspaceDirectory;
   const directory = await directoryOf(workspaceId);
@@ -276,7 +278,9 @@ export async function findRunInFolder(
     }
   };
   const others = [
-    ...runs.all().flatMap((run) => (isFinished(run) ? [] : [{ id: run.workspaceId, all: familyOf(run) }])),
+    ...runs
+      .all()
+      .flatMap((run) => (isFinished(run) || !counts(run) ? [] : [{ id: run.workspaceId, all: familyOf(run) }])),
     ...[...runs.unreadable.keys()].map((id) => ({ id, all: [id] })),
   ];
   for (const { id, all } of others.filter((other) => other.id !== workspaceId)) {
@@ -305,6 +309,17 @@ async function folderReasons(paseo: Paseo, runs: RunStore, workspaceId: string):
       run: run.workspaceId,
     },
   ];
+}
+
+/**
+ * Why a run cannot go on: another one is at work in its folder, which can have started while the workspace of this one
+ * was archived. One that is stopped is in nobody's way, or neither could go on.
+ */
+export async function whyNotContinued(paseo: Paseo, runs: RunStore, workspaceId: string): Promise<string | null> {
+  const other = await findRunInFolder(paseo, runs, workspaceId, ({ stopped }) => !stopped);
+  if (!other) return null;
+  const way = other.isUnreadable ? "Archive its workspace first." : "Stop that run or archive its workspace first.";
+  return `The run “${other.name}” works in the same folder, and both would change the same files on the same branch. ${way}`;
 }
 
 export async function childWorkspaceReasons(paseo: Paseo, runs: RunStore, workspaceId: string): Promise<Reason[]> {

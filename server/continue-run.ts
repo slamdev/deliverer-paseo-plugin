@@ -6,6 +6,7 @@ import type { StageId } from "../shared/stages";
 import { agentText } from "./agent-texts";
 import type { Start } from "./catch-up";
 import { type Chat, readChat } from "./chat";
+import { whyNotContinued } from "./child-workspaces";
 import { addNews, isNews, NOTHING, tellOfItsAgents, valuesOfItsAgents } from "./its-agents";
 import { isUnconfirmed, type Messages } from "./messages";
 import type { Moving } from "./move-on";
@@ -35,6 +36,8 @@ const NEWS_TAKES_MS = 2_500;
 
 const LONGEST_WAIT_MS = 20_000;
 
+type ChildWorkspace = NonNullable<StoredRun["childWorkspaces"]>[number];
+
 // Paseo ends a call after 30 seconds. What the run still needs goes on without it.
 const ANSWER_MS = 25_000;
 
@@ -63,14 +66,14 @@ interface Others extends Pick<Stopping, "countStops" | "whenNotBeingStopped"> {
   start: Start;
 }
 
-// Returns what continues a run, for the controls that do so too.
+// Returns what continues a run, for the controls that do so too. It resolves to why the run cannot go on, or to `null`.
 export function continueRuns(
   server: PluginServerContext,
   runs: RunStore,
   settings: Settings,
   agents: PaseoAgents,
   { clear, messages, moving, start, countStops, whenNotBeingStopped }: Others,
-): (workspaceId: string) => Promise<void> {
+): (workspaceId: string) => Promise<string | null> {
   const { paseo } = server;
 
   // When a turn of a child agent last ended in a stopped run, by workspace.
@@ -103,6 +106,18 @@ export function continueRuns(
     return new Set(found.flat());
   }
 
+  // Clearing also finds out which work is left on the branches of a workspace. The human can have archived one alone.
+  async function clearGone(run: StoredRun): Promise<void> {
+    const gone = await findGone(run);
+    const isUnseen = ({ id, unmerged }: ChildWorkspace) => gone.has(id) && !unmerged;
+    if (run.childWorkspaces?.some(isUnseen)) {
+      runs.change(run.workspaceId, ({ childWorkspaces }) => {
+        for (const workspace of childWorkspaces?.filter(isUnseen) ?? []) workspace.clearing = true;
+      });
+    }
+    await clear(run.workspaceId);
+  }
+
   // What the chats of the agents show that Paseo still has.
   async function readChats(run: StoredRun): Promise<Map<string, Chat>> {
     const created = run.agents
@@ -124,15 +139,17 @@ export function continueRuns(
     return new Map(found.flat());
   }
 
-  async function continueRun(workspaceId: string): Promise<void> {
+  async function continueRun(workspaceId: string): Promise<string | null> {
     const stopsBefore = countStops(workspaceId);
+    const refused = await whyNotContinued(paseo, runs, workspaceId);
+    if (refused !== null) return refused;
     // An agent that is started sooner lacks the plugin's tools.
     await start.caughtUp;
     const before = runs.get(workspaceId);
-    if (!before) return;
+    if (!before) return null;
     await waitForNews(before);
     // Only then is it known what is left of the workspaces that went with an archived run.
-    await clear(workspaceId);
+    await clearGone(before);
     const gone = await findGone(before);
     const chats = await readChats(before);
     const stored = await settings.read();
@@ -142,7 +159,7 @@ export function continueRuns(
     }
 
     // The human's last word counts. Nothing waits from here on.
-    if (countStops(workspaceId) !== stopsBefore) return;
+    if (countStops(workspaceId) !== stopsBefore) return null;
 
     const letters = new Map<string, Letter>();
     // For those that wait on, such as for answers.
@@ -360,13 +377,13 @@ export function continueRuns(
     for (const [id, unread] of toPrompt) reach(id, moving.promptAgain(id, unread));
     for (const [id, { text, ofItsAgents }] of letters) reach(id, messages.send(id, text, { ofItsAgents }));
     for (const [id, news] of newsToTell) void tellOfItsAgents(runs, agents, messages, id, news);
+    return null;
   }
 
   server.handle(continueRunRpc, async ({ workspaceId }) => {
     const continued = continueRun(workspaceId);
     continued.catch((error: unknown) => console.error(`Could not continue the run of ${workspaceId}:`, error));
-    await Promise.race([continued, sleep(ANSWER_MS, undefined, { ref: false })]);
-    return {};
+    return { refused: await Promise.race([continued, sleep(ANSWER_MS, null, { ref: false })]) };
   });
   return continueRun;
 }

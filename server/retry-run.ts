@@ -1,5 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { retryRpc } from "../shared/run";
+import { whyNotContinued } from "./child-workspaces";
 import type { Dismiss } from "./dismiss";
 import type { Moving } from "./move-on";
 import { findFault, issueKey } from "./references";
@@ -50,6 +51,9 @@ export function retryAgents(
       });
     const fault = await whyNot(before.run, before.replaced, corrected);
     if (fault !== null) return { refused: fault };
+    // The run is continued with it.
+    const refused = before.run.stopped ? await whyNotContinued(server.paseo, runs, before.run.workspaceId) : null;
+    if (refused !== null) return { refused };
     // Anew, because it can have reported or been replaced meanwhile. Nothing waits from here on.
     const found = find(agentId);
     if (!found) return GONE;

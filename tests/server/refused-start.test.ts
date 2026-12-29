@@ -3,7 +3,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { vi } from "vitest";
-import { type Reason, runSubscription, startRunRpc } from "../../shared/run";
+import { continueRunRpc, type Reason, retryRpc, runSubscription, startRunRpc, stopRunRpc } from "../../shared/run";
+import { setResultRpc } from "../../shared/set-result";
 import type { Settings } from "../../shared/settings";
 import type { Paseo } from "./stand-in/paseo";
 import { bothOff, bothOn, claude, customReviewer, expect, fake, git, settings, test } from "./test";
@@ -573,4 +574,42 @@ test("a run is refused in the folder of an unfinished one, also of its child wor
   // Nobody works there any more once its workspace is archived.
   await paseo.archiveWorkspace("wks_1", { force: true });
   expect(await startIn("wks_2")).toEqual([]);
+});
+
+// Its workspace was archived when the other one was started, so nothing kept that from starting.
+test("a stopped run doesn't go on while another one works in its folder", async ({ paseo, workspaceId }) => {
+  expect(await start(paseo)).toEqual([]);
+  const refine = await paseo.waitForAgent("Refine");
+  const workspace = paseo.workspace(workspaceId);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
+  const other = { id: "wks_2", directory: workspace.directory, name: "Newsletter" };
+  paseo.workspaces.push(other);
+  expect((await paseo.plugin.call(startRunRpc, { workspaceId: other.id, work })).reasons).toEqual([]);
+  await expect.poll(() => paseo.agents).toHaveLength(2);
+  paseo.restoreWorkspace(workspace);
+
+  const refused =
+    "The run “Newsletter” works in the same folder, and both would change the same files on the same branch. Stop that run or archive its workspace first.";
+  expect(await paseo.plugin.call(continueRunRpc, { workspaceId })).toEqual({ refused });
+  const asItIs = { withAnswers: false, corrections: [] };
+  expect(await paseo.plugin.call(retryRpc, { agentId: refine.id, ...asItIs })).toEqual({ refused });
+  const byHand = {
+    stage: "refine",
+    field: "briefing",
+    value: "https://github.com/slamdev/newsletter/issues/1",
+  } as const;
+  expect(await paseo.plugin.call(setResultRpc, { workspaceId, ...byHand })).toEqual({ refused });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(refine.messages).toEqual([]);
+  expect(paseo.agents).toHaveLength(2);
+
+  // The one that is stopped is in nobody's way.
+  const [, theirs] = paseo.agents;
+  await paseo.plugin.call(stopRunRpc, { workspaceId: other.id });
+  await expect.poll(() => theirs?.isInTurn).toBe(false);
+  expect(await paseo.plugin.call(continueRunRpc, { workspaceId: other.id })).toEqual({ refused: null });
+  await expect.poll(() => theirs?.messages).toHaveLength(1);
+  await paseo.plugin.call(stopRunRpc, { workspaceId: other.id });
+  expect(await paseo.plugin.call(continueRunRpc, { workspaceId })).toEqual({ refused: null });
+  await expect.poll(() => refine.messages).toHaveLength(1);
 });

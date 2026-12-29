@@ -193,7 +193,8 @@ export const stopRunRpc = defineRpc({
 export const continueRunRpc = defineRpc({
   name: "run.continue",
   input: z.object({ workspaceId: z.string() }),
-  output: z.object({}),
+  // Why the run cannot go on, for example because another one is at work in its folder.
+  output: z.object({ refused: z.string().nullable() }),
 });
 
 // Replaces a stage agent that has not reported with a fresh one, which carries on from what is there. A run that was

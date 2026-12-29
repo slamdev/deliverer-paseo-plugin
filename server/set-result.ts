@@ -2,6 +2,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { endingSchema, type Settable } from "../shared/run";
 import { RESULT_FIELDS, type ResultField, setResultRpc, uncommittedFilesRpc } from "../shared/set-result";
 import { isFinished, type StageId } from "../shared/stages";
+import { whyNotContinued } from "./child-workspaces";
 import type { Dismiss } from "./dismiss";
 import { uncommittedFiles } from "./git";
 import type { PaseoAgents } from "./paseo-agents";
@@ -118,6 +119,9 @@ export function handleSetResult(
     // A ticket on the map is known by its reference and not checked again.
     const { references } = findStage({ stage }).report;
     const worktree = await lookAtWorktree(directory, runs.get(workspaceId), references(report));
+    // The run is continued with it.
+    const inTheWay = runs.get(workspaceId)?.stopped ? await whyNotContinued(server.paseo, runs, workspaceId) : null;
+    if (inTheWay !== null) return refuse(inTheWay);
 
     // From here on nothing waits, so nothing else changes the run in between.
     const run = runs.get(workspaceId);

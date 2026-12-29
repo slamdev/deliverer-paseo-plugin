@@ -50,7 +50,8 @@ export function StoppedStrip({
   async function press(): Promise<void> {
     setIsPressed(true);
     try {
-      await continueRun({ workspaceId });
+      const { refused } = await continueRun({ workspaceId });
+      if (refused !== null) toast.error(refused);
     } catch (error) {
       toast.error(reasonOf(error));
     } finally {

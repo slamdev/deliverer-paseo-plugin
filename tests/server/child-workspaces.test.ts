@@ -697,6 +697,25 @@ test("Implement hears of every branch when the workspaces of several agents are 
   await expect.poll(() => textsOf(play.implement)).toEqual([`${STOPPED}\n\n${branches}`]);
 });
 
+test("Implement hears of the branch whose workspace the human archived while the run was stopped", async ({
+  paseo,
+  workspaceId,
+  play,
+}) => {
+  const { workspace } = await play.startChild("sign-up");
+  commit(workspace.directory, "form.txt");
+  const other = await play.startChild("leave");
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => paseo.agents.some(({ isInTurn }) => isInTurn)).toBe(false);
+  await paseo.archiveWorkspace(workspace.id, { force: true });
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  const branches =
+    "Some of your agents have lost their workspaces. Their work is on these branches: sign-up. Start new agents from them.";
+  await expect
+    .poll(() => textsOf(play.implement))
+    .toEqual([`${STOPPED}\n\n${branches}\n\n${agentsContinue(other.agent)}`]);
+});
+
 test("an agent whose workspace is gone without any work of its own is to be replaced too", async ({
   paseo,
   workspaceId,
@@ -1810,7 +1829,8 @@ test("the private paseo.json gets into no branch when the plugin stops while Pas
   await reloaded;
   const why = "Its uncommitted files could not be committed. No branch is checked out in it.";
   await expect.poll(play.leftovers).toMatchObject({ workspaces: [{ why }], branches: [] });
-  expect(play.branches()).toEqual(["newsletter", "sign-up"]);
+  // Its own branch goes, because it holds nothing.
+  await expect.poll(play.branches).toEqual(["newsletter"]);
   expect(git(workspace.directory, "ls-files", "paseo.json")).toBe("");
 });
 

@@ -32,7 +32,7 @@ export function openDismissing(
   runs: RunStore,
   { stopAgents, whenNotBeingStopped }: Stopping,
   clear: (workspaceId: string) => Promise<void>,
-  continueRun: (workspaceId: string) => Promise<void>,
+  continueRun: (workspaceId: string) => Promise<unknown>,
 ): Dismiss {
   return ({ workspaceId, agentIds, why, edit, goOn }) => {
     const wasStopped = runs.get(workspaceId)?.stopped;
