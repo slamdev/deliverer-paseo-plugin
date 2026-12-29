@@ -71,7 +71,7 @@ export class Agent {
   canSteer = true;
   // Whether Paseo takes it for idle while its program doesn't run, as after a crash while that started.
   seemsIdle = false;
-  readonly #chat: { item: Entry; turnId: string }[] = [];
+  readonly #chat: { item: Entry; turnId?: string }[] = [];
   #queue: Queued[] = [];
   readonly #queueListeners = new Set<(queue: Queue) => void>();
   #turnId = "";
@@ -204,7 +204,7 @@ export class Agent {
     return this.#paseo.addWorktree(this.workspaceId, branch, { exists });
   }
 
-  get timeline(): { item: Entry; turnId: string }[] {
+  get timeline(): { item: Entry; turnId?: string }[] {
     return [...this.#chat];
   }
 
@@ -218,6 +218,12 @@ export class Agent {
 
   runCommand(): void {
     this.#add(only<Entry>("tool call", { type: "tool_call", callId: `toolu_${crypto.randomUUID()}`, name: "Bash" }));
+  }
+
+  // Claude's program tells of a command that was cut off with its turn, after that and as part of none.
+  tellOfCutOffCommand(): void {
+    const callId = `task_notification_${crypto.randomUUID()}`;
+    this.#chat.push({ item: only<Entry>("tool call", { type: "tool_call", callId, name: "task_notification" }) });
   }
 
   // Paseo stores what another agent wrote as a tool call, and also its own news.

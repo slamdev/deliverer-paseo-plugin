@@ -56,6 +56,8 @@ export async function readChat(paseo: Paseo, agentId: string): Promise<Chat> {
   const items = entries.map(({ item }) => item);
   const lastWork = items.findLastIndex(isWork);
   const since = items.slice(lastWork + 1);
+  // What Claude's program says of a command that was cut off belongs to none.
+  const lastTurnId = entries.findLast(({ turnId }) => turnId)?.turnId;
   return {
     hasWork: lastWork >= 0,
     isPromptUnread: lastWork < 0 || since.some((item) => idOf(item)?.startsWith(KINDS["first prompt"])),
@@ -66,7 +68,7 @@ export async function readChat(paseo: Paseo, agentId: string): Promise<Chat> {
       return isRead(entry, entries.slice(0, index), entries.slice(index + 1)) ? [] : [item.text];
     }),
     isInReply: entries.some(
-      ({ item, turnId }) => item.type === "user_message" && !isOwn(idOf(item)) && turnId === entries.at(-1)?.turnId,
+      ({ item, turnId }) => item.type === "user_message" && !isOwn(idOf(item)) && turnId === lastTurnId,
     ),
     has: (messageId) => items.some((item) => idOf(item) === messageId),
   };

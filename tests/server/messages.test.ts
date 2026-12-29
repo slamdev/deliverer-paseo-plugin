@@ -303,7 +303,9 @@ test("a reply that the stop cut off goes on while a question round is open", asy
   await refine.callTool("deliverer_ask", { questions: [question] });
   refine.endTurn();
   await refine.hear("Which of them matters most?");
+  refine.runCommand();
   await stop();
+  refine.tellOfCutOffCommand();
   await goOn();
   await expect.poll(() => heard(refine)).toHaveLength(1);
   const [message] = heard(refine);
