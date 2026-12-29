@@ -41,13 +41,15 @@ type ChildWorkspace = NonNullable<StoredRun["childWorkspaces"]>[number];
 // Paseo ends a call after 30 seconds. What the run still needs goes on without it.
 const ANSWER_MS = 25_000;
 
-const carryOn = ({ lastTurn }: StoredAgent | StoredChild, ofItsAgents: OfItsAgents, unread: string[]) => {
+const carryOn = (agent: StoredAgent | StoredChild, ofItsAgents: OfItsAgents, unread: string[]) => {
+  const { lastTurn } = agent;
   const wasHeld = lastTurn?.code === "held";
   return agentText("messages/after-continue", {
     wasHeld,
     hasFailed: lastTurn?.kind === "failed" && !wasHeld,
     // Most messages of providers end with a full stop of their own.
     failure: lastTurn?.message?.trim().replace(/\.$/, "") ?? null,
+    hasQuestions: isStageAgent(agent) && openRound(agent) !== undefined,
     ...valuesOfUnheard(unread),
     ...valuesOfItsAgents(ofItsAgents),
   });
@@ -295,7 +297,7 @@ export function continueRuns(
         // and one whose program still runs needs no file.
         const isLost = agents.get(id).isClosed && !chats.get(id)?.hasWork;
         (isLost ? toStartAnew : toPrompt).set(id, unreadOf(agent));
-      } else if (openRound(agent)) {
+      } else if (openRound(agent) && !(goesOn && unreadOf(agent).length > 0)) {
         // The answers bring it back, so it waits for them again.
         if (agent.lastTurn?.kind === "failed") delete agent.lastTurn;
         if (agents.get(id).isGone) toUnarchive.push(id);

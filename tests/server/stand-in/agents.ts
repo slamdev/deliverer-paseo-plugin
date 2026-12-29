@@ -71,7 +71,7 @@ export class Agent {
   canSteer = true;
   // Whether Paseo takes it for idle while its program doesn't run, as after a crash while that started.
   seemsIdle = false;
-  readonly #chat: Entry[] = [];
+  readonly #chat: { item: Entry; turnId: string }[] = [];
   #queue: Queued[] = [];
   readonly #queueListeners = new Set<(queue: Queue) => void>();
   #turnId = "";
@@ -204,18 +204,25 @@ export class Agent {
     return this.#paseo.addWorktree(this.workspaceId, branch, { exists });
   }
 
-  get timeline(): { item: Entry }[] {
-    return this.#chat.map((item) => ({ item }));
+  get timeline(): { item: Entry; turnId: string }[] {
+    return [...this.#chat];
   }
 
-  // It says something, and so has read all that came before.
+  #add(item: Entry): void {
+    this.#chat.push({ item, turnId: this.#turnId });
+  }
+
   say(text = "Done"): void {
-    this.#chat.push({ type: "assistant_message", text });
+    this.#add({ type: "assistant_message", text });
+  }
+
+  runCommand(): void {
+    this.#add(only<Entry>("tool call", { type: "tool_call", callId: `toolu_${crypto.randomUUID()}`, name: "Bash" }));
   }
 
   // Paseo stores what another agent wrote as a tool call, and also its own news.
   #hearFrom(sender: "agent" | "human", id: string, text: string): void {
-    this.#chat.push(
+    this.#add(
       sender === "human"
         ? { type: "user_message", text, messageId: id, clientMessageId: id }
         : only<Entry>("message of an agent", {
@@ -416,14 +423,16 @@ export class Agent {
     const message = { text, source: "user" as const, activeTurnBehavior, messageId: crypto.randomUUID() };
     await this.#paseo.admitMessage({ agent: this.forHooks, ...message }, from);
     await meanwhile?.();
-    this.#hearFrom("human", message.messageId, text);
-    if (into && this.isInTurn) return;
+    const show = () => this.#hearFrom("human", message.messageId, text);
+    if (into && this.isInTurn) return show();
     this.#archived = false;
     if (this.isInTurn) this.endTurn({ kind: "canceled", reason: "Interrupted" });
     // What was held back comes after this turn.
     const waiting = this.#queue;
     this.#queue = [];
-    this.startTurn(from);
+    this.#beginTurn(from, false);
+    show();
+    if (!this.isSilent) this.say("I am at work");
     if (waiting.length > 0) this.#changeQueue(waiting.map((item) => ({ ...item, held: false, state: "queued" })));
   }
 

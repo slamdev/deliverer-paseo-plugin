@@ -2,7 +2,8 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 
 type Paseo = PluginServerContext["paseo"];
 type Entries = Awaited<ReturnType<ReturnType<Paseo["agents"]["ref"]>["timeline"]["refetch"]>>["entries"];
-type Item = Entries[number]["item"];
+type Entry = Entries[number];
+type Item = Entry["item"];
 
 // Marks the plugin's own messages, which Paseo tells of like the human's.
 const OWN = "deliverer-";
@@ -13,8 +14,8 @@ const KINDS = { "first prompt": `${OWN}prompt-`, answers: `${OWN}answers-`, othe
 export type Kind = keyof typeof KINDS;
 export const ownId = (kind: Kind, id: string) => `${KINDS[kind]}${id}`;
 
-// How Paseo's ids of the tool calls begin that hold a message of another agent, or news of Paseo itself.
-const NOT_ITS_OWN = ["paseo-agent-message:", "paseo-change-request:", "paseo-system:"];
+// How the ids of the tool calls begin that hold a message of another agent, or news of Paseo or Claude's program.
+const NOT_ITS_OWN = ["paseo-agent-message:", "paseo-change-request:", "paseo-system:", "task_notification_"];
 
 // How Paseo begins the text for the human that a turn has failed.
 const FAILURE = "[System Error]";
@@ -25,6 +26,17 @@ function isWork(item: Item): boolean {
   return item.type === "reasoning";
 }
 
+// Whether the agent has read a message, going by what stands below it. One that comes into a turn is read only at the
+// next step, and what the step before still says and does stands below it too. Only text or thoughts after a tool call
+// tell of a next step, so that a message is rather repeated than lost.
+function isRead(message: Entry, before: Entry[], after: Entry[]): boolean {
+  const work = after.filter(({ item }) => isWork(item));
+  const isOfItsTurn = ({ turnId }: Entry) => turnId === message.turnId;
+  if (!before.some(isOfItsTurn) || !work.every(isOfItsTurn)) return work.length > 0;
+  const firstCall = work.findIndex(({ item }) => item.type === "tool_call");
+  return firstCall >= 0 && work.slice(firstCall).some(({ item }) => item.type !== "tool_call");
+}
+
 const idOf = (item: Item) => (item.type === "user_message" ? (item.clientMessageId ?? item.messageId) : undefined);
 
 export interface Chat {
@@ -32,7 +44,7 @@ export interface Chat {
   hasWork: boolean;
   // Whether it was given its first prompt and has done nothing since.
   isPromptUnread: boolean;
-  // What the human wrote or answered since it last did something. Claude forgets what is cut off just after it got it.
+  // What the human wrote or answered that it may not have read. Claude forgets what is cut off just after it got it.
   unread: string[];
   has(messageId: string): boolean;
 }
@@ -45,9 +57,11 @@ export async function readChat(paseo: Paseo, agentId: string): Promise<Chat> {
   return {
     hasWork: lastWork >= 0,
     isPromptUnread: lastWork < 0 || since.some((item) => idOf(item)?.startsWith(KINDS["first prompt"])),
-    unread: since.flatMap((item) => {
+    unread: entries.flatMap((entry, index) => {
+      const { item } = entry;
       const id = idOf(item);
-      return item.type === "user_message" && (!isOwn(id) || id?.startsWith(KINDS.answers)) ? [item.text] : [];
+      if (item.type !== "user_message" || (isOwn(id) && !id?.startsWith(KINDS.answers))) return [];
+      return isRead(entry, entries.slice(0, index), entries.slice(index + 1)) ? [] : [item.text];
     }),
     has: (messageId) => items.some((item) => idOf(item) === messageId),
   };

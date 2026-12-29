@@ -256,6 +256,7 @@ test("what the human wrote into a turn that the stop cut off is repeated, unless
   goOn,
 }) => {
   await refine.hear("Not by mail, use the feed", { into: "running turn" });
+  refine.runCommand();
   refine.say();
   await refine.hear("And only for members", { into: "running turn" });
   await stop();
@@ -265,6 +266,54 @@ test("what the human wrote into a turn that the stop cut off is repeated, unless
   expect(message).toMatch(STOPPED);
   expect(message).toContain("And only for members");
   expect(message).not.toContain("use the feed");
+});
+
+// Claude reads it at its next step only, and what it still says and does before that stands below it.
+test.for(["the stop", "a restart of Paseo"])(
+  "what the human wrote into a step that %s cut off is repeated",
+  async (what, { paseo, refine, stop, goOn }) => {
+    await refine.hear("Not by mail, use the feed", { into: "running turn" });
+    refine.say("I look at the tests first");
+    refine.runCommand();
+    if (what === "the stop") {
+      await stop();
+      await goOn();
+    } else {
+      await paseo.restart();
+    }
+    await expect.poll(() => heard(refine)).toHaveLength(1);
+    expect(heard(refine)[0]).toContain("Not by mail, use the feed");
+  },
+);
+
+test("what the human wrote into a turn is not repeated once a later turn has taken it in", async ({
+  refine,
+  stop,
+  goOn,
+}) => {
+  await refine.hear("Not by mail, use the feed", { into: "running turn" });
+  refine.endTurn();
+  refine.startTurn(system, byItself);
+  await stop();
+  await goOn();
+  await expect.poll(() => heard(refine)).toEqual([STOPPED]);
+});
+
+test("a message that the stop cut off is repeated while a question round is open", async ({ refine, stop, goOn }) => {
+  await refine.callTool("deliverer_ask", { questions: [question] });
+  refine.endTurn();
+  refine.isSilent = true;
+  await refine.hear("Which of them matters most?");
+  await stop();
+  await goOn();
+  await expect.poll(() => heard(refine)).toHaveLength(1);
+  const [message] = heard(refine);
+  expect(message).toContain("Which of them matters most?");
+  expect(message).toContain("Your questions are still open");
+  // It waits for the answers again, and gets no reminder.
+  refine.endTurn();
+  await aWhile();
+  expect(heard(refine)).toHaveLength(1);
 });
 
 test.for(["the stop", "a restart of Paseo"])(
