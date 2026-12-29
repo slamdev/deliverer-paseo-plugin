@@ -98,8 +98,12 @@ export function noteTurns(
       const stageAgent = findStageAgent(run, id);
       beginTurn(current, {
         bySomebody: isBySomebody(account, origin),
-        // A message that just missed the turn before begins one in the human's name.
-        goesOn: isSoon && current.heard && (isByItself(turnId) || isBySomebody(account, origin)),
+        // A message that just missed the turn before begins one in the human's name. What the plugin tells an agent that the
+        // run no longer waits for replaces the turn before where the provider can't take it in.
+        goesOn:
+          isSoon &&
+          current.heard &&
+          (isByItself(turnId) || isBySomebody(account, origin) || (stageAgent?.dismissed && isPlugin(account))),
         isHalted: stageAgent !== undefined && isHalted(run, stageAgent),
       });
     });

@@ -67,6 +67,8 @@ export class Agent {
   firstPrompt: "none" | "on its way" | "lost" | "arrived" = "none";
   // Whether it says or does nothing in its turns.
   isSilent = false;
+  // Whether its provider can take in a message during a turn. Where it can't, one that is to go into the turn replaces it.
+  canSteer = true;
   // Whether Paseo takes it for idle while its program doesn't run, as after a crash while that started.
   seemsIdle = false;
   readonly #chat: Entry[] = [];
@@ -488,6 +490,10 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
       if (options?.activeTurnBehavior === "queue") agent.enqueue(messageId ?? "", text, { held: paseo.cannotOpen });
       else agent.join(messageId ?? "", text);
       agent.messages.push({ text, options: structuredClone(options) });
+      if (options?.activeTurnBehavior === "steer" && agent.isInTurn && !agent.canSteer) {
+        agent.endTurn({ kind: "canceled", reason: "Interrupted" });
+        agent.startTurn(account);
+      }
       await paseo.untilPluginStops(paseo.sendAnswerTakes);
     },
     unarchive: async () => {

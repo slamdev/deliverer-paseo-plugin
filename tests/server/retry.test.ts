@@ -183,6 +183,29 @@ test("the replaced agent answers the human, and nobody else wakes or calls for i
   expect(paseo.notifications).toEqual([]);
 });
 
+// Paseo then replaces the turn that the human's message began with one for what the plugin says.
+test("the replaced agent answers the human also where its provider takes in nothing during a turn", async ({
+  refine,
+  retry,
+  freshAfter,
+  shown,
+}) => {
+  await retry(refine);
+  await freshAfter(refine);
+  refine.canSteer = false;
+
+  await refine.hear("What did you find?");
+  await aWhile();
+  expect(refine.messages.map(({ text }) => text)).toEqual([IS_REPLACED]);
+  expect(refine.isInTurn).toBe(true);
+  refine.endTurn();
+  await aWhile();
+  expect(states(shown("Refine"))).toEqual(["replaced, stopped", "running"]);
+  // Paseo tells it that a child agent has ended.
+  refine.startTurn();
+  await expect.poll(() => refine.isInTurn).toBe(false);
+});
+
 test("Retry closes the open question round", async ({ paseo, workspaceId, refine, retry, freshAfter, shown, stop }) => {
   await refine.callTool("deliverer_ask", { questions: [question("By mail?")] });
   refine.endTurn();

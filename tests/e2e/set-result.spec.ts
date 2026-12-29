@@ -7,7 +7,12 @@ import { expect, test, writeScript } from "./test";
 const briefing = ".scratch/booking/briefing.md";
 
 const script: Script = [
-  { prompt: "What about your report?", steps: [report({ briefing }), { say: "Then I leave it" }] },
+  // The fake agent takes nothing in during a turn, so what the plugin tells it then replaces the turn.
+  {
+    prompt: "The user has set the result of this stage by hand",
+    steps: [report({ briefing }), { say: "Then I leave it" }],
+  },
+  { prompt: "What about your report?", steps: [{ wait: "never" }] },
   { prompt: `## Your input\n\n${briefing}`, steps: [{ say: "I read the briefing" }, { wait: "never" }] },
   { prompt: "Take bookings for tables", steps: [publish(briefing), ask("Do visitors pay a deposit?")] },
 ];
