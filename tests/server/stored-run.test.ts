@@ -201,6 +201,7 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
     workspaceId,
     work,
     startedOn: "newsletter",
+    branchCreated: expect.stringMatching(/^[0-9a-f]{40} \d+$/),
     agents: [
       {
         id: refine.id,
@@ -229,11 +230,14 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
       {
         id,
         directory,
+        root: directory,
         isWorktree: true,
         isMade: true,
         since: expect.any(Number),
         repository: realpathSync(path.join(paseo.workspace(workspaceId).directory, ".git")),
-        branches: [{ name: "sign-up", created: expect.stringMatching(/^[0-9a-f]{40} \d+$/), isOwn: true }],
+        branches: [
+          { name: "sign-up", created: expect.stringMatching(/^[0-9a-f]{40} \d+$/), isOwn: true, hasWork: false },
+        ],
       },
     ],
   });

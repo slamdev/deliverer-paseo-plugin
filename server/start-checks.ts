@@ -15,7 +15,7 @@ import {
   shownName,
 } from "../shared/settings";
 import { STAGE_IDS, type StageId } from "../shared/stages";
-import { currentBranch, defaultBranches, git } from "./git";
+import { currentBranch, defaultBranches, findRepositoryFault } from "./git";
 import type { StoredSettings } from "./parts";
 import { isReviewOn } from "./settings-rows";
 import { rowNamesOf } from "./stages";
@@ -214,7 +214,13 @@ function toolReasons(
   return reasons;
 }
 
-async function branchReasons(paseo: Paseo, workspaceId: string): Promise<Reason[]> {
+interface BranchCheck {
+  // The one that was checked, if any is checked out.
+  branch: string | null;
+  reasons: Reason[];
+}
+
+async function checkBranch(paseo: Paseo, workspaceId: string): Promise<BranchCheck> {
   const workspace = paseo.workspaces.ref(workspaceId);
   await workspace.refresh();
   const { directory } = workspace;
@@ -228,41 +234,48 @@ async function branchReasons(paseo: Paseo, workspaceId: string): Promise<Reason[
     },
   ];
   const why = "A run commits its work to a branch of its own.";
-  if ((await git(directory, "rev-parse", "--git-dir")) === null) {
-    return refuse("This folder is not a Git repository", why);
+  const fault = await findRepositoryFault(directory);
+  if (fault?.isNone) return { branch: null, reasons: refuse("This folder is not a Git repository", why) };
+  if (fault) {
+    // A new worktree doesn't help: Git refuses that for the same reason.
+    const reason = { title: "Git cannot work in this folder", detail: fault.failure, inSettings: false };
+    return { branch: null, reasons: [reason] };
   }
   const branch = await currentBranch(directory);
-  if (!branch) return refuse("No branch is checked out here", why);
-  if (!(await defaultBranches(directory, { isFresh: true })).includes(branch)) return [];
-  return refuse(
+  if (!branch) return { branch: null, reasons: refuse("No branch is checked out here", why) };
+  if (!(await defaultBranches(directory, { isFresh: true })).includes(branch)) return { branch, reasons: [] };
+  const reasons = refuse(
     "This workspace is on the default branch",
     `A run commits to the branch that is checked out, which is “${branch}” here.`,
   );
+  return { branch, reasons };
 }
 
-// Everything that stands in the way of a run, in the order the human reads it.
+// Everything that stands in the way of a run and takes a moment to find out, in the order the human reads it, and the
+// branch that this is true for.
 export async function findReasons(
   paseo: Paseo,
   workspaceId: string,
   settings: StoredSettings,
   skillReasons: Reason[],
-): Promise<Reason[]> {
-  const [{ entries: providers }, { config }, branch] = await Promise.all([
+): Promise<BranchCheck> {
+  const [{ entries: providers }, { config }, { branch, reasons }] = await Promise.all([
     paseo.providers.waitForReady({ timeoutMs: PROVIDERS_TAKE_MS }),
     paseo.config.get(),
-    branchReasons(paseo, workspaceId),
+    checkBranch(paseo, workspaceId),
   ]);
   const stages = STAGE_IDS.filter((stage) => stage !== "review" || isReviewOn(settings));
   const used = usedRows(settings, stages);
   const reviewRow =
     settings.status === "ready" && stages.includes("review") ? rowInEffect(settings.values.rows, "review") : null;
   const usedProviders = new Set([...used.values()].flatMap((row) => row?.provider ?? []));
-  return [
+  const all = [
     ...defaultRowReasons(settings),
     ...[...used].flatMap(([name, row]) => (row ? rowReasons(ROW_LABELS[name], row, providers) : [])),
     ...reviewerReasons(settings, providers),
     ...toolReasons(config, [...usedProviders], reviewRow?.provider, providers),
     ...skillReasons,
-    ...branch,
+    ...reasons,
   ];
+  return { branch, reasons: all };
 }

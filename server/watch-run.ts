@@ -168,6 +168,7 @@ export function handleWatchRun(
   runs: RunStore,
   agents: PaseoAgents,
   review: ReviewSwitch,
+  clear: (workspaceId: string) => Promise<void>,
 ): void {
   server.handle(runSubscription, ({ workspaceId }, { push }) => {
     const why = runs.unreadable.get(workspaceId);
@@ -194,6 +195,9 @@ export function handleWatchRun(
       review.subscribe(send),
     ];
     send();
+    // No stage of a finished run ends any more, after which the notes would be looked at again.
+    const run = runs.get(workspaceId);
+    if (run && isFinished(run) && toLeftovers(run)) void clear(workspaceId);
     return () => stops.forEach((stop) => stop());
   });
 }

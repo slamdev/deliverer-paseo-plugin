@@ -7,6 +7,7 @@ import {
 } from "@getpaseo/plugin/server";
 import { agentText } from "./agent-texts";
 import { readBranches } from "./branches";
+import { untouchedCopies } from "./copied-config";
 import { noLongerWaits } from "./dismiss";
 import { currentBranch, defaultBranches, git, uncommittedFiles, wasRenamed } from "./git";
 import { endTicket } from "./map-tickets";
@@ -44,6 +45,7 @@ export async function lookAtWorktree(
 ): Promise<Worktree> {
   const root = (await git(directory, "rev-parse", "--show-toplevel")) ?? directory;
   const branch = await currentBranch(root);
+  const [{ files }, copies] = await Promise.all([uncommittedFiles(root), untouchedCopies(root, directory)]);
   return {
     root,
     branch,
@@ -51,7 +53,7 @@ export async function lookAtWorktree(
     runBranch: run?.branch ?? run?.startedOn,
     isRunBranch: branch !== null && (await isRunBranch(root, branch, run ?? {})),
     fault: await findFault(references, root),
-    uncommitted: (await uncommittedFiles(root)).files,
+    uncommitted: files.filter((file) => !copies.includes(file)),
   };
 }
 

@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 import { changeAnswerRpc, saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
 import {
   allRunsSubscription,
@@ -257,6 +259,89 @@ test("the child agents are stopped, their workspaces are cleared, and the fresh 
   expect((await freshAfter(second)).created.prompt).toBe(retried(implement.created.prompt));
 });
 
+// The run's branch is known from the start, although it is reported only at a stage's end. Paseo can rename it before.
+test("before the first report, a branch without work of a child agent is deleted and not named", async ({
+  paseo,
+  workspaceId,
+  refine,
+  retry,
+  freshAfter,
+  leftovers,
+}) => {
+  const root = paseo.workspace(workspaceId).directory;
+  git(root, "branch", "--move", "mail");
+  const workspace = refine.createWorkspace("explore");
+  await refine.createChild({ ...explore, workspaceId: workspace.id });
+  await retry(refine);
+  expect((await freshAfter(refine)).created.prompt).toBe(retried(refine.created.prompt));
+  expect(git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads")).toBe("mail\n");
+  expect(leftovers()).toBeUndefined();
+});
+
+test("the fresh agent hears of the workspaces that could not be cleared", async ({
+  paseo,
+  workspaceId,
+  implement,
+  retry,
+  freshAfter,
+}) => {
+  const { workspace } = await startChild(implement, "left");
+  write(workspace.directory, "draft.txt");
+  const hook = path.join(paseo.workspace(workspaceId).directory, ".git/hooks/pre-commit");
+  writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  await retry(implement);
+  expect((await freshAfter(implement)).created.prompt).toBe(
+    retried(
+      implement.created.prompt,
+      "These branches of its subagents were not merged: left",
+      `These workspaces of its subagents could not be cleared, and may hold work that is on no branch: ${workspace.directory}`,
+    ),
+  );
+});
+
+// The agent was cut off between creating the workspace and starting an agent in it. Paseo hides such a workspace.
+test("a workspace that no child agent was started in is named, and cleared once the run is archived", async ({
+  paseo,
+  workspaceId,
+  implement,
+  retry,
+  freshAfter,
+  leftovers,
+}) => {
+  await startChild(implement, "first");
+  const unused = implement.createWorkspace("second");
+  await retry(implement);
+  await freshAfter(implement);
+  expect(leftovers()).toEqual({
+    workspaces: [{ directory: unused.directory, why: "No child agent was started in it." }],
+    branches: ["first"],
+  });
+  expect(paseo.workspaces).toContain(unused);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
+  await expect.poll(() => paseo.workspaces).toEqual([]);
+  await expect.poll(leftovers).toEqual({ workspaces: [], branches: ["first"] });
+});
+
+test("a workspace that an agent at work has just created is not named", async ({
+  implement,
+  retry,
+  freshAfter,
+  finish,
+  paseo,
+  leftovers,
+}) => {
+  await retry(implement);
+  const fresh = await freshAfter(implement);
+  const workspace = fresh.createWorkspace("later");
+  await fresh.createChild({ ...explore, workspaceId: workspace.id });
+  await finish(fresh, { branch: "newsletter" });
+  const settle = await paseo.waitForAgent("Settle");
+  settle.createWorkspace("fix");
+  await expect.poll(() => paseo.workspaces).not.toContain(workspace);
+  await aWhile();
+  expect(leftovers()).toBeUndefined();
+});
+
 test("a failed stage goes on with the fresh agent", async ({ paseo, implement, retry, freshAfter, shown, finish }) => {
   implement.endTurn({ kind: "failed", error: { message: "You've hit your limit" } });
   await expect.poll(() => shown("Implement")?.state).toBe("failed");
@@ -302,6 +387,7 @@ test("an agent that Paseo is still starting is stopped as soon as it runs", asyn
   const [starting] = shown("Refine")?.agents ?? [];
   paseo.createTakes = undefined;
   await paseo.plugin.call(retryRpc, { agentId: starting?.id ?? "", ...AS_IT_IS });
+  await expect.poll(() => paseo.agents).toHaveLength(2);
   const fresh = await paseo.waitForAgent("Refine");
   run();
   await expect.poll(() => states(shown("Refine"))).toEqual(["replaced, stopped", "running"]);

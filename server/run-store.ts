@@ -159,16 +159,21 @@ const knownBranchSchema = z.looseObject({
   created: z.string().nullable(),
   // Whether it was created for the child workspace or in it. Any other may be the human's and is never deleted.
   isOwn: z.boolean(),
+  // Whether a commit that was made in the child workspace is on it and was not in the run's branch yet. Only such a one is
+  // named when it isn't merged.
+  hasWork: z.boolean(),
 });
 
 const storedChildWorkspaceSchema = z.looseObject({
   id: z.string(),
   directory: z.string(),
+  // The root of its worktree. The project can be a folder inside it, which an agent can rename.
+  root: z.string(),
   // Whether Paseo created that folder, and so deletes it with the last workspace in it.
   isWorktree: z.boolean(),
   // Whether it did so for this workspace. If not, the folder can hold what the human did there.
   isMade: z.boolean(),
-  // Whether that is the run's own folder, which is not cleared.
+  // Whether that is the run's own folder. Such a one is only archived, and only after the run's own workspace.
   isRunFolder: z.boolean().optional(),
   // When the workspace was created, in seconds.
   since: z.number(),
@@ -180,8 +185,11 @@ const storedChildWorkspaceSchema = z.looseObject({
   clearing: z.boolean().optional(),
   // Why it could not be cleared.
   kept: z.string().optional(),
-  // Its branches that were not fully in the run's branch at the last look.
+  // Its branches with work that were not fully in the run's branch at the last look.
   unmerged: z.array(z.string()).optional(),
+  // The commit of Paseo's copy of `paseo.json`, which lets Paseo archive the workspace, until that is taken back. The
+  // branch is `null` where none was checked out.
+  copyCommit: z.looseObject({ branch: z.string().nullable(), before: z.string(), after: z.string() }).optional(),
 });
 
 // A ticket of the run's map.
@@ -211,7 +219,7 @@ const storedRunSchema = z.looseObject({
   startedOn: z.string().optional(),
   // The branch that holds the run's work, from the first report on.
   branch: z.string().optional(),
-  // What tells it from another branch with that name, if Git knows.
+  // What tells that one from another branch with its name, if Git knows. Before the first report, that of `startedOn`.
   branchCreated: z.string().optional(),
   // The repository's folder on this machine, where reported paths start. From the first report on too.
   root: z.string().optional(),

@@ -23,7 +23,10 @@ type Notification = Parameters<PluginServerContext["notifications"]["send"]>[0];
 type Archived = Pick<
   Awaited<ReturnType<ReturnType<Api["workspaces"]["ref"]>["archive"]>>,
   "archivedAt" | "error" | "warnings"
->;
+> & {
+  // Paseo sends it, though its published type leaves it out.
+  directoryLeftBehind?: { path: string; reason: string };
+};
 
 export interface Workspace {
   id: string;
@@ -33,6 +36,8 @@ export interface Workspace {
   parentWorkspaceId?: string;
   // Whether Paseo created its folder, and so deletes it when the workspace is archived.
   isWorktree?: boolean;
+  // The root of that worktree, if the project is a folder inside it.
+  root?: string;
   createdAt?: string;
   // Whether it has no project, as with the isolation `managed`. Paseo hides it from plugins.
   isProjectless?: boolean;
@@ -157,6 +162,10 @@ export class Paseo {
   duringArchive: ((workspace: Workspace, moment: "before checks" | "before deletion") => void) | undefined;
   // What Paseo waits for between archiving the agents of a workspace and the workspace itself, such as its terminals.
   archiveTakes: Promise<void> | undefined;
+  // What it waits for between archiving a workspace and deleting its folder, such as the teardown commands of the project.
+  teardownTakes: Promise<void> | undefined;
+  // Why such a command fails, for which Paseo keeps the folder.
+  teardownFails: string | undefined;
   // Whether the plugin has sent so many notifications that Paseo drops the next ones.
   tooManyNotifications = false;
   // What the plugin's hooks for events threw. A test that expects some takes them out.
@@ -244,6 +253,8 @@ export class Paseo {
   async archiveWorkspace(id: string, { force = false } = {}): Promise<Archived> {
     const workspace = this.workspace(id);
     const { directory, isWorktree = false, name = id } = workspace;
+    const rootOf = (one: Workspace) => one.root ?? one.directory;
+    const root = rootOf(workspace);
     const forHooks = {
       id,
       projectId: "project-1",
@@ -255,13 +266,13 @@ export class Paseo {
     };
     this.duringArchive?.(workspace, "before checks");
     const warnings: NonNullable<Archived["warnings"]> = force ? [] : await this.plugin.archiveWarnings(forHooks);
-    const isShared = this.workspaces.some((other) => other !== workspace && other.directory === directory);
+    const isShared = this.workspaces.some((other) => other !== workspace && rootOf(other) === root);
     if (!force) {
       const running = this.agents.filter(({ workspaceId, snapshot }) => {
         return workspaceId === id && snapshot.status === "running";
       }).length;
       if (running > 0) warnings.push({ code: "agents.running", message: `${running} agents are still running` });
-      if (isWorktree && !isShared && git(directory, "status", "--porcelain") !== "") {
+      if (isWorktree && !isShared && git(root, "status", "--porcelain") !== "") {
         warnings.push({ code: "worktree.uncommitted_changes", message: "Files have uncommitted changes" });
       }
     }
@@ -278,9 +289,12 @@ export class Paseo {
     this.workspaces.splice(this.workspaces.indexOf(workspace), 1);
     const archivedAt = new Date().toISOString();
     this.emit("workspace.archive.after", { workspace: { ...forHooks, archivedAt } });
+    await this.teardownTakes;
     this.duringArchive?.(workspace, "before deletion");
     if (isWorktree && !isShared) {
-      const remove = (...options: string[]) => git(directory, "worktree", "remove", ...options, directory);
+      const leftBehind = (reason: string) => ({ archivedAt, error: null, directoryLeftBehind: { path: root, reason } });
+      if (this.teardownFails) return leftBehind(this.teardownFails);
+      const remove = (...options: string[]) => git(root, "worktree", "remove", ...options, root);
       try {
         try {
           remove(...(force ? ["--force"] : []));
@@ -289,8 +303,8 @@ export class Paseo {
           if (!String(error).includes("containing submodules")) throw error;
           remove("--force");
         }
-      } catch {
-        // Paseo leaves the folder behind then, and says so only in its log.
+      } catch (error) {
+        return leftBehind(String(error));
       }
     }
     return { archivedAt, error: null };
@@ -335,9 +349,11 @@ export class Paseo {
     workspaces: only<Api["workspaces"]>("workspaces", {
       list: (async ({ filter } = {}) => {
         const { cwd, includeBackground } = filter ?? {};
-        if (!cwd || !includeBackground) throw new Error("The stand-in for Paseo only lists all workspaces of a folder");
-        const inside = this.workspaces.filter(({ directory }) => `${directory}/`.startsWith(`${cwd}/`));
-        return { entries: inside.map(({ id, createdAt }) => ({ id, createdAt })) };
+        if (!includeBackground) throw new Error("The stand-in for Paseo only lists hidden workspaces with the others");
+        const inside = this.workspaces.filter(({ directory }) => !cwd || `${directory}/`.startsWith(`${cwd}/`));
+        return {
+          entries: inside.map(({ id, createdAt, parentWorkspaceId }) => ({ id, createdAt, parentWorkspaceId })),
+        };
       }) as Api["workspaces"]["list"],
       ref: (workspace) => {
         const id = typeof workspace === "string" ? workspace : workspace.id;
@@ -364,7 +380,9 @@ export class Paseo {
           },
           archive: async (options) => {
             if (options && typeof options === "object" && options.force) throw new Error("The plugin never forces it");
-            return { requestId: "request-1", workspaceId: id, ...(await this.archiveWorkspace(id)) };
+            // Paseo goes on with it when the plugin stops.
+            const archived = await this.untilPluginStops(this.archiveWorkspace(id));
+            return { requestId: "request-1", workspaceId: id, ...archived };
           },
           agents: { create: (options) => this.untilPluginStops(createAgent(this, this.workspace(id).id, options)) },
         });

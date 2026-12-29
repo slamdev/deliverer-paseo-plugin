@@ -69,7 +69,7 @@ export default async function contribute(server: PluginServerContext) {
   handleStartRun(parts);
   handleAnswers(server, runs, messages);
   handleReviewRules(server);
-  handleWatchRun(server, runs, agents, review);
+  handleWatchRun(server, runs, agents, review, clear);
   handleWatchAllRuns(server, runs, agents);
   await noteArchives(server.paseo, runs, (workspaceId) => {
     stopArchived(workspaceId);

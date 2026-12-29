@@ -7,10 +7,15 @@ function replacedBy(run: StoredRun, agent: StoredAgent): StoredAgent[] {
   return last ? [...replacedBy(run, last), last] : [];
 }
 
-// The branches with work of the child agents of those that is not in the run's branch.
-function branchesLeft({ childWorkspaces = [] }: StoredRun, replaced: StoredAgent[]): string[] {
+// What clearing the workspaces of the child agents of those has left: the branches with work that is not in the run's
+// branch, and the folders that could not be cleared.
+function leftBy({ childWorkspaces = [] }: StoredRun, replaced: StoredAgent[]) {
   const used = new Set(replaced.flatMap(({ children }) => children.map(({ workspaceId }) => workspaceId)));
-  return [...new Set(childWorkspaces.filter(({ id }) => used.has(id)).flatMap(({ unmerged = [] }) => unmerged))];
+  const left = childWorkspaces.filter(({ id }) => used.has(id));
+  return {
+    unmergedBranches: [...new Set(left.flatMap(({ unmerged = [] }) => unmerged))].join(", "),
+    keptFolders: left.flatMap(({ kept, directory }) => (kept === undefined ? [] : [directory])).join(", "),
+  };
 }
 
 // Every answer that the human has sent to this agent or that it was handed, in order.
@@ -32,7 +37,7 @@ export function retryValues(run: StoredRun, agent: StoredAgent) {
   const answers = replaced.length > 0 ? answersKnownTo(run, agent) : [];
   return {
     isReplacement: replaced.length > 0,
-    unmergedBranches: branchesLeft(run, replaced).join(", "),
+    ...leftBy(run, replaced),
     hasAnswers: answers.length > 0,
     answers: answers.map(({ question: { title, body, options = [] }, answer }) => ({
       question: title,
