@@ -8,13 +8,25 @@ Paseo plugin that runs the Matt Pocock skills flow as one run per workspace.
 One pass of the skills flow for one piece of work, bound to one workspace.
 _Avoid_: Job, pipeline, session
 
-**Route**:
-The way a run gets to its spec: Simple starts with Refine, Complex with Chart and Work the map.
-_Avoid_: Flow, mode, track
-
 **Stage**:
-One step of a run: Refine, Chart, Work the map, Spec, Tickets, Implement or PR.
+One step of a run: Refine, Work the map, Spec, Trim, Tickets, Implement, Settle, Review, PR or Ship.
 _Avoid_: Phase, step
+
+**Trim**:
+The stage that checks a finished spec for parts that are not needed or could be simpler, and drops or simplifies those the human agrees to.
+_Avoid_: Spec review, simplify, challenge
+
+**Settle**:
+The stage that checks every assumption, has the human accept or overrule it, and has the overruled ones changed.
+_Avoid_: Assumption review, adjudication
+
+**Review**:
+The optional stage that has reviewers look at the finished code, and has what they rightly find fixed.
+_Avoid_: Code review, which is a part of Implement, and Harden
+
+**Ship**:
+The last stage of a run with a PR. It takes the PR through its reviews and the merge to a verified rollout.
+_Avoid_: Land, and Merge or Rollout, which are parts of it
 
 **Stage agent**:
 An agent that the plugin itself starts to do a stage. On Work the map these are the ticket agents and the map agent.
@@ -53,15 +65,31 @@ An agent started by a stage agent, or by one of its child agents, for what a ski
 _Avoid_: Subagent, helper
 
 **Implementer**:
-Any child agent under Implement: one that builds a ticket, merges, explores or reviews.
+Any child agent under Implement, Settle, Review or Ship that is not a reviewer: one that builds a ticket, changes what was overruled, fixes a finding or a comment, merges, explores or reviews.
 _Avoid_: Worker, coder
+
+**Reviewer**:
+A child agent under Review that looks at the whole PR and reports findings: Claude's code review, Claude's security review or a custom reviewer.
+_Avoid_: Implementer, which covers the agents that review under Implement, and PR reviewer
+
+**Custom reviewer**:
+A reviewer whose name, prompt and settings row the human writes in the settings.
+_Avoid_: Own reviewer, external reviewer
+
+**PR reviewer**:
+A person or bot whom the human names to review the PR on the forge.
+_Avoid_: Reviewer, which is a child agent under Review
+
+**Green light**:
+A PR reviewer's word that nothing is left to change, as an approval on the forge or as a comment.
+_Avoid_: Approval, which is only one of its forms
 
 **Child workspace**:
 A workspace that a run's agent created and a child agent works in. It belongs to the run, but is not the run's workspace.
 _Avoid_: Implementer workspace, hidden workspace
 
 **Settings row**:
-The provider, model, thinking level and mode for one stage's agents or for implementers. The Default row stands in for every stage whose own row is off.
+The provider, model, thinking level and mode for one stage's agents, for implementers or for one reviewer. The Default row stands in for every stage whose own row is off.
 _Avoid_: Profile, preset, agent config
 
 **Refused start**:
@@ -81,24 +109,44 @@ The list in the Run tab of a run's stages, their agents and the tickets that wai
 _Avoid_: Sidebar, tree, agent list
 
 **Handoff suffix**:
-The plugin's own text after the skill's text in an agent's first prompt. It says what the agent works on, where the run differs from the skill, and what to hand on.
+The plugin's own text in an agent's first prompt, after the skill's text where the stage has a skill. It says what the agent works on, where the run differs from the skill, and what to hand on.
 _Avoid_: Stage prompt, wrapper, instructions
+
+**Agent text**:
+A text that the plugin has ready for an agent: a handoff suffix, a message, or the description of an agent tool. What a tool answers is not one.
+_Avoid_: Prompt text, template, instructions
 
 **Report tool**:
 The plugin tool an agent calls once to hand on what its stage produced, which moves the run on.
 _Avoid_: Result tool, handoff tool
 
 **Child rules**:
-The fixed text a stage agent copies into the prompt of every child agent it starts.
+The fixed text a stage agent copies into the prompt of every child agent it starts, except a reviewer.
 _Avoid_: Child suffix, subagent prompt
 
 **Briefing**:
-What Refine hands on, and Chart when it finds no fog: the problem and every decision, for a Spec agent that saw none of the conversation.
+What Refine hands on when it charts no map: the problem and every decision, for a Spec agent that saw none of the conversation.
 _Avoid_: Summary, brief, PRD
+
+**Assumption**:
+A choice an agent made alone where its input left it open, and where another reasonable choice would change behaviour the spec cares about. One that the spec lists is settled for the agents that build it.
+_Avoid_: Fork, guess, gap, open question
+
+**Verdict**:
+What the human decides about an assumption: accept or overrule.
+_Avoid_: Ruling, resolution
+
+**Finding**:
+A bug, security hole or nit that a reviewer reports, or that an agent under Review notices. It counts once the stage's agent has confirmed it.
+_Avoid_: Comment, issue
 
 **Waiting for the human**:
 The state of an agent, stage or run that goes on only once the human answers or writes. An agent that waits for its child agents or a command is running instead.
 _Avoid_: Blocked, paused, idle, needs input
+
+**Usage limit**:
+A provider's refusal to go on with an agent, because its account has used up what it may use for now. Short-term throttling counts too.
+_Avoid_: Rate limit, quota, spend limit
 
 **Reminder**:
 The plugin's message to an agent that stopped without a question round and without a report.

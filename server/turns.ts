@@ -1,0 +1,161 @@
+import type { PluginAccount, PluginServerContext } from "@getpaseo/plugin/server";
+import type { Start } from "./catch-up";
+import type { PaseoAgents, Seen } from "./paseo-agents";
+import { findAnyAgent, findStageAgent, isHalted, type RunStore, type StoredAgent, type StoredChild } from "./run-store";
+
+type AnyAgent = StoredAgent | StoredChild;
+
+// By the ID that Paseo gives the account of a plugin. That the account is marked as a service doesn't tell: so are those of
+// Paseo's schedules and of Paseo itself.
+export const isPlugin = ({ id }: PluginAccount) => id.startsWith("plugin:");
+
+// Whether somebody caused a turn who is neither a plugin nor an agent nor Paseo itself. Paseo also starts a turn itself
+// when messages from different accounts begin it together.
+const isBySomebody = (account: PluginAccount, origin: { agentId?: string }) =>
+  account.id !== "system" && !isPlugin(account) && origin.agentId === undefined;
+
+function mark(agent: AnyAgent, name: "byHuman" | "heard", applies: boolean): void {
+  if (applies) agent[name] = true;
+  else delete agent[name];
+}
+
+interface Begun {
+  // Whether somebody other than an agent or a plugin caused it.
+  bySomebody?: boolean;
+  // Whether it began for what the human wrote into the turn before.
+  goesOn?: boolean;
+  isHalted?: boolean;
+}
+
+// Notes that a turn has begun.
+export function beginTurn(agent: AnyAgent, { bySomebody = false, goesOn = false, isHalted = false }: Begun = {}): void {
+  agent.inTurn = true;
+  const { humanWrote = [], sending } = agent;
+  const direct = humanWrote.filter(({ how }) => how !== "queued");
+  // The human's own client also sends their answers from the Run tab. Those are at work, and no talk.
+  const isTheirs =
+    bySomebody &&
+    (direct.length > 0 ||
+      // Paseo names the human also for what they wrote before a stop, which is forgotten then.
+      (!sending && (!isHalted || humanWrote.length > 0)));
+  const begins = isTheirs ? direct[0] : undefined;
+  // Paseo waits for a turn that is still starting, and puts such a message into it.
+  const joining = direct.filter((message) => message !== begins && message.how === "steer");
+  const left = humanWrote.filter((message) => message !== begins && !joining.includes(message));
+  if (left.length > 0) agent.humanWrote = left;
+  else delete agent.humanWrote;
+  // In a stopped run, a turn goes on only for the human.
+  mark(agent, "byHuman", isTheirs || goesOn || (isHalted && joining.length > 0));
+  mark(agent, "heard", joining.length > 0);
+}
+
+// Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.
+export function endTurnUnheard(agent: AnyAgent, { endedTurnId }: Seen): void {
+  agent.inTurn = false;
+  agent.endedTurnId = endedTurnId;
+  agent.lastTurn = { kind: "canceled" };
+  delete agent.notStopped;
+}
+
+// How Paseo's ids of the turns begin that Claude starts by itself.
+const BY_ITSELF = "autonomous-";
+export const isByItself = (turnId: string | null | undefined) => turnId?.startsWith(BY_ITSELF) ?? false;
+
+// Whether none of its turns has begun or ended yet.
+export const hadNoTurn = ({ inTurn, lastTurn, endedTurnId }: AnyAgent) =>
+  !inTurn && lastTurn === undefined && endedTurnId === undefined;
+
+// Claude begins a turn for what went into the last one right after that.
+const GOES_ON_WITHIN_MS = 1_000;
+
+// Paseo closes all agents before it stops the plugin, and takes at most half a minute for both.
+const PASEO_STOPS_WITHIN_MS = 30_000;
+
+// A message that the human has just sent can still be about to begin a turn.
+const TURN_BEGINS_WITHIN_MS = 5_000;
+
+// Notes when the turns of a run's agents begin and end. `onEnd` is called once the end is stored, and `onCutOff` when an
+// agent's first turn ended before its time.
+export function noteTurns(
+  server: PluginServerContext,
+  runs: RunStore,
+  agents: PaseoAgents,
+  start: Start,
+  onEnd: (agentId: string) => void,
+  onCutOff: (agentId: string) => void,
+): void {
+  const endedAt = new Map<string, number>();
+
+  // The run doesn't go on with one that it no longer waits for. Whoever dismissed it moves the run on, once all have
+  // stopped.
+  function goOn(agentId: string): void {
+    if (!findStageAgent(runs.findByAgent(agentId), agentId)?.dismissed) onEnd(agentId);
+  }
+
+  server.addHook("agent.turn.before", async ({ agent: { id }, turnId }, { account, origin }) => {
+    const isSoon = Date.now() - (endedAt.get(id) ?? 0) < GOES_ON_WITHIN_MS;
+    runs.changeAnyAgent(id, (current, run) => {
+      const stageAgent = findStageAgent(run, id);
+      beginTurn(current, {
+        bySomebody: isBySomebody(account, origin),
+        // A message that just missed the turn before begins one in the human's name. What the plugin tells an agent that the
+        // run no longer waits for replaces the turn before where the provider can't take it in.
+        goesOn:
+          isSoon &&
+          current.heard &&
+          (isByItself(turnId) || isBySomebody(account, origin) || (stageAgent?.dismissed && isPlugin(account))),
+        isHalted: stageAgent !== undefined && isHalted(run, stageAgent),
+      });
+    });
+  });
+  server.addHook("agent.turn.after", async ({ agent: { id }, turnId, outcome }) => {
+    endedAt.set(id, Date.now());
+    let isCutOff = false;
+    runs.changeAnyAgent(id, (current) => {
+      isCutOff = outcome.kind !== "completed" && !current.lastTurn && !current.endedTurnId;
+      // Paseo tells only of the end when a turn never began, and the message for it gets no other.
+      if (!turnId && !current.inTurn) {
+        const unanswered = current.humanWrote?.find(({ how }) => how !== "queued");
+        current.humanWrote = current.humanWrote?.filter((message) => message !== unanswered);
+        if (!current.humanWrote?.length) delete current.humanWrote;
+      }
+      current.inTurn = false;
+      if (turnId) current.endedTurnId = turnId;
+      delete current.notStopped;
+      current.lastTurn = {
+        kind: outcome.kind,
+        ...(outcome.kind === "failed" && { message: outcome.error.message, code: outcome.error.code }),
+        ...(outcome.kind === "completed" && isByItself(turnId) && { byItself: true }),
+      };
+    });
+    if (isCutOff) onCutOff(id);
+    goOn(id);
+  });
+
+  const isAtTurn = (agent: AnyAgent) => agent.inTurn || (agent.created && hadNoTurn(agent));
+
+  // An agent that is closed gets no other event of the turn that it was in, or was about to begin.
+  async function endClosed(agentId: string, turnId: string | undefined, looksAgain: boolean): Promise<void> {
+    const seen = await agents.look(agentId);
+    const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+    if (!agent || !isAtTurn(agent) || seen.inTurn || agent.endedTurnId !== turnId) return;
+    if (looksAgain) {
+      start.later(TURN_BEGINS_WITHIN_MS, `end the turn of agent ${agentId}`, () => endClosed(agentId, turnId, false));
+      return;
+    }
+    runs.changeAnyAgent(agentId, (current) => endTurnUnheard(current, seen));
+    goOn(agentId);
+  }
+  server.addHook("agent.close.after", async ({ agent: { id } }, { origin }) => {
+    const agent = findAnyAgent(runs.findByAgent(id), id);
+    if (!agent || !isAtTurn(agent)) return;
+    const { endedTurnId } = agent;
+    // Another agent has ended it for good.
+    if (origin.agentId !== undefined) {
+      await endClosed(id, endedTurnId, false);
+      return;
+    }
+    // When Paseo itself stops, the turn is only cut off, and the plugin is gone before the time is up.
+    start.later(PASEO_STOPS_WITHIN_MS, `end the turn of agent ${id}`, () => endClosed(id, endedTurnId, true));
+  });
+}

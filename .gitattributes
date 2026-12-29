@@ -1,0 +1,2 @@
+# Vitest writes the stored prompts, so GitHub collapses them in a pull request.
+tests/server/prompts/*.txt linguist-generated

@@ -1,9 +1,9 @@
 # Paseo updates
 
-Dependabot opens two pull requests a week. One raises Paseo's packages, and the `sync-paseo` workflow then adds a commit
-with everything that follows Paseo. The other raises everything else. Only the newest stable Paseo is supported: the
-plugin's minimum version rises with every Paseo update. There is no upper limit, because it would switch the plugin off
-at a Paseo update even where nothing broke.
+Dependabot opens three pull requests a week. One raises Paseo's packages, and the `sync-paseo` workflow then adds a
+commit with everything that follows Paseo. One raises the tried skills, as `tried-skills.md` describes. The third raises
+everything else. Only the newest stable Paseo is supported: the plugin's minimum version rises with every Paseo update.
+There is no upper limit, because it would switch the plugin off at a Paseo update even where nothing broke.
 
 ## Reading the Paseo pull request
 
@@ -13,7 +13,8 @@ at a Paseo update even where nothing broke.
   Leave them.
 - **No `check` status and a failed `sync-paseo` run**: the sync itself stopped, for example because GitHub did not serve
   Paseo's lockfile. Run it again. If it stops again, repair it as below.
-- **A green check does not cover Claude.** The comment there asks for the real-Claude check, which CI cannot run.
+- **A green check does not cover Claude.** The comment there asks for `node dev/whole-run.ts rooms --until spec`, which
+  never runs in CI. `verifying-changes.md` says what to report of it.
 
 ## Repairing a failing update
 
@@ -26,7 +27,7 @@ behind. That is allowed for any length of time: other work goes on and is releas
    already.
 3. **Write that version into `package.json` for every `@getpaseo` package, then run `npm run sync-paseo`, then
    `npm ci`.** Installing first fails when the new Paseo needs another Zod version.
-4. **Repair, and follow the normal rules**, real-Claude check included.
+4. **Repair, and follow the normal rules**, `node dev/whole-run.ts rooms --until spec` included.
 5. **Finish it even if another Paseo appears meanwhile.** Dependabot's next pull request brings that one. Once yours is
    merged, close Dependabot's older pull request if it is still open.
 
@@ -35,7 +36,8 @@ leave that open.
 
 If Dependabot opens no pull request for a Paseo release, its log on GitHub says why. The same steps raise it by hand.
 
-A failing "everything else" pull request is repaired the same way, without the sync and the real-Claude check.
+A failing "everything else" pull request is repaired the same way, without the sync and the run with a
+real Claude.
 
 ## The ignore list
 

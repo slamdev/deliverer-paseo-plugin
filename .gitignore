@@ -3,6 +3,9 @@
 /.claude/worktrees/
 node_modules/
 *.tsbuildinfo
-/.paseo-dev/
+/whole-runs/
 /test-results/
 /.playwright-cli/
+/server/skills.generated.json*
+/server/agent-texts.generated.json*
+/shared/tried-commit.generated.json*

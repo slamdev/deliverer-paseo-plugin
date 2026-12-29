@@ -13,29 +13,47 @@ concurrency:
   queue: ${{ github.ref == 'refs/heads/main' && 'max' || 'single' }}
 jobs:
   check:
+    name: check (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # The parts of `npm run check`, each on a machine of its own. The end-to-end tests take two, because more workers
+      # save nothing on one: a single worker already keeps both its cores busy. So do the server tests among the unit tests.
+      matrix:
+        include:
+          - { part: quick-1, script: "check:quick -- -- --shard=1/2" }
+          - { part: quick-2, script: "check:unit -- --shard=2/2" }
+          - { part: e2e-1, script: "check:e2e -- --shard=1/2" }
+          - { part: e2e-2, script: "check:e2e -- --shard=2/2" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
+      # Paseo runs this in an installation from Git, which has no `node_modules`, so an import of a package has to fail here.
+      - run: node dev/bundle.ts
       - run: npm ci
-      # Shorter than the job's limit, which would count as cancelled and keep nothing.
-      - run: npm run check
-        timeout-minutes: 8
-      # A check stopped at its limit never reaches the end-to-end teardown, which otherwise copies these logs.
-      - if: failure()
+      # Shorter than the job's limit, which would count as cancelled and keep nothing. All unit tests on one machine
+      # took up to 10 minutes, and how fast the machines are differs by almost half.
+      - run: npm run ${{ matrix.script }}
+        timeout-minutes: 12
+      # A check stopped at its limit never reaches the end of the end-to-end tests, which otherwise copies these logs. What
+      # is still there are the shared Paseo and those that a spec file has for itself.
+      - if: failure() && startsWith(matrix.part, 'e2e')
         run: |
-          if [ -d .paseo-dev/e2e ]; then
-            mkdir -p test-results/paseo
-            cp .paseo-dev/e2e/keeper.log .paseo-dev/e2e/paseo/daemon.log test-results/paseo/
-          fi
-      - if: failure()
+          for state in /tmp/paseo-dev-*; do
+            if [ ! -d "$state" ]; then continue; fi
+            logs="test-results/$(basename "$state")"
+            mkdir -p "$logs"
+            # One that was still starting has no log of Paseo yet.
+            cp "$state/keeper.log" "$state/paseo/daemon.log" "$logs/" || true
+          done
+      - if: failure() && startsWith(matrix.part, 'e2e')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results
+          name: test-results-${{ matrix.part }}
           path: test-results
           retention-days: 7
           if-no-files-found: ignore

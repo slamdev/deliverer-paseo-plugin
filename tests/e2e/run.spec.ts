@@ -1,0 +1,87 @@
+import { deliver } from "./play-run";
+import { cli, expect, REMINDER, runFakeAgent, test, writeScript } from "./test";
+
+// The human types the command in a new agent's message box and ends up in the chat of the agent that the plugin started.
+test("/deliver leads to Refine's chat in the Run tab", async ({ page, runTab, workspace }) => {
+  writeScript(workspace, [
+    { prompt: REMINDER, steps: [{ say: "I need your opening hours" }] },
+    { prompt: "Until when can they cancel?", steps: [{ say: "Until the day before" }] },
+    {
+      prompt: "Visitors book a table",
+      steps: [{ tool: "deliverer_skill", input: { name: "grilling" } }, { say: "What time do you open?" }],
+    },
+  ]);
+
+  await deliver(page, "Visitors book a table");
+
+  await expect(runTab.getByText("Refine started with")).toBeVisible();
+  const outline = runTab.getByRole("list", { name: "Run outline" });
+  await expect(outline.getByRole("listitem")).toContainText([
+    "Refine",
+    "Spec",
+    "Trim",
+    "Tickets",
+    "Implement",
+    "Settle",
+    "PR",
+    "Ship",
+  ]);
+  await expect(runTab.getByText(/Interview the user relentlessly/)).toBeVisible();
+  await expect(runTab.getByText(/What time do you open\?/)).toBeVisible();
+  await expect(runTab.getByText("You are one stage of an automatic run.")).toHaveCount(0);
+  await runTab.getByRole("button", { name: "Show the full prompt" }).click();
+  await expect(runTab.getByText("You are one stage of an automatic run.")).toBeVisible();
+
+  await expect(runTab.getByText("I need your opening hours")).toBeVisible();
+  await expect(outline.getByRole("listitem").first()).toHaveText(/^Refinewaits for you/);
+  await runTab.getByRole("textbox", { name: "Message agent..." }).fill("Until when can they cancel?");
+  await page.keyboard.press("Enter");
+  await expect(runTab.getByText("Until the day before")).toBeVisible();
+
+  const listed = async (...options: string[]) => {
+    const agents = await cli<{ name: string; workspaceId: string }[]>("ls", "--global", ...options);
+    return agents.filter(({ workspaceId }) => workspaceId === workspace.id).map(({ name }) => name);
+  };
+  expect(await listed()).toEqual([]);
+  expect(await listed("--background")).toEqual(["Refine"]);
+});
+
+// Paseo itself shows neither for the hidden agents of a run.
+test("the Run tab shows a permission prompt and a failed turn, and the human gets the agent going again", async ({
+  page,
+  runTab,
+  workspace,
+}) => {
+  const limit = "You've hit your limit · resets 3pm";
+  writeScript(workspace, [
+    { prompt: "The limit is gone", steps: [{ say: "Going on" }, { wait: "end" }] },
+    { prompt: "Visitors book a table", steps: [{ permission: "Read the menu" }, { fail: limit }] },
+  ]);
+  await deliver(page, "Visitors book a table");
+
+  const refine = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem").first();
+  await expect(refine).toHaveText(/^Refinewaits for you/);
+  await runTab.getByRole("button", { name: "Allow" }).click();
+  await expect(refine).toHaveText(/^Refinefailed/);
+  await expect(runTab.getByRole("alert").getByText(limit)).toBeVisible();
+
+  await runTab.getByRole("textbox", { name: "Message agent..." }).fill("The limit is gone");
+  await page.keyboard.press("Enter");
+  await expect(runTab.getByText("Going on")).toBeVisible();
+  await expect(refine).toHaveText(/^Refinerunning/);
+  await expect(runTab.getByRole("alert")).toHaveCount(0);
+});
+
+test("the Command Center opens the Run tab", async ({ page, runTab }) => {
+  await page.keyboard.press("Control+K");
+  await page.keyboard.type("Open Deliverer");
+  await page.getByRole("button", { name: "Open Deliverer", exact: true }).click();
+  await expect(runTab.getByText("No run here yet")).toBeVisible();
+});
+
+// Everyday agents do not carry the plugin's tools.
+test("an agent outside a run is offered none of the plugin's tools", async ({ workspace }) => {
+  const offered = (await runFakeAgent(workspace, "tools")).split("\n");
+  expect(offered).toContain("create_agent");
+  expect(offered.filter((tool) => tool.startsWith("deliverer_"))).toEqual([]);
+});

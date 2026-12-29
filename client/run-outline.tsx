@@ -1,0 +1,193 @@
+import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
+import { Fragment } from "react";
+import { Pressable, Text, View } from "react-native";
+import type { AgentView, ChildView, Leftovers, RunView, SkillsView, StageState, StageView } from "../shared/run";
+import { type Look, useStyles } from "./look";
+import { describeAgent, describeChild, describeStage, STATES } from "./state-words";
+
+const nameSkills = (skills: SkillsView) =>
+  skills.from === "tried" ? `${skills.commit.slice(0, 7)} · ${skills.date}` : `${skills.directory} · not tried`;
+
+// Several after an update of the plugin between two of its agents.
+const nameAllSkills = ({ agents }: StageView) =>
+  [...new Set(agents.map(({ skills }) => nameSkills(skills)))].join(", ");
+
+const withType = (words: string, type?: string) => (type ? `${type} · ${words}` : words);
+
+interface Props {
+  look: Look;
+  run: RunView;
+  // Whose chat is shown.
+  shown: AgentView | ChildView;
+  onOpen: (agent: AgentView | ChildView) => void;
+}
+
+export function RunOutline({ look, run, shown, onOpen }: Props) {
+  const chatOf = (agent: AgentView | ChildView) => ({ selected: agent === shown, onPress: () => onOpen(agent) });
+  const childLines = ({ children }: AgentView, under: number) =>
+    children.map((child) => (
+      <Line
+        key={child.id}
+        look={look}
+        under={under + child.depth}
+        name={child.name}
+        state={child.state}
+        words={describeChild(child)}
+        {...chatOf(child)}
+      />
+    ));
+  return (
+    <ScrollView contentContainerStyle={{ padding: 8 }}>
+      <View role="list" aria-label="Run outline" style={{ gap: 2 }}>
+        {run.stages.map((stage) => {
+          const { name, state, agents, waitingTickets = [] } = stage;
+          const [only, ...others] = agents.filter(({ replaced }) => !replaced);
+          const several = others.length > 0 || waitingTickets.length > 0;
+          return (
+            <Fragment key={name}>
+              <Line
+                look={look}
+                name={name}
+                state={state}
+                words={describeStage(stage)}
+                detail={nameAllSkills(stage)}
+                {...(only && !several && chatOf(only))}
+              />
+              {only && !several && childLines(only, 0)}
+              {agents
+                .filter((agent) => several || agent !== only)
+                .map((agent) => (
+                  <Fragment key={agent.id}>
+                    <Line
+                      look={look}
+                      under={1}
+                      name={agent.name}
+                      state={agent.state}
+                      words={withType(describeAgent(agent), agent.ticketType)}
+                      {...chatOf(agent)}
+                    />
+                    {childLines(agent, 1)}
+                  </Fragment>
+                ))}
+              {waitingTickets.map(({ reference, title, type }) => (
+                <Line
+                  key={reference}
+                  look={look}
+                  under={1}
+                  name={title}
+                  state="not started"
+                  words={withType("waits to start", type)}
+                />
+              ))}
+            </Fragment>
+          );
+        })}
+      </View>
+      {/* The summary of a finished run names them. */}
+      {run.leftovers && !run.summary && <LeftoverList look={look} leftovers={run.leftovers} />}
+    </ScrollView>
+  );
+}
+
+function LeftoverList({ look, leftovers: { workspaces, branches } }: { look: Look; leftovers: Leftovers }) {
+  const { title, text, detail } = useStyles(look);
+  const lines = [
+    ...branches.map((branch) => ({ name: branch, why: "This branch is not merged into the run's.", directory: null })),
+    // By its folder's name, because the whole path is too long for a title.
+    ...workspaces.map(({ directory, why }) => ({ name: directory.split(/[\\/]/).at(-1), why, directory })),
+  ];
+  return (
+    <View style={{ gap: 8, padding: 8, paddingTop: 16 }}>
+      <Text style={title}>Left by child agents</Text>
+      {lines.map(({ name, why, directory }) => (
+        <View key={directory ?? `branch ${name}`}>
+          <Text style={text} selectable>
+            {name}
+          </Text>
+          <Text style={detail} selectable>
+            {why}
+          </Text>
+          {directory && (
+            <Text style={detail} selectable>
+              {directory}
+            </Text>
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+interface LineProps {
+  look: Look;
+  // How far below its stage it belongs. A stage's own line has 0.
+  under?: number;
+  name: string;
+  state: StageState;
+  words: string;
+  detail?: string;
+  selected?: boolean;
+  // Without it there is no chat to open.
+  onPress?: () => void;
+}
+
+function Line({ look, under = 0, name, state, words, detail, selected = false, onPress }: LineProps) {
+  const styles = useStyles(look);
+  const { icon, color, needsHuman } = STATES[state];
+  const stateText = (
+    <Text style={needsHuman ? { ...styles.detail, color: styles.colors[color] } : styles.detail}>{words}</Text>
+  );
+  const content = (
+    <>
+      <Icon name={icon} size={16} color={styles.colors[color]} />
+      <View style={{ flex: 1 }}>
+        {/* Wraps, so that long words about its state don't cut off a stage's name. */}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8 }}>
+          <Text
+            style={{
+              ...(state === "not started" ? styles.muted : under ? styles.text : styles.title),
+              flexGrow: 1,
+              flexShrink: 1,
+            }}
+            numberOfLines={1}
+          >
+            {name}
+          </Text>
+          {under === 0 && stateText}
+        </View>
+        {/* Below, because the title of a ticket takes the whole line. */}
+        {under > 0 && stateText}
+        {detail && <Text style={styles.detail}>{detail}</Text>}
+      </View>
+    </>
+  );
+  const style = {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: styles.touch,
+    paddingVertical: 4,
+    paddingRight: 8,
+    paddingLeft: 8 + 16 * under,
+    borderRadius: 8,
+    backgroundColor: selected ? styles.colors.surface2 : "transparent",
+  } as const;
+  return (
+    <View role="listitem">
+      {onPress ? (
+        <Pressable
+          role="button"
+          aria-label={`${name}, ${words}`}
+          // React Native's types lack it.
+          {...{ "aria-current": selected }}
+          onPress={onPress}
+          style={style}
+        >
+          {content}
+        </Pressable>
+      ) : (
+        <View style={style}>{content}</View>
+      )}
+    </View>
+  );
+}

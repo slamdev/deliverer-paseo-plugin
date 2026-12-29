@@ -1,0 +1,544 @@
+[
+  {
+    "name": "rooms 1",
+    "questions": [
+      {
+        "title": "What a room is",
+        "options": [{ "label": "Just a name on the plant" }, { "label": "Rooms are set up first" }],
+        "recommended": "Just a name on the plant"
+      },
+      {
+        "title": "Plants without a room",
+        "options": [{ "label": "Optional" }, { "label": "Required for new plants" }],
+        "recommended": "Optional"
+      },
+      {
+        "title": "Same plant name in two rooms",
+        "options": [{ "label": "Names stay unique everywhere" }, { "label": "Names are unique per room" }],
+        "recommended": "Names stay unique everywhere"
+      },
+      {
+        "title": "How to ask for one room",
+        "options": [{ "label": "list --room Kitchen" }, { "label": "list Kitchen" }],
+        "recommended": "list --room Kitchen"
+      },
+      {
+        "title": "Rooms in the due command",
+        "options": [
+          { "label": "Leave due alone" },
+          { "label": "Filter only" },
+          { "label": "Filter and show the room" }
+        ],
+        "recommended": "Leave due alone"
+      },
+      {
+        "title": "Where the room stands in the list",
+        "options": [
+          { "label": "A: at the end" },
+          { "label": "B: before the name" },
+          { "label": "C: grouped under each room" }
+        ],
+        "recommended": "A: at the end"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Just a name on the plant"],
+        "text": "",
+        "source": "A list of rooms, or renaming one? Out of scope; Upper and lower case? As typed"
+      },
+      {
+        "pick": ["Optional"],
+        "text": "",
+        "source": "A plant without a room? Allowed; How is the room given? It can be left out"
+      },
+      {
+        "pick": ["Names stay unique everywhere"],
+        "text": "",
+        "source": "not on the sheet (nearest: a plant is in one room)"
+      },
+      { "pick": ["list --room Kitchen"], "text": "", "source": "How are the plants of one room shown? --room <room>" },
+      {
+        "pick": ["Filter only"],
+        "text": "I want `due --room Kitchen` too, the same way as on list.",
+        "source": "How are the plants of one room shown? --room, on list and on due"
+      },
+      {
+        "pick": [],
+        "text": "In parentheses after the name, like `2026-05-02  Monstera (Kitchen)`. The order of the plants stays as it is today.",
+        "source": "How does the list show it? In parentheses after the name. The order stays"
+      }
+    ]
+  },
+  {
+    "name": "rooms 2",
+    "questions": [
+      {
+        "title": "Capital letters in room names",
+        "options": [{ "label": "Exact match" }, { "label": "Ignore capitals" }],
+        "recommended": "Exact match"
+      },
+      {
+        "title": "A room with no plants",
+        "options": [{ "label": "Refuse with a message" }, { "label": "Print nothing" }],
+        "recommended": "Refuse with a message"
+      },
+      {
+        "title": "Taking a plant out of its room",
+        "options": [{ "label": "Not now" }, { "label": "Move without a room clears it" }],
+        "recommended": "Not now"
+      },
+      {
+        "title": "Room shown when filtering",
+        "options": [{ "label": "Keep it" }, { "label": "Drop it" }],
+        "recommended": "Keep it"
+      }
+    ],
+    "answers": [
+      { "pick": ["Exact match"], "text": "", "source": "Upper and lower case? As typed: two rooms" },
+      {
+        "pick": ["Print nothing"],
+        "text": "An empty result is no error, on `due` as well.",
+        "source": "A room that no plant is in? Shows nothing, and is no error"
+      },
+      { "pick": ["Not now"], "text": "", "source": "Can a plant be in no room again? No" },
+      { "pick": ["Keep it"], "text": "", "source": "not on the sheet (nearest: how the list shows it)" }
+    ]
+  },
+  {
+    "name": "rooms 3",
+    "questions": [
+      {
+        "title": "Confirm the shared understanding",
+        "options": [{ "label": "Yes, publish it" }, { "label": "Not yet" }],
+        "recommended": "Yes, publish it"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Yes, publish it"],
+        "text": "",
+        "source": "An approval is given if nothing in it contradicts the sheet"
+      }
+    ]
+  },
+  {
+    "name": "rooms 4",
+    "questions": [
+      {
+        "title": "Where rooms are tested",
+        "options": [{ "label": "Only the command line" }, { "label": "The command line and the plant functions" }],
+        "recommended": "Only the command line"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Only the command line"],
+        "text": "",
+        "source": "An approval, such as of test seams, is given if nothing contradicts the sheet"
+      }
+    ]
+  },
+  {
+    "name": "rooms 5",
+    "questions": [
+      {
+        "title": "Ticket breakdown for rooms",
+        "options": [
+          { "label": "Approve and publish all four" },
+          { "label": "Merge 3 and 4 into one ticket" },
+          { "label": "Merge 1 and 2 into one ticket" }
+        ],
+        "recommended": "Approve and publish all four"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Merge 1 and 2 into one ticket"],
+        "text": "Three tickets, not four: first the room on add and in the list, then showing one room, and moving.",
+        "source": "How many tickets? Two or three: the room on add and in the list first, then showing one room, and moving"
+      }
+    ]
+  },
+  {
+    "name": "calendar 1",
+    "questions": [
+      {
+        "title": "Which calendar apps",
+        "options": [{ "label": "Google Calendar" }, { "label": "Apple Calendar" }, { "label": "Outlook" }],
+        "multiple": true,
+        "recommended": "Google Calendar and Apple Calendar: they are the usual ones on Android and iPhone. If you only use one of them, name just that one, which makes the later decisions simpler."
+      },
+      {
+        "title": "Changing an interval",
+        "options": [{ "label": "Include the command" }, { "label": "Calendar file only" }],
+        "recommended": "Include the command"
+      },
+      {
+        "title": "Import only, or also subscription",
+        "options": [{ "label": "Import only" }, { "label": "Keep subscription open" }],
+        "recommended": "Import only"
+      },
+      {
+        "title": "Where a watering is recorded",
+        "options": [{ "label": "Calendar only shows dates" }, { "label": "Calendar should report back" }],
+        "recommended": "Calendar only shows dates"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Google Calendar", "Apple Calendar"],
+        "text": "Apple's on the iPhone.",
+        "source": "Which calendar apps? Google Calendar, and Apple's on the iPhone"
+      },
+      {
+        "pick": ["Calendar file only"],
+        "text": "The spec covers one command that writes one calendar file with all plants, nothing else.",
+        "source": "What should the spec cover? One command that writes one calendar file with all plants"
+      },
+      {
+        "pick": ["Import only"],
+        "text": "No account, no server, no syncing.",
+        "source": "What should the spec cover? No account, no server, no syncing"
+      },
+      { "pick": ["Calendar only shows dates"], "text": "", "source": "What should the spec cover? No syncing" }
+    ]
+  },
+  {
+    "name": "calendar 2",
+    "questions": [
+      {
+        "title": "Publish this map",
+        "options": [{ "label": "Publish it" }, { "label": "Research first" }],
+        "recommended": "Publish it"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Publish it"],
+        "text": "",
+        "source": "An approval is given if nothing in it contradicts the sheet; Straight to the spec, or a map? A map"
+      }
+    ]
+  },
+  {
+    "name": "calendar 3",
+    "questions": [
+      {
+        "title": "One entry per plant or per day",
+        "options": [{ "label": "One entry per plant" }, { "label": "One entry per day" }],
+        "recommended": "One entry per plant"
+      },
+      {
+        "title": "All day or at a time",
+        "options": [{ "label": "All day" }, { "label": "At a time of day" }],
+        "recommended": "All day"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["One entry per plant"],
+        "text": "Called \"Water Monstera\". One that repeats with the plant's interval, not one entry for each watering.",
+        "source": "What is an entry? One per plant, repeating with the plant's interval. Drafted before the restart, sent after it"
+      },
+      { "pick": ["All day"], "text": "", "source": "What is an entry? All day; A time of day? None" }
+    ]
+  },
+  {
+    "name": "calendar 4",
+    "questions": [
+      {
+        "title": "Reminder",
+        "options": [{ "label": "No reminder" }, { "label": "Reminder at 9:00 that day" }],
+        "recommended": "No reminder"
+      },
+      {
+        "title": "Description",
+        "options": [
+          { "label": "No description" },
+          { "label": "The interval" },
+          { "label": "A hint to record the watering" }
+        ],
+        "recommended": "No description"
+      }
+    ],
+    "answers": [
+      { "pick": ["No reminder"], "text": "", "source": "A reminder, a time of day, a time zone? None" },
+      { "pick": ["No description"], "text": "", "source": "not on the sheet (nearest: What is an entry?)" }
+    ]
+  },
+  {
+    "name": "calendar 5",
+    "questions": [
+      {
+        "title": "How old entries go away",
+        "options": [{ "label": "A calendar only for the plants" }, { "label": "Test the apps first" }],
+        "recommended": "A calendar only for the plants"
+      },
+      {
+        "title": "Plants that are due already",
+        "options": [{ "label": "Today" }, { "label": "The day it was due" }],
+        "recommended": "Today"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["A calendar only for the plants"],
+        "text": "The README says to import into a calendar of its own and to empty that first. The entry of a plant keeps its identifier from file to file all the same.",
+        "source": "What happens when an interval changes, or a plant was watered early or late? The README says to import into a calendar of its own and to empty that first; the entry keeps its identifier"
+      },
+      {
+        "pick": ["The day it was due"],
+        "text": "It starts on the day the plant needs water next, the date that `list` shows. For a plant that was never watered that is today.",
+        "source": "When does it start? On the day the plant needs water next, which for one that was never watered is today. The sheet doesn't name an overdue plant; read as the date that `list` calls the day a plant needs water next"
+      }
+    ]
+  },
+  {
+    "name": "calendar 6",
+    "questions": [
+      {
+        "title": "Repeating entries",
+        "options": [
+          { "label": "Repeat without an end" },
+          { "label": "Repeat for one year" },
+          { "label": "Only the next watering" }
+        ],
+        "recommended": "Repeat without an end"
+      },
+      {
+        "title": "What identifies a plant's entry",
+        "options": [{ "label": "Work it out from the name" }, { "label": "Store one in plants.json" }],
+        "recommended": "Work it out from the name"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Repeat without an end"],
+        "text": "",
+        "source": "What is an entry? Repeating with the plant's interval"
+      },
+      {
+        "pick": ["Work it out from the name"],
+        "text": "",
+        "source": "not on the sheet (nearest: the entry of a plant keeps its identifier from file to file)"
+      }
+    ]
+  },
+  {
+    "name": "calendar 7",
+    "questions": [
+      {
+        "title": "Name of the command",
+        "options": [{ "label": "calendar" }, { "label": "ics" }],
+        "recommended": "calendar"
+      },
+      {
+        "title": "Where the file goes",
+        "options": [
+          { "label": "Fixed name in the current folder" },
+          { "label": "A path you may give" },
+          { "label": "Standard output" }
+        ],
+        "recommended": "Fixed name in the current folder"
+      },
+      {
+        "title": "A file that is there already",
+        "options": [
+          { "label": "Replace it without asking" },
+          { "label": "Refuse" },
+          { "label": "Write a new name beside it" }
+        ],
+        "recommended": "Replace it without asking"
+      },
+      {
+        "title": "No plants",
+        "options": [
+          { "label": "Refuse with a message" },
+          { "label": "Say so, but succeed" },
+          { "label": "Write an empty file" }
+        ],
+        "recommended": "Refuse with a message"
+      },
+      {
+        "title": "What it prints on success",
+        "options": [
+          { "label": "One line that names the file" },
+          { "label": "Nothing" },
+          { "label": "The file and a reminder of the import steps" }
+        ],
+        "recommended": "One line that names the file"
+      },
+      {
+        "title": "Options",
+        "options": [{ "label": "No options" }, { "label": "Some options" }],
+        "recommended": "No options"
+      }
+    ],
+    "answers": [
+      {
+        "pick": [],
+        "text": "`export`, so `plant-care export <file>`.",
+        "source": "What is the command? export <file>"
+      },
+      {
+        "pick": [],
+        "text": "To the path I give: `export <file>`. The file is always named, there is no default.",
+        "source": "What is the command? export <file>"
+      },
+      {
+        "pick": ["Replace it without asking"],
+        "text": "",
+        "source": "What is the command? It overwrites the file without asking"
+      },
+      { "pick": ["Refuse with a message"], "text": "", "source": "not on the sheet" },
+      { "pick": ["One line that names the file"], "text": "", "source": "not on the sheet" },
+      {
+        "pick": ["No options"],
+        "text": "",
+        "source": "not on the sheet (nearest: one command that writes one calendar file with all plants)"
+      }
+    ]
+  },
+  {
+    "name": "calendar 8",
+    "questions": [
+      {
+        "title": "A name that does not end in .ics",
+        "options": [
+          { "label": "Refuse with a message" },
+          { "label": "Add the ending" },
+          { "label": "Write it anyway" }
+        ],
+        "recommended": "Refuse with a message"
+      },
+      {
+        "title": "The word \"export\" in the glossary",
+        "options": [{ "label": "Keep avoiding it for the file" }, { "label": "Allow it for the file too" }],
+        "recommended": "Keep avoiding it for the file"
+      },
+      {
+        "title": "Is this the whole command?",
+        "options": [{ "label": "Yes, record it" }, { "label": "No, something is different" }],
+        "recommended": "Yes, record it"
+      }
+    ],
+    "answers": [
+      { "pick": ["Refuse with a message"], "text": "", "source": "not on the sheet" },
+      {
+        "pick": ["Keep avoiding it for the file"],
+        "text": "",
+        "source": "not on the sheet (nearest: the command is export <file>)"
+      },
+      {
+        "pick": ["Yes, record it"],
+        "text": "",
+        "source": "An approval is given if nothing in it contradicts the sheet"
+      }
+    ]
+  },
+  {
+    "name": "calendar 9",
+    "questions": [
+      {
+        "title": "Emptying the plants' calendar",
+        "options": [
+          { "label": "Delete the calendar and make it again" },
+          { "label": "Delete the entries, keep the calendar" }
+        ],
+        "recommended": "Delete the calendar and make it again"
+      },
+      {
+        "title": "Getting the file onto the iPhone",
+        "options": [{ "label": "Mail only, with a warning" }, { "label": "Mail, and mention the Files app too" }],
+        "recommended": "Mail only, with a warning"
+      },
+      {
+        "title": "When a new file is needed",
+        "options": [{ "label": "List the changes and what happens until then" }, { "label": "Give a fixed rhythm" }],
+        "recommended": "List the changes and what happens until then"
+      },
+      {
+        "title": "Trying the steps in both apps",
+        "options": [
+          { "label": "Yes, before the spec is final" },
+          { "label": "Later, with the finished command" },
+          { "label": "No test" }
+        ],
+        "recommended": "Yes, before the spec is final"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Delete the calendar and make it again"],
+        "text": "",
+        "source": "What happens when an interval changes, …? The README says to import into a calendar of its own and to empty that first"
+      },
+      { "pick": ["Mail only, with a warning"], "text": "", "source": "not on the sheet" },
+      {
+        "pick": ["List the changes and what happens until then"],
+        "text": "",
+        "source": "not on the sheet (nearest: the human writes a new file and imports it again)"
+      },
+      {
+        "pick": ["No test"],
+        "text": "Trying it in the apps is out of scope. What the documentation says decides.",
+        "source": "Anything else that is still vague on the map? Out of scope. The sheet lets the research alone decide what the README says"
+      }
+    ]
+  },
+  {
+    "name": "calendar 10",
+    "questions": [
+      {
+        "title": "The README text",
+        "options": [{ "label": "Yes, use this text" }, { "label": "Yes, without the last paragraph" }],
+        "recommended": "Yes, use this text"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Yes, use this text"],
+        "text": "",
+        "source": "An approval is given if nothing in it contradicts the sheet"
+      }
+    ]
+  },
+  {
+    "name": "calendar 11",
+    "questions": [
+      {
+        "title": "Where the export command is tested",
+        "options": [
+          { "label": "Only through the command line" },
+          { "label": "Command line, plus direct tests of the calendar text" }
+        ],
+        "recommended": "Only through the command line"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Only through the command line"],
+        "text": "",
+        "source": "An approval, such as of test seams, is given if nothing contradicts the sheet"
+      }
+    ]
+  },
+  {
+    "name": "calendar 12",
+    "questions": [
+      {
+        "title": "Approve the ticket breakdown",
+        "options": [{ "label": "Publish these two tickets" }, { "label": "Merge into one ticket" }],
+        "recommended": "Publish these two tickets"
+      }
+    ],
+    "answers": [
+      {
+        "pick": ["Publish these two tickets"],
+        "text": "",
+        "source": "How many tickets for the spec? As proposed, up to four"
+      }
+    ]
+  }
+]

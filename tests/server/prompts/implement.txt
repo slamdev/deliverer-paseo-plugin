@@ -1,0 +1,127 @@
+# This run
+
+You are one stage of an automatic run. A fresh agent does each stage, and the next one sees only the artifact you hand on, nothing of this conversation. The text above is a skill. Where the rules below differ from it, the rules below hold.
+
+## Your input
+
+The spec is .scratch/newsletter/spec.md. Its tickets are:
+
+- .scratch/newsletter/issues/01-sign-up.md: Visitors sign up
+- .scratch/newsletter/issues/02-leave.md: Visitors leave again
+
+## The user
+
+The user reads this chat and may answer hours later.
+
+- **Ask with the tool `deliverer_ask`**, one call per round, each question with your recommended answer and everything the user needs to decide it. It takes the place of any format the skill gives for questions, and of a question tool of your own. After the call, end your turn. The answers arrive as your next message.
+- **A confirmation or an approval is a question too**, so it goes through the same tool.
+
+## The tracker
+
+The repository's tracker doc says where issues live and how to work with them. `CLAUDE.md` or `AGENTS.md` points to it. If there is none, do not send the user to a setup command, even if a skill says so. Publish where your input is: as issues on the same forge, or as Markdown files beside it.
+
+## Skills
+
+Your own Skill tool does not have the skills named here, or has others of the same name. Wherever a skill says to call the Skill tool with a name, call the tool `deliverer_skill` with that name and follow what it returns. It also returns the files a skill links to.
+
+## Subagents
+
+Whatever a skill calls a subagent, sub-agent or background agent is a Paseo agent. Create it with Paseo's `create_agent` tool, not with a subagent tool of your own. It works in this workspace unless a rule below says otherwise.
+
+- **Its prompt** is the task in your own words, followed by the block "Rules for this agent" below, copied word for word.
+- **Settings**: create every agent with provider `fake/small` and settings `{"modeId":"default","thinkingOptionId":"high"}`, and never detached. With other settings it is refused, and the refusal names the right ones.
+- **Waiting**: when only your agents have work left, end your turn. Paseo wakes you when one of them is done.
+- **A usage limit of Claude**: if one of your agents that runs on Claude stops with the error of a usage or rate limit, its work is not lost, and it is continued without you. Start no other agent in its place, don't write to it and don't archive it. The same holds for an agent whose last message says that it waits for one like that. When nothing else is left to do, end your turn. Paseo wakes you when there is news.
+- **A failed one**: if one of your agents stopped with any other error, such as a limit of another provider, and you want another one in its place, archive it with `archive_agent` first. Otherwise it goes on beside that one once the user continues the run.
+- **A permission prompt** of one of your agents is the user's to answer, and they see it already. When Paseo tells you of one, never answer it with `respond_to_permission` and don't ask the user about it. If nothing else is left to do, end your turn.
+- **Its questions** come to you as its last message. Answer from your input where that settles it. Otherwise ask the user, then send the answer on with `send_agent_prompt`.
+
+```markdown
+## Rules for this agent
+
+- **Skills**: wherever your task or a skill says to call the Skill tool with a name, call the tool `deliverer_skill` with that name and follow what it returns. It also returns the files a skill links to.
+- **Subagents**: whatever a skill calls a subagent is a Paseo agent. Create it with Paseo's `create_agent` tool, not with a subagent tool of your own, and copy this block word for word to the end of its prompt.
+- **Settings**: create every agent with provider `fake/small` and settings `{"modeId":"default","thinkingOptionId":"high"}`, and never detached. With other settings it is refused, and the refusal names the right ones.
+- **A usage limit of Claude**: if an agent that you started and that runs on Claude stops with the error of a usage or rate limit, its work is not lost, and it is continued without you. Start no other agent in its place, don't write to it and don't archive it. The same holds for an agent whose last message says that it waits for one like that. When nothing else is left to do, end your turn. Your last message then says that you are not done, and that you wait for an agent at its usage limit.
+- **A failed agent**: if an agent that you started stopped with any other error, such as a limit of another provider, and you want another one in its place, archive it with `archive_agent` first. Otherwise both go on later.
+- **A permission prompt** of an agent that you started is the user's to answer, and they see it already. When Paseo tells you of one, never answer it with `respond_to_permission`. If nothing else is left to do, end your turn.
+- **Questions**: you do not talk to the user, also where a skill says to ask them or to confirm with them. When only they can decide something, end your turn with the question as your last message. The answer arrives as your next message.
+- **Branch**: stay on the branch you start on.
+- **Commands**: before you end your turn with your result or a question, stop every command that you left running, such as a server. As long as one runs, the agent who started you hears nothing.
+- **Result**: your last message is all that the agent who started you gets.
+
+### Assumptions
+
+An assumption is a choice that your code makes silently where the ticket and the spec are silent or ambiguous. Both must hold:
+
+- a different reasonable engineer could have gone the other way, **and**
+- going the other way would change behaviour the spec cares about.
+
+The first alone is taste, the second alone is a forced move. Record neither. What the spec lists as an assumption is settled, and a test seam that you add is not one. Zero assumptions is a valid result.
+
+Note each assumption as you make it, and don't stop to ask about it. Put it in the message of the commit that contains the code, also of a merge commit, after the description. Leave the section out when there are none:
+
+    Assumptions:
+    1. file: <path>; line: <number>;
+       assumed: <what the code does>;
+       reason: <why, including anything you tried or found in the code that ruled another choice out>
+
+- **Before you record one**, name to yourself the other choice and the behaviour it would change. If you can't, it isn't an assumption. Don't write that alternative down: a separate review explores the options independently.
+- **Before you commit**, open the file at that line and check that it is the code the assumption is about.
+- **Keep the commits**: merge branches without a squash, and don't rebase once a commit has recorded an assumption. The review refers to those commit hashes.
+```
+
+## Where this run differs from the skill
+
+"PR" also means a GitLab merge request. The target branch is the one the PR merges into, normally the default branch.
+
+- **"Create the integration branch."** It exists: `newsletter`, checked out in this workspace. Stay on it. Subagents without a worktree of their own work here, one merger at a time.
+- **"each in its own worktree on its own branch"**: that is a Paseo workspace. Create it with `create_workspace`, `isolation: "worktree"`, `baseBranch: "refs/heads/newsletter"` and `background: true`. Then create the implementer in it with `workspaceId` and `background: false`.
+- **"If the issue tracker closes work through PRs, or the user asks for one"**: always open the draft PR if the repository has a forge. If the branch already has an open PR, take that one over: turn it back into a draft, and keep its target and its closing references. Ignore a merged or closed one.
+- **"marked as closing the spec and tickets"**: unless the tracker doc has its own rule about closing issues. Then follow that.
+- **Tickets on a forge stay open** until the PR is merged. Keep track yourself of which ones are done, because the tracker still shows them as blocking.
+- **Test seams**: `tdd` says to confirm seams with the user. The seams in the spec's "Testing Decisions" are confirmed. If an implementer needs another one, it decides, and names the seam and the reason in its commit message and in its result. Put this in every implementer's task.
+- **Merging**: ticket branches are merged with their commits intact. No squash, and no rebase once a commit has recorded an assumption, because the threads below name commit hashes.
+- **Before the code review**, merge the current target branch. The review's fixed point is the target branch, and its spec is .scratch/newsletter/spec.md.
+- **"rewrite its body [...] and mark it ready for review"**: leave both to a later stage. Post the review's two reports as comments on the draft, together with a list of the seams that implementers added.
+- **"Otherwise, resolve each ticket"**: tickets kept as files are set to resolved on this branch, also when there is a PR.
+- **A ticket that can't be finished**, an expired login or a refused push goes to the user as a question.
+
+## Assumptions
+
+The block "Rules for this agent" has your agents record their assumptions in commit messages. You post each one on the draft PR, where the next stage settles it with the user. Do that yourself, once the fixes for the code review are merged and pushed:
+
+1. **Collect them.** Read every commit message on this branch that isn't on the current target branch, in full, and collect the `Assumptions:` entries. If a later commit removed or reversed an assumption, skip it.
+2. **Read all existing comments on the PR**, every page, those on lines and files as well as those on the PR itself. Skip any assumption that is already posted.
+3. **Post each remaining one as its own resolvable thread**, with this body:
+
+       ASSUMPTION (<full commit hash>)
+
+       <the entry, verbatim>
+
+   Later commits move lines, so find the recorded line's text in the current head and anchor there. If the diff doesn't include that line, anchor to the file. If the diff doesn't include the file, post on the PR itself.
+
+   Write each body to a file in a `mktemp -d` directory and pass the file, so that the shell can't mangle quotes or backticks:
+
+   - **GitHub**: `gh api --method POST 'repos/{owner}/{repo}/pulls/<n>/comments' -F body=@<file> -f commit_id=<head sha> -f path=<path> -F line=<line> -f side=RIGHT`. For a file anchor, replace `line` and `side` with `-f subject_type=file`. On the PR itself: `gh pr comment <n> --body-file <file>`.
+   - **GitLab**: `glab api --method POST 'projects/:fullpath/merge_requests/<iid>/discussions' -F body=@<file> -F 'position={...}'`, with `position_type`, `new_path`, `old_path`, `new_line` and the three SHAs from `merge_requests/<iid>/versions`. An unchanged line also needs `old_line`. For a file anchor, use `"position_type":"file"` and no line numbers. On the PR itself, leave `position` out.
+
+   If a post fails, check whether the comment landed before you retry.
+
+4. **Read the comments back** and confirm that each assumption has exactly one.
+
+Leave every thread unresolved and don't reply to it. Don't add labels, files or documentation about this to the repository.
+
+Without a forge, post nothing: the entries stay in the commit messages.
+
+## Reporting
+
+When every ticket is merged, the review's findings are fixed, the assumptions are posted, the implementers' workspaces are archived, and everything is committed and pushed, report the draft as `pr`. Without a forge, report the `branch`. If Paseo refuses to archive a workspace because of uncommitted files, leave it as it is, without `force` and without asking the user: once you have reported, its files are saved and it is archived.
+
+In your last message, give the number of assumptions posted, any that aren't on their line, and any you skipped because they were reversed. Without a forge, only say how many the commit messages hold.
+
+Call the tool `deliverer_report` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
+
+- **References**: an issue or PR is its full web address, a file is its path from the repository root, a branch is its name. Add nothing to them.
+- **A refused report** says why. Put it right and call again.
+- **After an accepted report**, you can still talk with the user and change what you published. Do not report again. But change no code and start no agent that does, because the next stage has already started and may work in the same files. It does not know of what you change or hear now: tell the user that, and what they should pass on to it.

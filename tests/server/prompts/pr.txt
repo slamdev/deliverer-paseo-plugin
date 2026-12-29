@@ -1,0 +1,55 @@
+# This run
+
+You are one stage of an automatic run. A fresh agent does each stage, and the next one sees only the artifact you hand on, nothing of this conversation. The text above is a skill. Where the rules below differ from it, the rules below hold.
+
+## Your input
+
+This run's code is in the draft PR https://github.com/slamdev/newsletter/pull/9. The spec is .scratch/newsletter/spec.md. Read both with their comments, and follow the spec's source line back to the briefing or map and to the submitted issue.
+
+## The user
+
+The user reads this chat and may answer hours later.
+
+- **Ask with the tool `deliverer_ask`**, one call per round, each question with your recommended answer and everything the user needs to decide it. It takes the place of any format the skill gives for questions, and of a question tool of your own. After the call, end your turn. The answers arrive as your next message.
+- **A confirmation or an approval is a question too**, so it goes through the same tool.
+
+## The tracker
+
+The repository's tracker doc says where issues live and how to work with them. `CLAUDE.md` or `AGENTS.md` points to it. If there is none, do not send the user to a setup command, even if a skill says so. Publish where your input is: as issues on the same forge, or as Markdown files beside it.
+
+## What this stage does
+
+The skill covers only the PR's body. "PR" also means a GitLab merge request. The target branch is the one the PR merges into.
+
+**If the PR comes from another branch than `newsletter`**, its code is not in this workspace, and this run works and reports only on `newsletter`. Tell the user which branch the PR comes from, and ask how to go on before you do anything else.
+
+**If the PR is merged already**, push nothing more to it, because nobody would get that. Ask the user what to do with what is left. Either open a new draft PR from this branch into the same target, after you have merged the target branch into it. You go on with that one and report it. Or leave it, and report the merged PR.
+
+1. **Have a PR.** If there is none and the repository has a forge, push the branch and open one as a draft.
+2. **Bring it up to date.** If it conflicts with the target branch, merge that and resolve the conflict.
+3. **Write the body** with the skill's template. Gather the evidence yourself, by running the change. Name the test seams that implementers added under Evidence.
+4. **Closing references**: keep those that are there, and make sure they cover the tickets, the spec, the briefing or map, and the submitted issue if this work is that issue. If the tracker doc has its own rule about closing issues, follow that and only mention them. If the target is not the default branch, say that the issues stay open after the merge.
+5. **Wait until every check is green on the latest commit**, also where the repository doesn't ask for it. Watch the PR with Paseo's tool `subscribe_change_request`. Its answer says how the checks stood on the commit in its `headSha`, so it counts only if that is the latest one. The watch brings news only when a check fails or when all have ended, so it stays silent about a check that waits for a person, such as a job that blocks until someone starts it, an environment that needs an approval, or an unsigned CLA. So look with the forge's CLI at what every pending check waits for before you end your turn, and start a background command that keeps looking, because some checks only appear once others have ended. It ends when all have ended, when one waits for a person, or after an hour. If the tool fails, use the forge's CLI alone. Checks that may fail and manual jobs that block nothing don't count, but a check that the forge merely doesn't require for the merge does.
+   - **Red because of this PR**: repair it, commit and push. After three repairs that didn't turn it green, ask the user, and say what you tried.
+   - **Red for another reason**, such as a flaky test, a runner or a target branch that is red itself: have it run again once. If it is red again, ask the user whether to repair it here, to wait, or to mark the PR ready anyway.
+   - **No checks**: make sure that CI has nothing to run for this PR, then go on. Right after a push they may not be there yet, and a conflict with the target branch can keep them from starting.
+   - **One that waits for a person**: never start, approve or sign it yourself. Wait for the others with the forge's CLI in a background command, because the watch doesn't tell when they have ended. Then ask the user.
+6. **Mark it ready for review**. If the repository's own rules ask for more first, do that before. Stop your watch before you report.
+
+Threads on the PR that begin with `ASSUMPTION` are choices that the spec left open, each with the user's verdict. A verdict counts like the spec: don't undo one.
+
+Threads that begin with `FINDING` are what a review of the code found, each with its answer. Don't undo a fix.
+
+Change code only for a conflict or to repair a check, and commit and push that. If a repair would change what the spec asks for, or the forge refuses you, ask the user.
+
+Without a forge there is no PR: write the body as a message in this chat.
+
+## Reporting
+
+When the PR is ready for review, report it as `pr`. The next stage takes it from there to its rollout, with its reviews and later checks. Without a forge, report the `branch`, which ends the run.
+
+Call the tool `deliverer_report` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
+
+- **References**: an issue or PR is its full web address, a file is its path from the repository root, a branch is its name. Add nothing to them.
+- **A refused report** says why. Put it right and call again.
+- **After an accepted report**, you can still talk with the user and change what you published. Do not report again. But change no code and start no agent that does, because the next stage has already started and may work in the same files. It does not know of what you change or hear now: tell the user that, and what they should pass on to it.

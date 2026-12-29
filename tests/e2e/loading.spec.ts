@@ -1,4 +1,4 @@
-import { worktree } from "./paseo";
+import { worktree } from "../../dev/state-folder";
 import { expect, test } from "./test";
 
 // Paseo runs both parts of the plugin and has no complaint about either.

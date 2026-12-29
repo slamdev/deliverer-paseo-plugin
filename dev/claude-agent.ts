@@ -1,28 +1,12 @@
 // Starts Claude Code in a throwaway Paseo with the login of the user who runs it, and leaves that login as it is.
-import { readFileSync } from "node:fs";
-import { userInfo } from "node:os";
-import path from "node:path";
-
-interface Login {
-  claudeAiOauth?: { accessToken?: string; expiresAt?: number };
-}
-
-// HOME is the throwaway's own here.
-const file = path.join(userInfo().homedir, ".claude/.credentials.json");
+import { readClaudeLogin } from "./claude-login.ts";
 
 function readAccessToken(): string {
-  let login: Login["claudeAiOauth"];
-  try {
-    login = (JSON.parse(readFileSync(file, "utf8")) as Login).claudeAiOauth;
-  } catch {
-    // Without the original error, which can quote the file.
-    throw new Error(`Cannot read a Claude login from ${file}`);
-  }
-  if (!login?.accessToken || !login.expiresAt) throw new Error(`No Claude login in ${file}`);
-  if (login.expiresAt < Date.now()) {
+  const { accessToken, expiresAt } = readClaudeLogin();
+  if (expiresAt < Date.now()) {
     throw new Error("The Claude login needs renewing. Any prompt to Claude Code outside the throwaway does that");
   }
-  return login.accessToken;
+  return accessToken;
 }
 
 // Paseo always passes this flag, which makes Bypass mode available, and Claude Code then refuses to start as root.

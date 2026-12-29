@@ -4,20 +4,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "npm run check:format && npm run check:lint && npm run check:types && npm run check:unit && npm run check:e2e",
+    "check": "npm run check:quick && npm run check:e2e",
+    "check:quick": "npm run bundle && npm run check:format && npm run check:lint && npm run check:types && npm run check:unit",
     "check:format": "oxfmt --check",
     "check:lint": "oxlint",
     "check:types": "tsc -b",
     "check:unit": "vitest run",
     "format": "oxfmt",
+    "bundle": "node dev/bundle.ts",
     "sync-paseo": "node dev/sync-paseo.ts",
     "check:e2e": "playwright test"
   },
   "devDependencies": {
     "@agentclientprotocol/sdk": "2.16.0",
-    "@getpaseo/cli": "0.22.4",
-    "@getpaseo/plugin": "0.22.4",
-    "@getpaseo/server": "0.22.4",
+    "@getpaseo/cli": "0.23.0",
+    "@getpaseo/plugin": "0.23.0",
+    "@getpaseo/server": "0.23.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@playwright/cli": "0.1.27",
     "@playwright/test": "1.66.1",
@@ -36,6 +38,7 @@
     "react-native-web": "0.21.2",
     "typescript": "7.1.2",
     "vitest": "5.1.2",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   }
 }
