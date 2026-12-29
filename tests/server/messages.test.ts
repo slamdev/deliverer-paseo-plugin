@@ -299,6 +299,19 @@ test("what the human wrote into a turn is not repeated once a later turn has tak
   await expect.poll(() => heard(refine)).toEqual([STOPPED]);
 });
 
+test("a reply that the stop cut off goes on while a question round is open", async ({ refine, stop, goOn }) => {
+  await refine.callTool("deliverer_ask", { questions: [question] });
+  refine.endTurn();
+  await refine.hear("Which of them matters most?");
+  await stop();
+  await goOn();
+  await expect.poll(() => heard(refine)).toHaveLength(1);
+  const [message] = heard(refine);
+  expect(message).toMatch(STOPPED);
+  expect(message).toContain("Your questions are still open");
+  expect(message).not.toContain("Which of them matters most?");
+});
+
 test("a message that the stop cut off is repeated while a question round is open", async ({ refine, stop, goOn }) => {
   await refine.callTool("deliverer_ask", { questions: [question] });
   refine.endTurn();

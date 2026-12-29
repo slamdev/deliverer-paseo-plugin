@@ -192,6 +192,10 @@ export function continueRuns(
       delete agent.byHuman;
     }
 
+    // Whether the human still waits for a reply in its chat.
+    const owesReply = (agent: StoredAgent) =>
+      unreadOf(agent).length > 0 || (agent.lastTurn?.kind !== "completed" && chats.get(agent.id)?.isInReply);
+
     // Whether it doesn't know its first prompt. That of a child agent only its parent can repeat.
     const isUnstarted = (agent: StoredAgent | StoredChild) =>
       agent.promptLost || (chats.get(agent.id)?.isPromptUnread ?? false);
@@ -297,7 +301,7 @@ export function continueRuns(
         // and one whose program still runs needs no file.
         const isLost = agents.get(id).isClosed && !chats.get(id)?.hasWork;
         (isLost ? toStartAnew : toPrompt).set(id, unreadOf(agent));
-      } else if (openRound(agent) && !(goesOn && unreadOf(agent).length > 0)) {
+      } else if (openRound(agent) && !(goesOn && owesReply(agent))) {
         // The answers bring it back, so it waits for them again.
         if (agent.lastTurn?.kind === "failed") delete agent.lastTurn;
         if (agents.get(id).isGone) toUnarchive.push(id);

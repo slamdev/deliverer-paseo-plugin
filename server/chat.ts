@@ -46,6 +46,8 @@ export interface Chat {
   isPromptUnread: boolean;
   // What the human wrote or answered that it may not have read. Claude forgets what is cut off just after it got it.
   unread: string[];
+  // Whether the human wrote in its last turn, or began that.
+  isInReply: boolean;
   has(messageId: string): boolean;
 }
 
@@ -63,6 +65,9 @@ export async function readChat(paseo: Paseo, agentId: string): Promise<Chat> {
       if (item.type !== "user_message" || (isOwn(id) && !id?.startsWith(KINDS.answers))) return [];
       return isRead(entry, entries.slice(0, index), entries.slice(index + 1)) ? [] : [item.text];
     }),
+    isInReply: entries.some(
+      ({ item, turnId }) => item.type === "user_message" && !isOwn(idOf(item)) && turnId === entries.at(-1)?.turnId,
+    ),
     has: (messageId) => items.some((item) => idOf(item) === messageId),
   };
 }
