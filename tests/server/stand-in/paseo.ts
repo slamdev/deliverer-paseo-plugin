@@ -11,7 +11,7 @@ import { vi } from "vitest";
 import { own } from "./accounts";
 import { type Agent, agentHandle, createAgent } from "./agents";
 import { only } from "../../only";
-import { Plugin } from "./plugin";
+import { type By, Plugin } from "./plugin";
 
 type Api = PluginServerContext["paseo"];
 type Providers = Awaited<ReturnType<Api["providers"]["waitForReady"]>>["entries"];
@@ -145,6 +145,12 @@ export class Paseo {
   sendTakes: Promise<void> | undefined;
   // What the plugin's call waits for after its message has reached the agent.
   sendAnswerTakes: Promise<void> | undefined;
+  // What Paseo waits for between the plugin's cleanup and the end of its client.
+  stopTakes: Promise<void> | undefined;
+  // What an agent that is being stopped waits for.
+  cancelTakes: Promise<void> | undefined;
+  // What Paseo waits for before it refuses to create an agent that it was asked for otherwise before.
+  refusalTakes: Promise<void> | undefined;
   // What an agent does right after it was stopped.
   afterCancel: ((agent: Agent) => void) | undefined;
   // What happens to a workspace that is being archived: before Paseo looks at it, or before it deletes its folder.
@@ -187,8 +193,8 @@ export class Paseo {
   }
 
   // Without the plugin, nobody hears of it.
-  emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>, account?: PluginAccount): void {
-    this.#plugin?.emit(name, payload, account);
+  emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>, ...by: By): void {
+    this.#plugin?.emit(name, payload, ...by);
   }
 
   async before<Name extends keyof PluginHookRequests>(

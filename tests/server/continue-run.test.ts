@@ -65,6 +65,15 @@ const test = base.extend<{
     }),
 });
 
+// Lets no message reach this agent, as when its provider is switched off.
+function refuseFor(paseo: Paseo, agent: Agent): void {
+  const admit = paseo.admitMessage.bind(paseo);
+  vi.spyOn(paseo, "admitMessage").mockImplementation(async (request, sender) => {
+    if (request.agent.id === agent.id) throw new Error("The provider is switched off");
+    await admit(request, sender);
+  });
+}
+
 test("Continue lets an agent that was stopped in a turn go on", async ({ paseo, refine, stop, goOn, run, states }) => {
   await stop();
   await goOn();
@@ -1154,4 +1163,149 @@ test("Continue answers in time although a provider is still loading, and the run
   expect(run()?.stages[1]?.state).toBe("failed");
   load();
   await paseo.waitForAgent("Spec");
+});
+
+test("an agent hears of a child agent that was stopped before it did anything, and that one is gone", async ({
+  paseo,
+  refine,
+  stop,
+  goOn,
+  states,
+}) => {
+  let begin = () => {};
+  paseo.promptTakes = new Promise((resolve) => (begin = resolve));
+  const creating = refine.createChild(explore);
+  const child = await paseo.waitForAgent("Explore");
+  child.isSilent = true;
+  begin();
+  await creating;
+  // It waits for the human and doesn't go on by itself.
+  await refine.hear("Wait for me");
+  refine.endTurn();
+  await stop();
+  await goOn();
+  await expect
+    .poll(() => textsOf(refine))
+    .toEqual([expect.stringContaining("stopped before they got their task, and are gone: Explore.")]);
+  await expect.poll(() => child.snapshot.archivedAt).not.toBeNull();
+  expect(child.messages).toEqual([]);
+  await expect.poll(states).toEqual([expect.anything(), "failed"]);
+});
+
+test("an agent that had done nothing yet gets its prompt again with what the human wrote meanwhile", async ({
+  paseo,
+  workspaceId,
+  stop,
+  goOn,
+}) => {
+  paseo.promptTakes = new Promise(() => {});
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const refine = await paseo.waitForAgent("Refine");
+  await stop();
+  refine.isSilent = true;
+  await refine.hear("Only for members");
+  await goOn();
+  await expect.poll(() => textsOf(refine)).toHaveLength(1);
+  const [prompt = ""] = textsOf(refine);
+  expect(prompt.startsWith(refine.created.prompt ?? "-")).toBe(true);
+  expect(prompt).toContain("Only for members");
+  expect(paseo.agents).toEqual([refine]);
+});
+
+test("an agent that never got its first prompt gets it also after it has answered the human", async ({
+  paseo,
+  workspaceId,
+  stop,
+  goOn,
+}) => {
+  paseo.promptTakes = new Promise(() => {});
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const refine = await paseo.waitForAgent("Refine");
+  await stop();
+  await refine.hear("Only for members");
+  refine.endTurn();
+  await goOn();
+  await expect.poll(() => textsOf(refine)).toEqual([refine.created.prompt]);
+});
+
+test("an agent that could not begin gets its first prompt once the human writes to it", async ({
+  paseo,
+  workspaceId,
+  run,
+}) => {
+  paseo.promptTakes = new Promise(() => {});
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const refine = await paseo.waitForAgent("Refine");
+  refine.loseItsPrompt({ kind: "failed", error: { message: "Please log in" } });
+  await expect.poll(() => run()?.stages[0]?.state).toBe("failed");
+  await aWhile();
+  await refine.hear("Fixed, go on");
+  await expect.poll(() => textsOf(refine)).toEqual([refine.created.prompt]);
+});
+
+test("a child agent that was archived while the run was stopped stays archived", async ({ refine, stop, goOn }) => {
+  const child = await refine.createChild(explore);
+  await stop();
+  child.archive();
+  await goOn();
+  await expect.poll(() => textsOf(refine)).toEqual([STOPPED]);
+  await aWhile();
+  expect(child.messages).toEqual([]);
+  expect(child.snapshot.archivedAt).not.toBeNull();
+});
+
+test("what a message of Continue told that didn't arrive comes with the next one", async ({
+  paseo,
+  refine,
+  stop,
+  goOn,
+  states,
+}) => {
+  const child = await refine.createChild(explore);
+  await stop();
+  refuseFor(paseo, refine);
+  await goOn();
+  await expect.poll(() => textsOf(child)).toEqual([STOPPED]);
+  await expect.poll(states).toEqual(["failed", "running"]);
+  vi.restoreAllMocks();
+  child.startTurn();
+  await goOn();
+  await expect
+    .poll(() => textsOf(refine))
+    .toEqual([`${failedWith("The provider is switched off")}\n\n${agentsContinue(child)}`]);
+});
+
+test("an agent hears of a child agent that Continue could not reach", async ({ paseo, refine, stop, goOn }) => {
+  const child = await refine.createChild(explore);
+  await stop();
+  refuseFor(paseo, child);
+  await goOn();
+  await expect.poll(() => textsOf(refine)).toHaveLength(2);
+  expect(textsOf(refine).at(-1)).toContain("These of your agents were stopped and could not be continued: Explore.");
+});
+
+test("an agent with open questions hears of a stop only if there was one", async ({ paseo, refine, goOn, run }) => {
+  const child = await refine.createChild(explore);
+  await refine.callTool("deliverer_ask", { questions: [question("By mail?")] });
+  refine.endTurn();
+  hitLimit(child);
+  await aWhile();
+  await goOn();
+  await expect.poll(() => textsOf(child)).toHaveLength(1);
+  const target = { agentId: refine.id, roundId: run()?.stages[0]?.agents[0]?.round?.id ?? "" };
+  await paseo.plugin.call(saveAnswersRpc, { ...target, answers: [{ picks: [], text: "No" }] });
+  await paseo.plugin.call(sendAnswersRpc, target);
+  expect(textsOf(refine).join()).toContain("By mail?");
+  expect(textsOf(refine).join()).not.toContain("stopped this run");
+});
+
+// Continue would leave it alone with its question otherwise.
+test("a report in a stopped run is refused for its open questions first", async ({ refine, stop }) => {
+  await refine.callTool("deliverer_ask", { questions: [question("By mail?")] });
+  await stop();
+  await refine.hear("Take your recommendations and finish");
+  const refused = await refine.callTool("deliverer_report", { briefing });
+  expect(refused).toMatchObject({ isError: true });
+  expect(refused.text).toContain("questions");
+  expect(refused.text).not.toContain("stopped");
 });

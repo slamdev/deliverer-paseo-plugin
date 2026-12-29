@@ -1036,3 +1036,46 @@ mapTest.for(
     ]);
   },
 );
+
+test("the next Retry waits until every agent before it has stopped", async ({ paseo, refine, retry, shown }) => {
+  let end = () => {};
+  paseo.cancelTakes = new Promise((resolve) => (end = resolve));
+  await retry(refine);
+  const next = () => shown("Refine")?.agents.at(-1)?.id ?? "";
+  await expect.poll(next).not.toBe(refine.id);
+  await paseo.plugin.call(retryRpc, { agentId: next(), ...AS_IT_IS });
+  await aWhile();
+  expect(refine.isInTurn).toBe(true);
+  expect(paseo.agents).toEqual([refine]);
+  end();
+  await expect.poll(() => paseo.agents).toHaveLength(2);
+  await aWhile();
+  expect(paseo.agents.map(({ id }) => id)).toEqual([refine.id, next()]);
+});
+
+test("a fresh agent knows of the one before it also if Paseo refused to start that one meanwhile", async ({
+  paseo,
+  workspaceId,
+  refine,
+  retry,
+  shown,
+}) => {
+  paseo.cannotStart = "The model is not available";
+  await retry(refine);
+  await expect.poll(() => shown("Refine")?.state).toBe("failed");
+  const refused = shown("Refine")?.agents.at(-1)?.id ?? "";
+  paseo.cannotStart = undefined;
+  let refuse = () => {};
+  paseo.refusalTakes = new Promise((resolve) => (refuse = resolve));
+  paseo.settings = settings({ default: { ...fake, model: "small" } });
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await aWhile();
+  await paseo.plugin.call(retryRpc, { agentId: refused, ...AS_IT_IS });
+  refuse();
+  await expect.poll(() => paseo.agents).toHaveLength(2);
+  await aWhile();
+  expect(paseo.agents).toHaveLength(2);
+  expect(paseo.agents[1]?.created.prompt).toBe(
+    retried(refine.created.prompt)?.replaceAll("provider `fake/large`", "provider `fake/small`"),
+  );
+});

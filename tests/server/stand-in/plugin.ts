@@ -28,6 +28,9 @@ type Handler = (input: unknown, context: PluginSubscriptionContext) => unknown;
 // What crosses the border between Paseo and the plugin's process is a copy.
 const wire = <Value>(value: Value): Value => JSON.parse(JSON.stringify(value)) as Value;
 
+// Whose doing something is, and by which agent, if any.
+export type By = [account?: PluginAccount, origin?: { agentId?: string }];
+
 // The plugin's process: what the server entry has registered, from its start until its stop.
 export class Plugin {
   readonly #paseo: Paseo;
@@ -49,9 +52,11 @@ export class Plugin {
     return plugin;
   }
 
+  // Its client still works during its cleanup, and for a moment after that.
   async stop(): Promise<void> {
-    this.#stopped.abort();
     await this.#cleanup();
+    await this.#paseo.stopTakes;
+    this.#stopped.abort();
   }
 
   #context(): PluginServerContext {
@@ -104,9 +109,9 @@ export class Plugin {
   }
 
   // `account` is whoever caused what the hook tells of, and Paseo itself where nobody did.
-  #hookContext(account = system) {
+  #hookContext(account = system, origin: { agentId?: string } = {}) {
     const { signal } = this.#stopped;
-    return { paseo: this.#revocable(signal, own), signal, account, origin: {} };
+    return { paseo: this.#revocable(signal, own), signal, account, origin };
   }
 
   // A hook that Paseo waits for, and that may change the request.
@@ -158,11 +163,11 @@ export class Plugin {
 
   // An event that Paseo doesn't wait for: the next one can come before the plugin is done with this one. But each hook
   // for it waits for the one before.
-  emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>, account?: PluginAccount): void {
+  emit<Name extends keyof PluginHooks>(name: Name, payload: PluginHookPayload<Name>, ...by: By): void {
     const call = async () => {
       for (const hook of this.#hooks.get(name) ?? []) {
         try {
-          await hook(wire(payload), this.#hookContext(account));
+          await hook(wire(payload), this.#hookContext(...by));
         } catch (error) {
           // Paseo only logs it too.
           console.error(`A hook for ${name} failed:`, error);

@@ -67,6 +67,8 @@ export class Agent {
   firstPrompt: "none" | "on its way" | "lost" | "arrived" = "none";
   // Whether it says or does nothing in its turns.
   isSilent = false;
+  // Whether Paseo takes it for idle while its program doesn't run, as after a crash while that started.
+  seemsIdle = false;
   readonly #chat: Entry[] = [];
   #queue: Queued[] = [];
   readonly #queueListeners = new Set<(queue: Queue) => void>();
@@ -114,7 +116,7 @@ export class Agent {
       cwd: this.#workspace.directory,
       title: this.created.title ?? null,
       labels: { ...this.created.labels },
-      status: this.#status,
+      status: this.seemsIdle && this.#status === "closed" ? "idle" : this.#status,
       nextTurnPending: undefined,
       waitingOn: childAgents + runningCount,
       backgroundWork: { count: this.backgroundWork.length, runningCount },
@@ -345,15 +347,15 @@ export class Agent {
     else this.#become(outcome.kind === "failed" ? "error" : "idle");
   }
 
-  // Whatever it was doing, Paseo stops. No hook tells of the turn that this cuts off, and what the agent waited for is
+  // Whatever it was doing, Paseo stops. `by` is another agent that ends it for good. No hook tells of the turn that this cuts off, and what the agent waited for is
   // gone, which Paseo tells of first. Only what Paseo itself looks after goes on.
-  close(): void {
+  close({ by }: { by?: Agent } = {}): void {
     this.#permissions = [];
     const { watches, heartbeats } = this.#waitsFor;
     this.#waitsFor = { ...NOTHING, watches, heartbeats };
     if (!this.isInTurn) this.#paseo.tellOfAgent(this);
     this.#become("closed");
-    this.#paseo.emit("agent.close.after", { agent: this.forHooks });
+    this.#paseo.emit("agent.close.after", { agent: this.forHooks }, by && human, by && { agentId: by.id });
   }
 
   // Paseo itself has stopped. Returns what brings back what it looked after, which it does once all plugins have started.
@@ -382,12 +384,26 @@ export class Agent {
     if (!isDeepStrictEqual(before, now)) this.#paseo.tellOfAgent(this);
   }
 
+  // Its first turn never begins, and Paseo tells of its end alone.
+  loseItsPrompt(outcome: PluginHookPayload<"agent.turn.after">["outcome"]): void {
+    this.firstPrompt = "lost";
+    this.#paseo.emit("agent.turn.after", { agent: this.forHooks, turnId: null, outcome }, system);
+    this.#become(outcome.kind === "failed" ? "error" : "idle");
+  }
+
   get hasLostItsPrompt(): boolean {
     return this.firstPrompt === "lost";
   }
 
   get isInTurn(): boolean {
     return this.#status === "running";
+  }
+
+  // The human sends it, and Paseo has asked the plugin. Whether a turn begins with it is left to the test.
+  async write(text: string, { into }: Pick<HearOptions, "into"> = {}): Promise<void> {
+    const activeTurnBehavior = into ? "steer" : "interrupt";
+    const message = { text, source: "user" as const, activeTurnBehavior, messageId: crypto.randomUUID() } as const;
+    await this.#paseo.admitMessage({ agent: this.forHooks, ...message }, human);
   }
 
   // The human types it in the agent's chat. It starts a turn, and stops one that still runs unless it goes into that.
@@ -481,9 +497,10 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
     cancel: async () => {
       const agent = paseo.agents.find((known) => known.id === id);
       if (!agent) throw new Error(`Agent ${id} not found`);
-      if (agent.firstPrompt === "on its way") agent.firstPrompt = "lost";
+      if (agent.firstPrompt === "on its way") agent.loseItsPrompt({ kind: "canceled", reason: "Interrupted" });
       if (!agent.isInTurn) return;
       await new Promise(setImmediate);
+      await paseo.cancelTakes;
       if (paseo.cannotStop) throw new Error(paseo.cannotStop);
       agent.holdQueue();
       agent.endTurn({ kind: "canceled", reason: "Interrupted" });
@@ -527,7 +544,10 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
 export async function createAgent(paseo: Paseo, workspaceId: string, options: CreateOptions): Promise<AgentHandle> {
   const key = options.idempotencyKey ?? crypto.randomUUID();
   const request = JSON.stringify([workspaceId, options]);
-  if ((paseo.creationRequests.get(key) ?? request) !== request) throw new Error("agent_request_key_conflict");
+  if ((paseo.creationRequests.get(key) ?? request) !== request) {
+    await paseo.refusalTakes;
+    throw new Error("agent_request_key_conflict");
+  }
   paseo.creationRequests.set(key, request);
   const creation = paseo.creations.get(key) ?? create(paseo, workspaceId, options);
   paseo.creations.set(key, creation);
