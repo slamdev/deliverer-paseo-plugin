@@ -245,7 +245,7 @@ const storedRunSchema = z.looseObject({
       report: reportSchema.optional(),
       // There while it has not fully answered what the human wrote, answered or changed. Only counts after its report.
       openAnswer: byHumanSchema.optional(),
-      // References of workable tickets in its report that were closed before its turn ended.
+      // References of workable tickets in its report that were closed or handed back before its turn ended.
       closedSince: z.array(z.string()).optional(),
       // Whether a report was refused because of uncommitted files, which happens once.
       heardOfFiles: z.boolean().optional(),

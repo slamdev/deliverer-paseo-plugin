@@ -219,6 +219,42 @@ test("an agent that hands its ticket back doesn't start it again itself", async 
   expect(await started(paseo)).toEqual(titles(form, wording));
 });
 
+// Nothing on the map would ever end otherwise, and nobody would hear of it.
+test("two agents that hand their tickets back don't start each other's again, and the map agent hears of both", async ({
+  paseo,
+  working,
+  finish,
+}) => {
+  const [first, second] = await working(law, measure);
+  const handedBack = { outcome: "handed back", reason: "The site is down" };
+  await finish(first!, { ...handedBack, workable: [] });
+  await finish(second!, { ...handedBack, workable: [law, form] });
+  expect(await started(paseo)).toEqual(titles(law, measure, form));
+  await finish(await paseo.waitForAgent(form.title), { ...handedBack, workable: [law, measure] });
+  const mapAgent = await paseo.waitForAgent("Map agent");
+  expect(mapAgent.created.prompt).toContain(`- ${law.reference} (${law.title}): The site is down`);
+  expect(mapAgent.created.prompt).toContain(`- ${measure.reference} (${measure.title}): The site is down`);
+
+  // The human has settled the first one with the map agent, so that one can start again.
+  await finish(mapAgent, { workable: [measure] });
+  await expect.poll(() => paseo.agents).toHaveLength(6);
+  await finish(paseo.agents.at(-1)!, { ...handedBack, workable: [law, measure] });
+  expect((await started(paseo)).slice(3)).toEqual(["Map agent", measure.title, law.title]);
+});
+
+// The one that closes its ticket had looked before the other ticket was claimed.
+test("a ticket handed back after an agent has reported it as workable waits for the map agent", async ({
+  paseo,
+  working,
+}) => {
+  const [first, second] = await working(law, measure);
+  expect(await report(first!, closed(measure))).toEqual(ACCEPTED);
+  expect(await report(second!, { outcome: "handed back", reason: "The site is down", workable: [] })).toEqual(ACCEPTED);
+  second!.endTurn();
+  first!.endTurn();
+  expect(await started(paseo)).toEqual([law.title, measure.title, "Map agent"]);
+});
+
 test("while a ticket agent has failed nothing new starts, and the others go on and report", async ({
   paseo,
   working,
@@ -507,6 +543,11 @@ test("Refine reports a map with its workable tickets, or a briefing", async ({ r
     [{ map, workable: [{ ...law, type: "decision" }] }, "Invalid"],
     [{ map: `${folder}/plan.md`, workable: [law] }, `Not accepted: ${folder}/plan.md does not exist in this worktree.`],
     [{ map, workable: [{ ...law, reference: "01" }] }, 'Not accepted: "01" is not the full web address of an issue'],
+    // Nothing could read this one later, so the run would stand still.
+    [
+      { map, workable: [{ ...law, reference: "https://github.com:owner/repo/issues/3" }] },
+      'Not accepted: "https://github.com:owner/repo/issues/3" is not the full web address of an issue',
+    ],
   ];
   for (const [value, why] of refusals) {
     expect(await report(refine, value)).toEqual({ isError: true, text: expect.stringContaining(why) });
@@ -694,6 +735,26 @@ test.for([
   { place: "a file", first: law.reference, again: `./${folder}//issues/01-what-the-law-asks.md` },
   { place: "GitHub", first: "https://github.com/a/b/issues/3", again: "https://github.com/a/b/issues/3/?x=1#top" },
   { place: "GitLab", first: "https://gitlab.com/a/b/-/issues/3", again: "https://gitlab.com/a/b/-/work_items/3" },
+  {
+    place: "GitLab, without the dash",
+    first: "https://gitlab.com/a/b/-/issues/3",
+    again: "https://gitlab.com/A/b/issues/3",
+  },
+  {
+    place: "Bitbucket",
+    first: "https://bitbucket.org/a/b/issues/3/the-law",
+    again: "https://bitbucket.org/a/b/issues/3",
+  },
+  {
+    place: "Linear",
+    first: "https://linear.app/a/issue/LAW-3/what-the-law-asks",
+    again: "https://linear.app/a/issue/law-3",
+  },
+  {
+    place: "Jira",
+    first: "https://a.atlassian.net/browse/LAW-3",
+    again: "https://a.atlassian.net/browse/LAW-3?focusedCommentId=7#comment-7",
+  },
 ])(
   "a ticket in $place gets one agent, however its reference is spelled",
   async ({ first, again }, { paseo, refine, finish }) => {
@@ -702,8 +763,24 @@ test.for([
     const agent = await paseo.waitForAgent(measure.title);
     await finish(agent, closed({ ...law, reference: again }));
     expect(await started(paseo)).toEqual(titles(measure, law));
+    // As it was reported, because not every spelling has to lead there.
+    expect(paseo.agents.at(-1)?.created.labels).toMatchObject({ "deliverer/ticket": first });
   },
 );
+
+test("a closed ticket gets no second agent when an agent that names it otherwise ends its turn later", async ({
+  paseo,
+  refine,
+  finish,
+}) => {
+  const at = (place: string) => ({ ...law, reference: `https://gitlab.com/a/b/${place}/3` });
+  await finish(refine, { map, workable: [measure, at("-/issues")] });
+  const [first, second] = await Promise.all([measure, law].map(({ title }) => paseo.waitForAgent(title)));
+  expect(await report(first!, closed(at("-/work_items")))).toEqual(ACCEPTED);
+  await finish(second!, closed());
+  first!.endTurn();
+  expect(await started(paseo)).toEqual([measure.title, law.title, "Map agent"]);
+});
 
 // Some trackers name the issue only there.
 test("two tickets whose addresses differ after the question mark get an agent each", async ({

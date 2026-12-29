@@ -922,6 +922,26 @@ mapTest(
   },
 );
 
+// The human copies an address from the browser, and an agent reports another one.
+mapTest(
+  "another spelling of a ticket gets no second agent after a correction either",
+  async ({ paseo, refine, finish, retry, freshAfter }) => {
+    const at = (number: number, end = "") => `${forge}/${number}${end}`;
+    await finish(refine, { map, workable: [law, { ...wording, reference: at(3) }] });
+    const lawyer = await paseo.waitForAgent(law.title);
+    const writer = await paseo.waitForAgent(wording.title);
+    const taken = at(3, "#issuecomment-1");
+    expect(await retry(lawyer, { corrections: [{ id: "ticket", value: taken }] })).toEqual({
+      refused: `Another agent of this run works on ${taken} or will do so.`,
+    });
+    await retry(lawyer, { corrections: [{ id: "ticket", value: at(4, "#issuecomment-2") }] });
+    await freshAfter(lawyer);
+    await finish(writer, { outcome: "closed", workable: [{ ...law, reference: at(4) }] });
+    await aWhile();
+    expect(titlesOf(paseo)).toEqual(["Refine", law.title, wording.title, law.title]);
+  },
+);
+
 const KINDS = {
   "a stage's agent": async (_: Paseo, refine: Agent) => refine,
   "a ticket agent": async (paseo: Paseo, refine: Agent) => {
