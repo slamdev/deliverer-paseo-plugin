@@ -117,7 +117,7 @@ const press = (role: "button" | "radio" | "checkbox" | "tab", name: string | Reg
   fireEvent.click(screen.getByRole(role, { name }));
 const type = (text: string) => fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
 const saved = (...answers: Answer[]) => waitFor(() => expect(server.round?.answers).toEqual(answers));
-const items = (name: string, role = "list") =>
+const items = (name: string, role: "list" | "group" = "list") =>
   within(screen.getByRole(role, { name }))
     .getAllByRole("listitem")
     .map(({ textContent }) => textContent);
