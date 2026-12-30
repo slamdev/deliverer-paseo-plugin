@@ -67,7 +67,7 @@ test("Stop run stops a stage and its child agent, which then only answer the hum
   writeScript(workspace, script);
   await deliver(page, "Take bookings for tables");
 
-  const outline = runTab.getByRole("list", { name: "Run outline" });
+  const outline = runTab.getByRole("group", { name: "Run outline" });
   const implement = outline.getByRole("button", { name: /^Implement,/ });
   const child = outline.getByRole("button", { name: /^Booking form,/ });
   await expect(child).toHaveAccessibleName("Booking form, running", { timeout: 20_000 });

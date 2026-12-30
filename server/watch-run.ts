@@ -112,8 +112,9 @@ const endsStage = (agent: StoredAgent, stage: StageId) =>
 function isShown(run: StoredRun, stage: StageId, reviewIsOn: boolean): boolean {
   // Refine decides whether there is a map to work.
   if (stage === "workTheMap") return findHandedOn(run, "map") !== undefined;
-  // Without a forge there is nothing to ship. That is known once a stage has handed on a branch.
-  if (stage === "ship") return findCode(run)?.branch === undefined;
+  if (stage === "rollout" && findHandedOn(run, "ending") === "closed") return false;
+  // Without a forge there is nothing to merge. That is known once a stage has handed on a branch.
+  if (stage === "merge" || stage === "rollout") return findCode(run)?.branch === undefined;
   if (stage !== "review") return true;
   const has = (started: StageId) => run.agents.some((agent) => agent.stage === started);
   // Whether a reviewer is on counts until the run moves on from Settle, to one of these two.

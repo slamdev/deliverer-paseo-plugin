@@ -1,4 +1,4 @@
-// Clears the private repository that whole runs with a real Claude are tried on: `node dev/test-repo.ts clear`.
+// Clears the repository that whole runs with a real Claude are tried on: `node dev/test-repo.ts clear`.
 import { execFileSync } from "node:child_process";
 
 // No option changes it, so that this can never clear another repository.

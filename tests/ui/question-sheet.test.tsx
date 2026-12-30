@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import type { ComponentType } from "react";
 import { beforeEach, expect, test } from "vitest";
 import { type Answer, isSameAnswer, type Question, type RoundView } from "../../shared/questions";
-import { type AgentView, runSubscription } from "../../shared/run";
+import { type AgentView, runSubscription, type StageView } from "../../shared/run";
 import { loadClientPart } from "./client-part";
 import { toast } from "./paseo-ui";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
@@ -60,12 +60,12 @@ class Server {
       sentRounds: [],
       children: [],
     };
-    const later = ["Spec", "Trim", "Tickets", "Implement", "Settle", "PR"].map((name) => ({
+    const later = (["Spec", "Trim", "Tickets", "Implement", "Settle", "PR"] as const).map((name) => ({
       name,
       state: "not started" as const,
       agents: [],
     }));
-    const stages = [{ name: "Refine", state: refine.state, agents: [refine] }, ...later];
+    const stages: StageView[] = [{ name: "Refine", state: refine.state, agents: [refine] }, ...later];
     this.subscriptions.send(runSubscription, { run: { work: "Visitors book a table", stages, summary: null } });
   }
 
@@ -117,8 +117,8 @@ const press = (role: "button" | "radio" | "checkbox" | "tab", name: string | Reg
   fireEvent.click(screen.getByRole(role, { name }));
 const type = (text: string) => fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
 const saved = (...answers: Answer[]) => waitFor(() => expect(server.round?.answers).toEqual(answers));
-const items = (list: string) =>
-  within(screen.getByRole("list", { name: list }))
+const items = (name: string, role: "list" | "group" = "list") =>
+  within(screen.getByRole(role, { name }))
     .getAllByRole("listitem")
     .map(({ textContent }) => textContent);
 const review = () => items("Your answers");
@@ -430,9 +430,9 @@ test("a round that did not reach the agent comes back with the reason", async ()
 test("the run outline shows how many questions are open", async () => {
   server.ask("round-1");
   await openRunTab();
-  expect(items("Run outline")[0]).toMatch(/^Refine3 questions/);
+  expect(items("Run outline", "group")[0]).toMatch(/^Refine3 questions/);
   server.ask("round-2", questions.slice(2));
-  expect(items("Run outline")[0]).toMatch(/^Refine1 question(?!s)/);
+  expect(items("Run outline", "group")[0]).toMatch(/^Refine1 question(?!s)/);
   server.show(null);
-  expect(items("Run outline")[0]).toMatch(/^Refinerunning/);
+  expect(items("Run outline", "group")[0]).toMatch(/^Refinerunning/);
 });

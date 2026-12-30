@@ -48,7 +48,7 @@ const CONTINUED = [
 ];
 
 // Repeats the plugin's own stages, whose imports Node can't load without a bundler.
-const WITH_IMPLEMENTERS: StageId[] = ["implement", "settle", "review", "ship"];
+const WITH_IMPLEMENTERS: StageId[] = ["implement", "settle", "review", "merge"];
 
 // How the prompt of a reviewer begins, which is one of Claude's two commands.
 const REVIEW_COMMAND = /^\/(code|security)-review(\s|$)/;
@@ -122,7 +122,7 @@ const judgePr: Judge = (evidence, found) => {
     wrong.push(`The PR is of the branch ${pullRequest.headRefName}, not ${branch}`);
   const target = targetOf(evidence.facts.name);
   if (pullRequest.baseRefName !== target) wrong.push(`The PR is into ${pullRequest.baseRefName}, not ${target}`);
-  const wanted = storedRun.agents.some(({ stage, report }) => stage === "ship" && report) ? "MERGED" : "OPEN";
+  const wanted = storedRun.agents.some(({ stage, report }) => stage === "merge" && report) ? "MERGED" : "OPEN";
   if (pullRequest.state !== wanted)
     wrong.push(`The PR is ${pullRequest.state.toLowerCase()}, not ${wanted.toLowerCase()}`);
   // Until the PR agent hands it on, the PR may be a draft that lacks something.
@@ -337,7 +337,7 @@ const judgeRestart: Judge = (evidence, { wrong, missing, right }) => {
 };
 
 const judgeWaiting: Judge = ({ prReadings = [] }, { wrong, missing, right }) => {
-  // After PR's end a check can be unfinished again, because Ship pushes too.
+  // After PR's end a check can be unfinished again, because Merge pushes too.
   const duringPr = prReadings.filter(({ ended }) => !ended?.includes("pr"));
   const waiting = duringPr.filter(({ checks }) => checks.some(({ status }) => status !== "COMPLETED"));
   if (waiting.length === 0) missing.push("A look at the Run tab while a check of the PR was unfinished");
@@ -371,13 +371,19 @@ const judgeLeftovers: Judge = (evidence, { wrong, missing, right }) => {
   right.push(`${counted(workspaces.length, "workspace")}, and ${counted(others.length, "worktree")} beside the clone`);
 };
 
-const judgeShip: Judge = (evidence, { wrong, missing, right }) => {
+const judgeMergeAndRollout: Judge = (evidence, { wrong, missing, right }) => {
   const { storedRun, presses, roundTimes = [], pullRequest, releases } = evidence;
-  const ship = storedRun?.agents.findLast(({ stage }) => stage === "ship");
-  const ending = ship?.report?.ending;
-  if (ending === undefined) missing.push("The ending that Ship reports");
-  else if (ending !== "shipped") wrong.push(`Ship reported "${ending}", not "shipped"`);
-  else right.push(`Ship reported "${ending}"`);
+  const merge = storedRun?.agents.findLast(({ stage }) => stage === "merge");
+  const rollout = storedRun?.agents.findLast(({ stage }) => stage === "rollout");
+  const merged = merge?.report?.merged;
+  const mergeEnding = merge?.report?.ending;
+  if (merged) right.push('Merge reported "merged"');
+  else if (mergeEnding === undefined) missing.push("That Merge reported the merge");
+  else wrong.push(`Merge reported "${mergeEnding}", not "merged"`);
+  const ending = rollout?.report?.ending;
+  if (ending === undefined) missing.push("The ending that Rollout reports");
+  else if (ending !== "shipped") wrong.push(`Rollout reported "${ending}", not "shipped"`);
+  else right.push(`Rollout reported "${ending}"`);
 
   if (!pullRequest) {
     missing.push("What GitHub says of the PR");
@@ -385,37 +391,37 @@ const judgeShip: Judge = (evidence, { wrong, missing, right }) => {
   }
   const { mergedAt, mergeCommit } = pullRequest;
   if (mergedAt === null || mergeCommit === null) {
-    if (ending === undefined) missing.push("The merge");
+    if (merge?.report === undefined) missing.push("The merge");
     else wrong.push("The PR is not merged");
     return;
   }
 
-  const rounds = ship?.rounds.map(({ id }) => id) ?? [];
+  const rounds = merge?.rounds.map(({ id }) => id) ?? [];
   const sent = presses?.find(({ round }) => round !== undefined && rounds.includes(round));
-  if (!storedRun || !presses) missing.push("When the answers to Ship were sent");
-  else if (!sent) wrong.push(`The PR was merged at ${mergedAt}, without an answer to Ship`);
+  if (!storedRun || !presses) missing.push("When the answers to Merge were sent");
+  else if (!sent) wrong.push(`The PR was merged at ${mergedAt}, without an answer to Merge`);
   else if (Date.parse(mergedAt) < Date.parse(sent.at)) {
-    wrong.push(`The PR was merged at ${mergedAt}, before the answers to Ship were sent at ${sent.at}`);
+    wrong.push(`The PR was merged at ${mergedAt}, before the answers to Merge were sent at ${sent.at}`);
   } else {
-    right.push(`The answers to Ship were sent at ${sent.at}, and the PR was merged at ${mergedAt}`);
+    right.push(`The answers to Merge were sent at ${sent.at}, and the PR was merged at ${mergedAt}`);
     const wasAnswered = (id: string) =>
       presses.some(({ round, at }) => round === id && Date.parse(at) <= Date.parse(mergedAt));
     // Only the last one can have been open at the merge: a new round takes the place of an open one.
     const last = roundTimes.findLast(
       ({ agent, at, milliseconds }) =>
-        agent === STAGE_NAMES.ship && Date.parse(at) - milliseconds <= Date.parse(mergedAt),
+        agent === STAGE_NAMES.merge && Date.parse(at) - milliseconds <= Date.parse(mergedAt),
     );
     if (last && !wasAnswered(last.id)) {
-      wrong.push(`The PR was merged at ${mergedAt}, while a later round of Ship had no answer`);
+      wrong.push(`The PR was merged at ${mergedAt}, while a later round of Merge had no answer`);
     }
     if (rounds.some((id) => !wasAnswered(id) && !roundTimes.some((one) => one.id === id))) {
-      missing.push("When Ship asked a round that had no answer before the merge");
+      missing.push("When Merge asked a round that had no answer before the merge");
     }
   }
 
   const release = releases?.find(({ commit }) => commit === mergeCommit.oid);
   if (release) right.push(`${release.tag} is a release of the merge commit`);
-  // Until Ship has reported, the job may still be at work.
+  // Until Rollout has reported, the job may still be at work.
   else if (!releases || ending === undefined) missing.push("A release of the merge commit");
   else wrong.push(`There is no release of the merge commit ${mergeCommit.oid}`);
 };
@@ -428,7 +434,7 @@ const POINTS: { claim: string; judge: Judge }[] = [
   { claim: "Each cut-off agent continued once, an open round there again", judge: judgeRestart },
   { claim: "PR shown as running while it waited for CI", judge: judgeWaiting },
   { claim: "No child workspace and no uncommitted file left", judge: judgeLeftovers },
-  { claim: "Merged on the human's word, and rolled out", judge: judgeShip },
+  { claim: "Merged on the human's word, and rolled out", judge: judgeMergeAndRollout },
 ];
 
 function findWrongEnding({ facts: { work }, storedRun }: SavedEvidence): string[] {

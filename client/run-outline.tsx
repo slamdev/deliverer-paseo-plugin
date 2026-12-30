@@ -2,6 +2,7 @@ import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { Fragment } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { AgentView, ChildView, Leftovers, RunView, SkillsView, StageState, StageView } from "../shared/run";
+import { type NameInPhase, PHASES } from "../shared/stages";
 import { type Look, useStyles } from "./look";
 import { describeAgent, describeChild, describeStage, STATES } from "./state-words";
 
@@ -23,6 +24,8 @@ interface Props {
 }
 
 export function RunOutline({ look, run, shown, onOpen }: Props) {
+  const { detail } = useStyles(look);
+  const heading = { ...detail, fontWeight: "600", paddingHorizontal: 8, paddingTop: 12, paddingBottom: 4 } as const;
   const chatOf = (agent: AgentView | ChildView) => ({ selected: agent === shown, onPress: () => onOpen(agent) });
   const childLines = ({ children }: AgentView, under: number) =>
     children.map((child) => (
@@ -36,50 +39,66 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
         {...chatOf(child)}
       />
     ));
-  return (
-    <ScrollView contentContainerStyle={{ padding: 8 }}>
-      <View role="list" aria-label="Run outline" style={{ gap: 2 }}>
-        {run.stages.map((stage) => {
-          const { name, state, agents, waitingTickets = [] } = stage;
-          const [only, ...others] = agents.filter(({ replaced }) => !replaced);
-          const several = others.length > 0 || waitingTickets.length > 0;
-          return (
-            <Fragment key={name}>
+  const stageLines = (stage: StageView) => {
+    const { name, state, agents, waitingTickets = [] } = stage;
+    const [only, ...others] = agents.filter(({ replaced }) => !replaced);
+    const several = others.length > 0 || waitingTickets.length > 0;
+    return (
+      <Fragment key={name}>
+        <Line
+          look={look}
+          name={name}
+          state={state}
+          words={describeStage(stage)}
+          detail={nameAllSkills(stage)}
+          {...(only && !several && chatOf(only))}
+        />
+        {only && !several && childLines(only, 0)}
+        {agents
+          .filter((agent) => several || agent !== only)
+          .map((agent) => (
+            <Fragment key={agent.id}>
               <Line
                 look={look}
-                name={name}
-                state={state}
-                words={describeStage(stage)}
-                detail={nameAllSkills(stage)}
-                {...(only && !several && chatOf(only))}
+                under={1}
+                name={agent.name}
+                state={agent.state}
+                words={withType(describeAgent(agent), agent.ticketType)}
+                {...chatOf(agent)}
               />
-              {only && !several && childLines(only, 0)}
-              {agents
-                .filter((agent) => several || agent !== only)
-                .map((agent) => (
-                  <Fragment key={agent.id}>
-                    <Line
-                      look={look}
-                      under={1}
-                      name={agent.name}
-                      state={agent.state}
-                      words={withType(describeAgent(agent), agent.ticketType)}
-                      {...chatOf(agent)}
-                    />
-                    {childLines(agent, 1)}
-                  </Fragment>
-                ))}
-              {waitingTickets.map(({ reference, title, type }) => (
-                <Line
-                  key={reference}
-                  look={look}
-                  under={1}
-                  name={title}
-                  state="not started"
-                  words={withType("waits to start", type)}
-                />
-              ))}
+              {childLines(agent, 1)}
             </Fragment>
+          ))}
+        {waitingTickets.map(({ reference, title, type }) => (
+          <Line
+            key={reference}
+            look={look}
+            under={1}
+            name={title}
+            state="not started"
+            words={withType("waits to start", type)}
+          />
+        ))}
+      </Fragment>
+    );
+  };
+  return (
+    <ScrollView contentContainerStyle={{ padding: 8 }}>
+      <View role="group" aria-label="Run outline" style={{ gap: 2 }}>
+        {Object.entries(PHASES).map(([phase, names]) => {
+          const stages = run.stages.filter(({ name }) => Object.values<NameInPhase>(names).includes(name));
+          return (
+            stages.length > 0 && (
+              <View key={phase} style={{ gap: 2 }}>
+                {/* React Native's types lack the level. */}
+                <Text role="heading" {...{ "aria-level": 2 }} style={heading}>
+                  {phase}
+                </Text>
+                <View role="list" aria-label={phase} style={{ gap: 2 }}>
+                  {stages.map(stageLines)}
+                </View>
+              </View>
+            )
           );
         })}
       </View>

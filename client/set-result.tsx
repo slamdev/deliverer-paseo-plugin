@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { reasonOf } from "../shared/reason-of";
-import { ENDING_NAMES, type RunView, type Settable } from "../shared/run";
+import { ENDING_NAMES, endingSchema, type RunView, type Settable } from "../shared/run";
 import { RESULT_FIELDS, type ResultField, setResultRpc, uncommittedFilesRpc } from "../shared/set-result";
 import { reportsLast, type StageId, STAGE_NAMES } from "../shared/stages";
 import { Button, type Look, useStyles } from "./look";
@@ -37,10 +37,11 @@ const ENTRIES: Record<ResultField, Entry> = {
   },
   pr: { choice: "PR", hint: "Its web address. It has to come from the run's branch." },
   branch: { choice: "Branch, without a forge", hint: "Its name" },
+  merged: { choice: "Merged" },
   shipped: { choice: ENDING_NAMES.shipped },
-  reverted: { choice: ENDING_NAMES.reverted },
-  closed: { choice: ENDING_NAMES.closed },
   unverified: { choice: ENDING_NAMES.unverified },
+  failed: { choice: ENDING_NAMES.failed },
+  closed: { choice: ENDING_NAMES.closed },
 };
 
 interface Props {
@@ -79,7 +80,10 @@ export function SetResult({ look, workspaceId, run, stage, onClose }: Props) {
   // that, and would take the one that is left.
   const field = chosen ?? (choices.length === 1 ? choices[0] : undefined);
   const needsChoice = choices.length > 1 || (field !== undefined && !choices.includes(field));
-  const isLast = reportsLast({ stage, report: field === "branch" ? { branch: "" } : undefined });
+  const isLast = reportsLast({
+    stage,
+    report: { branch: field === "branch" ? "" : undefined, ending: endingSchema.safeParse(field).data },
+  });
   // Per kind of result, so that a look at another one loses nothing.
   const [values, setValues] = useState<Partial<Record<ResultField, string>>>({});
 

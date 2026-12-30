@@ -119,29 +119,31 @@ test.each<[Settable["stage"], string, string]>([
   ["settle", "Branch, without a forge", GOES_ON],
   ["pr", "PR", GOES_ON],
   ["pr", "Branch, without a forge", ENDS],
-  ["ship", "Reverted", ENDS],
+  ["merge", "Merged", GOES_ON],
+  ["merge", "PR closed", ENDS],
+  ["rollout", "Shipped", ENDS],
+  ["rollout", "Merged, rollout not verified", ENDS],
+  ["rollout", "Merged, rollout failed", ENDS],
 ])("the form for %s with %s says whether the run ends", async (stage, choice, sentence) => {
   await openForm(only(stage));
-  expect(form().getByText(stage === "ship" ? ENDS : GOES_ON)).toBeTruthy();
+  expect(form().getByText(stage === "rollout" ? ENDS : GOES_ON)).toBeTruthy();
   await press(form().getByRole("radio", { name: choice }));
   expect(form().getByText(sentence)).toBeTruthy();
 });
 
-test("the form for Ship asks which of the four endings it is, and nothing is typed", async () => {
-  await openForm(only("ship", ["Ship"]));
-  const endings = form().getAllByRole("radio");
-  expect(endings.map((radio) => radio.getAttribute("aria-label"))).toEqual([
-    "Shipped",
-    "Reverted",
-    "PR closed",
-    "Merged, rollout not verified",
-  ]);
-  expect(notes()).toEqual([`${STOPS}Ship`]);
+test.each<[Settable["stage"], string, string[], string]>([
+  ["merge", "Merge", ["Merged", "PR closed"], "merged"],
+  ["rollout", "Rollout", ["Shipped", "Merged, rollout not verified", "Merged, rollout failed"], "shipped"],
+])("the form for %s asks which of its results it is, and nothing is typed", async (stage, name, choices, field) => {
+  await openForm(only(stage, [name]));
+  const results = form().getAllByRole("radio");
+  expect(results.map((radio) => radio.getAttribute("aria-label"))).toEqual(choices);
+  expect(notes()).toEqual([`${STOPS}${name}`]);
   expect(canSend()).toBe(false);
-  await press(form().getByRole("radio", { name: "Merged, rollout not verified" }));
+  await press(form().getByRole("radio", { name: choices[0] }));
   expect(form().queryByRole("textbox")).toBeNull();
   await send();
-  expect(sent()).toEqual([{ workspaceId: "workspace-1", stage: "ship", field: "unverified", value: "" }]);
+  expect(sent()).toEqual([{ workspaceId: "workspace-1", stage, field, value: "" }]);
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
@@ -329,7 +331,7 @@ test("on a phone, the form opens from the outline", async () => {
 });
 
 const lines = () =>
-  within(screen.getByRole("list", { name: "Run outline" }))
+  within(screen.getByRole("group", { name: "Run outline" }))
     .getAllByRole("listitem")
     .map(({ textContent }) => textContent);
 

@@ -11,7 +11,7 @@ export const ask = (...titles: string[]): Step => ({
 export const PR_REVIEWERS = "Who should review?";
 export const NOBODY = "Nobody, merge it";
 
-// Ship's round. The body tells one from the next.
+// Merge's round. The body tells one from the next.
 export const askPrReviewers = (body: string): Step => ({
   tool: "deliverer_ask",
   input: {

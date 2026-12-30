@@ -99,9 +99,9 @@ test("a run without a forge goes from /deliver over its map to its summary, and 
   writeScript(workspace, script);
   await deliver(page, "Take bookings for tables");
 
-  const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
+  const outline = runTab.getByRole("group", { name: "Run outline" }).getByRole("listitem");
   await expect(runTab.getByText("Settle this: Is the deposit still unclear?")).toBeVisible();
-  await expect(outline).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR", "Ship"]);
+  await expect(outline).toContainText(["Refine", "Spec", "Trim", "Tickets", "Implement", "PR", "Merge", "Rollout"]);
   await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await answerRound(runTab, "Is the deposit still unclear?");
 

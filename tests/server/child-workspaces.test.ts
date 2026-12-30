@@ -81,11 +81,22 @@ async function startPr(paseo: Paseo): Promise<Agent> {
   return paseo.waitForAgent("PR");
 }
 
-async function startShip(paseo: Paseo): Promise<Agent> {
+async function startMerge(paseo: Paseo): Promise<Agent> {
   const prAgent = await startPr(paseo);
   await prAgent.callTool("deliverer_report", { pr });
   prAgent.endTurn();
-  return paseo.waitForAgent("Ship");
+  return paseo.waitForAgent("Merge");
+}
+
+// Resolves to the last agent of a run that has finished.
+async function finishRun(paseo: Paseo): Promise<Agent> {
+  const merge = await startMerge(paseo);
+  await merge.callTool("deliverer_report", { merged: true });
+  merge.endTurn();
+  const rollout = await paseo.waitForAgent("Rollout");
+  await rollout.callTool("deliverer_report", { ending: "shipped" });
+  rollout.endTurn();
+  return rollout;
 }
 
 test("the stage's report clears a workspace, and deletes its branch once that is merged", async ({ paseo, play }) => {
@@ -618,7 +629,7 @@ test("a child agent at a usage limit is not in that warning, nor the one that wa
   await expect.poll(running).toEqual([]);
 });
 
-test.for(["Settle", "Review", "Ship"])(
+test.for(["Settle", "Review", "Merge"])(
   "a child agent under %s is an implementer in that warning too",
   async (stage, { paseo, workspaceId, play }) => {
     paseo.settings = settings({ default: fake }, stage === "Review" ? bothOn() : undefined);
@@ -630,7 +641,7 @@ test.for(["Settle", "Review", "Ship"])(
       agent.endTurn();
       agent = await paseo.waitForAgent("Review");
     }
-    if (stage === "Ship") agent = await startShip(paseo);
+    if (stage === "Merge") agent = await startMerge(paseo);
     const { id } = agent.createWorkspace("no-double-sign-up");
     const implementer = { provider: "fake/large", settings: { modeId: "auto" } };
     await agent.createChild({ title: "Fix", ...implementer, workspaceId: id });
@@ -834,21 +845,19 @@ test("an agent that is archived with the run's workspace doesn't go on running i
   play,
 }) => {
   await play.report();
-  const ship = await startShip(paseo);
-  await ship.callTool("deliverer_report", { ending: "shipped" });
-  ship.endTurn();
+  const rollout = await finishRun(paseo);
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   await expect.poll(() => events.at(-1)?.run?.summary).toBeTruthy();
-  await ship.hear("Try another form");
-  const workspace = ship.createWorkspace("sign-up");
-  await ship.createChild({ title: "Try it", provider: "fake/large", workspaceId: workspace.id });
-  const children = () => events.at(-1)?.run?.stages[7]?.agents[0]?.children;
+  await rollout.hear("Try another form");
+  const workspace = rollout.createWorkspace("sign-up");
+  await rollout.createChild({ title: "Try it", provider: "fake/large", workspaceId: workspace.id });
+  const children = () => events.at(-1)?.run?.stages[8]?.agents[0]?.children;
   await expect.poll(children).toMatchObject([{ state: "running" }]);
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(children).toMatchObject([{ state: "finished" }]);
   await paseo.reloadPlugin();
   const again = paseo.plugin.watch(runSubscription, { workspaceId }).events[0];
-  expect(again?.run?.stages[7]?.agents[0]?.children).toMatchObject([{ state: "finished" }]);
+  expect(again?.run?.stages[8]?.agents[0]?.children).toMatchObject([{ state: "finished" }]);
 });
 
 function initRepository(folder: string): void {
@@ -1365,9 +1374,7 @@ test("a child agent in the run's own workspace has finished once it is archived 
 }) => {
   await play.implement.createChild({ title: "Look", provider: "fake/large" });
   await play.report();
-  const ship = await startShip(paseo);
-  await ship.callTool("deliverer_report", { ending: "shipped" });
-  ship.endTurn();
+  await finishRun(paseo);
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   const children = () => events.at(-1)?.run?.stages[4]?.agents[0]?.children;
   await expect.poll(children).toMatchObject([{ state: "running" }]);
@@ -1856,9 +1863,7 @@ test("what is left is looked at again when the Run tab of a finished run is open
   const hook = path.join(play.root, ".git/hooks/pre-commit");
   writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   await play.report();
-  const ship = await startShip(paseo);
-  await ship.callTool("deliverer_report", { ending: "shipped" });
-  ship.endTurn();
+  await finishRun(paseo);
   await expect.poll(play.leftovers).toMatchObject({ workspaces: { length: 1 }, branches: ["sign-up"] });
   await aMoment();
 

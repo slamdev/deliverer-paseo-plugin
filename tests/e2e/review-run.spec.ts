@@ -25,7 +25,7 @@ const wordingReview = `${wording.prompt}\n\n${rules.trimEnd()}`;
 const bug = "A table can be booked twice";
 const nit = "“Full” can mean the room or the day";
 const fix = "Refuse a second booking";
-const shipBody = "Rolled out means a release. Two comments are being fixed.";
+const mergeBody = "Two comments are being fixed.";
 
 const child = (title: string, provider: string, initialPrompt: string) => ({
   tool: "create_agent",
@@ -78,7 +78,7 @@ const script: Script = [
     steps: [
       { ...child("Slow comment", "fake/small", "Reword every message"), save: "slow" },
       child("Quick comment", "fake/small", "Correct one word"),
-      askPrReviewers(shipBody),
+      askPrReviewers(mergeBody),
     ],
   },
   { prompt: "Reword every message", steps: [{ wait: "never" }] },
@@ -89,11 +89,14 @@ const script: Script = [
     steps: [
       { tool: "cancel_agent", input: { agentId: "{{slow.agentId}}" } },
       { tool: "deliverer_ask", input: { questions: [] } },
-      report({ ending: "shipped" }),
-      { say: "The release is there" },
+      report({ merged: true }),
     ],
   },
-  // Paseo also tells Ship of the one that it stopped itself.
+  {
+    prompt: `The PR ${pr} is merged.`,
+    steps: [report({ ending: "shipped" }), { say: "The release is there" }],
+  },
+  // Paseo also tells Merge of the one that it stopped itself.
   { prompt: 'source-agent-title="Slow comment"', steps: [{ say: "I stopped that one" }] },
   {
     prompt: "Take bookings for tables",
@@ -136,13 +139,13 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   writeScript(workspace, script);
   await deliver(page, "Take bookings for tables");
 
-  const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
+  const outline = runTab.getByRole("group", { name: "Run outline" }).getByRole("listitem");
   const agent = (title: string) => outline.filter({ hasText: title });
   await expect(runTab.getByText("Review started with")).toBeVisible({ timeout: 40_000 });
   await expect(agent("Code review")).toHaveText("Code reviewrunning");
   await expect(agent("Security review")).toHaveText("Security reviewrunning");
   await expect(agent("Wording")).toHaveText("Wordingrunning");
-  await expect(outline.last()).toHaveText("Shipnot started");
+  await expect(outline.last()).toHaveText("Rolloutnot started");
   goOn(workspace, "review");
 
   await expect(agent("Fixes of round 1")).toHaveText("Fixes of round 1running", { timeout: 20_000 });
@@ -151,8 +154,8 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   await expect(agent("Wording")).toHaveText("Wordingfinished");
   goOn(workspace, "fix");
 
-  await expect(runTab.getByText("Ship started with")).toBeVisible({ timeout: 40_000 });
-  await expect(runTab.getByText(shipBody)).toBeVisible();
+  await expect(runTab.getByText("Merge started with")).toBeVisible({ timeout: 40_000 });
+  await expect(runTab.getByText(mergeBody)).toBeVisible();
   await expect(agent("Slow comment")).toHaveText("Slow commentrunning");
   await expect(agent("Quick comment")).toHaveText("Quick commentrunning");
   await expect(runTab.getByText("Shipped", { exact: true })).toHaveCount(0);
@@ -160,7 +163,7 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
 
   // The human has answered nothing.
   await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible();
-  await expect(runTab.getByText(shipBody)).toHaveCount(0);
+  await expect(runTab.getByText(mergeBody)).toHaveCount(0);
   await expect(agent("Slow comment")).toHaveText("Slow commentstopped");
   await expect(runTab.getByText("The release is there")).toBeVisible();
   await expect(outline).toContainText([
@@ -172,7 +175,8 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
     "Settle",
     "Review",
     "PR",
-    "Ship",
+    "Merge",
+    "Rollout",
   ]);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
 

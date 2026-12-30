@@ -59,7 +59,7 @@ export async function openRunPage(
   page.setDefaultTimeout(PRESS_TIMEOUT_MS);
   // Paseo's own name for the place of a plugin's panel.
   const runTab = page.getByTestId("plugin-panel-safe-area");
-  const outline = runTab.getByRole("list", { name: "Run outline" });
+  const outline = runTab.getByRole("group", { name: "Run outline" });
   const button = (name: string) => runTab.getByRole("button", { name, exact: true });
 
   async function press(

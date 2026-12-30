@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 function tell(agents: AgentView[], more: Partial<RunView> = {}): void {
-  const stages = [{ name: "Implement", state: agents.at(-1)!.state, agents }];
+  const stages: RunView["stages"] = [{ name: "Implement", state: agents.at(-1)!.state, agents }];
   act(() => server.send(runSubscription, { run: { work, stages, summary: null, ...more } }));
 }
 

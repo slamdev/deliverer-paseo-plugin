@@ -1,7 +1,7 @@
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { roundSchema } from "./questions";
-import { STAGE_IDS } from "./stages";
+import { STAGE_IDS, STAGE_NAMES } from "./stages";
 
 export const stageIdSchema = z.enum(STAGE_IDS);
 
@@ -40,15 +40,18 @@ const childSchema = z.object({
 });
 
 // How a run with a PR ended.
-export const endingSchema = z.enum(["shipped", "reverted", "closed", "unverified"]);
+export const endingSchema = z.enum(["shipped", "unverified", "failed", "closed"]);
 
 export type Ending = z.infer<typeof endingSchema>;
 
+// Only Merge reports `closed`.
+export const rolloutEndingSchema = endingSchema.exclude(["closed"]);
+
 export const ENDING_NAMES: Record<Ending, string> = {
   shipped: "Shipped",
-  reverted: "Reverted",
-  closed: "PR closed",
   unverified: "Merged, rollout not verified",
+  failed: "Merged, rollout failed",
+  closed: "PR closed",
 };
 
 // What the badge and the notification of a finished run say. The summary has words of its own for a run without an ending,
@@ -102,7 +105,7 @@ const agentSchema = z.object({
 });
 
 const stageSchema = z.object({
-  name: z.string(),
+  name: z.enum(STAGE_NAMES),
   state: z.enum([...agentStates, "not started"]),
   // None as long as the stage has not started.
   agents: z.array(agentSchema),
@@ -118,7 +121,7 @@ const summarySchema = z.object({
   root: z.string(),
   // How it ended. `null` without a forge, where the run ends with a branch.
   ending: endingSchema.nullable(),
-  // The web address of the one that Ship started from, or `null` as above.
+  // The web address of the one that was to be merged, or `null` as above.
   pr: z.string().nullable(),
   branch: z.string().nullable(),
   // One of the two: a map unless there was none.

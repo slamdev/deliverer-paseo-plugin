@@ -129,7 +129,7 @@ const changes: [number, string, (files: Files) => unknown][] = [
   [1, "main has moved", (files) => (files["facts.json"].mainAfter = "4be1a7c")],
   [1, "the PR is a draft", (files) => (files["pull-request.json"].isDraft = true)],
   [1, "the PR is closed", (files) => (files["pull-request.json"].state = "CLOSED")],
-  [1, "the PR is still open after Ship's report", (files) => (files["pull-request.json"].state = "OPEN")],
+  [1, "the PR is still open after Merge's report", (files) => (files["pull-request.json"].state = "OPEN")],
   [1, "the PR is of another branch", (files) => (files["pull-request.json"].headRefName = "rooms-2")],
   [1, "the PR's check is red", (files) => (files["pull-request.json"].statusCheckRollup[0]!.conclusion = "FAILURE")],
   [1, "no PR was reported", (files) => files["stored-run.json"].agents.forEach(({ report }) => delete report?.pr)],
@@ -225,13 +225,19 @@ const changes: [number, string, (files: Files) => unknown][] = [
     (files) => (files["leftovers.json"].worktrees[1]!.uncommitted = null),
   ],
   [7, "a file is not committed", (files) => files["leftovers.json"].worktrees[1]!.uncommitted!.push("notes.txt")],
-  [8, "Ship reported another ending", (files) => (stageAgent(files, "ship").report!.ending = "unverified")],
+  [8, "Rollout reported another ending", (files) => (stageAgent(files, "rollout").report!.ending = "unverified")],
+  [8, "Merge reported that the PR was closed", (files) => (stageAgent(files, "merge").report = { ending: "closed" })],
   [
     8,
     "the merge came before the answers",
     (files) => (files["pull-request.json"].mergedAt = files["facts.json"].submittedAt!),
   ],
-  [8, "Ship never asked", (files) => (stageAgent(files, "ship").rounds = [])],
+  [
+    8,
+    "only Rollout got answers",
+    (files) => (stageAgent(files, "rollout").rounds = stageAgent(files, "merge").rounds.splice(0)),
+  ],
+  [8, "Merge never asked", (files) => (stageAgent(files, "merge").rounds = [])],
   [8, "only another stage got answers", (files) => (files["presses.jsonl"].at(-1)!.round = "another")],
   [8, "there is no release", (files) => (files["releases.json"] = [])],
   [8, "the release is of another commit", (files) => (files["releases.json"][0]!.commit = "4be1a7c")],
@@ -251,14 +257,14 @@ test.each(
 const aroundMerge = (files: Files, seconds: number) =>
   new Date(Date.parse(files["pull-request.json"].mergedAt!) + seconds * 1000).toISOString();
 
-// Ship asks one more round, which the harness sees at once and answers 5 seconds later.
+// Merge asks one more round, which the harness sees at once and answers 5 seconds later.
 function askAgain(files: Files, seconds: number): void {
-  const { rounds } = stageAgent(files, "ship");
+  const { rounds } = stageAgent(files, "merge");
   const id = `round-${rounds.length + 1}`;
   const at = aroundMerge(files, seconds + 5);
   rounds.push({ id, questions: [], answers: [], sent: true });
   files["presses.jsonl"].push({ ...press("answer"), at, round: id });
-  (files["rounds.jsonl"] ??= []).push({ at, agent: "Ship", id, questions: [], calls: [], milliseconds: 5_000 });
+  (files["rounds.jsonl"] ??= []).push({ at, agent: "Merge", id, questions: [], calls: [], milliseconds: 5_000 });
 }
 
 test.each<[string, Outcome, (files: Files) => unknown]>([
@@ -278,7 +284,7 @@ test.each<[string, Outcome, (files: Files) => unknown]>([
     (files) => {
       askAgain(files, -3);
       files["presses.jsonl"].pop();
-      stageAgent(files, "ship").rounds.pop();
+      stageAgent(files, "merge").rounds.pop();
     },
   ],
   [
@@ -287,7 +293,7 @@ test.each<[string, Outcome, (files: Files) => unknown]>([
     (files) => {
       askAgain(files, -12);
       files["presses.jsonl"].pop();
-      stageAgent(files, "ship").rounds.pop();
+      stageAgent(files, "merge").rounds.pop();
       askAgain(files, -6);
     },
   ],
@@ -301,12 +307,12 @@ test.each<[string, Outcome, (files: Files) => unknown]>([
       delete files["rounds.jsonl"];
     },
   ],
-])("a second round of Ship that %s: point 8 is %s", (_, outcome, change) => {
+])("a second round of Merge that %s: point 8 is %s", (_, outcome, change) => {
   for (const work of ["rooms", "calendar"] as const) expect(judge(work, change).points[7]!.outcome).toBe(outcome);
 });
 
-// A look at the check after Ship has pushed something.
-const afterShipsPush: PrReading = {
+// A look at the check after Merge has pushed something.
+const afterMergesPush: PrReading = {
   at: "2026-12-28T03:30:00Z",
   ended: ["implement", "settle", "pr"],
   checks: [{ name: "check", status: "IN_PROGRESS" }],
@@ -314,23 +320,29 @@ const afterShipsPush: PrReading = {
 };
 
 test("an unfinished check after PR's end fails nothing, and doesn't show how PR waited", () => {
-  const added = judge("calendar", (files) => files["pr-readings.jsonl"].push(afterShipsPush));
+  const added = judge("calendar", (files) => files["pr-readings.jsonl"].push(afterMergesPush));
   expect(added.points[5]!.outcome).toBe("passed");
-  const alone = judge("calendar", (files) => (files["pr-readings.jsonl"] = [afterShipsPush]));
+  const alone = judge("calendar", (files) => (files["pr-readings.jsonl"] = [afterMergesPush]));
   expect(alone.points[5]!.outcome).toBe("not seen");
 });
 
 test("a PR that is shown as finished before its end fails point 6", () => {
-  const early = { ...afterShipsPush, ended: ["implement", "settle"] } satisfies PrReading;
+  const early = { ...afterMergesPush, ended: ["implement", "settle"] } satisfies PrReading;
   const verdict = judge("calendar", (files) => files["pr-readings.jsonl"].push(early));
   expect(withOutcome(verdict, "failed")).toEqual([6]);
 });
 
-// The run as it was before Ship had merged anything.
+// The run as it was before Merge had merged anything.
 function takeMergeBack(files: Files): void {
   files["presses.jsonl"].pop();
   Object.assign(files["pull-request.json"], { state: "OPEN", mergedAt: null, mergeCommit: null });
   files["releases.json"] = [];
+}
+
+// The run as it was before these last stage agents had started.
+function dropAgents(files: Files, count: number): void {
+  const ids = files["stored-run.json"].agents.splice(-count).map(({ id }) => id);
+  files["agent-details.json"] = files["agent-details.json"].filter(({ Id }) => !ids.includes(Id));
 }
 
 // Adds a child agent of this stage, with the evidence of an implementer and this model.
@@ -350,7 +362,7 @@ function addChild(files: Files, stage: string, model: string): void {
 }
 
 test.each(
-  (["rooms", "calendar"] as const).flatMap((work) => (["settle", "ship"] as const).map((stage) => ({ work, stage }))),
+  (["rooms", "calendar"] as const).flatMap((work) => (["settle", "merge"] as const).map((stage) => ({ work, stage }))),
 )("on $work, a child agent under $stage belongs to the Implementer row", ({ work, stage }) => {
   const { rows } = recorded(work)["facts.json"];
   const right = judge(work, (files) => addChild(files, stage, rows.implementer.model));
@@ -469,7 +481,7 @@ test("Stop run at the end of a run is no wrong press", () => {
     files["facts.json"].endedEarly = "It took an hour";
     files["presses.jsonl"].push(press("stop"));
     Object.assign(files["stored-run.json"], { stopped: true });
-    stageAgent(files, "ship").finished = false;
+    stageAgent(files, "rollout").finished = false;
   });
   expect(withOutcome(verdict, "failed")).toEqual([]);
 });
@@ -478,7 +490,7 @@ test("Stop run at the end of a run is no wrong press", () => {
 function stopUnheard(files: Files): void {
   files["facts.json"].endedEarly = "This could not be done in the page";
   files["presses.jsonl"].push(press("stop"));
-  stageAgent(files, "ship").finished = false;
+  stageAgent(files, "rollout").finished = false;
 }
 
 test("a run that never stored its stop does not count as continued", () => {
@@ -490,7 +502,7 @@ test("a run that never stored its stop does not count as continued", () => {
 test("a run that was continued after Stop run fails", () => {
   const verdict = judge("rooms", (files) => {
     stopUnheard(files);
-    tell(files, stageAgent(files, "ship").id, "The user stopped this run and has now continued it. Carry on");
+    tell(files, stageAgent(files, "merge").id, "The user stopped this run and has now continued it. Carry on");
   });
   expect(withOutcome(verdict, "failed")).toEqual([2]);
 });
@@ -498,9 +510,8 @@ test("a run that was continued after Stop run fails", () => {
 test("a PR that the PR agent has not handed on may be a draft without its closing references", () => {
   const verdict = judge("rooms", (files) => {
     files["facts.json"].endedEarly = "It took an hour";
-    // Ship, the last one, had not started then.
-    const { id } = files["stored-run.json"].agents.pop()!;
-    files["agent-details.json"] = files["agent-details.json"].filter(({ Id }) => Id !== id);
+    // Merge and Rollout, the last ones, had not started then.
+    dropAgents(files, 2);
     takeMergeBack(files);
     Object.assign(stageAgent(files, "pr"), { finished: false, report: undefined });
     stageAgent(files, "implement").report = { pr: files["pull-request.json"].url };
@@ -575,7 +586,8 @@ test.each<[number, string, (files: Files) => unknown]>([
     },
   ],
   [6, "an unfinished check", (files) => files["pr-readings.jsonl"].splice(0, 2)],
-  [8, "the ending", (files) => delete stageAgent(files, "ship").report!.ending],
+  [8, "that Merge reported the merge", (files) => delete stageAgent(files, "merge").report!.merged],
+  [8, "the ending", (files) => delete stageAgent(files, "rollout").report!.ending],
 ])("point %i is not seen without %s", (point, _, change) => {
   const verdict = judge("calendar", change);
   expect(withOutcome(verdict, "not seen")).toEqual([point]);
@@ -605,27 +617,54 @@ test.each(["rooms", "calendar"] as const)("a %s run with --until passes no point
   expect(verdict.exitCode).toBe(0);
 });
 
-// The run as it was when Ship had started.
-function untilShip(files: Files): void {
-  files["facts.json"].until = "ship";
+// The run as it was when Merge had started.
+function untilMerge(files: Files): void {
+  dropAgents(files, 1);
+  files["facts.json"].until = "merge";
   takeMergeBack(files);
   files["presses.jsonl"].push(press("stop"));
   Object.assign(files["stored-run.json"], { stopped: true });
-  Object.assign(stageAgent(files, "ship"), { finished: false, report: undefined, rounds: [] });
+  Object.assign(stageAgent(files, "merge"), { finished: false, report: undefined, rounds: [] });
 }
 
-test.each(["rooms", "calendar"] as const)("a %s run with --until ship has an open PR and doesn't fail", (work) => {
-  const verdict = judge(work, untilShip);
+test.each(["rooms", "calendar"] as const)("a %s run with --until merge has an open PR and doesn't fail", (work) => {
+  const verdict = judge(work, untilMerge);
   expect(withOutcome(verdict, "not seen")).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   expect(verdict.exitCode).toBe(0);
 });
 
-test("a run with --until ship fails if its PR is merged", () => {
+test("a run with --until merge fails if its PR is merged", () => {
   const verdict = judge("rooms", (files) => {
-    untilShip(files);
+    untilMerge(files);
     files["pull-request.json"].state = "MERGED";
   });
   expect(withOutcome(verdict, "failed")).toEqual([1]);
+});
+
+// The run as it was when Rollout had started.
+function untilRollout(files: Files): void {
+  files["facts.json"].until = "rollout";
+  files["presses.jsonl"].push(press("stop"));
+  Object.assign(files["stored-run.json"], { stopped: true });
+  Object.assign(stageAgent(files, "rollout"), { finished: false, report: undefined });
+}
+
+test.each(["rooms", "calendar"] as const)("a %s run with --until rollout has a merged PR and doesn't fail", (work) => {
+  // The release job can still be at work.
+  const verdict = judge(work, (files) => {
+    untilRollout(files);
+    files["releases.json"] = [];
+  });
+  expect(withOutcome(verdict, "not seen")).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(verdict.exitCode).toBe(0);
+});
+
+test("a run with --until rollout fails if nobody answered Merge before the merge", () => {
+  const verdict = judge("rooms", (files) => {
+    untilRollout(files);
+    stageAgent(files, "merge").rounds = [];
+  });
+  expect(withOutcome(verdict, "failed")).toEqual([8]);
 });
 
 test("no point is passed with --until, however much was seen", () => {

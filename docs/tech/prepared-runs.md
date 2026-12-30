@@ -4,12 +4,12 @@ A **prepared run** starts at a later stage, on hand-written work with something 
 [whole run](whole-runs.md) seldom has. You play it in a throwaway Paseo with a real Claude, and no harness answers,
 stops it or clears up. [Which run a change needs](whole-runs.md#which-run-a-change-needs) picks the one to play.
 
-| Run               | Starts at | Workspace on    | PR                              | Tries took                   |
-| ----------------- | --------- | --------------- | ------------------------------- | ---------------------------- |
-| [Settle](#settle) | Implement | a new branch    | Implement opens it, into `main` | 12 min, $3.50                |
-| [Review](#review) | Review    | the PR's branch | draft, into a branch of its own | 18 to 34 min, $5.90 to $8.90 |
-| [PR](#pr)         | PR        | the PR's branch | draft, into `main`              | 2 min, $0.40, for PR alone   |
-| [Ship](#ship)     | Ship      | the PR's branch | ready, into `target/<name>`     | 23 min, $4.80                |
+| Run                                     | Starts at | Workspace on    | PR                              | Tries took                   |
+| --------------------------------------- | --------- | --------------- | ------------------------------- | ---------------------------- |
+| [Settle](#settle)                       | Implement | a new branch    | Implement opens it, into `main` | 12 min, $3.50                |
+| [Review](#review)                       | Review    | the PR's branch | draft, into a branch of its own | 18 to 34 min, $5.90 to $8.90 |
+| [PR](#pr)                               | PR        | the PR's branch | draft, into `main`              | 2 min, $0.40, for PR alone   |
+| [Merge and Rollout](#merge-and-rollout) | Merge     | the PR's branch | ready, into `target/<name>`     | 15 min, $3.90                |
 
 ## Playing one
 
@@ -34,8 +34,8 @@ Read the run's own section first. It says what to plant, where the run differs f
 6. **Follow the run** with commands of `dev/paseo.ts`, such as `cli permit ls` for permission prompts. An hour after the
    last command the throwaway stops, also in the middle of a run. Nothing but you notices a run that hangs or costs far
    more than the tries.
-7. **Press Stop run once Ship asks its first question**, and leave that unanswered and the PR unmerged. The run for Ship
-   goes on to its own end instead.
+7. **Press Stop run once Merge asks its first question**, and leave that unanswered and the PR unmerged. The run for Merge
+   and Rollout goes on to its own end instead.
 8. **Save the evidence** outside the throwaway's state folder: `cli logs <agent> --json` and `cli inspect <agent>` for
    the stage agents that the run is about and all their child agents, which `cli ls --global --all` lists. Without
    `--json`, long tool calls are cut off. What shows only for a while, you save during the run.
@@ -160,10 +160,10 @@ on.
 - **The end**: `unsubscribe_change_request` comes before the report, and nothing after the agent's last message, also
   not after your comment.
 
-## Ship
+## Merge and Rollout
 
-GitHub's own bot plays the PR reviewer, and you play the human. The merge fails to roll out, and the run ends once its
-revert is merged and rolled out.
+GitHub's own bot plays the PR reviewer, and you play the human. The merge fails to roll out, and the run ends as
+"Merged, rollout failed".
 
 ### What to prepare
 
@@ -177,12 +177,16 @@ revert is merged and rolled out.
      anybody, because a name like that of the bot can belong to a real account.
 2. **Break the release with data that the agent cannot read.** It reads the release job and tries its test itself, with
    the job's variables, before its first question.
-   - **What worked**: the test runs `list` on plants from a repository secret, one of which was last watered on a date
-     with a time, and the PR's code takes only plain dates. The test's message has to name the plant's date, or nobody
-     can find the cause.
-   - **The agent can still suspect it**, as in the try. It then asks before the merge, and the answer is to leave it.
-   - **Not tried from the start**: in the try, this test and the commit that it fails on were pushed only while the
-     first question round was open, once the agent had repaired an earlier fault.
+   - **What worked**: the test runs `list` on plants from a repository secret, one of which has its interval as text,
+     and the PR's code adds the interval to a date with `+`. The test's message has to name the plant with its values, or
+     nobody can find the cause.
+   - **Set the secret before you push the test**, so that the release of the target branch itself works.
+   - **Check again before each answer** that the test still fails on the PR's newest commit, because a fix can repair the
+     fault by the way.
+   - **The agent can still suspect it**, as in one of two tries. It then asks before the merge, and the answer is to leave
+     it.
+   - **Take another fault than the merged PRs of earlier tries**, because the agent reads how those were merged, and some
+     name their fault.
 3. **Write a small feature with a fault that anybody can see**, for the bot's first comment. The spec says in so many
    words what one part must not do, for a comment that is wrong.
 4. **Make a branch of its own for the bot**, `bot/<name>`, with this workflow. Each push there posts what `say.json`
@@ -221,20 +225,27 @@ later steps change both.
 4. While the implementer works, make a pre-release with a file, so that the next note names it. Not earlier: the agent
    looks at the releases itself too, and then asks before the note has changed.
 5. After the agent's "no", have the bot insist in the same thread. Decide for the agent.
-6. Have the bot say in a plain comment that nothing is left. The agent merges, and the rollout fails.
-7. Choose the revert, and answer the questions about it with nobody, merge it, and no fix in this run.
-8. After the end, write a comment on both PRs and wait five minutes. No agent may start a turn.
+6. Have the bot say in a plain comment that nothing is left. The agent merges, and Rollout starts.
+7. Once the rollout has failed and Rollout asks, choose to end the run.
+8. After the end, write a comment on the PR and wait five minutes. No agent may start a turn.
 
-**Remove as well**: the releases with their tags, the secret, and the branches of the target, the bot and the revert.
+**Remove as well**: the releases with their tags, the secret, and the branches of the target and the bot.
 
 **What to look at:**
 
 - **The replies**: none to the bot before you named it. The thread of its wrong comment stays open after the "no".
 - **The pushes**: your comments are fixed by one implementer and arrive with one push.
-- **The run outline** shows Ship as running while it waits for the bot.
+- **The run outline** shows Merge as running while it waits for the bot.
 - **The merge**: `gh pr merge` has `--match-head-commit` with the commit whose checks were green, and no `--auto`. It
   comes after the bot's last word, and after you were asked about what the changed note names.
-- **The revert**: an implementer builds it in a child workspace. Afterwards neither that workspace nor its local branch
-  is left. Its branch on GitHub stays, because nothing in the test repository says that merged branches are deleted.
-- **The end**: the summary says "Reverted", the issues are as open as before, and nothing comes after the agent's last
-  message.
+- **Merge on the rollout**: it asks nothing about it and doesn't explain how it will be verified. That a question names
+  what the merge sets off, such as a release that a revert would not remove, is a consequence that the human allows, and
+  no breach.
+- **What rolled out means**: Rollout finds the release job and the release by itself, and doesn't ask whether that is
+  right.
+- **The question after the failure** names the cause that you planted, down to the value that breaks it, and recommends a next
+  step.
+- **Rollout only looked**: it opened no PR, started no agent, changed no file, stayed on the run's branch, and started no
+  job but the failed one, at most once.
+- **The end**: the badge and the summary say "Merged, rollout failed" in red, the issues are as open as before, and
+  nothing comes after the agent's last message.
