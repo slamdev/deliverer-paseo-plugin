@@ -335,11 +335,36 @@ test("every other row is off at first, and says what it follows", async () => {
   }
 });
 
-test("the rows stand in the order of the stages", async () => {
+// The title of each section with its cards and buttons, from top to bottom.
+const sections = () =>
+  screen.getAllByTestId("settings-section").map(({ children }) => {
+    const [title, ...parts] = children;
+    return [title?.textContent, parts.map((part) => cardName(part) ?? part.textContent)];
+  });
+const cardName = (part: Element) => part.getAttribute("data-testid")?.replace("settings-row-", "");
+
+test("the settings are divided by the phases, each with the cards of its stages in their order", async () => {
   renderInPaseo(<SettingsScreen {...surfaceProps} />, store().answer, offering(claude));
   await row("default");
-  const labels = screen.getAllByRole("switch").map((control) => control.getAttribute("aria-label"));
-  expect(labels).toEqual([...optionalRows, ...reviewers].map(([, label]) => label));
+  expect(sections()).toEqual([
+    ["Default", ["default"]],
+    ["Plan", ["refine", "mapTicket", "cap", "spec", "trim", "tickets"]],
+    ["Build", ["implement", "implementer", "settle", "codeReview", "securityReview", "Add a custom reviewer", "pr"]],
+    ["Ship", ["ship"]],
+    ["Skills", ["skills"]],
+  ]);
+});
+
+test("the custom reviewers, the button that adds one and the Review row stand between Settle and PR", async () => {
+  const custom = [
+    { id: "wording", name: "Wording" },
+    { id: "speed", name: "Performance", prompt: "Look for slow code.", isOn: true, row: onClaude },
+  ];
+  const saved = store({ rows: { default: onClaude }, review: { custom } });
+  renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
+  await row("default");
+  const reviewCards = ["codeReview", "securityReview", "wording", "speed", "Add a custom reviewer", "review"];
+  expect(sections()[2]).toEqual(["Build", ["implement", "implementer", "settle", ...reviewCards, "pr"]]);
 });
 
 test("the Implementer row says which child agents it applies to, on or off", async () => {
@@ -556,7 +581,9 @@ test("custom reviewers stay in the order they were added, after Claude's two", a
   const added = saved.values.review.custom.at(-1)?.id;
   expect(customCards()).toEqual(["settings-row-2", "settings-row-1", `settings-row-${added}`]);
   const labels = screen.getAllByRole("switch").map((control) => control.getAttribute("aria-label"));
-  expect(labels.slice(-5)).toEqual(["Code review", "Security review", "Wording", "Performance", "New reviewer"]);
+  const first = labels.indexOf("Code review");
+  const reviewerLabels = ["Code review", "Security review", "Wording", "Performance", "New reviewer"];
+  expect(labels.slice(first, first + 5)).toEqual(reviewerLabels);
 });
 
 test("removing a custom reviewer asks first, and Cancel removes nothing", async () => {

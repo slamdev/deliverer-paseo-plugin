@@ -69,7 +69,7 @@ export const AgentChat: typeof PaseoUi.AgentChat = ({ agentId, composer }) => (
 );
 
 export const SettingsSection: typeof PaseoUi.SettingsSection = ({ title, children }) => (
-  <View>
+  <View testID="settings-section">
     <Text>{title}</Text>
     {children}
   </View>
