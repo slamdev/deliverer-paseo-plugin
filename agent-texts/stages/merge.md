@@ -159,7 +159,7 @@ There is none for a PR that stays open. If the user wants to end there, tell the
 
 ## Reporting
 
-Stop every watch of yours with `unsubscribe_change_request` first, because it would wake you again. Then report which of the two it is.
+Stop every watch of yours with `unsubscribe_change_request` first, because it would wake you again. Then report which of the two it is. After `closed` the run has ended and no stage follows: what is said about the next stage below holds only after `merged`.
 
 In your last message, say what was merged. Name the comments of others that you left alone, and what the user decided to leave undone. If somebody else merged it, also name every comment without an answer and every fix that is not in the merge, without a question about it.
 

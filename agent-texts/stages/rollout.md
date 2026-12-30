@@ -17,7 +17,7 @@ values:
 
 The PR {{pr}} is merged. The spec is {{spec}}. Read both with their comments, and verify that the change has really arrived.
 
-Only look: change no code, start no agent, and open no PR. The branch `{{branch}}` is checked out in this workspace. Stay on it, and read the target branch without switching to it.
+Only look: change no code, start no subagent, and open no PR. The branch `{{branch}}` is checked out in this workspace. Stay on it, and read the target branch without switching to it.
 
 A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, which need not be the default branch. In a clone of a fork it is on another remote than `origin`, which `git remote -v` shows. Then name it with that remote, such as `upstream/main`, wherever you read it. Fetch it first.
 
