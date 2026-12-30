@@ -10,7 +10,7 @@ import {
   TextInput,
 } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { Pressable, Text, type TextInputProps, View } from "react-native";
 import {
   choose,
@@ -39,6 +39,7 @@ import {
   type SettingsRow,
   shownName,
 } from "../shared/settings";
+import { PHASES, type StageId } from "../shared/stages";
 import shipped from "../shared/tried-commit.generated.json";
 import { Button, useStyles } from "./look";
 import { useChanges } from "./use-changes";
@@ -62,18 +63,11 @@ interface OptionalRow {
   on?: string;
 }
 
-const OPTIONAL_ROWS: OptionalRow[] = [
-  { name: "refine", off: SAME_AS_DEFAULT },
-  { name: "mapTicket", off: SAME_AS_DEFAULT },
-  { name: "spec", off: SAME_AS_DEFAULT },
-  { name: "trim", off: SAME_AS_DEFAULT },
-  { name: "tickets", off: SAME_AS_DEFAULT },
-  { name: "implement", off: SAME_AS_DEFAULT },
-  { name: "settle", off: SAME_AS_DEFAULT },
-  { name: "pr", off: SAME_AS_DEFAULT },
-  { name: "ship", off: SAME_AS_DEFAULT },
-  { name: "implementer", off: `Same as Implement. ${IMPLEMENTS}`, on: IMPLEMENTS },
-];
+const IMPLEMENTER_ROW: OptionalRow = {
+  name: "implementer",
+  off: `Same as Implement. ${IMPLEMENTS}`,
+  on: IMPLEMENTS,
+};
 const REVIEW_ROW: OptionalRow = { name: "review", off: `${SAME_AS_DEFAULT}. ${REVIEWS}`, on: REVIEWS };
 
 const REVIEWER_HINTS: Record<ReviewerId, string> = {
@@ -162,6 +156,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       {rows[name] && fieldsOf(name)}
     </SettingsCard>
   );
+  const stageRow = (name: RowName) => optionalRow({ name, off: SAME_AS_DEFAULT });
   const customCard = (reviewer: CustomReviewer) => {
     const { id, isOn, name, prompt, row } = reviewer;
     const { hasNoName, sharedName, hasNoPrompt } = customReviewerFaults(review, reviewer);
@@ -259,27 +254,11 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       </SettingsCard>
     );
   };
-  return (
-    <>
-      {saveError !== null && (
-        <Problem
-          title="The last change was not saved"
-          reason={saveError}
-          action="Reload"
-          onPress={() => reload().then(leave)}
-        />
-      )}
-      <SettingsSection title={ROW_LABELS.default}>
-        <SettingsCard testID="settings-row-default">{fieldsOf("default")}</SettingsCard>
-      </SettingsSection>
-      <SettingsSection title="Stages and implementers">{OPTIONAL_ROWS.map(optionalRow)}</SettingsSection>
-      <SettingsSection title="Review">
-        {REVIEWER_IDS.map(reviewerCard)}
-        {review.custom.map(customCard)}
-        <Button look={{ theme, layout }} label="Add a custom reviewer" disabled={saving} onPress={addReviewer} />
-        {activeReviewers(review).length > 0 && optionalRow(REVIEW_ROW)}
-      </SettingsSection>
-      <SettingsSection title="Map">
+  const stageCards: Record<StageId, ReactNode> = {
+    refine: stageRow("refine"),
+    workTheMap: (
+      <>
+        {stageRow("mapTicket")}
         <SettingsCard testID="settings-row-cap">
           <SettingsLine
             label="Parallel conversations"
@@ -294,7 +273,49 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
             />
           </SettingsLine>
         </SettingsCard>
+      </>
+    ),
+    spec: stageRow("spec"),
+    trim: stageRow("trim"),
+    tickets: stageRow("tickets"),
+    implement: (
+      <>
+        {stageRow("implement")}
+        {optionalRow(IMPLEMENTER_ROW)}
+      </>
+    ),
+    settle: stageRow("settle"),
+    review: (
+      <>
+        {REVIEWER_IDS.map(reviewerCard)}
+        {review.custom.map(customCard)}
+        <Button look={{ theme, layout }} label="Add a custom reviewer" disabled={saving} onPress={addReviewer} />
+        {activeReviewers(review).length > 0 && optionalRow(REVIEW_ROW)}
+      </>
+    ),
+    pr: stageRow("pr"),
+    ship: stageRow("ship"),
+  };
+  return (
+    <>
+      {saveError !== null && (
+        <Problem
+          title="The last change was not saved"
+          reason={saveError}
+          action="Reload"
+          onPress={() => reload().then(leave)}
+        />
+      )}
+      <SettingsSection title={ROW_LABELS.default}>
+        <SettingsCard testID="settings-row-default">{fieldsOf("default")}</SettingsCard>
       </SettingsSection>
+      {Object.entries(PHASES).map(([phase, stages]) => (
+        <SettingsSection key={phase} title={phase}>
+          {(Object.keys(stages) as StageId[]).map((stage) => (
+            <Fragment key={stage}>{stageCards[stage]}</Fragment>
+          ))}
+        </SettingsSection>
+      ))}
       <SettingsSection title="Skills">
         <SettingsCard testID="settings-row-skills">
           <SettingsLine
