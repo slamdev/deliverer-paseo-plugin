@@ -20,6 +20,10 @@ export const PHASES = {
   },
 } as const;
 
+export type Phase = keyof typeof PHASES;
+
+export const PHASE_NAMES = Object.keys(PHASES) as [Phase, ...Phase[]];
+
 type NameIn<Stages> = Stages extends unknown ? Stages[keyof Stages] : never;
 
 // Taken from the phases, so that the types refuse a stage that is in none.

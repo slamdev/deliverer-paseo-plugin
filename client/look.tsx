@@ -21,6 +21,8 @@ export function useStyles({ theme, layout }: Look) {
     text: { color: colors.foreground, fontSize: base },
     muted: { color: colors.foregroundMuted, fontSize: base },
     detail: { color: colors.foregroundMuted, fontSize: fontSize?.sm ?? 12 },
+    // Stats after a name, or under it where there is no room.
+    beside: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 8 },
     danger: { color: colors.statusDanger, fontSize: base },
     // Something to press or to type in.
     field: {
@@ -91,6 +93,8 @@ export function Page({ look, title, children }: { look: Look; title: string; chi
 interface HeaderProps {
   look: Look;
   title: string;
+  // The stats beside the title.
+  stats?: string | undefined;
   detail: string;
   // The way back, before the title.
   back?: ReactNode;
@@ -98,7 +102,7 @@ interface HeaderProps {
   children?: ReactNode;
 }
 
-export function Header({ look, title, detail, back, children }: HeaderProps) {
+export function Header({ look, title, stats, detail, back, children }: HeaderProps) {
   const styles = useStyles(look);
   return (
     <View
@@ -115,9 +119,12 @@ export function Header({ look, title, detail, back, children }: HeaderProps) {
     >
       {back}
       <View style={{ flex: 1 }}>
-        <Text style={styles.title} numberOfLines={1}>
-          {title}
-        </Text>
+        <View style={styles.beside}>
+          <Text style={{ ...styles.title, flexShrink: 1 }} numberOfLines={1}>
+            {title}
+          </Text>
+          {stats && <Text style={{ ...styles.detail, flexShrink: 1 }}>{stats}</Text>}
+        </View>
         <Text style={styles.detail} numberOfLines={1}>
           {detail}
         </Text>

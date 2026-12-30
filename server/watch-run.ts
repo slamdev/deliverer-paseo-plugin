@@ -25,12 +25,13 @@ import {
   type StoredAgent,
   type StoredChild,
   type StoredRun,
+  withChildren,
 } from "./run-store";
 import { toSettable } from "./set-result";
 import { findStage } from "./stages";
 import { findCode } from "./stages/pr-or-branch";
 import { answersKnownTo } from "./stages/retry";
-import { statsOfAgent, statsOfChild, statsOfStage } from "./stats";
+import { statsOfAgent, statsOfChild, statsOfStage, sumsOfRun } from "./stats";
 import { childrenAtUsageLimit, readChildState, readState, seenWithChildren, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
 
@@ -129,6 +130,7 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean, now: num
   const shown = STAGE_IDS.filter((stage) => isShown(run, stage, reviewIsOn));
   return {
     work: run.work,
+    ...sumsOfRun(run, now),
     stages: shown.map((stage) => {
       const agents = run.agents
         .filter((agent) => agent.stage === stage)
@@ -171,6 +173,13 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean, now: num
   };
 }
 
+// The times are told in whole minutes.
+const SEND_AGAIN_MS = 60_000;
+
+// Whether its times go on without any news of it.
+const timesMoveOn = (run: StoredRun) =>
+  !isFinished(run) || run.agents.flatMap(withChildren).some(({ inTurn }) => inTurn);
+
 export function handleWatchRun(
   server: PluginServerContext,
   runs: RunStore,
@@ -203,9 +212,21 @@ export function handleWatchRun(
       review.subscribe(send),
     ];
     send();
+    let timer: NodeJS.Timeout;
+    const sendLater = () => {
+      timer = setTimeout(() => {
+        const current = runs.get(workspaceId);
+        if (current && timesMoveOn(current)) send();
+        sendLater();
+      }, SEND_AGAIN_MS).unref();
+    };
+    sendLater();
     // No stage of a finished run ends any more, after which the notes would be looked at again.
     const run = runs.get(workspaceId);
     if (run && isFinished(run) && toLeftovers(run)) void clear(workspaceId);
-    return () => stops.forEach((stop) => stop());
+    return () => {
+      clearTimeout(timer);
+      stops.forEach((stop) => stop());
+    };
   });
 }
