@@ -1,11 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { Uses } from "../shared/run";
 import { findAgent, type RunStore } from "./run-store";
 
 type Paseo = PluginServerContext["paseo"];
 type Snapshot = NonNullable<Awaited<ReturnType<ReturnType<Paseo["agents"]["ref"]>["refresh"]>>>["agent"];
 
-// What Paseo says about an agent now, as far as a state depends on it.
+// What Paseo says about an agent now, as far as a state or the stats depend on it.
 export interface Seen {
   // Also when the next turn follows the last one at once, for example for a message that waited.
   inTurn: boolean;
@@ -28,6 +29,7 @@ export interface Seen {
   endedTurnId?: string;
   // Why that turn failed.
   error?: string;
+  uses?: Uses;
 }
 
 const NOTHING: Seen = {
@@ -59,6 +61,12 @@ const WATCH_NEWS_TAKES_MS = 60_000;
 // every word that they write.
 const LOOK_AGAIN_MS = 60_000;
 
+function readUses({ provider, model, runtimeInfo, effectiveThinkingOptionId: thinking }: Snapshot): Uses {
+  // The configured one can be missing or another name of the one that runs.
+  const running = runtimeInfo?.model ?? model;
+  return { provider, ...(running && { model: running }), ...(thinking && { thinking }) };
+}
+
 function read(agent: Snapshot): Seen {
   const { status, nextTurnPending, pendingPermissions, backgroundWork, waitingOn = 0, archivedAt } = agent;
   // As Paseo counts them for `waitingOn`, which adds the agents.
@@ -75,6 +83,7 @@ function read(agent: Snapshot): Seen {
     isClosed: status === "closed",
     ...(agent.lastSettledTurnId && { endedTurnId: agent.lastSettledTurnId }),
     ...(agent.lastError && { error: agent.lastError }),
+    uses: readUses(agent),
   };
 }
 

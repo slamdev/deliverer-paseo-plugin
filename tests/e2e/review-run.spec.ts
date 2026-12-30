@@ -142,29 +142,29 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   const outline = runTab.getByRole("group", { name: "Run outline" }).getByRole("listitem");
   const agent = (title: string) => outline.filter({ hasText: title });
   await expect(runTab.getByText("Review started with")).toBeVisible({ timeout: 40_000 });
-  await expect(agent("Code review")).toHaveText("Code reviewrunning");
-  await expect(agent("Security review")).toHaveText("Security reviewrunning");
-  await expect(agent("Wording")).toHaveText("Wordingrunning");
+  await expect(agent("Code review")).toContainText("Code reviewrunning");
+  await expect(agent("Security review")).toContainText("Security reviewrunning");
+  await expect(agent("Wording")).toContainText("Wordingrunning");
   await expect(outline.last()).toHaveText("Rolloutnot started");
   goOn(workspace, "review");
 
-  await expect(agent("Fixes of round 1")).toHaveText("Fixes of round 1running", { timeout: 20_000 });
-  await expect(agent("Code review")).toHaveText("Code reviewfinished");
-  await expect(agent("Security review")).toHaveText("Security reviewfinished");
-  await expect(agent("Wording")).toHaveText("Wordingfinished");
+  await expect(agent("Fixes of round 1")).toContainText("Fixes of round 1running", { timeout: 20_000 });
+  await expect(agent("Code review")).toContainText("Code reviewfinished");
+  await expect(agent("Security review")).toContainText("Security reviewfinished");
+  await expect(agent("Wording")).toContainText("Wordingfinished");
   goOn(workspace, "fix");
 
   await expect(runTab.getByText("Merge started with")).toBeVisible({ timeout: 40_000 });
   await expect(runTab.getByText(mergeBody)).toBeVisible();
-  await expect(agent("Slow comment")).toHaveText("Slow commentrunning");
-  await expect(agent("Quick comment")).toHaveText("Quick commentrunning");
+  await expect(agent("Slow comment")).toContainText("Slow commentrunning");
+  await expect(agent("Quick comment")).toContainText("Quick commentrunning");
   await expect(runTab.getByText("Shipped", { exact: true })).toHaveCount(0);
   goOn(workspace, "merge");
 
   // The human has answered nothing.
   await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible();
   await expect(runTab.getByText(mergeBody)).toHaveCount(0);
-  await expect(agent("Slow comment")).toHaveText("Slow commentstopped");
+  await expect(agent("Slow comment")).toContainText("Slow commentstopped");
   await expect(runTab.getByText("The release is there")).toBeVisible();
   await expect(outline).toContainText([
     "Refine",

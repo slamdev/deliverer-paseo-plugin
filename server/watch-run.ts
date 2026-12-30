@@ -30,6 +30,7 @@ import { toSettable } from "./set-result";
 import { findStage } from "./stages";
 import { findCode } from "./stages/pr-or-branch";
 import { answersKnownTo } from "./stages/retry";
+import { statsOfAgent, statsOfStage } from "./stats";
 import { childrenAtUsageLimit, readChildState, readState, seenWithChildren, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
 
@@ -72,6 +73,7 @@ function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): Chil
         {
           id: child.id,
           name: nameOfChild(child),
+          stats: statsOfAgent(child),
           state: readChildState(run, agent, child, seenWithChildren(seen, child, agent.children)),
           depth,
           ...(limited.includes(child) && { atUsageLimit: true }),
@@ -135,6 +137,7 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView
         .map((agent) => ({
           id: agent.id,
           name: nameOf(agent),
+          stats: statsOfAgent(agent),
           ...(agent.ticket && { ticketType: agent.ticket.type }),
           ...(agent.dismissed === "replaced" && { replaced: true }),
           ...(canBeReplaced(agent) && { retry: toRetry(run, agent) }),
@@ -151,6 +154,7 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView
       return {
         name: STAGE_NAMES[stage],
         state: stageState(run, stage, seen),
+        stats: statsOfStage(run.agents.filter((agent) => agent.stage === stage)),
         agents,
         ...(run.agents.some((agent) => endsStage(agent, stage)) && { setByHand: true }),
         ...(stage === "workTheMap" && { waitingTickets: run.waitingTickets ?? [] }),

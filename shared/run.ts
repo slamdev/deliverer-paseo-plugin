@@ -29,9 +29,28 @@ export const skillsSchema = z.discriminatedUnion("from", [
 
 export type SkillsView = z.infer<typeof skillsSchema>;
 
+// What an agent works with, by the ids of Paseo. What is not known is missing.
+export const usesSchema = z.object({
+  provider: z.string(),
+  model: z.string().optional(),
+  // The thinking level.
+  thinking: z.string().optional(),
+});
+
+export type Uses = z.infer<typeof usesSchema>;
+
+const statsSchema = z.object({
+  // As it is now or was last. Of a stage, each different one of its stage agents once, in the order they started.
+  uses: z.array(usesSchema),
+});
+
+export type StatsView = z.infer<typeof statsSchema>;
+
 const childSchema = z.object({
   id: z.string(),
   name: z.string(),
+  // Missing until something is known.
+  stats: statsSchema.optional(),
   state: z.enum(agentStates),
   // 1 for one that the stage agent started, 2 for a child agent of that one, and so on.
   depth: z.number(),
@@ -67,6 +86,8 @@ const agentSchema = z.object({
   id: z.string(),
   // What the Run tab calls it: a stage agent has the name of its stage, and a ticket agent the title of its ticket.
   name: z.string(),
+  // As for a child agent.
+  stats: statsSchema.optional(),
   // Only for a ticket agent.
   ticketType: ticketTypeSchema.optional(),
   // Whether a fresh agent took its place through Retry. The run no longer waits for it, and its chat stays.
@@ -107,6 +128,8 @@ const agentSchema = z.object({
 const stageSchema = z.object({
   name: z.enum(STAGE_NAMES),
   state: z.enum([...agentStates, "not started"]),
+  // Missing until something is known.
+  stats: statsSchema.optional(),
   // None as long as the stage has not started.
   agents: z.array(agentSchema),
   // Only if the human set its result by hand. On Work the map that is the end of the map, and not of one ticket.
