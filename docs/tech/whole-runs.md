@@ -18,26 +18,26 @@ When a change needs a run, start it without asking the human. CI and `npm run ch
 Take the shortest run that covers the whole change. `--until <stage>` ends it once that stage has started, or the next
 one if the run skips it, so the last stage tried is the one before. Without it, a run goes to its end.
 
-| Change                                                                            | Run                                                                                        |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Paseo's version, or an agent tool or hook that Refine uses                        | `rooms --until spec`                                                                       |
-| Another agent tool or hook                                                        | `rooms --until <the stage after the first that uses it>`                                   |
-| Refine's suffix                                                                   | `--until workTheMap` without a work, because only both show both endings                   |
-| The suffix of Spec, Trim, Tickets or Implement                                    | `rooms --until <the next stage>`                                                           |
-| Work the map                                                                      | `calendar --until spec`                                                                    |
-| The child rules                                                                   | `rooms --until settle`                                                                     |
-| Settle's suffix, or how assumptions are recorded, posted or settled               | [prepared run for Settle](prepared-runs.md#settle)                                         |
-| Review's suffix, or how findings are checked, posted or answered                  | [prepared run for Review](prepared-runs.md#review)                                         |
-| When Review runs, the way from Settle through Review to PR                        | `rooms --review`                                                                           |
-| A new Claude Code that changes `/code-review` or `/security-review`               | `rooms --review`                                                                           |
-| How PR deals with checks                                                          | `rooms`, and [prepared run for PR](prepared-runs.md#pr)                                    |
-| Anything else in PR's suffix                                                      | `rooms --until merge`                                                                      |
-| Merge's first question, or the merge                                              | `rooms`                                                                                    |
-| How Merge deals with comments and PR reviewers                                    | [prepared run for Merge](prepared-runs.md#merge)                                           |
-| A rollout that arrives or fails                                                   | `rooms` if it arrives, [prepared run for Merge](prepared-runs.md#merge) if it fails        |
-| How cut-off agents go on after a restart                                          | `rooms` if the plugin continues them, `calendar` if Paseo does or a question round is open |
-| The text for Continue, Retry, a changed answer, the reminder or an unreadable run | by hand, or name it as not proven in the pull request                                      |
-| A full proof                                                                      | no work, so both                                                                           |
+| Change                                                                            | Run                                                                                                         |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Paseo's version, or an agent tool or hook that Refine uses                        | `rooms --until spec`                                                                                        |
+| Another agent tool or hook                                                        | `rooms --until <the stage after the first that uses it>`                                                    |
+| Refine's suffix                                                                   | `--until workTheMap` without a work, because only both show both endings                                    |
+| The suffix of Spec, Trim, Tickets or Implement                                    | `rooms --until <the next stage>`                                                                            |
+| Work the map                                                                      | `calendar --until spec`                                                                                     |
+| The child rules                                                                   | `rooms --until settle`                                                                                      |
+| Settle's suffix, or how assumptions are recorded, posted or settled               | [prepared run for Settle](prepared-runs.md#settle)                                                          |
+| Review's suffix, or how findings are checked, posted or answered                  | [prepared run for Review](prepared-runs.md#review)                                                          |
+| When Review runs, the way from Settle through Review to PR                        | `rooms --review`                                                                                            |
+| A new Claude Code that changes `/code-review` or `/security-review`               | `rooms --review`                                                                                            |
+| How PR deals with checks                                                          | `rooms`, and [prepared run for PR](prepared-runs.md#pr)                                                     |
+| Anything else in PR's suffix                                                      | `rooms --until merge`                                                                                       |
+| Merge's first question, or the merge                                              | `rooms`                                                                                                     |
+| How Merge deals with comments and PR reviewers                                    | [prepared run for Merge and Rollout](prepared-runs.md#merge-and-rollout)                                    |
+| A rollout that arrives or fails                                                   | `rooms` if it arrives, [prepared run for Merge and Rollout](prepared-runs.md#merge-and-rollout) if it fails |
+| How cut-off agents go on after a restart                                          | `rooms` if the plugin continues them, `calendar` if Paseo does or a question round is open                  |
+| The text for Continue, Retry, a changed answer, the reminder or an unreadable run | by hand, or name it as not proven in the pull request                                                       |
+| A full proof                                                                      | no work, so both                                                                                            |
 
 - **A stage's suffix** is its file in `agent-texts/stages` with the blocks it includes from `agent-texts/shared`. The
   child rules are in the block `child-agents`. A skill's text that a suffix relies on counts as that suffix.
@@ -131,8 +131,9 @@ it.
 
 ## The test repository
 
-[`slamdev/deliverer-paseo-plugin-test`](https://github.com/slamdev/deliverer-paseo-plugin-test) is private and
-permanent. It holds `plant-care`, a small made-up command-line tool.
+[`slamdev/deliverer-paseo-plugin-test`](https://github.com/slamdev/deliverer-paseo-plugin-test) is public and
+permanent. It holds `plant-care`, a small made-up command-line tool. Everybody can read what a run leaves there, the logs
+of its jobs and its closed PRs included, so submit only made-up work.
 
 **Its `main` never moves during a run.** Each run gets a target branch of its own, `target/<name of the run>`, and a
 draft PR into it, which Implement takes over. The merge makes a release: a job tests each push to a target branch, then
