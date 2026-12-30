@@ -35,13 +35,15 @@ test.each<{ run: Partial<Standing>; badge: string; tone: string }>([
   { run: { stage: "Tickets", state: "failed", questions: 2 }, badge: "Tickets failed · 2 questions", tone: "danger" },
   { run: { stage: "Spec", state: "stopped" }, badge: "Spec stopped", tone: "muted" },
   { run: { stage: "Ship", state: "finished", ending: "shipped" }, badge: "Shipped", tone: "success" },
-  { run: { stage: "Ship", state: "finished", ending: "reverted" }, badge: "Reverted", tone: "muted" },
   { run: { stage: "Ship", state: "finished", ending: "closed" }, badge: "PR closed", tone: "muted" },
   {
     run: { stage: "Ship", state: "finished", ending: "unverified" },
     badge: "Merged, rollout not verified",
     tone: "warning",
   },
+  { run: { stage: "Ship", state: "finished", ending: "failed" }, badge: "Merged, rollout failed", tone: "danger" },
+  // Its agent has failed, and the run is not finished.
+  { run: { stage: "Ship", state: "failed" }, badge: "Ship failed", tone: "danger" },
   // Without a forge.
   { run: { stage: "PR", state: "finished" }, badge: "Branch ready", tone: "success" },
   // Its file cannot be read.

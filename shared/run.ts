@@ -40,15 +40,15 @@ const childSchema = z.object({
 });
 
 // How a run with a PR ended.
-export const endingSchema = z.enum(["shipped", "reverted", "closed", "unverified"]);
+export const endingSchema = z.enum(["shipped", "unverified", "failed", "closed"]);
 
 export type Ending = z.infer<typeof endingSchema>;
 
 export const ENDING_NAMES: Record<Ending, string> = {
   shipped: "Shipped",
-  reverted: "Reverted",
-  closed: "PR closed",
   unverified: "Merged, rollout not verified",
+  failed: "Merged, rollout failed",
+  closed: "PR closed",
 };
 
 // What the badge and the notification of a finished run say. The summary has words of its own for a run without an ending,

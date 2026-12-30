@@ -60,12 +60,11 @@ test("the server part has the tried skills with their commit and its date", () =
 const OWN_WORDS = ["Rules for this agent", "Rules for this review", "submitted as text", "None"];
 // The JSON in the command for a thread on GitLab.
 const GITLAB_THREAD = ["position_type", "file"];
-// For Implement also the spec's heading and the input of a tool, and for Ship such an input alone.
+// For Implement also the spec's heading and the input of a tool.
 const OWN_WORDS_OF: Partial<Record<string, string[]>> = {
   implement: ["Testing Decisions", "refs/heads/work", ...GITLAB_THREAD],
   settle: GITLAB_THREAD,
   review: GITLAB_THREAD,
-  ship: ["worktree"],
 };
 
 // Every stage has reported all there is, and nothing that is filled in has quotation marks.

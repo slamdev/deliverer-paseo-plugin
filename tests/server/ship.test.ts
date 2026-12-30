@@ -173,9 +173,9 @@ test("Ship is not started from the beginning, until a stage hands on a branch", 
 
 const ENDINGS = [
   { ending: "shipped", name: "Shipped" },
-  { ending: "reverted", name: "Reverted" },
-  { ending: "closed", name: "PR closed" },
   { ending: "unverified", name: "Merged, rollout not verified" },
+  { ending: "failed", name: "Merged, rollout failed" },
+  { ending: "closed", name: "PR closed" },
 ] as const;
 
 for (const { ending, name } of ENDINGS) {
@@ -195,6 +195,21 @@ for (const { ending, name } of ENDINGS) {
     });
   });
 }
+
+test("a Ship agent that fails is told apart from a rollout that failed, and leaves the run open", async ({
+  paseo,
+  ship,
+  run,
+  outline,
+  standing,
+}) => {
+  ship.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+  await expect.poll(() => titles(paseo)).toEqual(["Ship failed"]);
+  expect(outline()).toEqual(["PR: finished", "Ship: failed"]);
+  expect(standing()).toMatchObject({ stage: "Ship", state: "failed" });
+  expect(standing()).not.toHaveProperty("ending");
+  expect(run()?.summary).toBeNull();
+});
 
 for (const { ending, name } of ENDINGS) {
   test(`Ship is set by hand to "${name}", which ends the run`, async ({
@@ -246,7 +261,7 @@ test("Ship is set by hand to one of its endings and nothing else", async ({ ship
 
 test("Ship reports one of the four endings and nothing else", async ({ ship }) => {
   expect(ship.describeInput("deliverer_report")).toEqual(["ending"]);
-  for (const value of [{}, { ending: "merged" }, { pr }]) {
+  for (const value of [{}, { ending: "merged" }, { ending: "reverted" }, { pr }]) {
     expect(await report(ship, value)).toMatchObject({ isError: true });
   }
 });

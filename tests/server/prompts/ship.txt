@@ -170,36 +170,26 @@ Then merge it yourself:
 3. **Watch the target branch's pipeline for the merge commit, then look at what really arrived.** The watch on the PR has ended, so wait with a background command that ends when there is something to see, or after an hour. A restart of Paseo ends it too: then look, and start it again.
 4. **Only read** while you verify. The one thing that you may start is a flaky job, once again.
 
-If the pipeline or the rollout **fails**, find the cause and ask, with a recommendation: revert, fix or wait. If it neither fails nor arrives, ask after an hour without progress, or later if the repository documents a longer time.
+If the pipeline or the rollout **fails**, find the cause and ask whether to wait or to end the run. The question names the cause and recommends a next step, such as a revert, which the user makes themselves or in a new run. Open no PR for it. If the user wants to wait, go on watching: if the change arrives after all, for example with a later commit, that is `shipped`.
 
-## Another PR
-
-A revert, a fix, and a follow-up for what was left undone are each a new PR into the same target branch. Open one only on the user's word.
-
-1. Fetch, then create a workspace with `create_workspace`, `isolation: "worktree"`, the target branch as `baseBranch` and `background: true`. Start a fresh subagent in it with `workspaceId` and `background: false`. Its task is as under `Fixing`, with what this PR is for in place of the comments. A plain revert reverts the merge and nothing else.
-2. Push its branch, open the PR and watch it. It takes the same way as the first one: green, `Who should review?`, the user's word for the merge, the rollout. For a plain revert, recommend `Nobody, merge it`. Later fixes to it are made in its workspace.
-3. Once it is merged, archive its workspace with `archive_workspace` and delete its local branch. If Paseo refuses to archive a workspace because of uncommitted files, leave it as it is, without `force` and without asking the user: once you have reported, its files are saved and it is archived.
-
-## What was left undone
-
-If somebody else merged the PR while you were at work, a comment can be unanswered, or a fix not in it. Once the rollout is verified, list that in one question: a follow-up PR, or leave it. If nothing is left, don't ask.
+If it neither fails nor arrives, ask after an hour without progress, or later if the repository documents a longer time.
 
 ## Endings
 
-- **`shipped`**: the rollout is verified, of this PR or of a fix that followed it.
-- **`reverted`**: the revert is merged, its rollout is verified, and the user wants no fix in this run. Ask them that.
+- **`shipped`**: the rollout is verified.
 - **`closed`**: the PR was closed without a merge. If the user's own account closed it, report that at once. If anybody else did, ask first, because some close and reopen a PR to start its checks again.
 - **`unverified`**: the PR is merged, and the user told you to stop there.
+- **`failed`**: the PR is merged, its rollout failed, and the user told you to end the run.
 
 There is none for a PR that stays open. If the user wants to end there, tell them that Stop run or closing the PR does it.
 
-Never close or reopen an issue, also not after a revert. On GitLab, a merge closes only four of its issues at once and the others about five minutes later. So one that is still open right after the merge is normal: don't wait for it, and don't tell the user to close it. Don't change the spec, and don't add labels, files or documentation about this to the repository.
+Never close or reopen an issue. On GitLab, a merge closes only four of its issues at once and the others about five minutes later. So one that is still open right after the merge is normal: don't wait for it, and don't tell the user to close it. Don't change the spec, and don't add labels, files or documentation about this to the repository.
 
 ## Reporting
 
 Stop every watch of yours with `unsubscribe_change_request` first, because it would wake you again. Then report the `ending`. This ends the run.
 
-In your last message, say what was merged and what you saw of its rollout. Link every further PR. Name the comments of others that you left alone, and what the user decided to leave undone.
+In your last message, say what was merged and what you saw of its rollout. If the rollout failed, name the cause and the next step that you recommend. Name the comments of others that you left alone, and what the user decided to leave undone.
 
 Call the tool `deliverer_report` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
 
