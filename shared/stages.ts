@@ -1,17 +1,25 @@
-// In the order of a run. One without a map skips Work the map, one without a reviewer that is on skips Review, and one
-// without a forge has no Ship.
-export const STAGE_NAMES = {
-  refine: "Refine",
-  workTheMap: "Work the map",
-  spec: "Spec",
-  trim: "Trim",
-  tickets: "Tickets",
-  implement: "Implement",
-  settle: "Settle",
-  review: "Review",
-  pr: "PR",
-  ship: "Ship",
+// The phases with their stages, both in the order of a run. One without a map skips Work the map, one without a reviewer
+// that is on skips Review, and one without a forge has no Ship.
+export const PHASES = {
+  Plan: {
+    refine: "Refine",
+    workTheMap: "Work the map",
+    spec: "Spec",
+    trim: "Trim",
+    tickets: "Tickets",
+  },
+  Build: {
+    implement: "Implement",
+    settle: "Settle",
+    review: "Review",
+    pr: "PR",
+  },
+  Ship: {
+    ship: "Ship",
+  },
 } as const;
+
+export const STAGE_NAMES = { ...PHASES.Plan, ...PHASES.Build, ...PHASES.Ship };
 
 export type StageId = keyof typeof STAGE_NAMES;
 
