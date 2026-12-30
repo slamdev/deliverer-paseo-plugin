@@ -354,7 +354,7 @@ function childrenWarnings(run: StoredRun, agents: PaseoAgents) {
 
 // Paseo can be set to archive a worktree once its PR is merged. A warning keeps it from doing so before Ship's end.
 const shipWarnings = (run: StoredRun) =>
-  run.agents.some(({ stage }) => stage === "ship") && !isFinished(run)
+  run.agents.some(({ stage }) => stage === "merge") && !isFinished(run)
     ? [
         {
           code: "ship.unfinished",

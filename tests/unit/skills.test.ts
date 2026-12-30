@@ -158,7 +158,7 @@ const SKILL_OF: Record<keyof typeof STAGES, keyof typeof SKILLS | null> = {
   settle: "grilling",
   review: null,
   pr: "pr",
-  ship: null,
+  merge: null,
 };
 
 // The stored prompts of the server tests hold only the suffix.

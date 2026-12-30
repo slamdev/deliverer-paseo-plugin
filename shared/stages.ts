@@ -15,7 +15,7 @@ export const PHASES = {
     pr: "PR",
   },
   Ship: {
-    ship: "Ship",
+    merge: "Merge",
   },
 } as const;
 
@@ -32,9 +32,9 @@ interface Reporting {
   report?: { branch?: string | undefined } | undefined;
 }
 
-// Whether no stage follows what this agent has reported. Ship needs a PR, so without a forge the run ends at PR.
+// Whether no stage follows what this agent has reported. Merge needs a PR, so without a forge the run ends at PR.
 export const reportsLast = ({ stage, report }: Omit<Reporting, "finished">) =>
-  stage === "ship" || (stage === "pr" && report?.branch !== undefined);
+  stage === "merge" || (stage === "pr" && report?.branch !== undefined);
 
 // Whether this agent has finished the whole run.
 export const endsRun = (agent: Reporting) => agent.finished && reportsLast(agent);

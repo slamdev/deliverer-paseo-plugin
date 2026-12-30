@@ -129,7 +129,7 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
-  const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Ship"];
+  const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Merge"];
   await expect(outline).toContainText(stages);
   await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await answerRound(runTab, "Do visitors pay a deposit?", "Can they cancel?");
@@ -177,17 +177,17 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   const overruled = outline.filter({ hasText: "Overruled" });
   await expect(overruled).toHaveText("Overruledrunning");
   await expect(outline.nth(6)).toHaveText(/^Settlerunning/);
-  await expect(outline.last()).toHaveText("Shipnot started");
+  await expect(outline.last()).toHaveText("Mergenot started");
   goOn(workspace, "change it");
 
-  await expect(runTab.getByText("Ship started with")).toBeVisible({ timeout: 20_000 });
+  await expect(runTab.getByText("Merge started with")).toBeVisible({ timeout: 20_000 });
   const comment = outline.filter({ hasText: "Early comment" });
   await expect(comment).toHaveText("Early commentrunning");
   await expect(runTab.getByText(openComment)).toBeVisible();
-  await expect(outline.filter({ hasText: /^Ship/ })).toHaveText(/^Ship1 question/);
+  await expect(outline.filter({ hasText: /^Merge/ })).toHaveText(/^Merge1 question/);
   goOn(workspace, "fix the comment");
 
-  // The end of its implementer wakes Ship, whose new round takes the place of the open one.
+  // The end of its implementer wakes Merge, whose new round takes the place of the open one.
   await expect(runTab.getByText(nothingOpen)).toBeVisible();
   await expect(runTab.getByText(openComment)).toHaveCount(0);
   await expect(comment).toHaveText("Early commentfinished");

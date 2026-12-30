@@ -111,7 +111,7 @@ const headings = () =>
 // The headings of phases and the names of stages, from top to bottom.
 const phasesAndStages = () =>
   within(screen.getByRole("list", { name: "Run outline" }))
-    .getAllByText(/^(Plan|Build|Ship|Refine|Work the map|Spec|Trim|Tickets|Implement|Settle|Review|PR)$/)
+    .getAllByText(/^(Plan|Build|Ship|Refine|Work the map|Spec|Trim|Tickets|Implement|Settle|Review|PR|Merge)$/)
     .map(({ textContent }) => textContent);
 
 const withStages = (...names: string[]): RunView => ({
@@ -128,7 +128,7 @@ for (const [view, compact] of [
   ["on a phone", true],
 ] as const) {
   test(`${view}, the outline has the stages of each phase under its name`, async () => {
-    const later = ["Work the map", "Spec", "Trim", "Tickets", "Implement", "Settle", "Review", "PR", "Ship"];
+    const later = ["Work the map", "Spec", "Trim", "Tickets", "Implement", "Settle", "Review", "PR", "Merge"];
     server.send(runSubscription, { run: withStages(...later) });
     openRunTab(undefined, compact);
     await screen.findByLabelText("Chat of agent-1");
@@ -147,7 +147,7 @@ for (const [view, compact] of [
       "Review",
       "PR",
       "Ship",
-      "Ship",
+      "Merge",
     ]);
   });
 }

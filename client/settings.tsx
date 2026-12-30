@@ -54,7 +54,7 @@ const FIELDS: [Field, string][] = [
 const SAME_AS_DEFAULT = "Same as Default";
 const REVIEWS = "Applies to the agent that checks the findings, not to the reviewers.";
 const IMPLEMENTS =
-  "Applies to every child agent under Implement, Settle and Ship, and to those that fix what Review finds.";
+  "Applies to every child agent under Implement, Settle and Merge, and to those that fix what Review finds.";
 
 interface OptionalRow {
   name: RowName;
@@ -294,7 +294,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       </>
     ),
     pr: stageRow("pr"),
-    ship: stageRow("ship"),
+    merge: stageRow("merge"),
   };
   return (
     <>

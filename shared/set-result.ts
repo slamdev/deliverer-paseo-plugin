@@ -4,7 +4,7 @@ import { endingSchema, stageIdSchema } from "./run";
 import type { StageId } from "./stages";
 
 // What the human can enter as the result of a stage: one of these. On Work the map that is a ticket that is closed, by
-// its reference, or that nothing of the map is left to work. On Ship it is the ending itself.
+// its reference, or that nothing of the map is left to work. On Merge it is the ending itself.
 export const RESULT_FIELDS = {
   refine: ["map", "briefing"],
   workTheMap: ["ticket", "complete"],
@@ -15,7 +15,7 @@ export const RESULT_FIELDS = {
   settle: ["pr", "branch"],
   review: ["pr", "branch"],
   pr: ["pr", "branch"],
-  ship: endingSchema.options,
+  merge: endingSchema.options,
 } as const satisfies Record<StageId, readonly string[]>;
 
 export type ResultField = (typeof RESULT_FIELDS)[StageId][number];

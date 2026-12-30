@@ -119,16 +119,16 @@ test.each<[Settable["stage"], string, string]>([
   ["settle", "Branch, without a forge", GOES_ON],
   ["pr", "PR", GOES_ON],
   ["pr", "Branch, without a forge", ENDS],
-  ["ship", "Merged, rollout failed", ENDS],
+  ["merge", "Merged, rollout failed", ENDS],
 ])("the form for %s with %s says whether the run ends", async (stage, choice, sentence) => {
   await openForm(only(stage));
-  expect(form().getByText(stage === "ship" ? ENDS : GOES_ON)).toBeTruthy();
+  expect(form().getByText(stage === "merge" ? ENDS : GOES_ON)).toBeTruthy();
   await press(form().getByRole("radio", { name: choice }));
   expect(form().getByText(sentence)).toBeTruthy();
 });
 
-test("the form for Ship asks which of the four endings it is, and nothing is typed", async () => {
-  await openForm(only("ship", ["Ship"]));
+test("the form for Merge asks which of the four endings it is, and nothing is typed", async () => {
+  await openForm(only("merge", ["Merge"]));
   const endings = form().getAllByRole("radio");
   expect(endings.map((radio) => radio.getAttribute("aria-label"))).toEqual([
     "Shipped",
@@ -136,12 +136,12 @@ test("the form for Ship asks which of the four endings it is, and nothing is typ
     "Merged, rollout failed",
     "PR closed",
   ]);
-  expect(notes()).toEqual([`${STOPS}Ship`]);
+  expect(notes()).toEqual([`${STOPS}Merge`]);
   expect(canSend()).toBe(false);
   await press(form().getByRole("radio", { name: "Merged, rollout failed" }));
   expect(form().queryByRole("textbox")).toBeNull();
   await send();
-  expect(sent()).toEqual([{ workspaceId: "workspace-1", stage: "ship", field: "failed", value: "" }]);
+  expect(sent()).toEqual([{ workspaceId: "workspace-1", stage: "merge", field: "failed", value: "" }]);
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 

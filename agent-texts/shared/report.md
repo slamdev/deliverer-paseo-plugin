@@ -1,15 +1,15 @@
 ---
 sent: To every stage agent, at the end
 values:
-  isLastStage: Whether no stage follows, as after Ship, and after PR where that starts from a branch
+  isLastStage: Whether no stage follows, as after Merge, and after PR where that starts from a branch
 usedIn:
   - stages/implement
   - stages/map-agent
+  - stages/merge
   - stages/pr
   - stages/refine
   - stages/review
   - stages/settle
-  - stages/ship
   - stages/spec
   - stages/ticket-agent
   - stages/tickets

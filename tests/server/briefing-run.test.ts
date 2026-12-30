@@ -203,11 +203,11 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   const all = paseo.plugin.watch(allRunsSubscription, {});
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const prAgent = await play(await play(implement, { pr }, "Settle"), { pr }, "PR");
-  const ship = await play(prAgent, { pr }, "Ship");
-  expect(await report(ship, { ending: "shipped" })).toEqual(ACCEPTED);
+  const merge = await play(prAgent, { pr }, "Merge");
+  expect(await report(merge, { ending: "shipped" })).toEqual(ACCEPTED);
   expect(events.at(-1)?.run?.summary).toBeNull();
 
-  ship.endTurn();
+  merge.endTurn();
   const root = realpathSync(paseo.workspace(workspaceId).directory);
   const summary = { root, ending: "shipped", pr, branch: null, briefing, map: null, spec, tickets };
   await expect.poll(() => events.at(-1)?.run?.summary).toEqual(summary);
@@ -216,12 +216,12 @@ test("a finished run has a summary, and writing to its agents changes nothing in
 
   expect(finished?.run?.stages.map(({ state }) => state)).toEqual(Array(8).fill("finished"));
   // There was no map to work.
-  const names = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Ship"];
+  const names = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Merge"];
   expect(finished?.run?.stages.map(({ name }) => name)).toEqual(names);
 
   const lateReports = new Map<Agent, object>([
     [prAgent, { branch: "newsletter" }],
-    [ship, { ending: "closed" }],
+    [merge, { ending: "closed" }],
   ]);
   for (const agent of paseo.agents) {
     await agent.hear("Why?");
@@ -232,7 +232,7 @@ test("a finished run has a summary, and writing to its agents changes nothing in
   expect(paseo.agents).toHaveLength(8);
   expect(events.at(-1)).toEqual(finished);
   expect(all.events.at(-1)).toEqual({
-    runs: [{ workspaceId, stage: "Ship", state: "finished", ending: "shipped", questions: 0 }],
+    runs: [{ workspaceId, stage: "Merge", state: "finished", ending: "shipped", questions: 0 }],
     isChange: true,
   });
 
@@ -251,8 +251,8 @@ test("a run whose last agent has reported finishes in spite of a stop, and can't
   const all = paseo.plugin.watch(allRunsSubscription, {});
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const prAgent = await play(await play(implement, { pr }, "Settle"), { pr }, "PR");
-  const ship = await play(prAgent, { pr }, "Ship");
-  await report(ship, { ending: "shipped" });
+  const merge = await play(prAgent, { pr }, "Merge");
+  await report(merge, { ending: "shipped" });
   await paseo.plugin.call(stopRunRpc, { workspaceId });
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr });
 
@@ -260,7 +260,7 @@ test("a run whose last agent has reported finishes in spite of a stop, and can't
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(events.at(-1)?.run).not.toHaveProperty("stopped");
-  expect(all.events.at(-1)).toMatchObject({ runs: [{ stage: "Ship", state: "finished" }] });
+  expect(all.events.at(-1)).toMatchObject({ runs: [{ stage: "Merge", state: "finished" }] });
 });
 
 // What a stage started with stays, whatever it reports itself.
@@ -269,7 +269,7 @@ test("the Run tab shows what each stage started with", async ({ paseo, workspace
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const settle = await play(implement, { branch: "newsletter" }, "Settle");
   const prAgent = await play(settle, { branch: "newsletter" }, "PR");
-  await play(prAgent, { pr }, "Ship");
+  await play(prAgent, { pr }, "Merge");
   expect(events.at(-1)?.run?.stages.map(({ agents }) => agents[0]?.startedWith)).toEqual([
     work,
     briefing,
@@ -306,8 +306,8 @@ test("the summary says where paths start when the workspace is a folder below", 
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   const implement = await play(ticketsAgent, { tickets }, "Implement");
   const prAgent = await play(await play(implement, { pr }, "Settle"), { pr }, "PR");
-  const ship = await play(prAgent, { pr }, "Ship");
-  await report(ship, { ending: "shipped" });
-  ship.endTurn();
+  const merge = await play(prAgent, { pr }, "Merge");
+  await report(merge, { ending: "shipped" });
+  merge.endTurn();
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ root, spec });
 });
