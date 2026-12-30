@@ -227,7 +227,7 @@ test("a run with a Ship agent is unreadable, and its file stays as it was", asyn
 });
 
 // Such a run was stopped between PR and Ship, so its file names no stage after PR.
-test("a run that ended before Ship goes on with Merge", async ({ paseo, workspaceId }) => {
+test("a run that was stopped before Ship goes on with Merge", async ({ paseo, workspaceId }) => {
   await finish(await startImplement(paseo, workspaceId), { pr });
   await finish(await paseo.waitForAgent("Settle"), { pr });
   const prAgent = await paseo.waitForAgent("PR");

@@ -44,7 +44,7 @@ export const endingSchema = z.enum(["shipped", "unverified", "failed", "closed"]
 
 export type Ending = z.infer<typeof endingSchema>;
 
-// Merge reports the other one.
+// Only Merge reports `closed`.
 export const rolloutEndingSchema = endingSchema.exclude(["closed"]);
 
 export const ENDING_NAMES: Record<Ending, string> = {
