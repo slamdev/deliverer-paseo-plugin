@@ -46,7 +46,7 @@ Without a forge there is no PR: write the body as a message in this chat.
 
 ## Reporting
 
-When the PR is ready for review, report it as `pr`. The next stage takes it from there to its rollout, with its reviews and later checks. Without a forge, report the `branch`, which ends the run.
+When the PR is ready for review, report it as `pr`. The next stage takes it from there to its merge, with its reviews and later checks. Without a forge, report the `branch`, which ends the run.
 
 Call the tool `deliverer_report` once. The run moves on at that moment, so never call it while you wait for the user or for an agent.
 

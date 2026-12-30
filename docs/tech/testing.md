@@ -148,11 +148,13 @@ throwaway Paseo, the instance `e2e`, so two runs at once in one worktree stop ea
 
 Four tests play a run from `/deliver` to its summary. What they share is in `play-run.ts`.
 
-- **`briefing-run.spec.ts`**: the ordinary way, over a briefing to a merge on the human's answer.
-- **`map-run.spec.ts`**: over a map, and without a forge, so it ends at PR without Merge.
+- **`briefing-run.spec.ts`**: the ordinary way, over a briefing to a merge on the human's answer and a rollout that
+  arrives.
+- **`map-run.spec.ts`**: over a map, and without a forge, so it ends at PR without Merge and Rollout.
 - **`review-run.spec.ts`**: two rounds of Review, with Claude's two reviewers and a custom one. The PR is merged while
-  Merge has a question round open. The script decides who looks again, so this doesn't prove that an agent would.
-- **`early-merge-run.spec.ts`**: the PR was merged before Merge started.
+  Merge has a question round open, and Rollout still ends the run. The script decides who looks again, so this
+  doesn't prove that an agent would.
+- **`early-merge-run.spec.ts`**: the PR was merged before Merge started, which hands on to Rollout without a question.
 
 ### Writing one
 

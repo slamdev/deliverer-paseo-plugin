@@ -14,6 +14,7 @@ usedIn:
   - stages/pr
   - stages/refine
   - stages/review
+  - stages/rollout
   - stages/settle
   - stages/spec
   - stages/ticket-agent

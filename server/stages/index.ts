@@ -15,6 +15,7 @@ import { findCode } from "./pr-or-branch";
 import { refine } from "./refine";
 import { review } from "./review";
 import { retryValues } from "./retry";
+import { rollout } from "./rollout";
 import { settle } from "./settle";
 import { spec } from "./spec";
 import { ticketAgent } from "./ticket-agent";
@@ -66,6 +67,7 @@ export const STAGES = {
   review,
   pr,
   merge,
+  rollout,
 } satisfies Record<string, Stage>;
 
 export function findStage({ stage, ticket }: Pick<StoredAgent, "stage" | "ticket">): Stage {

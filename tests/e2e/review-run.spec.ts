@@ -25,7 +25,7 @@ const wordingReview = `${wording.prompt}\n\n${rules.trimEnd()}`;
 const bug = "A table can be booked twice";
 const nit = "“Full” can mean the room or the day";
 const fix = "Refuse a second booking";
-const mergeBody = "Rolled out means a release. Two comments are being fixed.";
+const mergeBody = "Two comments are being fixed.";
 
 const child = (title: string, provider: string, initialPrompt: string) => ({
   tool: "create_agent",
@@ -89,9 +89,12 @@ const script: Script = [
     steps: [
       { tool: "cancel_agent", input: { agentId: "{{slow.agentId}}" } },
       { tool: "deliverer_ask", input: { questions: [] } },
-      report({ ending: "shipped" }),
-      { say: "The release is there" },
+      report({ merged: true }),
     ],
+  },
+  {
+    prompt: `The PR ${pr} is merged.`,
+    steps: [report({ ending: "shipped" }), { say: "The release is there" }],
   },
   // Paseo also tells Merge of the one that it stopped itself.
   { prompt: 'source-agent-title="Slow comment"', steps: [{ say: "I stopped that one" }] },
@@ -142,7 +145,7 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   await expect(agent("Code review")).toHaveText("Code reviewrunning");
   await expect(agent("Security review")).toHaveText("Security reviewrunning");
   await expect(agent("Wording")).toHaveText("Wordingrunning");
-  await expect(outline.last()).toHaveText("Mergenot started");
+  await expect(outline.last()).toHaveText("Rolloutnot started");
   goOn(workspace, "review");
 
   await expect(agent("Fixes of round 1")).toHaveText("Fixes of round 1running", { timeout: 20_000 });
@@ -173,6 +176,7 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
     "Review",
     "PR",
     "Merge",
+    "Rollout",
   ]);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
 

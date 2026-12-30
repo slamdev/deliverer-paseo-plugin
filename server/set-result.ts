@@ -80,6 +80,7 @@ function readTickets(lines: string[]): Report["tickets"] | null {
 function toReport(field: ResultField, typed: string): Report | string {
   if (field === "complete") return { complete: true };
   if (field === "ticket") return { outcome: "closed" };
+  if (field === "merged") return { merged: true };
   const { data: ending } = endingSchema.safeParse(field);
   if (ending) return { ending };
   if (typed === "") return "Enter the result first.";

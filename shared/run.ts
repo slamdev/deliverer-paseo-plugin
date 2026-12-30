@@ -44,6 +44,9 @@ export const endingSchema = z.enum(["shipped", "unverified", "failed", "closed"]
 
 export type Ending = z.infer<typeof endingSchema>;
 
+// Merge reports the other one.
+export const rolloutEndingSchema = endingSchema.exclude(["closed"]);
+
 export const ENDING_NAMES: Record<Ending, string> = {
   shipped: "Shipped",
   unverified: "Merged, rollout not verified",
@@ -118,7 +121,7 @@ const summarySchema = z.object({
   root: z.string(),
   // How it ended. `null` without a forge, where the run ends with a branch.
   ending: endingSchema.nullable(),
-  // The web address of the one that Merge started from, or `null` as above.
+  // The web address of the one that was to be merged, or `null` as above.
   pr: z.string().nullable(),
   branch: z.string().nullable(),
   // One of the two: a map unless there was none.

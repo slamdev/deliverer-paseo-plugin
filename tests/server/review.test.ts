@@ -381,8 +381,14 @@ test("without a forge, Review starts with the branch that Settle reported, as in
   expect((await paseo.waitForAgent("PR")).created.prompt).toContain("This run's code is on the branch `letters`.");
 });
 
-const NOT_YET = ["Settle: running", "PR: not started", "Merge: not started"];
-const WITH_REVIEW = ["Settle: running", "Review: not started", "PR: not started", "Merge: not started"];
+const NOT_YET = ["Settle: running", "PR: not started", "Merge: not started", "Rollout: not started"];
+const WITH_REVIEW = [
+  "Settle: running",
+  "Review: not started",
+  "PR: not started",
+  "Merge: not started",
+  "Rollout: not started",
+];
 
 test("the open Run tab follows whether a reviewer is on until the run moves on from Settle, and what comes then stays", async ({
   paseo,
@@ -400,17 +406,27 @@ test("the open Run tab follows whether a reviewer is on until the run moves on f
   paseo.settings = on;
   await finish(settle, { pr });
   const review = await paseo.waitForAgent("Review");
-  await expect.poll(outline).toEqual(["Settle: finished", "Review: running", "PR: not started", "Merge: not started"]);
+  await expect
+    .poll(outline)
+    .toEqual(["Settle: finished", "Review: running", "PR: not started", "Merge: not started", "Rollout: not started"]);
   const badges = paseo.plugin.watch(allRunsSubscription, {});
   expect(badges.events).toMatchObject([{ runs: [{ stage: "Review", state: "running" }] }]);
 
   // Too late for this run.
   paseo.settings = off;
   await aWhile();
-  expect(outline()).toEqual(["Settle: finished", "Review: running", "PR: not started", "Merge: not started"]);
+  expect(outline()).toEqual([
+    "Settle: finished",
+    "Review: running",
+    "PR: not started",
+    "Merge: not started",
+    "Rollout: not started",
+  ]);
   await finish(review, { pr });
   await finish(await paseo.waitForAgent("PR"), { pr });
-  await expect.poll(outline).toEqual(["Settle: finished", "Review: finished", "PR: finished", "Merge: not started"]);
+  await expect
+    .poll(outline)
+    .toEqual(["Settle: finished", "Review: finished", "PR: finished", "Merge: not started", "Rollout: not started"]);
 });
 
 test("a run that passed Review by never shows it, also when a reviewer is switched on after that", async ({
@@ -426,9 +442,11 @@ test("a run that passed Review by never shows it, also when a reviewer is switch
   const prAgent = await paseo.waitForAgent("PR");
   paseo.settings = on;
   await aWhile();
-  expect(outline()).toEqual(["Settle: finished", "PR: running", "Merge: not started"]);
+  expect(outline()).toEqual(["Settle: finished", "PR: running", "Merge: not started", "Rollout: not started"]);
   await finish(prAgent, { pr });
-  await expect.poll(outline).toEqual(["Settle: finished", "PR: finished", "Merge: not started"]);
+  await expect
+    .poll(outline)
+    .toEqual(["Settle: finished", "PR: finished", "Merge: not started", "Rollout: not started"]);
   expect(titlesAfter(paseo.agents, settle)).toEqual(["PR"]);
 });
 
@@ -441,16 +459,16 @@ test("a Run tab that is opened later shows Review by the reviewers too, also aft
   const names = () => {
     const { events, close } = paseo.plugin.watch(runSubscription, { workspaceId });
     close();
-    return events[0]?.run?.stages.map(({ name }) => name).slice(-3);
+    return events[0]?.run?.stages.map(({ name }) => name).slice(-4);
   };
   paseo.settings = on;
-  await expect.poll(names).toEqual(["Review", "PR", "Merge"]);
+  await expect.poll(names).toEqual(["Review", "PR", "Merge", "Rollout"]);
   await paseo.reloadPlugin();
-  expect(names()).toEqual(["Review", "PR", "Merge"]);
+  expect(names()).toEqual(["Review", "PR", "Merge", "Rollout"]);
   await paseo.reloadPlugin(() => {
     paseo.settings = off;
   });
-  expect(names()).toEqual(["Settle", "PR", "Merge"]);
+  expect(names()).toEqual(["Settle", "PR", "Merge", "Rollout"]);
 });
 
 // The report counts, but the run moves on only when it is continued.
@@ -464,11 +482,17 @@ test("in a stopped run, the reviewers count as they are when the run is continue
   await settle.callTool("deliverer_report", { pr });
   await stop();
   await aWhile();
-  expect(outline()).toEqual(["Settle: finished", "PR: not started", "Merge: not started"]);
+  expect(outline()).toEqual(["Settle: finished", "PR: not started", "Merge: not started", "Rollout: not started"]);
   paseo.settings = on;
   await expect
     .poll(outline)
-    .toEqual(["Settle: finished", "Review: not started", "PR: not started", "Merge: not started"]);
+    .toEqual([
+      "Settle: finished",
+      "Review: not started",
+      "PR: not started",
+      "Merge: not started",
+      "Rollout: not started",
+    ]);
   expect(titlesAfter(paseo.agents, settle)).toEqual([]);
   await goOn();
   await paseo.waitForAgent("Review");
@@ -480,12 +504,12 @@ test("settings that can't be read count as off", async ({ paseo, settle, finish,
   await expect.poll(outline).toEqual(WITH_REVIEW);
   paseo.settings = { rows: "damaged", review: reviewers };
   await finish(settle, { pr });
-  await expect.poll(outline).toEqual(["Settle: finished", "PR: failed", "Merge: not started"]);
+  await expect.poll(outline).toEqual(["Settle: finished", "PR: failed", "Merge: not started", "Rollout: not started"]);
 
   paseo.settings = on;
   await goOn();
   await paseo.waitForAgent("PR");
-  expect(outline()).toEqual(["Settle: finished", "PR: running", "Merge: not started"]);
+  expect(outline()).toEqual(["Settle: finished", "PR: running", "Merge: not started", "Rollout: not started"]);
   expect(titlesAfter(paseo.agents, settle)).toEqual(["PR"]);
 });
 
@@ -496,7 +520,13 @@ const NONE_ON = [
     inSettings: true,
   },
 ];
-const REVIEW_FAILED = ["Settle: finished", "Review: failed", "PR: not started", "Merge: not started"];
+const REVIEW_FAILED = [
+  "Settle: finished",
+  "Review: failed",
+  "PR: not started",
+  "Merge: not started",
+  "Rollout: not started",
+];
 
 // `/deliver` was fine, and the settings were changed since.
 test("a Review with a choice that is gone fails to start and says why, until Continue finds it right", async ({
@@ -533,7 +563,9 @@ test("a Review with a choice that is gone fails to start and says why, until Con
   paseo.settings = on;
   await goOn();
   await paseo.waitForAgent("Review");
-  await expect.poll(outline).toEqual(["Settle: finished", "Review: running", "PR: not started", "Merge: not started"]);
+  await expect
+    .poll(outline)
+    .toEqual(["Settle: finished", "Review: running", "PR: not started", "Merge: not started", "Rollout: not started"]);
 });
 
 const asCode = {
@@ -854,5 +886,11 @@ test("Review keeps a reviewer that stopped at a usage limit, and waits for it", 
   review.endTurn();
   await aWhile();
   expect(review.messages).toEqual([]);
-  expect(outline()).toEqual(["Settle: finished", "Review: running", "PR: not started", "Merge: not started"]);
+  expect(outline()).toEqual([
+    "Settle: finished",
+    "Review: running",
+    "PR: not started",
+    "Merge: not started",
+    "Rollout: not started",
+  ]);
 });

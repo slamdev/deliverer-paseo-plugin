@@ -88,6 +88,17 @@ async function startMerge(paseo: Paseo): Promise<Agent> {
   return paseo.waitForAgent("Merge");
 }
 
+// Resolves to the last agent of a run that has finished.
+async function finishRun(paseo: Paseo): Promise<Agent> {
+  const merge = await startMerge(paseo);
+  await merge.callTool("deliverer_report", { merged: true });
+  merge.endTurn();
+  const rollout = await paseo.waitForAgent("Rollout");
+  await rollout.callTool("deliverer_report", { ending: "shipped" });
+  rollout.endTurn();
+  return rollout;
+}
+
 test("the stage's report clears a workspace, and deletes its branch once that is merged", async ({ paseo, play }) => {
   const { agent, workspace } = await play.startChild("sign-up");
   commit(workspace.directory, "form.txt");
@@ -834,21 +845,19 @@ test("an agent that is archived with the run's workspace doesn't go on running i
   play,
 }) => {
   await play.report();
-  const merge = await startMerge(paseo);
-  await merge.callTool("deliverer_report", { ending: "shipped" });
-  merge.endTurn();
+  const rollout = await finishRun(paseo);
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   await expect.poll(() => events.at(-1)?.run?.summary).toBeTruthy();
-  await merge.hear("Try another form");
-  const workspace = merge.createWorkspace("sign-up");
-  await merge.createChild({ title: "Try it", provider: "fake/large", workspaceId: workspace.id });
-  const children = () => events.at(-1)?.run?.stages[7]?.agents[0]?.children;
+  await rollout.hear("Try another form");
+  const workspace = rollout.createWorkspace("sign-up");
+  await rollout.createChild({ title: "Try it", provider: "fake/large", workspaceId: workspace.id });
+  const children = () => events.at(-1)?.run?.stages[8]?.agents[0]?.children;
   await expect.poll(children).toMatchObject([{ state: "running" }]);
   await paseo.archiveWorkspace(workspaceId, { force: true });
   await expect.poll(children).toMatchObject([{ state: "finished" }]);
   await paseo.reloadPlugin();
   const again = paseo.plugin.watch(runSubscription, { workspaceId }).events[0];
-  expect(again?.run?.stages[7]?.agents[0]?.children).toMatchObject([{ state: "finished" }]);
+  expect(again?.run?.stages[8]?.agents[0]?.children).toMatchObject([{ state: "finished" }]);
 });
 
 function initRepository(folder: string): void {
@@ -1365,9 +1374,7 @@ test("a child agent in the run's own workspace has finished once it is archived 
 }) => {
   await play.implement.createChild({ title: "Look", provider: "fake/large" });
   await play.report();
-  const merge = await startMerge(paseo);
-  await merge.callTool("deliverer_report", { ending: "shipped" });
-  merge.endTurn();
+  await finishRun(paseo);
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   const children = () => events.at(-1)?.run?.stages[4]?.agents[0]?.children;
   await expect.poll(children).toMatchObject([{ state: "running" }]);
@@ -1856,9 +1863,7 @@ test("what is left is looked at again when the Run tab of a finished run is open
   const hook = path.join(play.root, ".git/hooks/pre-commit");
   writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   await play.report();
-  const merge = await startMerge(paseo);
-  await merge.callTool("deliverer_report", { ending: "shipped" });
-  merge.endTurn();
+  await finishRun(paseo);
   await expect.poll(play.leftovers).toMatchObject({ workspaces: { length: 1 }, branches: ["sign-up"] });
   await aMoment();
 

@@ -94,13 +94,15 @@ test("a run that was past Spec before Trim existed goes on to its end without it
     "Settle: not started",
     "PR: not started",
     "Merge: not started",
+    "Rollout: not started",
   ]);
   const started = paseo.agents.length;
   await finish(ticketsAgent, { tickets });
   await finish(await paseo.waitForAgent("Implement"), { pr });
   await finish(await paseo.waitForAgent("Settle"), { pr });
   await finish(await paseo.waitForAgent("PR"), { pr });
-  await finish(await paseo.waitForAgent("Merge"), { ending: "shipped" });
+  await finish(await paseo.waitForAgent("Merge"), { merged: true });
+  await finish(await paseo.waitForAgent("Rollout"), { ending: "shipped" });
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, spec });
   expect(states()).toEqual([
     "Refine: finished",
@@ -111,12 +113,14 @@ test("a run that was past Spec before Trim existed goes on to its end without it
     "Settle: finished",
     "PR: finished",
     "Merge: finished",
+    "Rollout: finished",
   ]);
   expect(paseo.agents.slice(started).map(({ created }) => created.title)).toEqual([
     "Implement",
     "Settle",
     "PR",
     "Merge",
+    "Rollout",
   ]);
 });
 
@@ -143,16 +147,29 @@ test("a run that was past Implement before Settle existed goes on to its end wit
       .at(-1)
       ?.run?.stages.slice(4)
       .map(({ name, state }) => `${name}: ${state}`);
-  expect(states()).toEqual(["Implement: finished", "Settle: not started", "PR: running", "Merge: not started"]);
-  expect(events.at(-1)?.run?.stages.at(-2)).toMatchObject({
+  expect(states()).toEqual([
+    "Implement: finished",
+    "Settle: not started",
+    "PR: running",
+    "Merge: not started",
+    "Rollout: not started",
+  ]);
+  expect(events.at(-1)?.run?.stages.at(-3)).toMatchObject({
     agents: [{ startedWith: `${pr}\n${spec}`, retry: { references: [{ value: pr }, { value: spec }] } }],
   });
   const started = paseo.agents.length;
   await finish(prAgent, { pr });
-  await finish(await paseo.waitForAgent("Merge"), { ending: "shipped" });
+  await finish(await paseo.waitForAgent("Merge"), { merged: true });
+  await finish(await paseo.waitForAgent("Rollout"), { ending: "shipped" });
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, spec });
-  expect(states()).toEqual(["Implement: finished", "Settle: not started", "PR: finished", "Merge: finished"]);
-  expect(paseo.agents.slice(started).map(({ created }) => created.title)).toEqual(["Merge"]);
+  expect(states()).toEqual([
+    "Implement: finished",
+    "Settle: not started",
+    "PR: finished",
+    "Merge: finished",
+    "Rollout: finished",
+  ]);
+  expect(paseo.agents.slice(started).map(({ created }) => created.title)).toEqual(["Merge", "Rollout"]);
 });
 
 // The plugin is updated from a version without Review, whose settings lack its reviewers, and they are switched on then.
@@ -173,13 +190,14 @@ test("a run that was past Settle before Review existed goes on to its end withou
       .at(-1)
       ?.run?.stages.slice(4)
       .map(({ name }) => name);
-  expect(names()).toEqual(["Implement", "Settle", "PR", "Merge"]);
+  expect(names()).toEqual(["Implement", "Settle", "PR", "Merge", "Rollout"]);
   const started = paseo.agents.length;
   await finish(prAgent, { pr });
-  await finish(await paseo.waitForAgent("Merge"), { ending: "shipped" });
+  await finish(await paseo.waitForAgent("Merge"), { merged: true });
+  await finish(await paseo.waitForAgent("Rollout"), { ending: "shipped" });
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, spec });
-  expect(names()).toEqual(["Implement", "Settle", "PR", "Merge"]);
-  expect(paseo.agents.slice(started).map(({ created }) => created.title)).toEqual(["Merge"]);
+  expect(names()).toEqual(["Implement", "Settle", "PR", "Merge", "Rollout"]);
+  expect(paseo.agents.slice(started).map(({ created }) => created.title)).toEqual(["Merge", "Rollout"]);
 });
 
 // The plugin is updated from a version whose last stage was Ship, which stored its agent under that name.
@@ -200,7 +218,7 @@ test("a run with a Ship agent is unreadable, and its file stays as it was", asyn
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   const why = { title: "The file of this run is damaged", detail: expect.stringMatching(/^agents\.7\.stage: Invalid/) };
   await expect.poll(() => events.at(-1)).toMatchObject({ run: null, unreadable: { reasons: [why] } });
-  expect(await last.callTool("deliverer_report", { ending: "shipped" })).toMatchObject({ isError: true });
+  expect(await last.callTool("deliverer_report", { merged: true })).toMatchObject({ isError: true });
   last.endTurn();
   await paseo.plugin.call(stopRunRpc, { workspaceId });
   await paseo.plugin.call(continueRunRpc, { workspaceId });
@@ -208,7 +226,7 @@ test("a run with a Ship agent is unreadable, and its file stays as it was", asyn
   expect(readFileSync(file, "utf8")).toBe(before);
 });
 
-// Such a run was stopped between PR and Ship, so its file names neither Ship nor Merge.
+// Such a run was stopped between PR and Ship, so its file names no stage after PR.
 test("a run that ended before Ship goes on with Merge", async ({ paseo, workspaceId }) => {
   await finish(await startImplement(paseo, workspaceId), { pr });
   await finish(await paseo.waitForAgent("Settle"), { pr });
@@ -221,7 +239,8 @@ test("a run that ended before Ship goes on with Merge", async ({ paseo, workspac
   });
 
   await paseo.plugin.call(continueRunRpc, { workspaceId });
-  await finish(await paseo.waitForAgent("Merge"), { ending: "shipped" });
+  await finish(await paseo.waitForAgent("Merge"), { merged: true });
+  await finish(await paseo.waitForAgent("Rollout"), { ending: "shipped" });
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ pr, spec, ending: "shipped" });
 });

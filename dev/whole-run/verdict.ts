@@ -374,10 +374,16 @@ const judgeLeftovers: Judge = (evidence, { wrong, missing, right }) => {
 const judgeMerge: Judge = (evidence, { wrong, missing, right }) => {
   const { storedRun, presses, roundTimes = [], pullRequest, releases } = evidence;
   const merge = storedRun?.agents.findLast(({ stage }) => stage === "merge");
-  const ending = merge?.report?.ending;
-  if (ending === undefined) missing.push("The ending that Merge reports");
-  else if (ending !== "shipped") wrong.push(`Merge reported "${ending}", not "shipped"`);
-  else right.push(`Merge reported "${ending}"`);
+  const rollout = storedRun?.agents.findLast(({ stage }) => stage === "rollout");
+  const merged = merge?.report?.merged;
+  const closed = merge?.report?.ending;
+  if (merged) right.push('Merge reported "merged"');
+  else if (closed === undefined) missing.push("That Merge reported the merge");
+  else wrong.push(`Merge reported "${closed}", not "merged"`);
+  const ending = rollout?.report?.ending;
+  if (ending === undefined) missing.push("The ending that Rollout reports");
+  else if (ending !== "shipped") wrong.push(`Rollout reported "${ending}", not "shipped"`);
+  else right.push(`Rollout reported "${ending}"`);
 
   if (!pullRequest) {
     missing.push("What GitHub says of the PR");
@@ -385,7 +391,7 @@ const judgeMerge: Judge = (evidence, { wrong, missing, right }) => {
   }
   const { mergedAt, mergeCommit } = pullRequest;
   if (mergedAt === null || mergeCommit === null) {
-    if (ending === undefined) missing.push("The merge");
+    if (merge?.report === undefined) missing.push("The merge");
     else wrong.push("The PR is not merged");
     return;
   }
@@ -415,7 +421,7 @@ const judgeMerge: Judge = (evidence, { wrong, missing, right }) => {
 
   const release = releases?.find(({ commit }) => commit === mergeCommit.oid);
   if (release) right.push(`${release.tag} is a release of the merge commit`);
-  // Until Merge has reported, the job may still be at work.
+  // Until Rollout has reported, the job may still be at work.
   else if (!releases || ending === undefined) missing.push("A release of the merge commit");
   else wrong.push(`There is no release of the merge commit ${mergeCommit.oid}`);
 };
