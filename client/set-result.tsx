@@ -38,9 +38,9 @@ const ENTRIES: Record<ResultField, Entry> = {
   pr: { choice: "PR", hint: "Its web address. It has to come from the run's branch." },
   branch: { choice: "Branch, without a forge", hint: "Its name" },
   shipped: { choice: ENDING_NAMES.shipped },
-  reverted: { choice: ENDING_NAMES.reverted },
-  closed: { choice: ENDING_NAMES.closed },
   unverified: { choice: ENDING_NAMES.unverified },
+  failed: { choice: ENDING_NAMES.failed },
+  closed: { choice: ENDING_NAMES.closed },
 };
 
 interface Props {

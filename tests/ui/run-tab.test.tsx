@@ -209,14 +209,14 @@ test("the summary of a run without a forge names the branch and links files", as
   ]);
 });
 
-const { statusSuccess, statusWarning, foregroundMuted } = surfaceProps.theme.colors;
+const { statusSuccess, statusWarning, statusDanger, foregroundMuted } = surfaceProps.theme.colors;
 
 // How each run ended, without opening a chat.
 test.each<{ ending: Summary["ending"]; title: string; icon: string; color: string }>([
   { ending: "shipped", title: "Shipped", icon: "CircleCheck", color: statusSuccess },
-  { ending: "reverted", title: "Reverted", icon: "CircleMinus", color: foregroundMuted },
   { ending: "closed", title: "PR closed", icon: "CircleMinus", color: foregroundMuted },
   { ending: "unverified", title: "Merged, rollout not verified", icon: "TriangleAlert", color: statusWarning },
+  { ending: "failed", title: "Merged, rollout failed", icon: "CircleAlert", color: statusDanger },
   // Without a forge.
   { ending: null, title: "The run is finished", icon: "CircleCheck", color: statusSuccess },
 ])("the summary has the title “$title” and the icon of its tone", async ({ ending, title, icon, color }) => {
