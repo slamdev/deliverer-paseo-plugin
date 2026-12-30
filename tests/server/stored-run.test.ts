@@ -273,6 +273,7 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
         created: true,
         rounds: [],
         inTurn: true,
+        uses: { provider: "fake", model: "large" },
         finished: false,
         children: [
           {
@@ -285,6 +286,7 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
             inTurn: false,
             lastTurn: { kind: "completed" },
             endedTurnId: expect.any(String),
+            uses: { provider: "fake", model: "large" },
           },
         ],
       },

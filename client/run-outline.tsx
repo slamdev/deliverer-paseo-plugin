@@ -1,10 +1,21 @@
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { Fragment } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { AgentView, ChildView, Leftovers, RunView, SkillsView, StageState, StageView } from "../shared/run";
+import type {
+  AgentView,
+  ChildView,
+  Leftovers,
+  RunView,
+  SkillsView,
+  StageState,
+  StageView,
+  StatsView,
+} from "../shared/run";
 import { type NameInPhase, PHASES } from "../shared/stages";
 import { type Look, useStyles } from "./look";
+import { describeStats } from "./stats-words";
 import { describeAgent, describeChild, describeStage, STATES } from "./state-words";
+import { useProviders } from "./use-providers";
 
 const nameSkills = (skills: SkillsView) =>
   skills.from === "tried" ? `${skills.commit.slice(0, 7)} · ${skills.date}` : `${skills.directory} · not tried`;
@@ -25,6 +36,8 @@ interface Props {
 
 export function RunOutline({ look, run, shown, onOpen }: Props) {
   const { detail } = useStyles(look);
+  const { data: listed } = useProviders();
+  const nameStats = (stats?: StatsView) => stats && describeStats(stats, listed?.entries ?? []);
   const heading = { ...detail, fontWeight: "600", paddingHorizontal: 8, paddingTop: 12, paddingBottom: 4 } as const;
   const chatOf = (agent: AgentView | ChildView) => ({ selected: agent === shown, onPress: () => onOpen(agent) });
   const childLines = ({ children }: AgentView, under: number) =>
@@ -36,6 +49,7 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
         name={child.name}
         state={child.state}
         words={describeChild(child)}
+        stats={nameStats(child.stats)}
         {...chatOf(child)}
       />
     ));
@@ -50,6 +64,7 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
           name={name}
           state={state}
           words={describeStage(stage)}
+          stats={nameStats(stage.stats)}
           detail={nameAllSkills(stage)}
           {...(only && !several && chatOf(only))}
         />
@@ -64,6 +79,7 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
                 name={agent.name}
                 state={agent.state}
                 words={withType(describeAgent(agent), agent.ticketType)}
+                stats={nameStats(agent.stats)}
                 {...chatOf(agent)}
               />
               {childLines(agent, 1)}
@@ -144,13 +160,14 @@ interface LineProps {
   name: string;
   state: StageState;
   words: string;
+  stats?: string | undefined;
   detail?: string;
   selected?: boolean;
   // Without it there is no chat to open.
   onPress?: () => void;
 }
 
-function Line({ look, under = 0, name, state, words, detail, selected = false, onPress }: LineProps) {
+function Line({ look, under = 0, name, state, words, stats, detail, selected = false, onPress }: LineProps) {
   const styles = useStyles(look);
   const { icon, color, needsHuman } = STATES[state];
   const stateText = (
@@ -176,6 +193,7 @@ function Line({ look, under = 0, name, state, words, detail, selected = false, o
         </View>
         {/* Below, because the title of a ticket takes the whole line. */}
         {under > 0 && stateText}
+        {stats && <Text style={styles.detail}>{stats}</Text>}
         {detail && <Text style={styles.detail}>{detail}</Text>}
       </View>
     </>

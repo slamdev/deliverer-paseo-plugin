@@ -56,6 +56,8 @@ export class Agent {
   readonly #workspace: Workspace;
   readonly created: CreateOptions;
   model: string | undefined;
+  // What its provider says it really works with, once that has said so.
+  #runs: { model?: string | null; thinkingOptionId?: string | null } | undefined;
   // What it was sent after its first prompt, in order.
   readonly messages: { text: string; options: SendOptions }[] = [];
   #tools: AgentToolDefinition[] = [];
@@ -116,6 +118,13 @@ export class Agent {
       id: this.id,
       workspaceId: this.workspaceId,
       cwd: this.#workspace.directory,
+      provider: this.forHooks.provider,
+      model: this.model ?? null,
+      effectiveThinkingOptionId:
+        this.#runs?.thinkingOptionId === undefined
+          ? (this.created.config.thinkingOptionId ?? null)
+          : this.#runs.thinkingOptionId,
+      runtimeInfo: this.#runs && { provider: this.forHooks.provider, sessionId: null, ...this.#runs },
       title: this.created.title ?? null,
       labels: { ...this.created.labels },
       status: this.seemsIdle && this.#status === "closed" ? "idle" : this.#status,
@@ -388,6 +397,12 @@ export class Agent {
 
   #become(status: Snapshot["status"]): void {
     this.#status = status;
+    this.#paseo.tellOfAgent(this);
+  }
+
+  // Its provider tells what it works with from now on. `null` is a model that it doesn't know, or no level.
+  workWith(runs: { model?: string | null; thinkingOptionId?: string | null }): void {
+    this.#runs = { ...this.#runs, ...runs };
     this.#paseo.tellOfAgent(this);
   }
 

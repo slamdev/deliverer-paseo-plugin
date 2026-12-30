@@ -50,6 +50,13 @@ const findProvider = (providers: Provider[], id: string | undefined) =>
 const findModel = (provider: Provider | undefined, id: string | null) =>
   provider?.models?.find((model) => model.id === id || model.aliases?.includes(id ?? ""));
 
+// Also of a provider that is switched off since.
+export const labelOfModel = (providers: Provider[], providerId: string, id: string): string =>
+  findModel(
+    providers.find(({ provider }) => provider === providerId),
+    id,
+  )?.label ?? id;
+
 function defaultThinking(model: Model | undefined): string | null {
   const levels = model?.thinkingOptions ?? [];
   return model?.defaultThinkingOptionId ?? levels.find(({ isDefault }) => isDefault)?.id ?? levels[0]?.id ?? null;

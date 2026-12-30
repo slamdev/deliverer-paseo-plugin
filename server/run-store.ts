@@ -3,7 +3,15 @@ import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
-import { endingSchema, type Reason, reasonSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
+import {
+  endingSchema,
+  type Reason,
+  reasonSchema,
+  skillsSchema,
+  stageIdSchema,
+  ticketTypeSchema,
+  usesSchema,
+} from "../shared/run";
 import { REVIEWER_IDS, rowSchema } from "../shared/settings";
 import { STAGE_NAMES } from "../shared/stages";
 
@@ -139,6 +147,8 @@ const anyAgentShape = {
   stoppedAtWork: z.boolean().optional(),
   // Whether its turn goes on although the plugin tried to stop it.
   notStopped: z.boolean().optional(),
+  // What it works with, or did last.
+  uses: usesSchema.loose().optional(),
 };
 
 const storedChildSchema = z.looseObject({

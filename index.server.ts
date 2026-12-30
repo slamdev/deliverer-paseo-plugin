@@ -12,6 +12,7 @@ import { noteHumanMessages } from "./server/human-messages";
 import { noteLostPrompts } from "./server/lost-prompts";
 import { openMessages } from "./server/messages";
 import { moveRunsOn } from "./server/move-on";
+import { noteStats } from "./server/note-stats";
 import { notifyHuman } from "./server/notifications";
 import { closeAnswers } from "./server/open-answers";
 import { watchPaseoAgents } from "./server/paseo-agents";
@@ -38,6 +39,7 @@ export default async function contribute(server: PluginServerContext) {
   const runs = openRunStore(server.dataDir);
   const agents = await watchPaseoAgents(server.paseo, runs);
   await adoptChildren(server.paseo, runs, agents);
+  noteStats(runs, agents);
   const start = followStart(server);
   const copies = openSkillCopies(server.dataDir);
   const clear = openClearing(server.paseo, runs, agents);
