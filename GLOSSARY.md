@@ -33,11 +33,18 @@ Where a run takes its skills from: the tried skills, or a local directory the hu
 The provider, model, thinking level and mode for one stage's agents, for implementers or for one reviewer. The Default row stands in for a stage's row that is off. Implementers without a row of their own get Implement's.
 _Avoid_: Profile, preset
 
-### Stages
+### Phases and stages
+
+**Phase**:
+A group of stages that follow each other in a run: Plan (Refine to Tickets), Build (Implement to PR) or Ship (Merge and Rollout). A run without a forge has no Ship.
+_Avoid_: Stage, which is a part of a phase
 
 **Stage**:
-One step of a run: Refine, Work the map, Spec, Trim, Tickets, Implement, Settle, Review, PR or Ship.
+One step of a run: Refine, Work the map, Spec, Trim, Tickets, Implement, Settle, Review, PR, Merge or Rollout.
 _Avoid_: Phase, step
+
+**Task**:
+The work of one agent under a stage. Tasks of one stage can run in parallel. A map's ticket of the type `task` is something else.
 
 **Trim**:
 The stage that checks a finished spec for parts that are not needed or could be simpler, and drops or simplifies those the human agrees to.
@@ -49,8 +56,12 @@ The stage that checks every assumption, has the human accept or overrule it, and
 The optional stage that has reviewers look at the finished code, and has what they rightly find fixed.
 _Avoid_: Code review, which is a part of Implement and the name of one reviewer
 
-**Ship**:
-The last stage of a run with a PR. It takes the PR through its reviews and the merge to a verified rollout.
+**Merge**:
+The stage that takes a finished PR through its reviews to the merge, which only the human's word allows.
+
+**Rollout**:
+The last stage of a run whose PR was merged. It verifies that the merged change has really arrived where the repository rolls it out.
+_Avoid_: Ship, which is the phase of Merge and Rollout
 
 ### Agents
 
@@ -66,7 +77,7 @@ _Avoid_: Subagent, which in all other text is one that a provider runs inside an
 A workspace that a run's agent created and a child agent works in. It belongs to the run, but is not the run's workspace.
 
 **Implementer**:
-Any child agent under Implement, Settle, Review or Ship that is not a reviewer, also one that only merges, explores or reviews.
+Any child agent under Implement, Settle, Review or Merge that is not a reviewer, also one that only merges, explores or reviews.
 _Avoid_: Worker
 
 **Reviewer**:
@@ -137,7 +148,7 @@ The plugin's tab in a workspace, where the human follows its run and answers.
 _Avoid_: Run panel
 
 **Run outline**:
-The list in the Run tab of a run's stages, their agents and the tickets that wait to start, each with its state. It stands beside the chat, and on a phone the two take turns.
+The list in the Run tab of a run's phases, their stages and agents and the tickets that wait to start, each with its state. It stands beside the chat, and on a phone the two take turns.
 _Avoid_: Sidebar, which is Paseo's own, and tree
 
 **Question round**:
