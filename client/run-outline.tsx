@@ -11,9 +11,9 @@ import type {
   StageView,
   StatsView,
 } from "../shared/run";
-import { type NameInPhase, PHASES } from "../shared/stages";
+import { type NameInPhase, PHASE_NAMES, PHASES } from "../shared/stages";
 import { type Look, useStyles } from "./look";
-import { describeStats } from "./stats-words";
+import { describeStats, describeSums } from "./stats-words";
 import { describeAgent, describeChild, describeStage, STATES } from "./state-words";
 import { useProviders } from "./use-providers";
 
@@ -35,10 +35,9 @@ interface Props {
 }
 
 export function RunOutline({ look, run, shown, onOpen }: Props) {
-  const { detail } = useStyles(look);
+  const { detail, beside } = useStyles(look);
   const { data: listed } = useProviders();
   const nameStats = (stats?: StatsView) => stats && describeStats(stats, listed?.entries ?? []);
-  const heading = { ...detail, fontWeight: "600", paddingHorizontal: 8, paddingTop: 12, paddingBottom: 4 } as const;
   const chatOf = (agent: AgentView | ChildView) => ({ selected: agent === shown, onPress: () => onOpen(agent) });
   const childLines = ({ children }: AgentView, under: number) =>
     children.map((child) => (
@@ -101,15 +100,19 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
   return (
     <ScrollView contentContainerStyle={{ padding: 8 }}>
       <View role="group" aria-label="Run outline" style={{ gap: 2 }}>
-        {Object.entries(PHASES).map(([phase, names]) => {
-          const stages = run.stages.filter(({ name }) => Object.values<NameInPhase>(names).includes(name));
+        {PHASE_NAMES.map((phase) => {
+          const stages = run.stages.filter(({ name }) => Object.values<NameInPhase>(PHASES[phase]).includes(name));
+          const sums = run.phaseStats?.[phase];
           return (
             stages.length > 0 && (
               <View key={phase} style={{ gap: 2 }}>
-                {/* React Native's types lack the level. */}
-                <Text role="heading" {...{ "aria-level": 2 }} style={heading}>
-                  {phase}
-                </Text>
+                <View style={{ ...beside, paddingHorizontal: 8, paddingTop: 12, paddingBottom: 4 }}>
+                  {/* React Native's types lack the level. */}
+                  <Text role="heading" {...{ "aria-level": 2 }} style={{ ...detail, fontWeight: "600" }}>
+                    {phase}
+                  </Text>
+                  {sums && <Text style={{ ...detail, flexShrink: 1 }}>{describeSums(sums)}</Text>}
+                </View>
                 <View role="list" aria-label={phase} style={{ gap: 2 }}>
                   {stages.map(stageLines)}
                 </View>

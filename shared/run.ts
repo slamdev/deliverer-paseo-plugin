@@ -1,7 +1,7 @@
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { roundSchema } from "./questions";
-import { STAGE_IDS, STAGE_NAMES } from "./stages";
+import { PHASE_NAMES, STAGE_IDS, STAGE_NAMES } from "./stages";
 
 export const stageIdSchema = z.enum(STAGE_IDS);
 
@@ -44,13 +44,18 @@ const timesSchema = z.object({ working: z.number(), elapsed: z.number() });
 
 export type Times = z.infer<typeof timesSchema>;
 
-const statsSchema = z.object({
-  // Missing for an agent from before they were stored, and for a stage that has no other.
+// Of a phase and of the whole run.
+const sumsSchema = z.object({
+  // Missing for an agent from before they were stored, and for a line that counts no other.
   times: timesSchema.optional(),
+});
+
+const statsSchema = sumsSchema.extend({
   // What it works with now or did last. Of a stage, each different one of its stage agents once, in the order they started.
   uses: z.array(usesSchema),
 });
 
+export type SumsView = z.infer<typeof sumsSchema>;
 export type StatsView = z.infer<typeof statsSchema>;
 
 const childSchema = z.object({
@@ -183,6 +188,9 @@ const runSchema = z.object({
   work: z.string(),
   // In order. Work the map only once there is a map.
   stages: z.array(stageSchema),
+  // Missing until something is measured, as is each phase.
+  stats: sumsSchema.optional(),
+  phaseStats: z.partialRecord(z.enum(PHASE_NAMES), sumsSchema).optional(),
   // Only if there are any.
   leftovers: leftoversSchema.optional(),
   // Only while the run is stopped: the names of the agents that go on although they were to stop.

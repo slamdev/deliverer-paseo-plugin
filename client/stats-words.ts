@@ -1,5 +1,5 @@
 import { labelOfModel, type Provider } from "../shared/choices";
-import type { StatsView, Times, Uses } from "../shared/run";
+import type { StatsView, SumsView, Times, Uses } from "../shared/run";
 
 const SEPARATOR = " · ";
 
@@ -18,10 +18,13 @@ function nameMinutes(count: number): string {
 const nameTimes = ({ working, elapsed }: Times) =>
   working === elapsed ? nameMinutes(working) : `${nameMinutes(working)} of ${nameMinutes(elapsed)}`;
 
-// The stats of any line in words. `providers` is empty until Paseo has listed them.
-export const describeStats = ({ times, uses }: StatsView, providers: Provider[]): string =>
+// The stats of a phase or of the whole run in words.
+export const describeSums = ({ times }: SumsView): string => (times ? nameTimes(times) : "");
+
+// The stats of any other line in words. `providers` is empty until Paseo has listed them.
+export const describeStats = ({ uses, ...sums }: StatsView, providers: Provider[]): string =>
   [
-    times && nameTimes(times),
+    describeSums(sums),
     // Paseo can know one model by several ids.
     [...new Set(uses.map((one) => nameUses(one, providers)))].join(", "),
   ]
