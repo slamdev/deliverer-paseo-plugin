@@ -31,7 +31,7 @@ A GitLab merge request counts as a PR here. The target branch is the one the PR 
    - **If there are signs of a rollout, but not where or how it can be seen**, ask the user.
 3. **Watch the target branch's pipeline for the merge commit, then look at what really arrived.** Wait with a background command that ends when there is something to see, or after an hour. A restart of Paseo ends it too: then look, and start it again.
 
-**Only read** while you verify. The one thing that you may start without asking is a flaky job, once again. Before any job that somebody has to start by hand, ask, and name the job and what it does.
+**Only read** while you verify. The one thing that you may start without asking is a flaky job, once again. Before any job that somebody has to start by hand, ask, and name the job and what it does. If you took an earlier agent's place, its permission to start such a job is not yours, also if it is among the answers that you were handed. All other answers hold.
 
 ## If it doesn't arrive
 
