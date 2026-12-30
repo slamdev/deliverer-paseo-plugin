@@ -48,9 +48,14 @@ beforeEach(() => {
 
 type Answer = (method: string, input: unknown) => Promise<unknown>;
 
-function openRunTab(answer: Answer = () => Promise.reject(new Error("The tab makes no calls"))) {
+function openRunTab(answer: Answer = () => Promise.reject(new Error("The tab makes no calls")), compact = false) {
   const RunTab = client.panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
-  renderInPaseo(<RunTab {...panelProps} workspaceId={workspaceId} />, answer, noPaseo, server);
+  renderInPaseo(
+    <RunTab {...panelProps} layout={{ ...panelProps.layout, compact }} workspaceId={workspaceId} />,
+    answer,
+    noPaseo,
+    server,
+  );
 }
 
 const deliver = (args: string, rpc: (...call: unknown[]) => Promise<unknown>) =>
@@ -96,6 +101,63 @@ test("lists the stages that the server sends beside the chat of Refine's agent",
   // Paseo's whole message box would offer to change the agent's model.
   expect(screen.getByPlaceholderText("Message Refine")).toBeTruthy();
   expect(server.inputs(runSubscription)).toEqual([{ workspaceId }]);
+});
+
+const headings = () =>
+  within(screen.getByRole("list", { name: "Run outline" }))
+    .getAllByRole("heading")
+    .map(({ textContent }) => textContent);
+
+// The headings of phases and the names of stages, from top to bottom.
+const phasesAndStages = () =>
+  within(screen.getByRole("list", { name: "Run outline" }))
+    .getAllByText(/^(Plan|Build|Ship|Refine|Work the map|Spec|Trim|Tickets|Implement|Settle|Review|PR)$/)
+    .map(({ textContent }) => textContent);
+
+const withStages = (...names: string[]): RunView => ({
+  work,
+  stages: [
+    { name: "Refine", state: "running", agents: [refine] },
+    ...names.map((name) => ({ name, state: "not started" as const, agents: [] })),
+  ],
+  summary: null,
+});
+
+for (const [view, compact] of [
+  ["beside the chat", false],
+  ["on a phone", true],
+] as const) {
+  test(`${view}, the outline has the stages of each phase under its name`, async () => {
+    const later = ["Work the map", "Spec", "Trim", "Tickets", "Implement", "Settle", "Review", "PR", "Ship"];
+    server.send(runSubscription, { run: withStages(...later) });
+    openRunTab(undefined, compact);
+    await screen.findByLabelText("Chat of agent-1");
+    if (compact) fireEvent.click(screen.getByRole("button", { name: "Back to the run" }));
+    expect(headings()).toEqual(["Plan", "Build", "Ship"]);
+    expect(phasesAndStages()).toEqual([
+      "Plan",
+      "Refine",
+      "Work the map",
+      "Spec",
+      "Trim",
+      "Tickets",
+      "Build",
+      "Implement",
+      "Settle",
+      "Review",
+      "PR",
+      "Ship",
+      "Ship",
+    ]);
+  });
+}
+
+// Without a forge, the server sends no stage of Ship.
+test("a phase without a stage has no heading", async () => {
+  server.send(runSubscription, { run: withStages("Spec", "Trim", "Tickets", "Implement", "Settle", "PR") });
+  openRunTab();
+  await screen.findByLabelText("Chat of agent-1");
+  expect(headings()).toEqual(["Plan", "Build"]);
 });
 
 // An update between two stages, or an agent that started before one, makes them differ.
