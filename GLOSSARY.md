@@ -148,7 +148,7 @@ The plugin's tab in a workspace, where the human follows its run and answers.
 _Avoid_: Run panel
 
 **Run outline**:
-The list in the Run tab of a run's phases, their stages and agents and the tickets that wait to start, each with its state. It stands beside the chat, and on a phone the two take turns.
+The list in the Run tab of a run's stages, grouped by phase, with their agents and the tickets that wait to start, each with its state. A phase shows only its name. It stands beside the chat, and on a phone the two take turns.
 _Avoid_: Sidebar, which is Paseo's own, and tree
 
 **Question round**:
