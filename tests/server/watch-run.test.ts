@@ -17,7 +17,7 @@ test("the Run tab gets the whole run at first and after every change", async ({ 
 
   await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const { id } = await paseo.waitForAgent("Refine");
-  const stats = { uses: [{ provider: "fake", model: "large" }] };
+  const stats = { times: { working: 0, elapsed: 0 }, uses: [{ provider: "fake", model: "large" }] };
   const refine = {
     name: "Refine",
     state: "running",

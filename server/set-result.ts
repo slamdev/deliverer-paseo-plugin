@@ -146,11 +146,9 @@ export function handleSetResult(
       ticket = run.waitingTickets?.find(({ reference }) => reference === typed);
       if (!reporting && !ticket) return refuse("This ticket is not open any more. Nothing was set.");
     }
-    // Nobody works on it yet, so Paseo has no agent for it and never will.
-    const stand = reporting ?? {
-      ...newAgent(stage, run.skills ?? keepTriedSkills(copies), ticket),
-      dismissed: "set by hand" as const,
-    };
+    // Nobody works on it yet, so Paseo has no agent for it and never will, and there is no time to measure.
+    const { startedAt: _, ...unstarted } = newAgent(stage, run.skills ?? keepTriedSkills(copies), ticket);
+    const stand = reporting ?? { ...unstarted, dismissed: "set by hand" as const };
     dismiss({
       workspaceId,
       agentIds: affected.map(({ id }) => id),

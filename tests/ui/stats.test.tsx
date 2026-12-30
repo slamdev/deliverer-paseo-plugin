@@ -131,3 +131,45 @@ test("names the model by its id until Paseo has listed its providers, and where 
   await openRunTab(stages, () => Promise.reject(new Error("Timed out waiting for provider discovery")));
   await waitFor(() => expect(lines()).toEqual([byId]));
 });
+
+// From the first minute of a stage to a stage that waits for days.
+test.for([
+  [{ working: 42, elapsed: 185 }, "42 min of 3 h 5 min"],
+  [{ working: 42, elapsed: 42 }, "42 min"],
+  [{ working: 0, elapsed: 0 }, "<1 min"],
+  [{ working: 0, elapsed: 7 }, "<1 min of 7 min"],
+  [{ working: 59, elapsed: 60 }, "59 min of 1 h"],
+  [{ working: 180, elapsed: 1565 }, "3 h of 26 h 5 min"],
+  // A chat after the finish.
+  [{ working: 50, elapsed: 42 }, "50 min of 42 min"],
+] as const)("shows the times %o as %s", async ([times, words]) => {
+  const stats = { times, uses: [] };
+  await openRunTab([{ name: "Refine", state: "running", stats, agents: [agent("Refine")] }]);
+  expect(lines()).toEqual([`Refinerunning${words}${skills}`]);
+});
+
+test("the times stand before the provider, and what has not started shows none", async () => {
+  const line = (working: number, elapsed: number) => ({ times: { working, elapsed }, uses: [opus] });
+  const explorer = { id: "child-1", name: "Explore", state: "finished", depth: 1, stats: line(3, 4) } as const;
+  await openRunTab([
+    {
+      name: "Work the map",
+      state: "running",
+      stats: line(8, 9),
+      agents: [agent("What does the law ask?", { stats: line(5, 6), children: [explorer] })],
+      waitingTickets: [{ reference: "#12", title: "How often is there a mail?", type: "grilling" }],
+    },
+    { name: "Spec", state: "not started", agents: [] },
+  ]);
+  const uses = "claude · Opus 5.6 · high";
+  await waitFor(() =>
+    expect(lines()).toEqual([
+      `Work the maprunning8 min of 9 min · ${uses}${skills}`,
+      `What does the law ask?running5 min of 6 min · ${uses}`,
+      `Explorefinished3 min of 4 min · ${uses}`,
+      "How often is there a mail?grilling · waits to start",
+      "Specnot started",
+    ]),
+  );
+  expect(outline().getByRole("button", { name: "Explore, finished" })).toBeTruthy();
+});

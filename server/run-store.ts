@@ -149,6 +149,13 @@ const anyAgentShape = {
   notStopped: z.boolean().optional(),
   // What it works with, or did last.
   uses: usesSchema.loose().optional(),
+  // When the run took it up. Missing for one from before this was stored, which never gets times. All moments are in
+  // milliseconds.
+  startedAt: z.number().optional(),
+  // When its elapsed time ended, if it has.
+  endedAt: z.number().optional(),
+  // Its turns, in order. One without an end is still open.
+  turns: z.array(z.looseObject({ beganAt: z.number(), endedAt: z.number().optional() })).optional(),
 };
 
 const storedChildSchema = z.looseObject({

@@ -71,7 +71,7 @@ What they don't tell at a glance:
 - **Expecting that something does not happen** takes a wait longer than the plugin's own delay, a constant named `*_MS`
   in the `server` file that does it. Notifications are held back, those of a usage limit for minutes, and the plugin
   catches up in several steps after a start.
-- **`pass` moves only timers that are set after its first call.** Call `pass(0)` before the plugin sets the one you
+- **`pass` moves the date, and only timers that are set after its first call.** Call `pass(0)` before the plugin sets the one you
   mean.
 - **Whose message it is** decides what the plugin does. `hear` comes from the human and `startTurn` from Paseo itself,
   unless given another account from `tests/server/stand-in/accounts.ts`.
