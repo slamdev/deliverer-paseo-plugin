@@ -36,6 +36,7 @@ export function moveRunsOn(parts: Parts): Moving["moveOn"] {
       const ended = findAgent(current, agentId);
       if (!ended || !isOver(ended) || (stage && current.stopped)) return;
       ended.finished = true;
+      ended.endedAt ??= Date.now();
       // The report was all that the run needed of a turn that a stop cut off.
       if (!ended.openAnswer) for (const one of withChildren(ended)) delete one.stoppedAtWork;
       markForClearing(current, agentId);

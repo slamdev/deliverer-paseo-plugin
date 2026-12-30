@@ -19,7 +19,7 @@ import {
   withChildren,
 } from "./run-store";
 import { type Starting, valuesOfUnheard } from "./start-agents";
-import { beginTurn, endTurnUnheard, hadNoTurn, isByItself } from "./turns";
+import { beginTurn, closeTurn, endTurnUnheard, hadNoTurn, isByItself } from "./turns";
 
 type AnyAgent = StoredAgent | StoredChild;
 
@@ -181,7 +181,7 @@ export async function catchUp(
   // How the turn ended that Paseo names as the last one. Whether it was stopped, Paseo doesn't say.
   function endTurn(agentId: string, { endedTurnId, error }: Seen): void {
     runs.changeAnyAgent(agentId, (agent) => {
-      agent.inTurn = false;
+      closeTurn(agent);
       agent.endedTurnId = endedTurnId;
       agent.lastTurn =
         error === undefined
@@ -216,7 +216,7 @@ export async function catchUp(
     const agent = { ...stored, created: true };
     if (seen.inTurn) {
       if (agent.inTurn) return;
-      runs.changeAnyAgent(id, (current) => beginTurn(current));
+      runs.changeAnyAgent(id, (current, currentRun) => beginTurn(currentRun, current));
     } else if ((agent.inTurn || isToBegin(agent, seen)) && (seen.isGone || (seen.isClosed && isLeaving(run, agent)))) {
       runs.changeAnyAgent(id, (current) => endTurnUnheard(current, seen));
     } else if (!seen.isGone && agent.endedTurnId !== seen.endedTurnId) {

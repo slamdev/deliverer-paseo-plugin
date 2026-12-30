@@ -33,6 +33,7 @@ export const newAgent = (stage: StageId, skills: StoredSkills, ticket?: StoredTi
   rounds: [],
   inTurn: false,
   finished: false,
+  startedAt: Date.now(),
   children: [],
 });
 

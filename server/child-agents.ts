@@ -76,7 +76,7 @@ async function readChild(paseo: Paseo, run: StoredRun, { cwd, ...child }: Child)
   ]);
   return (children: StoredChild[], current: StoredRun) => {
     if (workspace) addChildWorkspace(current, workspace);
-    children.push({ ...child, branch, inTurn: false });
+    children.push({ ...child, branch, inTurn: false, startedAt: Date.now() });
   };
 }
 

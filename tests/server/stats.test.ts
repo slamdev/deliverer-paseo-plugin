@@ -1,6 +1,16 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { retryRpc, runSubscription, type RunView, startRunRpc } from "../../shared/run";
+import {
+  continueRunRpc,
+  retryRpc,
+  runSubscription,
+  type RunView,
+  startRunRpc,
+  stopRunRpc,
+  type Times,
+} from "../../shared/run";
+import { setResultRpc } from "../../shared/set-result";
+import { human } from "./stand-in/accounts";
 import type { Agent } from "./stand-in/agents";
 import { expect, fake, settings, test as base } from "./test";
 
@@ -17,6 +27,8 @@ const test = base.extend<{
   shown: (stage: string) => RunView["stages"][number] | undefined;
   // What it names on the line of a stage.
   named: (stage?: string) => unknown;
+  // The times on the line of a stage, then on those of its agents, each before its child agents.
+  times: (stage?: string) => (Times | undefined)[];
 }>({
   refine: async ({ paseo, workspaceId }, use) => {
     paseo.settings = settings({ default: small });
@@ -29,6 +41,12 @@ const test = base.extend<{
       return events.at(-1)?.run?.stages.find(({ name }) => name === stage);
     }),
   named: async ({ shown }, use) => use((stage = "Refine") => shown(stage)?.stats?.uses),
+  times: async ({ shown }, use) =>
+    use((name = "Refine") => {
+      const stage = shown(name);
+      const lines = stage?.agents.flatMap((agent) => [agent, ...agent.children]) ?? [];
+      return [stage, ...lines].map((line) => line?.stats?.times);
+    }),
 });
 
 test("a stage and its agent tell what the agent uses, and a stage that has not started tells nothing", async ({
@@ -126,7 +144,7 @@ test("an agent from before the update tells what it uses once Paseo has told tha
   await paseo.reloadPlugin(() => {
     const file = fileOf(paseo.dataDir, workspaceId);
     const run = JSON.parse(readFileSync(file, "utf8"));
-    delete run.agents[0].uses;
+    for (const name of ["uses", "startedAt", "turns"]) delete run.agents[0][name];
     writeFileSync(file, JSON.stringify(run));
   });
   expect(named()).toBeUndefined();
@@ -162,4 +180,211 @@ test("an older answer of Paseo doesn't replace what it told since", async ({ pas
   answerNow();
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(named()).toEqual([{ ...uses, model: "tiny" }]);
+});
+
+const minutes = (count: number) => count * 60;
+const time = (working: number, elapsed: number): Times => ({ working, elapsed });
+const briefing = { briefing: "https://github.com/slamdev/newsletter/issues/7" };
+
+test("waiting between turns counts in the elapsed time alone, and both are rounded down", async ({
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  await pass(minutes(4));
+  refine.endTurn();
+  await pass(minutes(10));
+  refine.startTurn();
+  await refine.askPermission({ kind: "tool", name: "Bash" });
+  // An open permission prompt is part of its turn.
+  await pass(minutes(2) + 50);
+  expect(times()).toEqual([time(6, 16), time(6, 16)]);
+});
+
+test("parallel turns count once, and an agent counts its child agents at every depth", async ({
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(minutes(1));
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(2));
+  const reader = await explorer.createChild({ title: "Read", ...child });
+  const looker = await reader.createChild({ title: "Look", ...child });
+  const counter = await refine.createChild({ title: "Count", ...child });
+  refine.endTurn();
+  explorer.endTurn();
+  await pass(minutes(4));
+  counter.endTurn();
+  await pass(minutes(8));
+  reader.endTurn();
+  await pass(minutes(16));
+  looker.endTurn();
+  await pass(minutes(32));
+  explorer.startTurn();
+  await pass(minutes(64));
+  const [explore, read, look, count] = [time(94, 126), time(28, 12), time(28, 28), time(4, 4)];
+  expect(times()).toEqual([time(95, 127), time(95, 127), explore, read, look, count]);
+});
+
+test("a child agent has not ended before its first turn, and a chat after its stage doesn't stretch it", async ({
+  paseo,
+  refine,
+  shown,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  let beginNow = () => {};
+  paseo.promptTakes = new Promise((resolve) => (beginNow = resolve));
+  const created = refine.createChild({ title: "Explore", ...child });
+  await expect.poll(() => shown("Refine")?.agents[0]?.children).toHaveLength(1);
+  await pass(minutes(3));
+  expect(times()[2]).toEqual(time(0, 3));
+  beginNow();
+  const explorer = await created;
+  await pass(minutes(2));
+  explorer.endTurn();
+  await pass(minutes(5));
+  expect(times()[2]).toEqual(time(2, 5));
+
+  // It ends anew with a turn that comes before the end of its stage, also one that ends after that.
+  explorer.startTurn();
+  await refine.callTool("deliverer_report", briefing);
+  refine.endTurn();
+  await paseo.waitForAgent("Spec");
+  await pass(minutes(1));
+  explorer.endTurn();
+  await pass(minutes(100));
+  expect(times()[2]).toEqual(time(3, 11));
+
+  explorer.startTurn(human);
+  await pass(minutes(4));
+  expect(times()[2]).toEqual(time(7, 11));
+  explorer.endTurn();
+  await pass(minutes(4));
+  expect(times()[2]).toEqual(time(7, 11));
+});
+
+test("a chat after the finish counts in the working time alone", async ({ paseo, refine, times, pass }) => {
+  await pass(minutes(3));
+  await refine.callTool("deliverer_report", briefing);
+  refine.endTurn();
+  await paseo.waitForAgent("Spec");
+  await pass(minutes(60));
+  await refine.hear("Why a newsletter?");
+  await pass(minutes(5));
+  refine.endTurn();
+  await pass(minutes(5));
+  expect(times()).toEqual([time(8, 3), time(8, 3)]);
+  expect(times("Spec")).toEqual([time(70, 70), time(70, 70)]);
+});
+
+test("the elapsed time runs on in a run that has failed or was stopped", async ({
+  paseo,
+  workspaceId,
+  refine,
+  shown,
+  times,
+  pass,
+}) => {
+  await pass(minutes(3));
+  refine.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+  await pass(minutes(4));
+  expect(shown("Refine")?.state).toBe("failed");
+  expect(times()).toEqual([time(3, 7), time(3, 7)]);
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await pass(minutes(5));
+  expect(shown("Refine")?.state).toBe("stopped");
+  expect(times()).toEqual([time(3, 12), time(3, 12)]);
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+});
+
+test("a replaced agent ends when it is replaced, and counts in its stage", async ({ paseo, refine, times, pass }) => {
+  await pass(minutes(3));
+  await paseo.plugin.call(retryRpc, { agentId: refine.id, withAnswers: false, corrections: [] });
+  await expect.poll(() => paseo.agents.length).toBe(2);
+  await pass(minutes(4));
+  expect(times()).toEqual([time(7, 7), time(3, 3), time(4, 4)]);
+  await refine.hear("What did you find?");
+  await pass(minutes(1));
+  expect(times()).toEqual([time(8, 8), time(4, 3), time(5, 5)]);
+});
+
+test("a stage ends with the last end of its agents, and an agent with the result that the human sets", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  const [law, form, rhythm, wording] = ["Law", "Form", "Rhythm", "Wording"].map((title, index) => ({
+    reference: `https://github.com/slamdev/newsletter/issues/${index + 11}`,
+    title,
+    // Of those that need the human, one at a time.
+    type: index < 2 ? "research" : "grilling",
+  }));
+  const map = "https://github.com/slamdev/newsletter/issues/10";
+  const set = (field: "ticket" | "complete", value = "") =>
+    paseo.plugin.call(setResultRpc, { workspaceId, stage: "workTheMap", field, value });
+  paseo.settings = { rows: { default: fake }, parallelConversations: 1 };
+  await refine.callTool("deliverer_report", { map, workable: [law, form, rhythm, wording] });
+  refine.endTurn();
+  const [lawAgent] = await Promise.all(["Law", "Form", "Rhythm"].map((title) => paseo.waitForAgent(title)));
+  await pass(minutes(2));
+  expect(await set("ticket", form?.reference)).toEqual({ refused: null });
+  // Nobody has begun this one.
+  expect(await set("ticket", wording?.reference)).toEqual({ refused: null });
+  await pass(minutes(3));
+  await lawAgent?.callTool("deliverer_report", { outcome: "closed", workable: [] });
+  lawAgent?.endTurn();
+  await pass(minutes(4));
+  const ended = [time(5, 5), time(2, 2)];
+  expect(times("Work the map")).toEqual([time(9, 9), ...ended, time(9, 9), undefined]);
+  expect(await set("complete")).toEqual({ refused: null });
+  await paseo.waitForAgent("Spec");
+  await pass(minutes(8));
+  // The last one stands for the agent that would have found the map complete.
+  expect(times("Work the map")).toEqual([time(9, 9), ...ended, time(9, 9), undefined, undefined]);
+});
+
+test("a run from before the update goes on, and only what starts from then on gets times", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  const file = fileOf(paseo.dataDir, workspaceId);
+  const stored = () => JSON.parse(readFileSync(file, "utf8"));
+  const old = await refine.createChild({ title: "Explore", ...child });
+  await pass(0);
+  await paseo.reloadPlugin(() => {
+    const run = stored();
+    for (const agent of [...run.agents, ...run.agents[0].children]) {
+      delete agent.startedAt;
+      delete agent.turns;
+    }
+    writeFileSync(file, JSON.stringify(run));
+  });
+  await pass(minutes(3));
+  refine.endTurn();
+  old.endTurn();
+  refine.startTurn();
+  old.startTurn();
+  await pass(minutes(3));
+  expect(times()).toEqual([undefined, undefined, undefined]);
+
+  const reader = await refine.createChild({ title: "Read", ...child });
+  await pass(minutes(2));
+  expect(times()).toEqual([time(2, 2), undefined, undefined, time(2, 2)]);
+  reader.endTurn();
+  await refine.callTool("deliverer_report", briefing);
+  refine.endTurn();
+  await paseo.waitForAgent("Spec");
+  await pass(minutes(4));
+  expect(times()).toEqual([time(2, 2), undefined, undefined, time(2, 2)]);
+  expect(times("Spec")).toEqual([time(4, 4), time(4, 4)]);
+  expect(stored()).toMatchObject({ format: 1 });
 });

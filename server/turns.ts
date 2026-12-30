@@ -1,7 +1,16 @@
 import type { PluginAccount, PluginServerContext } from "@getpaseo/plugin/server";
 import type { Start } from "./catch-up";
 import type { PaseoAgents, Seen } from "./paseo-agents";
-import { findAnyAgent, findStageAgent, isHalted, type RunStore, type StoredAgent, type StoredChild } from "./run-store";
+import {
+  findAnyAgent,
+  findStageAgent,
+  isHalted,
+  isStageAgent,
+  type RunStore,
+  type StoredAgent,
+  type StoredChild,
+  type StoredRun,
+} from "./run-store";
 
 type AnyAgent = StoredAgent | StoredChild;
 
@@ -27,9 +36,18 @@ interface Begun {
   isHalted?: boolean;
 }
 
-// Notes that a turn has begun.
-export function beginTurn(agent: AnyAgent, { bySomebody = false, goesOn = false, isHalted = false }: Begun = {}): void {
+// Notes that a turn of this agent of the run has begun.
+export function beginTurn(
+  run: StoredRun,
+  agent: AnyAgent,
+  { bySomebody = false, goesOn = false, isHalted = false }: Begun = {},
+): void {
   agent.inTurn = true;
+  // Nobody knows when one ended that is still open.
+  const ended = (agent.turns ?? []).filter(({ endedAt }) => endedAt !== undefined);
+  agent.turns = [...ended, { beganAt: Date.now() }];
+  // A chat after the end of its stage agent doesn't count towards its elapsed time.
+  if (!isStageAgent(agent) && findStageAgent(run, agent.id)?.endedAt === undefined) delete agent.endedAt;
   const { humanWrote = [], sending } = agent;
   const direct = humanWrote.filter(({ how }) => how !== "queued");
   // The human's own client also sends their answers from the Run tab. Those are at work, and no talk.
@@ -49,9 +67,18 @@ export function beginTurn(agent: AnyAgent, { bySomebody = false, goesOn = false,
   mark(agent, "heard", joining.length > 0);
 }
 
+// Notes that an agent's turn has ended, or that its first one will not begin.
+export function closeTurn(agent: AnyAgent): void {
+  agent.inTurn = false;
+  const last = agent.turns?.at(-1);
+  if (last) last.endedAt ??= Date.now();
+  // A stage agent ends when it has finished or was dismissed.
+  if (!isStageAgent(agent)) agent.endedAt ??= Date.now();
+}
+
 // Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.
 export function endTurnUnheard(agent: AnyAgent, { endedTurnId }: Seen): void {
-  agent.inTurn = false;
+  closeTurn(agent);
   agent.endedTurnId = endedTurnId;
   agent.lastTurn = { kind: "canceled" };
   delete agent.notStopped;
@@ -96,7 +123,7 @@ export function noteTurns(
     const isSoon = Date.now() - (endedAt.get(id) ?? 0) < GOES_ON_WITHIN_MS;
     runs.changeAnyAgent(id, (current, run) => {
       const stageAgent = findStageAgent(run, id);
-      beginTurn(current, {
+      beginTurn(run, current, {
         bySomebody: isBySomebody(account, origin),
         // A message that just missed the turn before begins one in the human's name. What the plugin tells an agent that the
         // run no longer waits for replaces the turn before where the provider can't take it in.
@@ -119,7 +146,7 @@ export function noteTurns(
         current.humanWrote = current.humanWrote?.filter((message) => message !== unanswered);
         if (!current.humanWrote?.length) delete current.humanWrote;
       }
-      current.inTurn = false;
+      closeTurn(current);
       if (turnId) current.endedTurnId = turnId;
       delete current.notStopped;
       current.lastTurn = {

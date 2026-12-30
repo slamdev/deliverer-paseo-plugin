@@ -39,6 +39,7 @@ export function openDismissing(
     stopAgents(workspaceId, agentIds, (run) => {
       for (const agent of run.agents.filter(({ id }) => agentIds.includes(id))) {
         agent.dismissed = why;
+        agent.endedAt ??= Date.now();
         while (openRound(agent)) agent.rounds.pop();
         for (const one of [agent, ...agent.children]) {
           delete one.sending;

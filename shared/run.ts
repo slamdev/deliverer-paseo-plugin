@@ -39,8 +39,15 @@ export const usesSchema = z.object({
 
 export type Uses = z.infer<typeof usesSchema>;
 
+// Both in whole minutes, rounded down. Never moments, because the clock of a phone can differ from the server's.
+const timesSchema = z.object({ working: z.number(), elapsed: z.number() });
+
+export type Times = z.infer<typeof timesSchema>;
+
 const statsSchema = z.object({
-  // As it is now or was last. Of a stage, each different one of its stage agents once, in the order they started.
+  // Missing for an agent from before they were stored, and for a stage that has no other.
+  times: timesSchema.optional(),
+  // What it works with now or did last. Of a stage, each different one of its stage agents once, in the order they started.
   uses: z.array(usesSchema),
 });
 

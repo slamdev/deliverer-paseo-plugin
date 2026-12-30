@@ -30,7 +30,7 @@ import { toSettable } from "./set-result";
 import { findStage } from "./stages";
 import { findCode } from "./stages/pr-or-branch";
 import { answersKnownTo } from "./stages/retry";
-import { statsOfAgent, statsOfStage } from "./stats";
+import { statsOfAgent, statsOfChild, statsOfStage } from "./stats";
 import { childrenAtUsageLimit, readChildState, readState, seenWithChildren, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
 
@@ -63,7 +63,7 @@ function toSummary(run: StoredRun): Summary | null {
   };
 }
 
-function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): ChildView[] {
+function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents, now: number): ChildView[] {
   const limited = isHalted(run, agent) ? [] : childrenAtUsageLimit(agent, seen);
   const startedBy = (parentId: string, depth: number): ChildView[] =>
     agent.children
@@ -73,7 +73,7 @@ function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): Chil
         {
           id: child.id,
           name: nameOfChild(child),
-          stats: statsOfAgent(child),
+          stats: statsOfChild(child, agent.children, now),
           state: readChildState(run, agent, child, seenWithChildren(seen, child, agent.children)),
           depth,
           ...(limited.includes(child) && { atUsageLimit: true }),
@@ -123,7 +123,7 @@ function isShown(run: StoredRun, stage: StageId, reviewIsOn: boolean): boolean {
   return has("review") || (reviewIsOn && !has("pr"));
 }
 
-function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView {
+function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean, now: number): RunView {
   const leftovers = toLeftovers(run);
   const settable = toSettable(run, seen);
   const shown = STAGE_IDS.filter((stage) => isShown(run, stage, reviewIsOn));
@@ -137,7 +137,7 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView
         .map((agent) => ({
           id: agent.id,
           name: nameOf(agent),
-          stats: statsOfAgent(agent),
+          stats: statsOfAgent(agent, now),
           ...(agent.ticket && { ticketType: agent.ticket.type }),
           ...(agent.dismissed === "replaced" && { replaced: true }),
           ...(canBeReplaced(agent) && { retry: toRetry(run, agent) }),
@@ -149,12 +149,15 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView
           ...(agent.dismissed && { dismissed: true }),
           ...(agent.setByHand && { setByHand: true }),
           ...toRounds(run, agent),
-          children: toChildren(run, agent, seen),
+          children: toChildren(run, agent, seen, now),
         }));
       return {
         name: STAGE_NAMES[stage],
         state: stageState(run, stage, seen),
-        stats: statsOfStage(run.agents.filter((agent) => agent.stage === stage)),
+        stats: statsOfStage(
+          run.agents.filter((agent) => agent.stage === stage),
+          now,
+        ),
         agents,
         ...(run.agents.some((agent) => endsStage(agent, stage)) && { setByHand: true }),
         ...(stage === "workTheMap" && { waitingTickets: run.waitingTickets ?? [] }),
@@ -186,7 +189,7 @@ export function handleWatchRun(
     }
     const send = () => {
       const run = runs.get(workspaceId);
-      push({ run: run ? toView(run, agents, review.isOn()) : null }).catch((error: unknown) => {
+      push({ run: run ? toView(run, agents, review.isOn(), Date.now()) : null }).catch((error: unknown) => {
         console.error(`Could not send the run of ${workspaceId}:`, error);
       });
     };
