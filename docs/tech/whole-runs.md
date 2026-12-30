@@ -49,7 +49,7 @@ one if the run skips it, so the last stage tried is the one before. Without it, 
 | Tries                   | Took         | Cost           |
 | ----------------------- | ------------ | -------------- |
 | `rooms --until spec`    | 1 min        | $0.50          |
-| `rooms`                 | 11 to 14 min | $4.50 to 5.30  |
+| `rooms`                 | 11 to 15 min | $4.50 to 5.50  |
 | `rooms --review`        | 17 to 23 min | $6.60 to 8.60  |
 | `calendar --until spec` | 9 to 13 min  | $4.60 to 9.60  |
 | `calendar`              | 17 to 25 min | $7.10 to 14.90 |
