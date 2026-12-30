@@ -27,7 +27,9 @@ const reportSchema = z.object({
   pr: z.string().optional(),
   // Without a forge.
   branch: z.string().optional(),
-  // How Merge ended the run.
+  // Whether Merge handed the PR on as merged.
+  merged: z.boolean().optional(),
+  // How the run ended, from Rollout, or from Merge if the PR was closed.
   ending: z.string().optional(),
 });
 

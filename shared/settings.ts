@@ -37,6 +37,7 @@ export const settingsDocument = defineSettings({
         review: rowOrOff,
         pr: rowOrOff,
         merge: rowOrOff,
+        rollout: rowOrOff,
         implementer: rowOrOff,
       })
       .prefault({}),
@@ -74,6 +75,7 @@ export const ROW_LABELS: Record<RowName, string> = {
   review: "Review",
   pr: "PR",
   merge: "Merge",
+  rollout: "Rollout",
   implementer: "Implementer",
 };
 

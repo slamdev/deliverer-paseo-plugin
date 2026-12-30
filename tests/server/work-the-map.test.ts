@@ -529,12 +529,23 @@ test("a map that Refine reports is worked ticket by ticket, and Spec follows onc
 }) => {
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   const outline = () => events.at(-1)?.run?.stages.map(({ name }) => name);
-  expect(outline()).toEqual(["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Merge"]);
+  expect(outline()).toEqual(["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Merge", "Rollout"]);
 
   await finish(refine, { map, workable: [law, wording] });
   const agents = await Promise.all([law, wording].map(({ title }) => paseo.waitForAgent(title)));
   expect(agents[0]?.created.prompt).toContain(`Work through the map ${map}, with this ticket: ${law.reference}`);
-  const withMap = ["Refine", "Work the map", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Merge"];
+  const withMap = [
+    "Refine",
+    "Work the map",
+    "Spec",
+    "Trim",
+    "Tickets",
+    "Implement",
+    "Settle",
+    "PR",
+    "Merge",
+    "Rollout",
+  ];
   expect(outline()).toEqual(withMap);
 
   for (const agent of agents) await finish(agent, closed());
@@ -688,7 +699,8 @@ test("a finished run with a map links it", async ({ paseo, workspaceId, refine, 
     Implement: { pr: "https://github.com/slamdev/newsletter/pull/8" },
     Settle: { pr },
     PR: { pr },
-    Merge: { ending: "shipped" },
+    Merge: { merged: true },
+    Rollout: { ending: "shipped" },
   };
   for (const [name, value] of Object.entries(reports)) await finish(await paseo.waitForAgent(name), value);
   expect((await paseo.waitForAgent("Settle")).created.prompt).toContain(
@@ -701,7 +713,7 @@ test("a finished run with a map links it", async ({ paseo, workspaceId, refine, 
     `PR handed on ${pr}, ready for review and with green checks. The spec is ${spec}.`,
   );
   await expect.poll(() => events.at(-1)?.run?.summary).toMatchObject({ map, briefing: null, spec, pr });
-  expect(events.at(-1)?.run?.stages.map(({ state }) => state)).toEqual(Array(9).fill("finished"));
+  expect(events.at(-1)?.run?.stages.map(({ state }) => state)).toEqual(Array(10).fill("finished"));
 });
 
 test("a ticket that was closed while the plugin was not running is followed by one map agent", async ({

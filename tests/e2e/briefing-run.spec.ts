@@ -26,8 +26,8 @@ const assumptions = [
   },
 ];
 
-const openComment = "Rolled out means a release. One comment is being fixed.";
-const nothingOpen = "Rolled out means a release. Every comment is fixed.";
+const openComment = "One comment is being fixed.";
+const nothingOpen = "Every comment is fixed.";
 
 const createChild = (settings: object) => ({
   tool: "create_agent",
@@ -100,6 +100,10 @@ const script: Script = [
   { prompt: `This run's code is in the draft PR ${pr}.`, steps: [report({ pr })] },
   {
     prompt: `**${PR_REVIEWERS}**\n${NOBODY}`,
+    steps: [report({ merged: true })],
+  },
+  {
+    prompt: `The PR ${pr} is merged.`,
     steps: [{ say: "The release is there" }, report({ ending: "shipped" })],
   },
   { prompt: 'source-agent-title="Early comment" event="finished"', steps: [askPrReviewers(nothingOpen)] },
@@ -129,7 +133,7 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
-  const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Merge"];
+  const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Merge", "Rollout"];
   await expect(outline).toContainText(stages);
   await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await answerRound(runTab, "Do visitors pay a deposit?", "Can they cancel?");
@@ -177,7 +181,7 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   const overruled = outline.filter({ hasText: "Overruled" });
   await expect(overruled).toHaveText("Overruledrunning");
   await expect(outline.nth(6)).toHaveText(/^Settlerunning/);
-  await expect(outline.last()).toHaveText("Mergenot started");
+  await expect(outline.last()).toHaveText("Rolloutnot started");
   goOn(workspace, "change it");
 
   await expect(runTab.getByText("Merge started with")).toBeVisible({ timeout: 20_000 });
@@ -196,6 +200,7 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   await runTab.getByRole("button", { name: "Review", exact: true }).click();
   await runTab.getByRole("button", { name: "Send answers" }).click();
 
+  await expect(runTab.getByText("Rollout started with")).toBeVisible({ timeout: 20_000 });
   await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible();
   await expect(runTab.getByText("The release is there")).toBeVisible();
   await expect(outline).toContainText(stages);

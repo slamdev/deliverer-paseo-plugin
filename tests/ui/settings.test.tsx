@@ -314,6 +314,7 @@ const optionalRows = [
   ["settle", "Settle"],
   ["pr", "PR"],
   ["merge", "Merge"],
+  ["rollout", "Rollout"],
   ["implementer", "Implementer"],
 ] as const;
 
@@ -350,7 +351,7 @@ test("the settings are divided by the phases, each with the cards of its stages 
     ["Default", ["default"]],
     ["Plan", ["refine", "mapTicket", "cap", "spec", "trim", "tickets"]],
     ["Build", ["implement", "implementer", "settle", "codeReview", "securityReview", "Add a custom reviewer", "pr"]],
-    ["Ship", ["merge"]],
+    ["Ship", ["merge", "rollout"]],
     ["Skills", ["skills"]],
   ]);
 });

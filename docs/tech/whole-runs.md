@@ -140,8 +140,8 @@ releases it as `<name of the run>-<commit>`.
 Any number of runs can use it at the same time. Each clears only its own things, and names what stays. Remove by hand:
 
 - **An issue that no saved chat shows being created** with `gh issue create`. The harness names it.
-- **A release after a run that ended early right after its merge**: the job can still make it once all is cleared, so
-  the harness doesn't name it.
+- **A release after a run that ended early right after its merge**, as `--until rollout` does: the job can
+  still make it once all is cleared, so the harness doesn't name it.
 
 **Run `node dev/test-repo.ts clear` only when no run is going**, on any machine: it deletes every issue, release and tag
 and every branch but `main`, and closes the open pull requests, which GitHub cannot delete. `pgrep -af dev/whole-run.ts`
@@ -150,7 +150,7 @@ lists the runs on this machine. Only the human knows of others.
 Changing the repository itself:
 
 - **Wait until no run is going**, as for `clear`: every run fails if `main` moves meanwhile.
-- **Keep its docs quiet about the release job**, because a run has to show that Merge finds it in the CI.
+- **Keep its docs quiet about the release job**, because a run has to show that Rollout finds it in the CI.
 - **Keep any rule to wait for green checks out of its `CLAUDE.md`.** With one, a run passes also if the plugin's own
   text no longer makes the PR agent wait.
 - **Keep the `sleep` in its check and its release job**, so that an agent really has to wait.

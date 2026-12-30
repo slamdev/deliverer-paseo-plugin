@@ -16,6 +16,7 @@ export const PHASES = {
   },
   Ship: {
     merge: "Merge",
+    rollout: "Rollout",
   },
 } as const;
 
@@ -29,12 +30,15 @@ interface Reporting {
   stage: StageId;
   // Whether it has reported and that turn has ended.
   finished: boolean;
-  report?: { branch?: string | undefined } | undefined;
+  report?: { branch?: string | undefined; ending?: string | undefined } | undefined;
 }
 
-// Whether no stage follows what this agent has reported. Merge needs a PR, so without a forge the run ends at PR.
+// Whether no stage follows what this agent has reported. Merge needs a PR, so without a forge the run ends at PR. After a
+// PR that was closed, nothing rolls out.
 export const reportsLast = ({ stage, report }: Omit<Reporting, "finished">) =>
-  stage === "merge" || (stage === "pr" && report?.branch !== undefined);
+  stage === "rollout" ||
+  (stage === "merge" && report?.ending !== undefined) ||
+  (stage === "pr" && report?.branch !== undefined);
 
 // Whether this agent has finished the whole run.
 export const endsRun = (agent: Reporting) => agent.finished && reportsLast(agent);

@@ -9,7 +9,11 @@ const pr = "https://github.com/slamdev/booking/pull/7";
 const script: Script = [
   {
     prompt: `PR handed on ${pr}, ready for review`,
-    steps: [{ say: "It was merged already, and the release is there" }, report({ ending: "shipped" })],
+    steps: [{ say: "It was merged already" }, report({ merged: true })],
+  },
+  {
+    prompt: `The PR ${pr} is merged.`,
+    steps: [{ say: "The release is there" }, report({ ending: "shipped" })],
   },
   { prompt: "", steps: [{ wait: "never" }] },
 ];
@@ -40,12 +44,13 @@ test("a run whose PR was merged before Merge started ends without a question", a
   for (const stage of ["Implement", "Settle", "PR"]) await setResult(stage, "PR", pr);
 
   await expect(runTab.getByText("Shipped", { exact: true })).toBeVisible();
-  await expect(runTab.getByText("It was merged already, and the release is there")).toBeVisible();
+  await expect(runTab.getByText("The release is there")).toBeVisible();
   await expect(outline.getByRole("button")).toHaveText([
     ...["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR"].map(
       (stage) => new RegExp(`^${stage}set by hand`),
     ),
     /^Mergefinished/,
+    /^Rolloutfinished/,
   ]);
   await expect(runTab.getByRole("link", { name: pr }).first()).toHaveAttribute("href", pr);
 });

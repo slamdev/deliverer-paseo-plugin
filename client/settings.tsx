@@ -295,6 +295,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
     ),
     pr: stageRow("pr"),
     merge: stageRow("merge"),
+    rollout: stageRow("rollout"),
   };
   return (
     <>

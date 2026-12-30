@@ -25,7 +25,7 @@ const ACCEPTED = { text: "Accepted. The run moves on without you. End your turn.
 // Time for what must not happen, longer than the plugin holds a notification back.
 const aWhile = () => new Promise((resolve) => setTimeout(resolve, 300));
 
-const question = { title: "Who should review?", body: "Rolled out means a release", recommended: "Nobody, merge it" };
+const question = { title: "Who should review?", body: "The checks are green", recommended: "Nobody, merge it" };
 
 const implementer = { provider: "fake/small", settings: { modeId: "default", thinkingOptionId: "high" } };
 
@@ -36,6 +36,7 @@ const test = base.extend<{
   // The agent of PR, in a run whose code is this.
   startPr: (code: object) => Promise<Agent>;
   merge: Agent;
+  rollout: Agent;
   run: () => RunView | null | undefined;
   stage: (name: string) => RunView["stages"][number] | undefined;
   // The names of the stages from PR on, with their states.
@@ -54,6 +55,7 @@ const test = base.extend<{
       paseo.settings = settings({
         default: fake,
         merge: { ...fake, mode: "default" },
+        rollout: { ...fake, model: "small" },
         implementer: { ...fake, model: "small", thinking: "high", mode: "default" },
       });
       commit(paseo.workspace(workspaceId).directory, spec);
@@ -70,6 +72,10 @@ const test = base.extend<{
   merge: async ({ paseo, startPr, finish }, use) => {
     await finish(await startPr({ pr: `${pulls}/8` }), { pr });
     await use(await paseo.waitForAgent("Merge"));
+  },
+  rollout: async ({ paseo, merge, finish }, use) => {
+    await finish(merge, { merged: true });
+    await use(await paseo.waitForAgent("Rollout"));
   },
   run: async ({ paseo, workspaceId }, use) =>
     use(() => {
@@ -103,7 +109,23 @@ test("Merge starts with the PR that PR reported, and the spec, as in its stored 
   expect(merge.created.config).toEqual({ provider: "fake/large", modeId: "default" });
 });
 
-test("a branch that PR reports ends the run, which no longer shows Merge then", async ({
+test("Rollout starts with the PR and the spec once Merge has merged, as in its stored prompt", async ({
+  paseo,
+  rollout,
+  run,
+  outline,
+  standing,
+}) => {
+  await expect(suffixOf(rollout)).toMatchFileSnapshot("prompts/rollout.txt");
+  expect(rollout.created.config).toEqual({ provider: "fake/small", modeId: "auto" });
+  expect(outline()).toEqual(["PR: finished", "Merge: finished", "Rollout: running"]);
+  expect(standing()).toMatchObject({ stage: "Rollout", state: "running" });
+  expect(run()?.summary).toBeNull();
+  await aWhile();
+  expect(paseo.notifications).toEqual([]);
+});
+
+test("a branch that PR reports ends the run, which no longer shows Merge and Rollout then", async ({
   paseo,
   startPr,
   finish,
@@ -127,7 +149,7 @@ test("a branch that PR reports ends the run, which no longer shows Merge then", 
 test("Merge starts with a PR that PR opened itself for a branch", async ({ paseo, startPr, finish, run, outline }) => {
   await finish(await startPr({ branch: "newsletter" }), { pr });
   expect(suffixOf(await paseo.waitForAgent("Merge"))).toBe(storedPrompt("merge"));
-  expect(outline()).toEqual(["PR: finished", "Merge: running"]);
+  expect(outline()).toEqual(["PR: finished", "Merge: running", "Rollout: not started"]);
   expect(run()?.summary).toBeNull();
 });
 
@@ -148,95 +170,161 @@ test("a PR that is set by hand starts Merge", async ({ paseo, workspaceId, start
   const result = { workspaceId, stage: "pr", field: "pr", value: pr } as const;
   expect(await paseo.plugin.call(setResultRpc, result)).toEqual({ refused: null });
   expect(suffixOf(await paseo.waitForAgent("Merge"))).toBe(storedPrompt("merge"));
-  expect(outline()).toEqual(["PR: finished", "Merge: running"]);
+  expect(outline()).toEqual(["PR: finished", "Merge: running", "Rollout: not started"]);
   expect(run()?.settable).toMatchObject({ stage: "merge" });
 });
 
-test("Merge is not started from the beginning, until a stage hands on a branch", async ({
+test("Merge and Rollout are not started from the beginning, until a stage hands on a branch", async ({
   paseo,
   workspaceId,
   finish,
   stage,
 }) => {
   await paseo.plugin.call(startRunRpc, { workspaceId, work });
-  expect(stage("Merge")).toEqual({ name: "Merge", state: "not started", agents: [] });
+  for (const name of ["Merge", "Rollout"]) {
+    expect(stage(name)).toEqual({ name, state: "not started", agents: [] });
+  }
   await finish(await paseo.waitForAgent("Refine"), { briefing: `${issues}/1` });
   await finish(await paseo.waitForAgent("Spec"), { spec: `${issues}/2` });
   await finish(await paseo.waitForAgent("Trim"), { spec: `${issues}/2` });
   const tickets = [{ reference: `${issues}/3`, title: "Visitors sign up" }];
   await finish(await paseo.waitForAgent("Tickets"), { tickets });
   const implement = await paseo.waitForAgent("Implement");
-  expect(stage("Merge")).toMatchObject({ state: "not started" });
+  for (const name of ["Merge", "Rollout"]) expect(stage(name)).toMatchObject({ state: "not started" });
   await finish(implement, { branch: "newsletter" });
-  expect(stage("Merge")).toBeUndefined();
+  for (const name of ["Merge", "Rollout"]) expect(stage(name)).toBeUndefined();
+});
+
+const alreadyReported = (what: string) => ({
+  isError: true,
+  text: expect.stringContaining(`this stage already reported ${what} and the run has moved on.`),
 });
 
 const ENDINGS = [
-  { ending: "shipped", name: "Shipped" },
-  { ending: "unverified", name: "Merged, rollout not verified" },
-  { ending: "failed", name: "Merged, rollout failed" },
-  { ending: "closed", name: "PR closed" },
+  { ending: "shipped", name: "Shipped", other: "failed" },
+  { ending: "unverified", name: "Merged, rollout not verified", other: "shipped" },
+  { ending: "failed", name: "Merged, rollout failed", other: "shipped" },
 ] as const;
 
-for (const { ending, name } of ENDINGS) {
-  // Without a question round, as after a merge before Merge started.
-  test(`Merge reports "${ending}", which ends the run`, async ({ paseo, merge, finish, run, outline, standing }) => {
-    const other = ending === "closed" ? "shipped" : "closed";
-    expect(run()?.summary).toBeNull();
-    await finish(merge, { ending });
+for (const { ending, name, other } of ENDINGS) {
+  test(`Rollout reports "${ending}", which ends the run`, async ({
+    paseo,
+    rollout,
+    finish,
+    run,
+    outline,
+    standing,
+  }) => {
+    await finish(rollout, { ending });
     await expect.poll(() => run()?.summary).toMatchObject({ pr, branch: null, ending });
-    expect(outline()).toEqual(["PR: finished", "Merge: finished"]);
-    expect(standing()).toMatchObject({ stage: "Merge", state: "finished", ending });
+    expect(outline()).toEqual(["PR: finished", "Merge: finished", "Rollout: finished"]);
+    expect(standing()).toMatchObject({ stage: "Rollout", state: "finished", ending });
     await expect.poll(() => titles(paseo)).toEqual([name]);
-    expect(paseo.agents.at(-1)).toBe(merge);
-    expect(await report(merge, { ending: other })).toEqual({
-      isError: true,
-      text: expect.stringContaining(`this stage already reported ${ending} and the run has moved on.`),
-    });
+    expect(paseo.agents.at(-1)).toBe(rollout);
+    expect(await report(rollout, { ending: other })).toEqual(alreadyReported(ending));
   });
 }
 
-test("a Merge agent that fails is told apart from a rollout that failed, and leaves the run open", async ({
+test("Merge reports that the PR was closed, which ends the run without Rollout", async ({
+  paseo,
+  merge,
+  finish,
+  run,
+  outline,
+  standing,
+}) => {
+  expect(outline()).toEqual(["PR: finished", "Merge: running", "Rollout: not started"]);
+  await finish(merge, { ending: "closed" });
+  await expect.poll(() => run()?.summary).toMatchObject({ pr, branch: null, ending: "closed" });
+  expect(outline()).toEqual(["PR: finished", "Merge: finished"]);
+  expect(standing()).toMatchObject({ stage: "Merge", state: "finished", ending: "closed" });
+  await expect.poll(() => titles(paseo)).toEqual(["PR closed"]);
+  expect(paseo.agents.at(-1)).toBe(merge);
+  expect(await report(merge, { merged: true })).toEqual(alreadyReported("closed"));
+});
+
+test("a second report of Merge is refused after it reported the merge", async ({ merge, rollout, run }) => {
+  expect(await report(merge, { ending: "closed" })).toEqual(alreadyReported("merged"));
+  expect(rollout.isInTurn).toBe(true);
+  expect(run()?.summary).toBeNull();
+});
+
+test("a Rollout agent that fails is told apart from a rollout that failed, and leaves the run open", async ({
+  paseo,
+  rollout,
+  run,
+  outline,
+  standing,
+}) => {
+  rollout.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+  await expect.poll(() => titles(paseo)).toEqual(["Rollout failed"]);
+  expect(outline()).toEqual(["PR: finished", "Merge: finished", "Rollout: failed"]);
+  expect(standing()).toMatchObject({ stage: "Rollout", state: "failed" });
+  expect(standing()).not.toHaveProperty("ending");
+  expect(run()?.summary).toBeNull();
+});
+
+test("Merge is set by hand to merged, which starts Rollout", async ({
+  paseo,
+  merge,
+  run,
+  stage,
+  outline,
+  setByHand,
+}) => {
+  const child = await merge.createChild({ title: "Fix", ...implementer });
+  await merge.callTool("deliverer_ask", { questions: [question] });
+  expect(run()?.settable).toEqual({ stage: "merge", working: ["Merge", "Fix"], tickets: [] });
+  expect(await setByHand("merge", "merged")).toBeNull();
+  expect(suffixOf(await paseo.waitForAgent("Rollout"))).toBe(storedPrompt("rollout"));
+  expect([merge.isInTurn, child.isInTurn]).toEqual([false, false]);
+  expect(stage("Merge")).toMatchObject({ setByHand: true, agents: [{ setByHand: true, round: null }] });
+  expect(outline()).toEqual(["PR: finished", "Merge: finished", "Rollout: running"]);
+  expect(run()).toMatchObject({ summary: null, settable: { stage: "rollout", working: ["Rollout"] } });
+});
+
+test("Merge is set by hand to PR closed, which ends the run", async ({
   paseo,
   merge,
   run,
   outline,
   standing,
+  setByHand,
 }) => {
-  merge.endTurn({ kind: "failed", error: { message: "Overloaded" } });
-  await expect.poll(() => titles(paseo)).toEqual(["Merge failed"]);
-  expect(outline()).toEqual(["PR: finished", "Merge: failed"]);
-  expect(standing()).toMatchObject({ stage: "Merge", state: "failed" });
-  expect(standing()).not.toHaveProperty("ending");
-  expect(run()?.summary).toBeNull();
+  await merge.callTool("deliverer_ask", { questions: [question] });
+  expect(await setByHand("merge", "closed")).toBeNull();
+  await expect.poll(() => run()?.summary).toMatchObject({ pr, branch: null, ending: "closed" });
+  expect(outline()).toEqual(["PR: finished", "Merge: finished"]);
+  expect(standing()).toMatchObject({ state: "finished", ending: "closed", questions: 0 });
+  expect(run()).not.toHaveProperty("settable");
+  await expect.poll(() => titles(paseo)).toContain("PR closed");
+  expect(paseo.agents.at(-1)).toBe(merge);
 });
 
 for (const { ending, name } of ENDINGS) {
-  test(`Merge is set by hand to "${name}", which ends the run`, async ({
+  test(`Rollout is set by hand to "${name}", which ends the run`, async ({
     paseo,
-    merge,
+    rollout,
     run,
     stage,
     outline,
     standing,
     setByHand,
   }) => {
-    const child = await merge.createChild({ title: "Fix", ...implementer });
-    await merge.callTool("deliverer_ask", { questions: [question] });
-    expect(run()?.settable).toEqual({ stage: "merge", working: ["Merge", "Fix"], tickets: [] });
-    expect(await setByHand("merge", ending)).toBeNull();
+    await rollout.callTool("deliverer_ask", { questions: [question] });
+    expect(await setByHand("rollout", ending)).toBeNull();
     await expect.poll(() => run()?.summary).toMatchObject({ pr, branch: null, ending });
-    expect([merge.isInTurn, child.isInTurn]).toEqual([false, false]);
-    expect(stage("Merge")).toMatchObject({ setByHand: true, agents: [{ setByHand: true, round: null }] });
-    expect(outline()).toEqual(["PR: finished", "Merge: finished"]);
+    expect(rollout.isInTurn).toBe(false);
+    expect(stage("Rollout")).toMatchObject({ setByHand: true, agents: [{ setByHand: true, round: null }] });
+    expect(outline()).toEqual(["PR: finished", "Merge: finished", "Rollout: finished"]);
     expect(standing()).toMatchObject({ state: "finished", ending, questions: 0 });
     expect(run()).not.toHaveProperty("settable");
     await expect.poll(() => titles(paseo)).toContain(name);
-    expect(paseo.agents.filter(({ created }) => created.title === "Merge")).toEqual([merge]);
+    expect(paseo.agents.at(-1)).toBe(rollout);
   });
 }
 
-test("Merge of a stopped run is set by hand, which ends the run", async ({
+test("Merge and Rollout of a stopped run are set by hand, and the run goes on and ends", async ({
   paseo,
   workspaceId,
   merge,
@@ -246,23 +334,50 @@ test("Merge of a stopped run is set by hand, which ends the run", async ({
 }) => {
   await paseo.plugin.call(stopRunRpc, { workspaceId });
   await expect.poll(() => merge.isInTurn).toBe(false);
-  expect(await setByHand("merge", "closed")).toBeNull();
-  await expect.poll(() => run()?.summary).toMatchObject({ ending: "closed" });
+  expect(await setByHand("merge", "merged")).toBeNull();
+  const rollout = await paseo.waitForAgent("Rollout");
   expect(run()).not.toHaveProperty("stopped");
-  expect(standing()).toMatchObject({ state: "finished", ending: "closed" });
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => rollout.isInTurn).toBe(false);
+  expect(await setByHand("rollout", "unverified")).toBeNull();
+  await expect.poll(() => run()?.summary).toMatchObject({ ending: "unverified" });
+  expect(run()).not.toHaveProperty("stopped");
+  expect(standing()).toMatchObject({ state: "finished", ending: "unverified" });
 });
 
-test("Merge is set by hand to one of its endings and nothing else", async ({ merge, run, setByHand }) => {
-  expect(await setByHand("merge", "pr", pr)).toBe("This stage has no such result.");
-  expect(await setByHand("pr", "shipped")).toBe("This stage has no such result.");
-  expect(run()?.summary).toBeNull();
+test("Merge and Rollout are set by hand to their own results and nothing else", async ({
+  paseo,
+  merge,
+  run,
+  setByHand,
+}) => {
+  const refused = "This stage has no such result.";
+  expect(await setByHand("merge", "pr", pr)).toBe(refused);
+  for (const { ending } of ENDINGS) expect(await setByHand("merge", ending)).toBe(refused);
+  expect(await setByHand("pr", "merged")).toBe(refused);
   expect(merge.isInTurn).toBe(true);
+  await setByHand("merge", "merged");
+  const rollout = await paseo.waitForAgent("Rollout");
+  for (const field of ["merged", "closed"] as const) expect(await setByHand("rollout", field)).toBe(refused);
+  expect(rollout.isInTurn).toBe(true);
+  expect(run()?.summary).toBeNull();
 });
 
-test("Merge reports one of the four endings and nothing else", async ({ merge }) => {
-  expect(merge.describeInput("deliverer_report")).toEqual(["ending"]);
-  for (const value of [{}, { ending: "merged" }, { ending: "reverted" }, { pr }]) {
+test("Merge reports the merge or that the PR was closed, and nothing else", async ({ merge }) => {
+  expect(merge.describeInput("deliverer_report")).toEqual(["merged", "ending"]);
+  const notOne = "Give `merged`, or `ending` where the PR was closed without a merge, and not both.";
+  for (const value of [{}, { merged: true, ending: "closed" }]) {
+    expect(await report(merge, value)).toEqual({ isError: true, text: expect.stringContaining(notOne) });
+  }
+  for (const value of [{ merged: false }, { ending: "shipped" }, { ending: "failed" }, { pr }]) {
     expect(await report(merge, value)).toMatchObject({ isError: true });
+  }
+});
+
+test("Rollout reports one of its three endings and nothing else", async ({ rollout }) => {
+  expect(rollout.describeInput("deliverer_report")).toEqual(["ending"]);
+  for (const value of [{}, { ending: "closed" }, { ending: "reverted" }, { merged: true }]) {
+    expect(await report(rollout, value)).toMatchObject({ isError: true });
   }
 });
 
@@ -274,20 +389,20 @@ test("Merge's report waits for the run's branch, its questions and, once, for un
   const { directory } = paseo.workspace(workspaceId);
   const refused = (why: string) => ({ isError: true, text: expect.stringContaining(why) });
   git(directory, "switch", "--quiet", "--create", "letters");
-  expect(await report(merge, { ending: "shipped" })).toEqual(refused("this worktree is on letters"));
+  expect(await report(merge, { merged: true })).toEqual(refused("this worktree is on letters"));
   git(directory, "switch", "--quiet", "newsletter");
   await merge.callTool("deliverer_ask", { questions: [question] });
-  expect(await report(merge, { ending: "shipped" })).toEqual(refused("the user has not answered 1 of your questions."));
+  expect(await report(merge, { merged: true })).toEqual(refused("the user has not answered 1 of your questions."));
   await merge.callTool("deliverer_ask", { questions: [] });
   write(directory, "notes.txt");
-  expect(await report(merge, { ending: "shipped" })).toEqual(refused("these files are not committed: notes.txt."));
-  expect(await report(merge, { ending: "shipped" })).toEqual(ACCEPTED);
+  expect(await report(merge, { merged: true })).toEqual(refused("these files are not committed: notes.txt."));
+  expect(await report(merge, { merged: true })).toEqual(ACCEPTED);
 });
 
 test("news of a merge while Merge's round is open lets it close the round and report", async ({
+  paseo,
   merge,
   finish,
-  run,
   stage,
 }) => {
   await merge.callTool("deliverer_ask", { questions: [question] });
@@ -296,8 +411,8 @@ test("news of a merge while Merge's round is open lets it close the round and re
   merge.startTurn();
   await merge.callTool("deliverer_ask", { questions: [] });
   expect(stage("Merge")).toMatchObject({ state: "running", agents: [{ round: null }] });
-  await finish(merge, { ending: "shipped" });
-  await expect.poll(() => run()?.summary).toMatchObject({ pr });
+  await finish(merge, { merged: true });
+  await paseo.waitForAgent("Rollout");
 });
 
 // Paseo counts a watch as background work. The reminder comes once, as to every agent that ends its turn like that.
@@ -335,7 +450,7 @@ test("after a stop, Continue wakes a Merge agent that was waiting for its watch"
 
 const UNFINISHED = "This run has not finished Ship: its PR may not be merged, or its rollout not verified.";
 
-test("archiving the run's workspace warns from Merge's start to its end, also in a stopped run", async ({
+test("archiving the run's workspace warns from Merge's start to the run's end, also in a stopped run", async ({
   paseo,
   workspaceId,
   startPr,
@@ -370,7 +485,18 @@ test("archiving the run's workspace warns from Merge's start to its end, also in
 
   await paseo.plugin.call(continueRunRpc, { workspaceId });
   await expect.poll(() => run()?.stopped).toBeUndefined();
-  await finish(merge, { ending: "shipped" });
+  await expect.poll(() => merge.messages.at(-1)?.text).toMatch(/^The user stopped this run/);
+  merge.startTurn();
+  expect(await report(merge, { merged: true })).toEqual(ACCEPTED);
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await aWhile();
+  expect(paseo.agents.map(({ created }) => created.title)).not.toContain("Rollout");
+  expect(await warnings()).toEqual([UNFINISHED]);
+
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  const rollout = await paseo.waitForAgent("Rollout");
+  expect(await warnings()).toEqual([UNFINISHED]);
+  await finish(rollout, { ending: "shipped" });
   await expect.poll(() => run()?.summary).toMatchObject({ pr });
   expect(await paseo.archiveWorkspace(workspaceId)).toMatchObject({ archivedAt: expect.any(String), error: null });
 });
@@ -398,12 +524,44 @@ test("a run that was stopped after PR's report goes on to Merge once it is conti
   expect(await report(prAgent, { pr })).toEqual(ACCEPTED);
   await paseo.plugin.call(stopRunRpc, { workspaceId });
   await aWhile();
-  expect(outline()).toEqual(["PR: finished", "Merge: not started"]);
+  expect(outline()).toEqual(["PR: finished", "Merge: not started", "Rollout: not started"]);
   await paseo.plugin.call(continueRunRpc, { workspaceId });
   await paseo.waitForAgent("Merge");
 });
 
-test("Merge starts again from a corrected PR and spec with the human's answers, and the summary has the correction", async ({
+test("a run that was stopped after Merge's report goes on to Rollout once it is continued", async ({
+  paseo,
+  workspaceId,
+  merge,
+  outline,
+  standing,
+}) => {
+  expect(await report(merge, { merged: true })).toEqual(ACCEPTED);
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await aWhile();
+  expect(outline()).toEqual(["PR: finished", "Merge: finished", "Rollout: not started"]);
+  expect(standing()).toMatchObject({ stage: "Merge", state: "stopped" });
+  expect(paseo.agents.at(-1)).toBe(merge);
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await paseo.waitForAgent("Rollout");
+});
+
+test("a Rollout agent that was stopped at work goes on after Continue", async ({
+  paseo,
+  workspaceId,
+  rollout,
+  stage,
+}) => {
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => stage("Rollout")?.state).toBe("stopped");
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect
+    .poll(() => rollout.messages.map(({ text }) => text))
+    .toEqual([expect.stringMatching(/^The user stopped this run and has now continued it\./)]);
+  expect(stage("Rollout")?.state).toBe("running");
+});
+
+test("Merge starts again from a corrected PR and spec with the human's answers, and Rollout gets the correction", async ({
   paseo,
   merge,
   finish,
@@ -434,26 +592,59 @@ test("Merge starts again from a corrected PR and spec with the human's answers, 
   expect(fresh.created.prompt).toContain(`PR handed on ${pulls}/12, ready for review and with green checks.`);
   expect(fresh.created.prompt).toContain(`The spec is ${issues}/2. Read both`);
   expect(fresh.created.prompt).toContain(
-    "The user already answered these questions, in this order. A later answer replaces an earlier one to the same question. Do not ask them again:\n\n**Who should review?**\nRolled out means a release\n\nAnswer: Nobody, merge it",
+    "The user already answered these questions, in this order. A later answer replaces an earlier one to the same question. Do not ask them again:\n\n**Who should review?**\nThe checks are green\n\nAnswer: Nobody, merge it",
   );
-  await finish(fresh, { ending: "shipped" });
+  await finish(fresh, { merged: true });
+  const rollout = await paseo.waitForAgent("Rollout");
+  expect(stage("Rollout")?.agents).toMatchObject([{ startedWith: `${pulls}/12\n${issues}/2` }]);
+  await finish(rollout, { ending: "shipped" });
   await expect.poll(() => run()?.summary).toMatchObject({ pr: `${pulls}/12`, spec: `${issues}/2` });
 });
 
-// No other agent works after the last stage.
-test("an answer that is changed after Merge's report is still Merge's to carry out", async ({
+test("Rollout starts again from a corrected PR and spec, and the summary has the correction", async ({
   paseo,
-  merge,
+  rollout,
   finish,
+  run,
   stage,
 }) => {
-  await merge.callTool("deliverer_ask", { questions: [question] });
-  const target = { agentId: merge.id, roundId: stage("Merge")?.agents[0]?.round?.id ?? "" };
-  await paseo.plugin.call(saveAnswersRpc, { ...target, answers: [{ picks: ["Nobody, merge it"], text: "" }] });
-  await paseo.plugin.call(sendAnswersRpc, target);
-  merge.startTurn();
-  await finish(merge, { ending: "shipped" });
-  const answer = { picks: [], text: "Dana" };
-  expect(await paseo.plugin.call(changeAnswerRpc, { ...target, question: 0, answer })).toEqual({ refused: null });
-  expect(merge.messages.at(-1)?.text).toContain("Rework what followed from it");
+  const references = [
+    { id: "pr", label: "PR from the run's branch", value: pr },
+    { id: "spec", label: "Spec", value: spec },
+  ];
+  expect(stage("Rollout")?.agents).toMatchObject([
+    { startedWith: `${pr}\n${spec}`, retry: { questions: 0, answers: 0, references } },
+  ]);
+  const corrections = [
+    { id: "pr", value: `${pulls}/12` },
+    { id: "spec", value: `${issues}/2` },
+  ];
+  expect(await paseo.plugin.call(retryRpc, { agentId: rollout.id, withAnswers: false, corrections })).toEqual({
+    refused: null,
+  });
+  await expect.poll(() => paseo.agents.at(-1)).not.toBe(rollout);
+  const fresh = await paseo.waitForAgent("Rollout");
+  const corrected = storedPrompt("rollout").replaceAll(pr, `${pulls}/12`).replaceAll(spec, `${issues}/2`);
+  expect(suffixOf(fresh)).toContain(corrected.slice(corrected.indexOf("## Your task")));
+  await finish(fresh, { ending: "failed" });
+  await expect.poll(() => run()?.summary).toMatchObject({ pr: `${pulls}/12`, spec: `${issues}/2`, ending: "failed" });
 });
+
+// The one after the merge is Rollout's to look at, and after a closed PR no other agent works.
+test.for([
+  [{ merged: true }, "tell the user what to pass on to the agent that works now"],
+  [{ ending: "closed" }, "Rework what followed from it"],
+] as const)(
+  "an answer that is changed after Merge reported %j",
+  async ([value, words], { paseo, merge, finish, stage }) => {
+    await merge.callTool("deliverer_ask", { questions: [question] });
+    const target = { agentId: merge.id, roundId: stage("Merge")?.agents[0]?.round?.id ?? "" };
+    await paseo.plugin.call(saveAnswersRpc, { ...target, answers: [{ picks: ["Nobody, merge it"], text: "" }] });
+    await paseo.plugin.call(sendAnswersRpc, target);
+    merge.startTurn();
+    await finish(merge, value);
+    const answer = { picks: [], text: "Dana" };
+    expect(await paseo.plugin.call(changeAnswerRpc, { ...target, question: 0, answer })).toEqual({ refused: null });
+    expect(merge.messages.at(-1)?.text).toContain(words);
+  },
+);

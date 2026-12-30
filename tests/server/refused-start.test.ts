@@ -29,6 +29,7 @@ const OWN_ROWS = [
   "review",
   "pr",
   "merge",
+  "rollout",
   "implementer",
 ] as const satisfies (keyof Settings["rows"])[];
 
@@ -123,6 +124,7 @@ test("the row of every stage and of every reviewer is checked", async ({ paseo }
       "Review",
       "PR",
       "Merge",
+      "Rollout",
       "Code review",
       "Security review",
     ].map((row) => `${row}: this model is no longer offered`),
@@ -559,7 +561,8 @@ test("a finished run keeps no other from starting in its folder", async ({ paseo
     ["Implement", { pr }],
     ["Settle", { pr }],
     ["PR", { pr }],
-    ["Merge", { ending: "shipped" }],
+    ["Merge", { merged: true }],
+    ["Rollout", { ending: "shipped" }],
   ] as const) {
     const agent = await paseo.waitForAgent(stage);
     expect(await agent.callTool("deliverer_report", report)).not.toHaveProperty("isError");

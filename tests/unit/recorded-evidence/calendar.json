@@ -726,6 +726,21 @@
         ],
         "finished": true,
         "report": {
+          "merged": true
+        },
+        "children": []
+      },
+      {
+        "id": "b7c1e9d4-03f2-4a6e-8d17-6e5a90c4f102",
+        "created": true,
+        "inTurn": false,
+        "lastTurn": {
+          "kind": "completed"
+        },
+        "stage": "rollout",
+        "rounds": [],
+        "finished": true,
+        "report": {
           "ending": "shipped"
         },
         "children": []
@@ -1778,12 +1793,36 @@
           "name": "mcp__paseo__deliverer_report"
         }
       ]
+    },
+    "b7c1e9d4-03f2-4a6e-8d17-6e5a90c4f102": {
+      "items": [
+        {
+          "type": "user_message",
+          "text": "# This run\n\nYou are one stage of an automatic run. A fresh agent does each stage"
+        },
+        {
+          "type": "tool_call",
+          "name": "Bash"
+        },
+        {
+          "type": "tool_call",
+          "name": "mcp__paseo__deliverer_report"
+        }
+      ]
     }
   },
   "agent-details.json": [
     {
       "Id": "3c2e5a94-670c-4760-a046-318408377999",
       "Name": "Merge",
+      "Provider": "claude",
+      "Model": "claude-opus-5-6",
+      "Mode": "auto",
+      "ParentAgentId": null
+    },
+    {
+      "Id": "b7c1e9d4-03f2-4a6e-8d17-6e5a90c4f102",
+      "Name": "Rollout",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
@@ -2744,6 +2783,11 @@
     },
     {
       "agentId": "3c2e5a94-670c-4760-a046-318408377999",
+      "models": ["claude-opus-5-6"],
+      "fromSubagents": 0
+    },
+    {
+      "agentId": "b7c1e9d4-03f2-4a6e-8d17-6e5a90c4f102",
       "models": ["claude-opus-5-6"],
       "fromSubagents": 0
     },

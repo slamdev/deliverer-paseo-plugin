@@ -47,6 +47,7 @@ const reportSchema = z.looseObject({
   tickets: z.array(z.looseObject({ reference: z.string(), title: z.string() })).optional(),
   pr: z.string().optional(),
   branch: z.string().optional(),
+  merged: z.literal(true).optional(),
   ending: endingSchema.optional(),
 });
 

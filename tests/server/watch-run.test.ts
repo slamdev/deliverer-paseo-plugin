@@ -4,7 +4,7 @@ import { expect, git, test } from "./test";
 
 const { commit, date } = triedSkills;
 const work = "Visitors leave their address to get the newsletter";
-const notStarted = ["Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Merge"].map((name) => ({
+const notStarted = ["Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Merge", "Rollout"].map((name) => ({
   name,
   state: "not started",
   agents: [],
