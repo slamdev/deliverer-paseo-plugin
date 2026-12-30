@@ -47,6 +47,8 @@ If it neither fails nor arrives, ask after an hour without progress, or later if
 
 The last two need the user's word.
 
+None of them fits a PR that is not merged. If the user wants to end there, tell them that Stop run does it.
+
 {{> issues}}
 
 ## Reporting
