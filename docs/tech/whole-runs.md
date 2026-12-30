@@ -32,8 +32,9 @@ one if the run skips it, so the last stage tried is the one before. Without it, 
 | A new Claude Code that changes `/code-review` or `/security-review`               | `rooms --review`                                                                           |
 | How PR deals with checks                                                          | `rooms`, and [prepared run for PR](prepared-runs.md#pr)                                    |
 | Anything else in PR's suffix                                                      | `rooms --until merge`                                                                      |
-| Merge's first question, merge or rollout                                          | `rooms`                                                                                    |
-| How Merge deals with comments, PR reviewers or a rollout that fails               | [prepared run for Merge](prepared-runs.md#merge)                                           |
+| Merge's first question, or the merge                                              | `rooms`                                                                                    |
+| How Merge deals with comments and PR reviewers                                    | [prepared run for Merge](prepared-runs.md#merge)                                           |
+| A rollout that arrives or fails                                                   | `rooms` if it arrives, [prepared run for Merge](prepared-runs.md#merge) if it fails        |
 | How cut-off agents go on after a restart                                          | `rooms` if the plugin continues them, `calendar` if Paseo does or a question round is open |
 | The text for Continue, Retry, a changed answer, the reminder or an unreadable run | by hand, or name it as not proven in the pull request                                      |
 | A full proof                                                                      | no work, so both                                                                           |
