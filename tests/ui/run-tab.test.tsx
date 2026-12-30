@@ -22,7 +22,7 @@ const refine: AgentView = {
 };
 
 function run(...agents: RunView["stages"][number]["agents"]): RunView {
-  const later = ["Spec", "Trim", "Tickets", "Implement", "Settle", "PR"].map((name) => ({
+  const later = (["Spec", "Trim", "Tickets", "Implement", "Settle", "PR"] as const).map((name) => ({
     name,
     state: "not started" as const,
     agents: [],
@@ -114,7 +114,7 @@ const phasesAndStages = () =>
     .getAllByText(/^(Plan|Build|Ship|Refine|Work the map|Spec|Trim|Tickets|Implement|Settle|Review|PR|Merge|Rollout)$/)
     .map(({ textContent }) => textContent);
 
-const withStages = (...names: string[]): RunView => ({
+const withStages = (...names: RunView["stages"][number]["name"][]): RunView => ({
   work,
   stages: [
     { name: "Refine", state: "running", agents: [refine] },
@@ -128,8 +128,8 @@ for (const [view, compact] of [
   ["on a phone", true],
 ] as const) {
   test(`${view}, the outline has the stages of each phase under its name`, async () => {
-    const plan = ["Work the map", "Spec", "Trim", "Tickets"];
-    const later = [...plan, "Implement", "Settle", "Review", "PR", "Merge", "Rollout"];
+    const plan = ["Work the map", "Spec", "Trim", "Tickets"] as const;
+    const later = [...plan, "Implement", "Settle", "Review", "PR", "Merge", "Rollout"] as const;
     server.send(runSubscription, { run: withStages(...later) });
     openRunTab(undefined, compact);
     await screen.findByLabelText("Chat of agent-1");

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import type { ComponentType } from "react";
 import { beforeEach, expect, test } from "vitest";
 import { type Answer, isSameAnswer, type Question, type RoundView } from "../../shared/questions";
-import { type AgentView, runSubscription } from "../../shared/run";
+import { type AgentView, runSubscription, type StageView } from "../../shared/run";
 import { loadClientPart } from "./client-part";
 import { toast } from "./paseo-ui";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
@@ -60,12 +60,12 @@ class Server {
       sentRounds: [],
       children: [],
     };
-    const later = ["Spec", "Trim", "Tickets", "Implement", "Settle", "PR"].map((name) => ({
+    const later = (["Spec", "Trim", "Tickets", "Implement", "Settle", "PR"] as const).map((name) => ({
       name,
       state: "not started" as const,
       agents: [],
     }));
-    const stages = [{ name: "Refine", state: refine.state, agents: [refine] }, ...later];
+    const stages: StageView[] = [{ name: "Refine", state: refine.state, agents: [refine] }, ...later];
     this.subscriptions.send(runSubscription, { run: { work: "Visitors book a table", stages, summary: null } });
   }
 

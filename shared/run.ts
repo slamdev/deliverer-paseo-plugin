@@ -1,7 +1,7 @@
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { roundSchema } from "./questions";
-import { STAGE_IDS } from "./stages";
+import { STAGE_IDS, STAGE_NAMES } from "./stages";
 
 export const stageIdSchema = z.enum(STAGE_IDS);
 
@@ -105,7 +105,7 @@ const agentSchema = z.object({
 });
 
 const stageSchema = z.object({
-  name: z.string(),
+  name: z.enum(STAGE_NAMES),
   state: z.enum([...agentStates, "not started"]),
   // None as long as the stage has not started.
   agents: z.array(agentSchema),

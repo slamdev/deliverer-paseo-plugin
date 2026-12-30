@@ -32,13 +32,13 @@ const round = (count: number): RoundView => ({
 });
 
 // A stage with one agent, which has its name.
-const stage = (name: string, state: AgentView["state"], more?: Partial<AgentView>): StageView => ({
+const stage = (name: StageView["name"], state: AgentView["state"], more?: Partial<AgentView>): StageView => ({
   name,
   state,
   agents: [agent(name, state, more)],
 });
 
-const later = (name: string): StageView => ({ name, state: "not started", agents: [] });
+const later = (name: StageView["name"]): StageView => ({ name, state: "not started", agents: [] });
 
 let server: Subscriptions;
 
