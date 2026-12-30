@@ -34,7 +34,7 @@ test("a question round is answered in the Run tab, and the agent goes on with th
   await expect(runTab.getByText("1 of 2: How late a table can be cancelled")).toBeVisible();
   await expect(runTab.getByText("The kitchen buys fresh food in the morning.")).toBeVisible();
   await expect(runTab.getByText("Two questions wait for you")).toBeVisible();
-  const refine = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem").first();
+  const refine = runTab.getByRole("group", { name: "Run outline" }).getByRole("listitem").first();
   await expect(refine).toContainText("2 questions");
   const messageBox = runTab.getByRole("textbox", { name: "Message agent..." });
   await expect(messageBox).toHaveCount(0);

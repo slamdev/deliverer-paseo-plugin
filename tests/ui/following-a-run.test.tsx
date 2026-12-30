@@ -55,7 +55,7 @@ async function openRunTab(props: Partial<PluginWorkspacePanelProps> & { kept?: {
 }
 
 const shownChat = () => screen.queryByLabelText(/^Chat of /)?.getAttribute("aria-label");
-const outline = () => within(screen.getByRole("list", { name: "Run outline" }));
+const outline = () => within(screen.getByRole("group", { name: "Run outline" }));
 const press = (button: HTMLElement) => fireEvent.click(button);
 const pressLine = (name: string) => press(outline().getByRole("button", { name: new RegExp(`^${name},`) }));
 const strip = () => within(screen.getByRole("list", { name: "Elsewhere in this run" }));
@@ -344,7 +344,7 @@ test("moves on from an agent that was opened once a fresh one takes its place", 
 });
 
 const phone = { layout: { compact: true, platform: "ios" as const } };
-const outlineIsShown = () => screen.queryByRole("list", { name: "Run outline" }) !== null;
+const outlineIsShown = () => screen.queryByRole("group", { name: "Run outline" }) !== null;
 const backToRun = () => press(screen.getByRole("button", { name: "Back to the run" }));
 
 test("a phone opens on the chat, and the outline takes turns with it", async () => {

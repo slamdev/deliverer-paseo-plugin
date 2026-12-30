@@ -139,7 +139,7 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
   writeScript(workspace, script);
   await deliver(page, "Take bookings for tables");
 
-  const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
+  const outline = runTab.getByRole("group", { name: "Run outline" }).getByRole("listitem");
   const agent = (title: string) => outline.filter({ hasText: title });
   await expect(runTab.getByText("Review started with")).toBeVisible({ timeout: 40_000 });
   await expect(agent("Code review")).toHaveText("Code reviewrunning");

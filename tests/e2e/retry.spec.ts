@@ -21,7 +21,7 @@ test("a failed stage is retried with the answers and a corrected reference, and 
     { prompt: "Take bookings", steps: [publish("docs/old.md", "docs/new.md"), report({ briefing: "docs/old.md" })] },
   ]);
   await deliver(page, "Take bookings for tables");
-  const outline = runTab.getByRole("list", { name: "Run outline" });
+  const outline = runTab.getByRole("group", { name: "Run outline" });
   await answerRound(runTab, seam);
   await expect(outline.getByRole("button", { name: "Spec, failed" })).toBeVisible();
   await expect(runTab.getByRole("alert")).toContainText("You have hit your limit");

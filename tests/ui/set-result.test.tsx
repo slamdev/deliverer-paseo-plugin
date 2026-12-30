@@ -331,7 +331,7 @@ test("on a phone, the form opens from the outline", async () => {
 });
 
 const lines = () =>
-  within(screen.getByRole("list", { name: "Run outline" }))
+  within(screen.getByRole("group", { name: "Run outline" }))
     .getAllByRole("listitem")
     .map(({ textContent }) => textContent);
 

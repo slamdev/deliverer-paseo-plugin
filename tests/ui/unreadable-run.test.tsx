@@ -68,7 +68,7 @@ test("shows no stages and no controls", async () => {
   tell(unreadable);
   openRunTab();
   await screen.findByText("This run cannot be read");
-  expect(screen.queryByRole("list", { name: "Run outline" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Run outline" })).toBeNull();
   expect(screen.queryByText(/not started/)).toBeNull();
   expect(screen.getAllByRole("button")).toEqual(agents());
 });

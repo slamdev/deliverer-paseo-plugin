@@ -22,7 +22,7 @@ test("a run whose PR was merged before Merge started ends without a question", a
   writeScript(workspace, script);
   await deliver(page, "Take bookings for tables");
 
-  const outline = runTab.getByRole("list", { name: "Run outline" });
+  const outline = runTab.getByRole("group", { name: "Run outline" });
   const form = page.getByRole("dialog");
   const setResult = async (stage: string, name: string, value: string) => {
     await expect(outline.getByRole("button", { name: `${stage}, running` })).toBeVisible();

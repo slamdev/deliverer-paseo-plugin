@@ -132,7 +132,7 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   writeScript(workspace, script);
   await deliver(page, "Take bookings for tables");
 
-  const outline = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem");
+  const outline = runTab.getByRole("group", { name: "Run outline" }).getByRole("listitem");
   const stages = ["Refine", "Spec", "Trim", "Tickets", "Implement", "Settle", "PR", "Merge", "Rollout"];
   await expect(outline).toContainText(stages);
   await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);

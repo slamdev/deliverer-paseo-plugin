@@ -38,7 +38,7 @@ test("a stage's result that the human sets starts the next stage", async ({ page
   await expect(form).toBeHidden();
 
   await expect(runTab.getByText("I read the briefing")).toBeVisible();
-  const outline = runTab.getByRole("list", { name: "Run outline" });
+  const outline = runTab.getByRole("group", { name: "Run outline" });
   await expect(outline.getByRole("button", { name: /^Spec, running/ })).toBeVisible();
   await outline.getByRole("button", { name: "Refine, set by hand" }).click();
   await expect(runTab.getByText("Settle this: Do visitors pay a deposit?")).toBeHidden();

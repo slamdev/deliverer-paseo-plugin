@@ -34,7 +34,7 @@ test("a child agent that its parent ends in the middle of a turn shows as stoppe
 }) => {
   writeScript(workspace, script);
   await deliver(page, "Take bookings for tables");
-  const outline = runTab.getByRole("list", { name: "Run outline" });
+  const outline = runTab.getByRole("group", { name: "Run outline" });
   const child = outline.getByRole("button", { name: /^Menu,/ });
   await expect(child).toHaveAccessibleName("Menu, running");
   await expect(runTab.getByText("It hangs")).toBeVisible();

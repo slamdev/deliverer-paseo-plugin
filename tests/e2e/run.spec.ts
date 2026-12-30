@@ -15,7 +15,7 @@ test("/deliver leads to Refine's chat in the Run tab", async ({ page, runTab, wo
   await deliver(page, "Visitors book a table");
 
   await expect(runTab.getByText("Refine started with")).toBeVisible();
-  const outline = runTab.getByRole("list", { name: "Run outline" });
+  const outline = runTab.getByRole("group", { name: "Run outline" });
   await expect(outline.getByRole("listitem")).toContainText([
     "Refine",
     "Spec",
@@ -60,7 +60,7 @@ test("the Run tab shows a permission prompt and a failed turn, and the human get
   ]);
   await deliver(page, "Visitors book a table");
 
-  const refine = runTab.getByRole("list", { name: "Run outline" }).getByRole("listitem").first();
+  const refine = runTab.getByRole("group", { name: "Run outline" }).getByRole("listitem").first();
   await expect(refine).toHaveText(/^Refinewaits for you/);
   await runTab.getByRole("button", { name: "Allow" }).click();
   await expect(refine).toHaveText(/^Refinefailed/);

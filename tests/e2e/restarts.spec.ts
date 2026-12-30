@@ -46,7 +46,7 @@ for (const [who, resume, text] of [
   test(`a run goes on after a restart of Paseo, continued by ${who}`, async ({ page, runTab, workspace, instance }) => {
     writeScript(workspace, script);
     await deliver(page, "Visitors book a table");
-    const outline = runTab.getByRole("list", { name: "Run outline" });
+    const outline = runTab.getByRole("group", { name: "Run outline" });
     const child = outline.getByRole("button", { name: /^Look at the menu,/ });
     await expect(child).toHaveAccessibleName("Look at the menu, running");
     await expect(runTab.getByText("Two questions wait for you")).toBeVisible();

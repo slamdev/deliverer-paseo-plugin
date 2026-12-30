@@ -104,13 +104,13 @@ test("lists the stages that the server sends beside the chat of Refine's agent",
 });
 
 const headings = () =>
-  within(screen.getByRole("list", { name: "Run outline" }))
+  within(screen.getByRole("group", { name: "Run outline" }))
     .getAllByRole("heading")
     .map(({ textContent }) => textContent);
 
 // The headings of phases and the names of stages, from top to bottom.
 const phasesAndStages = () =>
-  within(screen.getByRole("list", { name: "Run outline" }))
+  within(screen.getByRole("group", { name: "Run outline" }))
     .getAllByText(/^(Plan|Build|Ship|Refine|Work the map|Spec|Trim|Tickets|Implement|Settle|Review|PR|Merge|Rollout)$/)
     .map(({ textContent }) => textContent);
 
@@ -162,6 +162,26 @@ test("a phase without a stage has no heading", async () => {
   expect(headings()).toEqual(["Plan", "Build"]);
 });
 
+// A list may hold only list items, so a phase's heading stands outside its list.
+test("the outline has a list for each phase, named by it and with its stages alone", async () => {
+  server.send(runSubscription, { run: withStages("Spec", "Implement", "PR", "Merge", "Rollout") });
+  openRunTab();
+  const runOutline = within(await screen.findByRole("group", { name: "Run outline" }));
+  expect(runOutline.getAllByRole("list")).toHaveLength(3);
+  for (const [phase, stages] of [
+    ["Plan", [/^Refine/, /^Spec/]],
+    ["Build", [/^Implement/, /^PR/]],
+    ["Ship", [/^Merge/, /^Rollout/]],
+  ] as const) {
+    const list = runOutline.getByRole("list", { name: phase });
+    expect([...list.children]).toEqual(within(list).getAllByRole("listitem"));
+    expect([...list.children].map(({ textContent }) => textContent)).toEqual(
+      stages.map((name) => expect.stringMatching(name)),
+    );
+    expect(runOutline.getByRole("heading", { name: phase, level: 2 })).toBeTruthy();
+  }
+});
+
 // An update between two stages, or an agent that started before one, makes them differ.
 test("names for each stage the skills it used", async () => {
   const sendSpecWith = (skills: SkillsView) => {
@@ -174,7 +194,7 @@ test("names for each stage the skills it used", async () => {
   };
   sendSpecWith({ from: "tried", commit: "f".repeat(40), date: "2027-01-02" });
   openRunTab();
-  await screen.findByRole("list", { name: "Run outline" });
+  await screen.findByRole("group", { name: "Run outline" });
   expect(outline().slice(0, 2)).toEqual(["Refinerunning0123456 · 2026-12-24", "Specrunningfffffff · 2027-01-02"]);
 
   sendSpecWith({ from: "directory", directory: "/home/ada/skills" });
@@ -249,7 +269,7 @@ test("a finished run has a summary with links above its outline and chat, and no
     ["[Admin] `leave` *again*", `${forge}/issues/4`],
   ]);
   expect(screen.queryByText(/Branch/)).toBeNull();
-  expect(screen.getByRole("list", { name: "Run outline" })).toBeTruthy();
+  expect(screen.getByRole("group", { name: "Run outline" })).toBeTruthy();
   expect(screen.getByLabelText("Chat of agent-7")).toBeTruthy();
   expect(screen.getByPlaceholderText("Message PR")).toBeTruthy();
   // Only those that open a stage's chat.
@@ -300,7 +320,7 @@ const leftovers = {
 test("names what clearing the child workspaces left, under the run outline", async () => {
   server.send(runSubscription, { run: run(refine) });
   openRunTab();
-  await screen.findByRole("list", { name: "Run outline" });
+  await screen.findByRole("group", { name: "Run outline" });
   expect(screen.queryByText("Left by child agents")).toBeNull();
   server.send(runSubscription, { run: { ...run(refine), leftovers } });
   for (const text of ["Left by child agents", "leave", "admin", "sign-up", directory, /could not be committed/]) {
@@ -345,7 +365,7 @@ test("shows that it is loading, and then how to start a run", async () => {
 });
 
 const outline = () =>
-  within(screen.getByRole("list", { name: "Run outline" }))
+  within(screen.getByRole("group", { name: "Run outline" }))
     .getAllByRole("listitem")
     .map(({ textContent }) => textContent);
 

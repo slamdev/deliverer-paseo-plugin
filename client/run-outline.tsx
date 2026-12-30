@@ -84,17 +84,20 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
   };
   return (
     <ScrollView contentContainerStyle={{ padding: 8 }}>
-      <View role="list" aria-label="Run outline" style={{ gap: 2 }}>
+      <View role="group" aria-label="Run outline" style={{ gap: 2 }}>
         {Object.entries(PHASES).map(([phase, names]) => {
           const stages = run.stages.filter(({ name }) => Object.values<NameInPhase>(names).includes(name));
           return (
             stages.length > 0 && (
-              <Fragment key={phase}>
-                <Text role="heading" style={heading}>
+              <View key={phase} style={{ gap: 2 }}>
+                {/* React Native's types lack the level. */}
+                <Text role="heading" {...{ "aria-level": 2 }} style={heading}>
                   {phase}
                 </Text>
-                {stages.map(stageLines)}
-              </Fragment>
+                <View role="list" aria-label={phase} style={{ gap: 2 }}>
+                  {stages.map(stageLines)}
+                </View>
+              </View>
             )
           );
         })}
