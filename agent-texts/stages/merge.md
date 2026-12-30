@@ -1,6 +1,6 @@
 ---
 # The delay is GitLab's own, seen on 19.7 in every merge that closes more than four issues.
-sent: First prompt of the Ship agent, which has no skill
+sent: First prompt of the Merge agent, which has no skill
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
   pr-branch: What to do if the PR comes from another branch than the run's

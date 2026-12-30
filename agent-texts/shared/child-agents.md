@@ -10,10 +10,10 @@ values:
 usedIn:
   - stages/implement
   - stages/map-agent
+  - stages/merge
   - stages/refine
   - stages/review
   - stages/settle
-  - stages/ship
   - stages/ticket-agent
   - stages/trim
 ---

@@ -28,7 +28,7 @@ const OWN_ROWS = [
   "settle",
   "review",
   "pr",
-  "ship",
+  "merge",
   "implementer",
 ] as const satisfies (keyof Settings["rows"])[];
 
@@ -122,11 +122,31 @@ test("the row of every stage and of every reviewer is checked", async ({ paseo }
       "Settle",
       "Review",
       "PR",
-      "Ship",
+      "Merge",
       "Code review",
       "Security review",
     ].map((row) => `${row}: this model is no longer offered`),
   );
+});
+
+// The settings are from a version whose last stage was Ship, with a row of its own.
+test("a stored row for Ship is dropped, and every other row still counts", async ({ paseo, workspaceId }) => {
+  const own = { ...fake, model: "small", mode: "default" };
+  const { rows, ...others } = settings({ default: fake, refine: own }, bothOn({ ...claude, model: "medium" })) as {
+    rows: object;
+  };
+  paseo.settings = { ...others, rows: { ...rows, ship: { ...fake, model: "gone" } } };
+  expect(await titles(paseo)).toEqual([
+    "Code review: this model is no longer offered",
+    "Security review: this model is no longer offered",
+  ]);
+  paseo.settings = { rows: { ...rows, ship: { ...fake, model: "gone" } } };
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const refine = await paseo.waitForAgent("Refine");
+  expect(refine.created.config).toEqual({ provider: "fake/small", modeId: "default" });
+  await refine.callTool("deliverer_report", { briefing: "https://github.com/slamdev/newsletter/issues/7" });
+  refine.endTurn();
+  expect((await paseo.waitForAgent("Spec")).created.config).toEqual({ provider: "fake/large", modeId: "auto" });
 });
 
 // A reviewer that is switched off keeps its row.
@@ -539,7 +559,7 @@ test("a finished run keeps no other from starting in its folder", async ({ paseo
     ["Implement", { pr }],
     ["Settle", { pr }],
     ["PR", { pr }],
-    ["Ship", { ending: "shipped" }],
+    ["Merge", { ending: "shipped" }],
   ] as const) {
     const agent = await paseo.waitForAgent(stage);
     expect(await agent.callTool("deliverer_report", report)).not.toHaveProperty("isError");

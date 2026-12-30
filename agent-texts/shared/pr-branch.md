@@ -1,10 +1,10 @@
 ---
-sent: To the agents of Settle, Review, PR and Ship, where the run has a PR
+sent: To the agents of Settle, Review, PR and Merge, where the run has a PR
 usedIn:
+  - stages/merge
   - stages/pr
   - stages/review
   - stages/settle
-  - stages/ship
 values:
   branch: Name of the branch with the run's code
 ---

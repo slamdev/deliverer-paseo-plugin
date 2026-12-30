@@ -1,13 +1,13 @@
 ---
-sent: To the agents of Settle, Review and Ship, which answer and resolve threads on the PR
+sent: To the agents of Settle, Review and Merge, which answer and resolve threads on the PR
 values:
   threadsAreAssumptions: Whether the threads are for assumptions
   threadsAreFindings: Whether the threads are for Review's findings
-  threadsAreComments: Whether the threads are the comments of others, which Ship answers
+  threadsAreComments: Whether the threads are the comments of others, which Merge answers
 usedIn:
   - stages/settle
   - stages/review
-  - stages/ship
+  - stages/merge
 ---
 
 - **GitHub**: `gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -F n=<n> -f query='query($owner:String!,$repo:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100,after:$endCursor){nodes{id isResolved comments(first:50){nodes{databaseId body{{#threadsAreComments}} author{login} url{{/threadsAreComments}}}}} pageInfo{hasNextPage endCursor}}}}}'` lists the threads. Reply to the first comment of one: `gh api --method POST 'repos/{owner}/{repo}/pulls/<n>/comments/<databaseId>/replies' -F body=@<file>`. Resolve it: `gh api graphql -f id=<thread id> -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}'`. `unresolveReviewThread` reopens it.

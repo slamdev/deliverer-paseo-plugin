@@ -9,13 +9,13 @@ import type { Rows } from "../settings-rows";
 import { withoutFrontmatter } from "../skills";
 import { implement } from "./implement";
 import { mapAgent } from "./map-agent";
+import { merge } from "./merge";
 import { pr } from "./pr";
 import { findCode } from "./pr-or-branch";
 import { refine } from "./refine";
 import { review } from "./review";
 import { retryValues } from "./retry";
 import { settle } from "./settle";
-import { ship } from "./ship";
 import { spec } from "./spec";
 import { ticketAgent } from "./ticket-agent";
 import { tickets } from "./tickets";
@@ -65,7 +65,7 @@ export const STAGES = {
   settle,
   review,
   pr,
-  ship,
+  merge,
 } satisfies Record<string, Stage>;
 
 export function findStage({ stage, ticket }: Pick<StoredAgent, "stage" | "ticket">): Stage {
@@ -98,7 +98,7 @@ export function handoffSuffix(stage: Stage, run: StoredRun, rows: Rows, agent: S
     recordAssumptions: recordsAssumptions,
     threadsAreAssumptions: recordsAssumptions,
     threadsAreFindings: stage === review,
-    threadsAreComments: stage === ship,
+    threadsAreComments: stage === merge,
     ...retryValues(run, agent),
     ...stage.values(run, rows, agent),
   });

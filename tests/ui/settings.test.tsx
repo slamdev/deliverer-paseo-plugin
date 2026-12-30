@@ -313,7 +313,7 @@ const optionalRows = [
   ["implement", "Implement"],
   ["settle", "Settle"],
   ["pr", "PR"],
-  ["ship", "Ship"],
+  ["merge", "Merge"],
   ["implementer", "Implementer"],
 ] as const;
 
@@ -350,7 +350,7 @@ test("the settings are divided by the phases, each with the cards of its stages 
     ["Default", ["default"]],
     ["Plan", ["refine", "mapTicket", "cap", "spec", "trim", "tickets"]],
     ["Build", ["implement", "implementer", "settle", "codeReview", "securityReview", "Add a custom reviewer", "pr"]],
-    ["Ship", ["ship"]],
+    ["Ship", ["merge"]],
     ["Skills", ["skills"]],
   ]);
 });
@@ -371,7 +371,7 @@ test("the Implementer row says which child agents it applies to, on or off", asy
   const saved = store({ rows: { default: onClaude } });
   renderInPaseo(<SettingsScreen {...surfaceProps} />, saved.answer, offering(claude));
   const hint =
-    "Applies to every child agent under Implement, Settle and Ship, and to those that fix what Review finds.";
+    "Applies to every child agent under Implement, Settle and Merge, and to those that fix what Review finds.";
 
   expect((await row("implementer")).getByText(`Same as Implement. ${hint}`)).toBeTruthy();
   await turn("implementer");

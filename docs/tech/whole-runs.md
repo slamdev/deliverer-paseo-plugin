@@ -31,9 +31,9 @@ one if the run skips it, so the last stage tried is the one before. Without it, 
 | When Review runs, the way from Settle through Review to PR                        | `rooms --review`                                                                           |
 | A new Claude Code that changes `/code-review` or `/security-review`               | `rooms --review`                                                                           |
 | How PR deals with checks                                                          | `rooms`, and [prepared run for PR](prepared-runs.md#pr)                                    |
-| Anything else in PR's suffix                                                      | `rooms --until ship`                                                                       |
-| Ship's first question, merge or rollout                                           | `rooms`                                                                                    |
-| How Ship deals with comments, PR reviewers or a rollout that fails                | [prepared run for Ship](prepared-runs.md#ship)                                             |
+| Anything else in PR's suffix                                                      | `rooms --until merge`                                                                      |
+| Merge's first question, merge or rollout                                          | `rooms`                                                                                    |
+| How Merge deals with comments, PR reviewers or a rollout that fails               | [prepared run for Merge](prepared-runs.md#merge)                                           |
 | How cut-off agents go on after a restart                                          | `rooms` if the plugin continues them, `calendar` if Paseo does or a question round is open |
 | The text for Continue, Retry, a changed answer, the reminder or an unreadable run | by hand, or name it as not proven in the pull request                                      |
 | A full proof                                                                      | no work, so both                                                                           |
@@ -150,7 +150,7 @@ lists the runs on this machine. Only the human knows of others.
 Changing the repository itself:
 
 - **Wait until no run is going**, as for `clear`: every run fails if `main` moves meanwhile.
-- **Keep its docs quiet about the release job**, because a run has to show that Ship finds it in the CI.
+- **Keep its docs quiet about the release job**, because a run has to show that Merge finds it in the CI.
 - **Keep any rule to wait for green checks out of its `CLAUDE.md`.** With one, a run passes also if the plugin's own
   text no longer makes the PR agent wait.
 - **Keep the `sleep` in its check and its release job**, so that an agent really has to wait.

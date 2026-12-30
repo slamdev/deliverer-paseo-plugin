@@ -118,7 +118,7 @@ const summarySchema = z.object({
   root: z.string(),
   // How it ended. `null` without a forge, where the run ends with a branch.
   ending: endingSchema.nullable(),
-  // The web address of the one that Ship started from, or `null` as above.
+  // The web address of the one that Merge started from, or `null` as above.
   pr: z.string().nullable(),
   branch: z.string().nullable(),
   // One of the two: a map unless there was none.

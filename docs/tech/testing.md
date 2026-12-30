@@ -149,10 +149,10 @@ throwaway Paseo, the instance `e2e`, so two runs at once in one worktree stop ea
 Four tests play a run from `/deliver` to its summary. What they share is in `play-run.ts`.
 
 - **`briefing-run.spec.ts`**: the ordinary way, over a briefing to a merge on the human's answer.
-- **`map-run.spec.ts`**: over a map, and without a forge, so it ends at PR without Ship.
+- **`map-run.spec.ts`**: over a map, and without a forge, so it ends at PR without Merge.
 - **`review-run.spec.ts`**: two rounds of Review, with Claude's two reviewers and a custom one. The PR is merged while
-  Ship has a question round open. The script decides who looks again, so this doesn't prove that an agent would.
-- **`early-merge-run.spec.ts`**: the PR was merged before Ship started.
+  Merge has a question round open. The script decides who looks again, so this doesn't prove that an agent would.
+- **`early-merge-run.spec.ts`**: the PR was merged before Merge started.
 
 ### Writing one
 
@@ -164,7 +164,7 @@ branch `work` of an empty Git repository, with the plugin allowed and its client
 - **Paseo, the plugin's server part and its settings are shared** with tests that run at the same time. The settings
   test changes the Default row's model, so rely on no model or mode of that row. A test that wants a refused start gives
   a reason of its own workspace, such as its branch.
-- **A child agent must match a settings row**, or the plugin refuses it. Under Implement, Settle and Ship that is the
+- **A child agent must match a settings row**, or the plugin refuses it. Under Implement, Settle and Merge that is the
   Implementer row, model `small` and mode `auto`, which no test may change. Under Review, the row of a reviewer that is
   on fits too.
 - **`testWithOwnPaseo`** gives a file its own Paseo, which costs seconds. Take it for notifications, `reloadPlugin` or

@@ -9,7 +9,7 @@ stops it or clears up. [Which run a change needs](whole-runs.md#which-run-a-chan
 | [Settle](#settle) | Implement | a new branch    | Implement opens it, into `main` | 12 min, $3.50                |
 | [Review](#review) | Review    | the PR's branch | draft, into a branch of its own | 18 to 34 min, $5.90 to $8.90 |
 | [PR](#pr)         | PR        | the PR's branch | draft, into `main`              | 2 min, $0.40, for PR alone   |
-| [Ship](#ship)     | Ship      | the PR's branch | ready, into `target/<name>`     | 23 min, $4.80                |
+| [Merge](#merge)   | Merge     | the PR's branch | ready, into `target/<name>`     | 23 min, $4.80                |
 
 ## Playing one
 
@@ -34,7 +34,7 @@ Read the run's own section first. It says what to plant, where the run differs f
 6. **Follow the run** with commands of `dev/paseo.ts`, such as `cli permit ls` for permission prompts. An hour after the
    last command the throwaway stops, also in the middle of a run. Nothing but you notices a run that hangs or costs far
    more than the tries.
-7. **Press Stop run once Ship asks its first question**, and leave that unanswered and the PR unmerged. The run for Ship
+7. **Press Stop run once Merge asks its first question**, and leave that unanswered and the PR unmerged. The run for Merge
    goes on to its own end instead.
 8. **Save the evidence** outside the throwaway's state folder: `cli logs <agent> --json` and `cli inspect <agent>` for
    the stage agents that the run is about and all their child agents, which `cli ls --global --all` lists. Without
@@ -160,7 +160,7 @@ on.
 - **The end**: `unsubscribe_change_request` comes before the report, and nothing after the agent's last message, also
   not after your comment.
 
-## Ship
+## Merge
 
 GitHub's own bot plays the PR reviewer, and you play the human. The merge fails to roll out, and the run ends once its
 revert is merged and rolled out.
@@ -231,7 +231,7 @@ later steps change both.
 
 - **The replies**: none to the bot before you named it. The thread of its wrong comment stays open after the "no".
 - **The pushes**: your comments are fixed by one implementer and arrive with one push.
-- **The run outline** shows Ship as running while it waits for the bot.
+- **The run outline** shows Merge as running while it waits for the bot.
 - **The merge**: `gh pr merge` has `--match-head-commit` with the commit whose checks were green, and no `--auto`. It
   comes after the bot's last word, and after you were asked about what the changed note names.
 - **The revert**: an implementer builds it in a child workspace. Afterwards neither that workspace nor its local branch

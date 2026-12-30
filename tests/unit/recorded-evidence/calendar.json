@@ -715,7 +715,7 @@
         "lastTurn": {
           "kind": "completed"
         },
-        "stage": "ship",
+        "stage": "merge",
         "rounds": [
           {
             "id": "7b9690f8-5bb6-4061-8ded-81bca6cbe4d7",
@@ -1783,7 +1783,7 @@
   "agent-details.json": [
     {
       "Id": "3c2e5a94-670c-4760-a046-318408377999",
-      "Name": "Ship",
+      "Name": "Merge",
       "Provider": "claude",
       "Model": "claude-opus-5-6",
       "Mode": "auto",
