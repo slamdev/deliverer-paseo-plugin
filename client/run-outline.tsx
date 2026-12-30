@@ -2,7 +2,7 @@ import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { Fragment } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { AgentView, ChildView, Leftovers, RunView, SkillsView, StageState, StageView } from "../shared/run";
-import { PHASES } from "../shared/stages";
+import { type NameInPhase, PHASES } from "../shared/stages";
 import { type Look, useStyles } from "./look";
 import { describeAgent, describeChild, describeStage, STATES } from "./state-words";
 
@@ -86,7 +86,7 @@ export function RunOutline({ look, run, shown, onOpen }: Props) {
     <ScrollView contentContainerStyle={{ padding: 8 }}>
       <View role="list" aria-label="Run outline" style={{ gap: 2 }}>
         {Object.entries(PHASES).map(([phase, names]) => {
-          const stages = run.stages.filter(({ name }) => Object.values<string>(names).includes(name));
+          const stages = run.stages.filter(({ name }) => Object.values<NameInPhase>(names).includes(name));
           return (
             stages.length > 0 && (
               <Fragment key={phase}>

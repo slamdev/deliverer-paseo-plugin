@@ -30,7 +30,7 @@ function tell(state: AgentView["state"], more: Partial<RunView> = {}, children: 
     sentRounds: [],
     children,
   };
-  const stages = [{ name: "Refine", state, agents: [refine] }];
+  const stages: RunView["stages"] = [{ name: "Refine", state, agents: [refine] }];
   act(() => server.send(runSubscription, { run: { work, stages, summary: null, ...more } }));
 }
 

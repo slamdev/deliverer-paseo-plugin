@@ -371,15 +371,15 @@ const judgeLeftovers: Judge = (evidence, { wrong, missing, right }) => {
   right.push(`${counted(workspaces.length, "workspace")}, and ${counted(others.length, "worktree")} beside the clone`);
 };
 
-const judgeMerge: Judge = (evidence, { wrong, missing, right }) => {
+const judgeMergeAndRollout: Judge = (evidence, { wrong, missing, right }) => {
   const { storedRun, presses, roundTimes = [], pullRequest, releases } = evidence;
   const merge = storedRun?.agents.findLast(({ stage }) => stage === "merge");
   const rollout = storedRun?.agents.findLast(({ stage }) => stage === "rollout");
   const merged = merge?.report?.merged;
-  const closed = merge?.report?.ending;
+  const mergeEnding = merge?.report?.ending;
   if (merged) right.push('Merge reported "merged"');
-  else if (closed === undefined) missing.push("That Merge reported the merge");
-  else wrong.push(`Merge reported "${closed}", not "merged"`);
+  else if (mergeEnding === undefined) missing.push("That Merge reported the merge");
+  else wrong.push(`Merge reported "${mergeEnding}", not "merged"`);
   const ending = rollout?.report?.ending;
   if (ending === undefined) missing.push("The ending that Rollout reports");
   else if (ending !== "shipped") wrong.push(`Rollout reported "${ending}", not "shipped"`);
@@ -434,7 +434,7 @@ const POINTS: { claim: string; judge: Judge }[] = [
   { claim: "Each cut-off agent continued once, an open round there again", judge: judgeRestart },
   { claim: "PR shown as running while it waited for CI", judge: judgeWaiting },
   { claim: "No child workspace and no uncommitted file left", judge: judgeLeftovers },
-  { claim: "Merged on the human's word, and rolled out", judge: judgeMerge },
+  { claim: "Merged on the human's word, and rolled out", judge: judgeMergeAndRollout },
 ];
 
 function findWrongEnding({ facts: { work }, storedRun }: SavedEvidence): string[] {

@@ -20,6 +20,11 @@ export const PHASES = {
   },
 } as const;
 
+type NameIn<Stages> = Stages extends unknown ? Stages[keyof Stages] : never;
+
+// Taken from the phases, so that the types refuse a stage that is in none.
+export type NameInPhase = NameIn<(typeof PHASES)[keyof typeof PHASES]>;
+
 export const STAGE_NAMES = { ...PHASES.Plan, ...PHASES.Build, ...PHASES.Ship };
 
 export type StageId = keyof typeof STAGE_NAMES;

@@ -1,9 +1,9 @@
 ---
-# The delay is GitLab's own, seen on 19.7 in every merge that closes more than four issues.
 sent: First prompt of the Rollout agent, which has no skill
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
   user: How to ask the user, and that a confirmation is a question too
+  issues: That issues and the spec stay as they are, and when GitLab closes the issues of a merge
   report: How to report, once, and what holds afterwards
 values:
   pr: Web address of the PR. There is none where the repository has no forge
@@ -17,7 +17,7 @@ values:
 
 The PR {{pr}} is merged. The spec is {{spec}}. Read both with their comments, and verify that the change has really arrived.
 
-Only look: change no code, start no agent, and open no PR. The branch `{{branch}}` is checked out in this workspace. Stay on it, and read the target branch without switching to it.
+Only look: change no code, start no subagent, and open no PR. The branch `{{branch}}` is checked out in this workspace. Stay on it, and read the target branch without switching to it.
 
 A GitLab merge request counts as a PR here. The target branch is the one the PR merges into, which need not be the default branch. In a clone of a fork it is on another remote than `origin`, which `git remote -v` shows. Then name it with that remote, such as `upstream/main`, wherever you read it. Fetch it first.
 
@@ -47,7 +47,7 @@ If it neither fails nor arrives, ask after an hour without progress, or later if
 
 The last two need the user's word.
 
-Never close or reopen an issue. On GitLab, a merge closes only four of its issues at once and the others about five minutes later. So one that is still open right after the merge is normal: don't wait for it, and don't tell the user to close it. Don't change the spec, and don't add labels, files or documentation about this to the repository.
+{{> issues}}
 
 ## Reporting
 
