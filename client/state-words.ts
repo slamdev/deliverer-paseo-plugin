@@ -18,16 +18,15 @@ export const STATES: Record<StageState, Shown> = {
 };
 
 // How a finished run looks, by its ending.
-type EndLook = Pick<Shown, "icon" | "color"> & { tone: "success" | "muted" | "warning" };
+type EndLook = Pick<Shown, "icon" | "color"> & { tone: "success" | "muted" | "warning" | "danger" };
 
 const SUCCESS: EndLook = { tone: "success", icon: STATES.finished.icon, color: "statusSuccess" };
-const MUTED: EndLook = { tone: "muted", icon: "CircleMinus", color: "foregroundMuted" };
 
 const ENDINGS: Record<Ending, EndLook> = {
   shipped: SUCCESS,
-  reverted: MUTED,
-  closed: MUTED,
   unverified: { tone: "warning", icon: "TriangleAlert", color: "statusWarning" },
+  failed: { tone: "danger", icon: STATES.failed.icon, color: "statusDanger" },
+  closed: { tone: "muted", icon: "CircleMinus", color: "foregroundMuted" },
 };
 
 // Without a forge, a run has no ending and is a success.

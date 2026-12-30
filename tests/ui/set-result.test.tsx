@@ -119,7 +119,7 @@ test.each<[Settable["stage"], string, string]>([
   ["settle", "Branch, without a forge", GOES_ON],
   ["pr", "PR", GOES_ON],
   ["pr", "Branch, without a forge", ENDS],
-  ["ship", "Reverted", ENDS],
+  ["ship", "Merged, rollout failed", ENDS],
 ])("the form for %s with %s says whether the run ends", async (stage, choice, sentence) => {
   await openForm(only(stage));
   expect(form().getByText(stage === "ship" ? ENDS : GOES_ON)).toBeTruthy();
@@ -132,16 +132,16 @@ test("the form for Ship asks which of the four endings it is, and nothing is typ
   const endings = form().getAllByRole("radio");
   expect(endings.map((radio) => radio.getAttribute("aria-label"))).toEqual([
     "Shipped",
-    "Reverted",
-    "PR closed",
     "Merged, rollout not verified",
+    "Merged, rollout failed",
+    "PR closed",
   ]);
   expect(notes()).toEqual([`${STOPS}Ship`]);
   expect(canSend()).toBe(false);
-  await press(form().getByRole("radio", { name: "Merged, rollout not verified" }));
+  await press(form().getByRole("radio", { name: "Merged, rollout failed" }));
   expect(form().queryByRole("textbox")).toBeNull();
   await send();
-  expect(sent()).toEqual([{ workspaceId: "workspace-1", stage: "ship", field: "unverified", value: "" }]);
+  expect(sent()).toEqual([{ workspaceId: "workspace-1", stage: "ship", field: "failed", value: "" }]);
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
