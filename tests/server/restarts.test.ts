@@ -839,7 +839,7 @@ test("a child agent whose only turn went by without the plugin has finished once
   const code = { branch: "newsletter" };
   const reports = {
     Refine: { briefing: "https://github.com/slamdev/newsletter/issues/7" },
-    Spec: spec,
+    Spec: { ...spec, title: "Visitors get the newsletter" },
     Trim: spec,
     Tickets: { tickets },
     Implement: code,

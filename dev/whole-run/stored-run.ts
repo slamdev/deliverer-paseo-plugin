@@ -23,6 +23,8 @@ const reportSchema = z.object({
   map: z.string().optional(),
   workable: z.array(referenceSchema).optional(),
   spec: z.string().optional(),
+  // Of the spec, from Spec alone.
+  title: z.string().optional(),
   tickets: z.array(referenceSchema).optional(),
   pr: z.string().optional(),
   // Without a forge.
@@ -148,6 +150,9 @@ export function roundsBesideWork(run: StoredRun): OpenRound[] {
 
 export const findRound = ({ agents }: StoredRun, roundId: string) =>
   agents.flatMap(({ rounds }) => rounds).find(({ id }) => id === roundId);
+
+export const findSpecReport = ({ agents }: StoredRun) =>
+  agents.findLast(({ stage, report }) => stage === "spec" && report)?.report;
 
 /** The web address of the pull request that was reported last. */
 export const findPr = ({ agents }: StoredRun) => agents.findLast(({ report }) => report?.pr)?.report?.pr;

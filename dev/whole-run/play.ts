@@ -5,6 +5,7 @@ import { followCode } from "./look-at-files.ts";
 import { answerRound, type CallCost, type HumanAnswer } from "../made-up-human.ts";
 import { costOf, totalOf } from "./cost.ts";
 import { followCheck } from "./look-at-pr.ts";
+import { followSpec } from "./look-at-spec.ts";
 import { type Notes, say } from "./notes.ts";
 import { asKept, type RunPage } from "./page.ts";
 import { followImplementers, followPage, followTicketAgents, restartPaseo } from "./restart.ts";
@@ -57,6 +58,7 @@ export async function play(playing: Playing): Promise<void> {
   const answered: { questions: { title: string }[]; answers: HumanAnswer[] }[] = [];
   const states = new Map<string, string>();
   const lookAtCode = followCode(notes);
+  const lookAtSpec = followSpec(notes);
   const lookAtCheck = followCheck(page, notes);
   // The answers of each round that Claude was asked for, by the round's id.
   const prepared = new Map<string, { answers: HumanAnswer[]; picture: string; isPictured: boolean }>();
@@ -236,6 +238,7 @@ export async function play(playing: Playing): Promise<void> {
     const agents = agentsOf(run);
     sayWhatIsNew(agents);
     await lookAtCode(run);
+    await lookAtSpec(run);
 
     const failed = agents.find(({ failure }) => failure !== undefined);
     if (failed) throw new Error(`"${failed.name}" has failed: ${failed.failure}`);

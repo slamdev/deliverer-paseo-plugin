@@ -1176,7 +1176,7 @@ async function reachImplement(paseo: Paseo, refine: Agent): Promise<Agent> {
   const spec = { spec: "https://github.com/slamdev/newsletter/issues/8" };
   const tickets = [{ reference: "https://github.com/slamdev/newsletter/issues/9", title: "Visitors sign up" }];
   await finish(refine, briefing);
-  await finish(await paseo.waitForAgent("Spec"), spec);
+  await finish(await paseo.waitForAgent("Spec"), { ...spec, title: "Visitors get the newsletter" });
   await finish(await paseo.waitForAgent("Trim"), spec);
   await finish(await paseo.waitForAgent("Tickets"), { tickets });
   return paseo.waitForAgent("Implement");

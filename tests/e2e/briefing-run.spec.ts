@@ -1,7 +1,17 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Script } from "../../dev/fake-script";
-import { answerRound, ask, askPrReviewers, deliver, NOBODY, publish, report, PR_REVIEWERS } from "./play-run";
+import {
+  answerRound,
+  ask,
+  askPrReviewers,
+  deliver,
+  NOBODY,
+  publish,
+  report,
+  PR_REVIEWERS,
+  specTitleOf,
+} from "./play-run";
 import { expect, goOn, test, writeScript } from "./test";
 
 const folder = ".scratch/booking";
@@ -35,7 +45,7 @@ const createChild = (settings: object) => ({
 });
 
 // Answers are recognised by the question's title, which their message repeats.
-const script: Script = [
+const scriptOf = (title: string): Script => [
   {
     prompt: 'source-agent-title="Booking form" event="finished"',
     steps: [{ shell: "git merge --quiet booking-form" }, report({ pr })],
@@ -45,7 +55,7 @@ const script: Script = [
     prompt: "**Do visitors pay a deposit?**",
     steps: [publish(briefing), report({ briefing }), { wait: "end Refine's turn" }],
   },
-  { prompt: "**Test it at the booking form?**", steps: [publish(spec), report({ spec })] },
+  { prompt: "**Test it at the booking form?**", steps: [publish(spec), report({ spec, title })] },
   {
     prompt: "**Drop the waiting list?**",
     steps: [
@@ -129,7 +139,8 @@ const script: Script = [
 
 // The human types the command and from then on only answers questions.
 test("a run without a map goes from /deliver over its briefing to its summary", async ({ page, runTab, workspace }) => {
-  writeScript(workspace, script);
+  const title = specTitleOf(workspace);
+  writeScript(workspace, scriptOf(title));
   await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("group", { name: "Run outline" }).getByRole("listitem");
@@ -143,9 +154,13 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
 
   await expect(runTab.getByText("Spec started with")).toBeVisible();
   await expect(runTab.getByText(briefing, { exact: true })).toBeVisible();
+  const oldName = page.getByRole("button", { name: workspace.title, exact: true });
+  await expect(oldName).toBeVisible();
   await answerRound(runTab, "Test it at the booking form?");
 
   await expect(runTab.getByText("Trim started with")).toBeVisible();
+  await expect(page.getByRole("button", { name: title, exact: true })).toBeVisible();
+  await expect(oldName).toHaveCount(0);
   await answerRound(runTab, "Drop the waiting list?");
 
   await expect(runTab.getByText("Tickets started with")).toBeVisible();

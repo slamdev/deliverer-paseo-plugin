@@ -89,7 +89,7 @@ const test = base.extend<{
     }),
   trim: async ({ paseo, refine, finish }, use) => {
     await finish(refine, { briefing: `${forge}/1` });
-    await finish(await paseo.waitForAgent("Spec"), { spec: `${forge}/2` });
+    await finish(await paseo.waitForAgent("Spec"), { spec: `${forge}/2`, title: "Visitors get the newsletter" });
     await use(await paseo.waitForAgent("Trim"));
   },
   implement: async ({ paseo, trim, finish }, use) => {
@@ -712,6 +712,27 @@ test("a corrected reference is checked like a report, and holds for all later st
   });
   // A finished run offers nothing.
   expect(shown("PR")?.agents[0]).not.toHaveProperty("retry");
+});
+
+test("the report of a retried Spec renames the workspace, and that of the replaced agent does not", async ({
+  paseo,
+  workspaceId,
+  refine,
+  retry,
+  freshAfter,
+  finish,
+}) => {
+  const nameOf = () => paseo.workspace(workspaceId).name;
+  await finish(refine, { briefing: `${forge}/1` });
+  const replaced = await paseo.waitForAgent("Spec");
+  await retry(replaced);
+  const fresh = await freshAfter(replaced);
+  paseo.workspace(workspaceId).name = "My newsletter";
+  expect(await replaced.callTool("deliverer_report", { spec: `${forge}/2`, title: "Letters" })).toEqual(NOT_ACCEPTED);
+  await aWhile();
+  expect(nameOf()).toBe("My newsletter");
+  await finish(fresh, { spec: `${forge}/2`, title: "Visitors get the newsletter" });
+  await expect.poll(nameOf).toBe("Visitors get the newsletter");
 });
 
 test("Trim starts again from the spec, which can be corrected", async ({ trim, retry, freshAfter, shown }) => {

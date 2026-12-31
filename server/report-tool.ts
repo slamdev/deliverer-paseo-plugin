@@ -90,7 +90,10 @@ function answer(
   if (agent.report) {
     const { outcome, complete, merged, ending } = agent.report;
     // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
-    if (isDeepStrictEqual(agent.report, report)) return { text: "This was already accepted. End your turn." };
+    // The title of the spec doesn't count, because the agent may word it anew, and an earlier version stored none.
+    if (isDeepStrictEqual({ ...agent.report, title: undefined }, { ...report, title: undefined })) {
+      return { text: "This was already accepted. End your turn." };
+    }
     const first = [
       ...(complete ? ["that the map is complete"] : []),
       ...(outcome ? [outcome] : []),
@@ -149,6 +152,14 @@ async function findWaiting(paseo: Paseo, runs: RunStore, agentId: string): Promi
   return agent !== undefined && (isUnconfirmed(agent) || (agent.humanWrote ?? []).some(({ how }) => how !== "queued"));
 }
 
+// Nothing waits for it, because a name must not hold up the run.
+function rename(paseo: Paseo, workspaceId: string, title: string): void {
+  paseo.workspaces
+    .ref(workspaceId)
+    .setTitle(title)
+    .catch((error: unknown) => console.error(`Could not rename workspace ${workspaceId}:`, error));
+}
+
 // `afterReport` is called for refused reports too.
 export function createReportTool(
   runs: RunStore,
@@ -164,9 +175,14 @@ export function createReportTool(
       const worktree = await lookAtWorktree(cwd, runs.findByAgent(id), references(report));
       const messageWaits = await findWaiting(paseo, runs, id);
       let result = refuse("this agent belongs to no run.");
+      let accepted: { workspaceId: string; title: string | undefined } | undefined;
       runs.changeAgent(id, (agent, run) => {
+        const hadReported = agent.report !== undefined;
         result = answer(run, agent, report, worktree, references, messageWaits);
+        if (!hadReported && agent.report) accepted = { workspaceId: run.workspaceId, title: agent.report.title };
       });
+      // Not for the same report again, because the human may have renamed the workspace since.
+      if (accepted?.title !== undefined) rename(paseo, accepted.workspaceId, accepted.title);
       afterReport(id);
       return result;
     },

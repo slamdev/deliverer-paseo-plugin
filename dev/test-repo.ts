@@ -50,8 +50,13 @@ export const readCommitOf = (gh: Gh, tag: string) =>
 export const listSubIssues = (gh: Gh, issue: string) =>
   readLines(gh, [...API, "--paginate", `repos/${REPO}/issues/${issue}/sub_issues`, "--jq", ".[].html_url"]);
 
-export const readPr = <Content>(gh: Gh, address: string, fields: (keyof Content & string)[]) =>
-  JSON.parse(gh(["pr", "view", address, "--json", fields.join()])) as Content;
+const readerOf =
+  (kind: "pr" | "issue") =>
+  <Content>(gh: Gh, address: string, fields: (keyof Content & string)[]) =>
+    JSON.parse(gh([kind, "view", address, "--json", fields.join()])) as Content;
+
+export const readPr = readerOf("pr");
+export const readIssue = readerOf("issue");
 
 // GitHub has no way to delete a pull request.
 export const closePr = (gh: Gh, pr: string) => gh(["pr", "close", pr, ...IN_REPO]);

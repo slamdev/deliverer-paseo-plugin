@@ -61,7 +61,7 @@ const test = base.extend<{
       commit(paseo.workspace(workspaceId).directory, spec);
       await paseo.plugin.call(startRunRpc, { workspaceId, work });
       await finish(await paseo.waitForAgent("Refine"), { briefing: `${issues}/1` });
-      await finish(await paseo.waitForAgent("Spec"), { spec });
+      await finish(await paseo.waitForAgent("Spec"), { spec, title: "Visitors get the newsletter" });
       await finish(await paseo.waitForAgent("Trim"), { spec });
       const tickets = [{ reference: `${issues}/3`, title: "Visitors sign up" }];
       await finish(await paseo.waitForAgent("Tickets"), { tickets });
@@ -185,7 +185,7 @@ test("Merge and Rollout are not started from the beginning, until a stage hands 
     expect(stage(name)).toEqual({ name, state: "not started", agents: [] });
   }
   await finish(await paseo.waitForAgent("Refine"), { briefing: `${issues}/1` });
-  await finish(await paseo.waitForAgent("Spec"), { spec: `${issues}/2` });
+  await finish(await paseo.waitForAgent("Spec"), { spec: `${issues}/2`, title: "Visitors get the newsletter" });
   await finish(await paseo.waitForAgent("Trim"), { spec: `${issues}/2` });
   const tickets = [{ reference: `${issues}/3`, title: "Visitors sign up" }];
   await finish(await paseo.waitForAgent("Tickets"), { tickets });

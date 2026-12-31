@@ -56,6 +56,7 @@ const test = base.extend<{
 
 test("each stage can be set by hand, and the next one starts with the result", async ({
   paseo,
+  workspaceId,
   directory,
   start,
   set,
@@ -63,6 +64,7 @@ test("each stage can be set by hand, and the next one starts with the result", a
   stage,
 }) => {
   commit(directory, "docs/spec.md", "docs/trimmed.md");
+  paseo.workspace(workspaceId).name = "My newsletter";
   const refine = await start();
   expect(run()?.settable).toEqual({ stage: "refine", working: ["Refine"], tickets: [] });
   expect(await set("refine", "briefing", ` ${issue(1)}\n`)).toBeNull();
@@ -112,6 +114,7 @@ test("each stage can be set by hand, and the next one starts with the result", a
   expect(run()).not.toHaveProperty("settable");
   await expect.poll(() => paseo.agents.some(({ isInTurn }) => isInTurn)).toBe(false);
   await expect.poll(() => paseo.notifications.map(({ title }) => title)).toEqual(["Branch ready"]);
+  expect(paseo.workspace(workspaceId).name).toBe("My newsletter");
 });
 
 test("setting Settle starts Review where that is on, and setting Review starts PR", async ({

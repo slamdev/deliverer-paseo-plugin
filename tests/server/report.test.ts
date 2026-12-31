@@ -1,5 +1,6 @@
 import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { vi } from "vitest";
 import { changeAnswerRpc, sendAnswersRpc, saveAnswersRpc } from "../../shared/questions";
 import { runSubscription, startRunRpc } from "../../shared/run";
 import { human } from "./stand-in/accounts";
@@ -210,7 +211,133 @@ test("each stage's agent reports its own fields only", async ({ paseo, refine })
   await report(refine, briefing);
   refine.endTurn();
   const spec = await paseo.waitForAgent("Spec");
-  expect(spec.describeInput("deliverer_report")).toEqual(["spec"]);
+  expect(spec.describeInput("deliverer_report")).toEqual(["spec", "title"]);
+});
+
+// The human has named the workspace, and Spec's agent is at work.
+const withSpec = test.extend<{ spec: Agent; nameOf: () => string | undefined }>({
+  nameOf: async ({ paseo, workspaceId }, use) => use(() => paseo.workspace(workspaceId).name),
+  spec: async ({ paseo, workspaceId, refine }, use) => {
+    paseo.workspace(workspaceId).name = "My newsletter";
+    await report(refine, briefing);
+    refine.endTurn();
+    await use(await paseo.waitForAgent("Spec"));
+  },
+});
+const title = "Visitors subscribe to the newsletter";
+
+withSpec(
+  "Spec's report renames the workspace to the title, also over a name that the human gave",
+  async ({ spec, nameOf }) => {
+    expect(await spec.callTool("deliverer_report", { spec: briefing, title: `  ${title}\n` })).toEqual(ACCEPTED);
+    await expect.poll(nameOf).toBe(title);
+  },
+);
+
+withSpec(
+  "a report of Spec without a title is refused with what is missing, and renames nothing",
+  async ({ paseo, spec, nameOf }) => {
+    for (const without of [{}, { title: "" }, { title: " \n" }]) {
+      expect(await spec.callTool("deliverer_report", { spec: briefing, ...without })).toEqual({
+        isError: true,
+        text: expect.stringContaining('"title"'),
+      });
+    }
+    spec.endTurn();
+    await aWhile();
+    expect(nameOf()).toBe("My newsletter");
+    expect(paseo.agents.at(-1)).toBe(spec);
+  },
+);
+
+withSpec("a report of Spec that is refused for another reason renames nothing", async ({ spec, nameOf }) => {
+  expect(await spec.callTool("deliverer_report", { spec: "docs/spec.md", title })).toMatchObject({ isError: true });
+  await aWhile();
+  expect(nameOf()).toBe("My newsletter");
+});
+
+withSpec(
+  "the same report of Spec again leaves a name that the human gave in between",
+  async ({ paseo, workspaceId, spec, nameOf }) => {
+    await spec.callTool("deliverer_report", { spec: briefing, title });
+    await expect.poll(nameOf).toBe(title);
+    paseo.workspace(workspaceId).name = "Letters";
+    await paseo.reloadPlugin();
+    expect(await spec.callTool("deliverer_report", { spec: briefing, title })).toEqual({
+      text: "This was already accepted. End your turn.",
+    });
+    await aWhile();
+    expect(nameOf()).toBe("Letters");
+  },
+);
+
+withSpec(
+  "a second report of Spec with only another title is accepted without effect, and one with another spec is refused",
+  async ({ paseo, spec, directory, nameOf }) => {
+    const other = ".scratch/newsletter/spec.md";
+    commit(directory, other);
+    await spec.callTool("deliverer_report", { spec: briefing, title });
+    await expect.poll(nameOf).toBe(title);
+    expect(await spec.callTool("deliverer_report", { spec: briefing, title: "Subscribe to the newsletter" })).toEqual({
+      text: "This was already accepted. End your turn.",
+    });
+    expect(await spec.callTool("deliverer_report", { spec: other, title })).toEqual({
+      isError: true,
+      text: expect.stringContaining(`this stage already reported ${briefing} and the run has moved on.`),
+    });
+    spec.endTurn();
+    expect((await paseo.waitForAgent("Trim")).created.prompt).toContain(briefing);
+    await aWhile();
+    expect(nameOf()).toBe(title);
+  },
+);
+
+withSpec("the report of a later stage leaves the name alone", async ({ paseo, workspaceId, spec, nameOf }) => {
+  await spec.callTool("deliverer_report", { spec: briefing, title });
+  await expect.poll(nameOf).toBe(title);
+  spec.endTurn();
+  const trim = await paseo.waitForAgent("Trim");
+  paseo.workspace(workspaceId).name = "Letters";
+  expect(await trim.callTool("deliverer_report", { spec: briefing })).toEqual(ACCEPTED);
+  trim.endTurn();
+  await paseo.waitForAgent("Tickets");
+  await aWhile();
+  expect(nameOf()).toBe("Letters");
+});
+
+withSpec("a rename that fails is logged, and the run goes on", async ({ paseo, spec, nameOf }) => {
+  paseo.cannotRename = "The disk is full";
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await spec.callTool("deliverer_report", { spec: briefing, title })).toEqual(ACCEPTED);
+    spec.endTurn();
+    await paseo.waitForAgent("Trim");
+    await expect.poll(() => logged.mock.calls.flat().map(String).join()).toContain("The disk is full");
+  } finally {
+    logged.mockRestore();
+  }
+  expect(nameOf()).toBe("My newsletter");
+});
+
+withSpec("the run does not wait for the rename", async ({ paseo, spec, nameOf }) => {
+  let rename = () => {};
+  paseo.renameTakes = new Promise((resolve) => (rename = resolve));
+  expect(await spec.callTool("deliverer_report", { spec: briefing, title })).toEqual(ACCEPTED);
+  spec.endTurn();
+  await paseo.waitForAgent("Trim");
+  expect(nameOf()).toBe("My newsletter");
+  rename();
+  await expect.poll(nameOf).toBe(title);
+});
+
+// As Paseo 0.23.0 does it.
+test("the stand-in for Paseo trims a title, and fails when the workspace is not found", async ({
+  paseo,
+  workspaceId,
+}) => {
+  expect(await paseo.api.workspaces.ref(workspaceId).setTitle(" Letters\n")).toEqual({ title: "Letters" });
+  expect(paseo.workspace(workspaceId).name).toBe("Letters");
+  await expect(paseo.api.workspaces.ref("wks_gone").setTitle("Letters")).rejects.toThrow("Workspace not found");
 });
 
 const refused = (why: string) => ({ isError: true, text: `Not accepted: ${why} Correct it and report again.` });
@@ -297,9 +424,9 @@ test("Paseo's own copy of a private paseo.json refuses no report, but a changed 
 
   git(run.directory, "add", "paseo.json");
   const spec = await paseo.waitForAgent("Spec");
-  expect(await spec.callTool("deliverer_report", { spec: issue })).toEqual(refusal);
+  expect(await spec.callTool("deliverer_report", { spec: issue, title })).toEqual(refusal);
   git(run.directory, "reset", "--quiet");
-  expect(await spec.callTool("deliverer_report", { spec: issue })).toEqual(ACCEPTED);
+  expect(await spec.callTool("deliverer_report", { spec: issue, title })).toEqual(ACCEPTED);
   spec.endTurn();
 
   writeFileSync(copy, '{ "worktree": {} }\n');
@@ -312,7 +439,7 @@ test("a report from another branch is refused", async ({ paseo, directory, refin
   await report(refine, briefing);
   refine.endTurn();
   const spec = await paseo.waitForAgent("Spec");
-  const reportSpec = () => spec.callTool("deliverer_report", { spec: briefing });
+  const reportSpec = () => spec.callTool("deliverer_report", { spec: briefing, title });
   const refusal = (where: string) => ({
     isError: true,
     text: `Not accepted: this worktree is on ${where}, but the run's branch is newsletter. Another agent may be using it. Switch it back without losing anyone's changes, then report again.`,
@@ -370,7 +497,7 @@ test("a branch that was only renamed is still the run's", async ({ paseo, direct
   await report(refine, briefing);
   refine.endTurn();
   const spec = await paseo.waitForAgent("Spec");
-  const reportSpec = () => spec.callTool("deliverer_report", { spec: briefing });
+  const reportSpec = () => spec.callTool("deliverer_report", { spec: briefing, title });
 
   git(directory, "branch", "-m", "newsletter");
   git(directory, "branch", "-m", "weekly-newsletter");

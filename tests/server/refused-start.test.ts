@@ -555,7 +555,7 @@ test("a finished run keeps no other from starting in its folder", async ({ paseo
   const pr = "https://github.com/slamdev/newsletter/pull/9";
   for (const [stage, report] of [
     ["Refine", { briefing: issue }],
-    ["Spec", { spec: issue }],
+    ["Spec", { spec: issue, title: "Visitors get the newsletter" }],
     ["Trim", { spec: issue }],
     ["Tickets", { tickets: [{ reference: issue, title: "Visitors sign up" }] }],
     ["Implement", { pr }],

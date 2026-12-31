@@ -2,7 +2,7 @@ import { isAnswered } from "../../shared/questions.ts";
 import { isFinished, STAGE_IDS, type StageId, STAGE_NAMES } from "../../shared/stages.ts";
 import { targetOf } from "../test-repo.ts";
 import type { CodeLook, PullRequest, SavedEvidence } from "./saved-evidence.ts";
-import { agentsOf, findRefineEnding, findPr, nameOfChild, type StoredRun } from "./stored-run.ts";
+import { agentsOf, findRefineEnding, findPr, findSpecReport, nameOfChild, type StoredRun } from "./stored-run.ts";
 import { type Work, WORKS } from "./works.ts";
 
 export type Outcome = "passed" | "failed" | "not seen";
@@ -426,6 +426,28 @@ const judgeMergeAndRollout: Judge = (evidence, { wrong, missing, right }) => {
   else wrong.push(`There is no release of the merge commit ${mergeCommit.oid}`);
 };
 
+const judgeName: Judge = ({ facts, storedRun, publishedSpec, leftovers }, { wrong, missing, right }) => {
+  const report = storedRun && findSpecReport(storedRun);
+  if (!report) {
+    missing.push("The report of Spec");
+    return;
+  }
+  const { spec, title } = report;
+  if (title === undefined) wrong.push("Spec reported no title");
+  if (!publishedSpec || publishedSpec.url !== spec) missing.push("The title of the reported spec on GitHub");
+  else {
+    const wanted = publishedSpec.title.replace(/^Spec:/i, "").trim();
+    if (title !== undefined && title !== wanted) {
+      wrong.push(`Spec reported the title "${title}", but the spec is called "${publishedSpec.title}"`);
+    } else right.push(`The spec is called "${publishedSpec.title}"`);
+  }
+  const workspace = leftovers?.workspaces.find(({ workspaceId }) => workspaceId === facts.workspaceId);
+  if (!workspace) missing.push("The name of the run's workspace");
+  else if (title !== undefined && workspace.name !== title) {
+    wrong.push(`The workspace is called "${workspace.name}", not "${title}"`);
+  } else right.push(`The workspace is called "${workspace.name}"`);
+};
+
 const POINTS: { claim: string; judge: Judge }[] = [
   { claim: "PR into the run's target that closes the right issues, main untouched", judge: judgePr },
   { claim: "Only questions were answered", judge: judgePresses },
@@ -435,6 +457,7 @@ const POINTS: { claim: string; judge: Judge }[] = [
   { claim: "PR shown as running while it waited for CI", judge: judgeWaiting },
   { claim: "No child workspace and no uncommitted file left", judge: judgeLeftovers },
   { claim: "Merged on the human's word, and rolled out", judge: judgeMergeAndRollout },
+  { claim: "Workspace named after the spec, without prefix or number", judge: judgeName },
 ];
 
 function findWrongEnding({ facts: { work }, storedRun }: SavedEvidence): string[] {
@@ -456,7 +479,7 @@ function findOtherClosed({ storedRun, pullRequest }: SavedEvidence): string[] {
   );
 }
 
-/** Says of each of the eight points what the evidence shows. Asks neither Paseo nor GitHub. */
+/** Says of each of the nine points what the evidence shows. Asks neither Paseo nor GitHub. */
 export function giveVerdict(evidence: SavedEvidence): Verdict {
   const { facts } = evidence;
   const wholeRun = wasSeenToItsEnd(evidence);

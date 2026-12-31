@@ -9,6 +9,7 @@ const work = "Visitors leave their address to get the newsletter";
 const folder = ".scratch/newsletter";
 const briefing = `${folder}/briefing.md`;
 const spec = `${folder}/spec.md`;
+const title = "Visitors get the newsletter";
 const tickets = [
   { reference: `${folder}/issues/01-sign-up.md`, title: "Visitors sign up" },
   { reference: `${folder}/issues/02-leave.md`, title: "Visitors leave again" },
@@ -38,7 +39,7 @@ const test = base.extend<{
     await paseo.plugin.call(startRunRpc, { workspaceId, work });
     const refine = await paseo.waitForAgent("Refine");
     commit(paseo.workspace(workspaceId).directory, briefing, spec, ...tickets.map(({ reference }) => reference));
-    await use(await play(await play(refine, { briefing }, "Spec"), { spec }, "Trim"));
+    await use(await play(await play(refine, { briefing }, "Spec"), { spec, title }, "Trim"));
   },
   ticketsAgent: async ({ play, trimAgent }, use) => use(await play(trimAgent, { spec }, "Tickets")),
 });

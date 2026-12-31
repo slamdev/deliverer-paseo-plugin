@@ -535,7 +535,8 @@
         ],
         "finished": true,
         "report": {
-          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/201"
+          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/201",
+          "title": "Watering dates as a calendar"
         },
         "children": []
       },
@@ -2564,11 +2565,15 @@
       ]
     }
   ],
+  "published-spec.json": {
+    "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/201",
+    "title": "Spec: Watering dates as a calendar"
+  },
   "leftovers.json": {
     "workspaces": [
       {
         "workspaceId": "wks_d746fd28233c74a1",
-        "name": "calendar-20261228-0232-fc8c"
+        "name": "Watering dates as a calendar"
       }
     ],
     "worktrees": [
