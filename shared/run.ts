@@ -47,7 +47,7 @@ export type Times = z.infer<typeof timesSchema>;
 const costSchema = z.object({
   // In US dollars. Missing where no agent's cost is known.
   dollars: z.number().optional(),
-  // Whether no agent lacks its cost.
+  // Whether no agent lacks its cost or a part of it.
   isComplete: z.boolean(),
 });
 

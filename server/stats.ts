@@ -25,7 +25,7 @@ function costOf(agents: AnyAgent[]): Cost | undefined {
   const due = agents.filter(hasEndedTurn);
   if (due.length === 0) return undefined;
   const known = due.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
-  const isComplete = known.length === due.length;
+  const isComplete = due.every(({ cost, costFell }) => cost !== undefined && !costFell);
   if (known.length === 0) return { isComplete };
   return { dollars: known.reduce((sum, cost) => sum + cost, 0), isComplete };
 }

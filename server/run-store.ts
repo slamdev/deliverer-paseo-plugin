@@ -154,6 +154,8 @@ const anyAgentShape = {
   turnHasEnded: z.boolean().optional(),
   // The highest running total of its session, in US dollars, that its provider has told. Missing until there is one.
   cost: z.number().optional(),
+  // Whether a lower total than that has come in since. Its session then counts anew, so the cost lacks a part for good.
+  costFell: z.boolean().optional(),
   // When the run took it up. Missing for one from before this was stored, which never gets times. All moments are in
   // milliseconds.
   startedAt: z.number().optional(),

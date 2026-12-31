@@ -41,7 +41,7 @@ function storedRun(paseo: Paseo, workspaceId: string) {
   return JSON.parse(readFileSync(fileOf(paseo, workspaceId), "utf8"));
 }
 
-type Stored = Pick<StoredAgent, "startedAt" | "endedAt" | "turns" | "uses" | "cost" | "turnHasEnded">;
+type Stored = Pick<StoredAgent, "startedAt" | "endedAt" | "turns" | "uses" | "cost" | "costFell" | "turnHasEnded">;
 
 // What another version of the plugin would have left out of the run's file. Only while the plugin is off.
 function forget(paseo: Paseo, workspaceId: string, ...names: (keyof Stored)[]): void {
@@ -54,7 +54,7 @@ function forget(paseo: Paseo, workspaceId: string, ...names: (keyof Stored)[]): 
 
 // As a version stored it that knew no stats.
 const forgetStats = (paseo: Paseo, workspaceId: string) =>
-  forget(paseo, workspaceId, "startedAt", "endedAt", "turns", "uses", "cost", "turnHasEnded");
+  forget(paseo, workspaceId, "startedAt", "endedAt", "turns", "uses", "cost", "costFell", "turnHasEnded");
 
 const test = base.extend<{
   refine: Agent;
@@ -1038,7 +1038,12 @@ const all = (dollars: number): Cost => ({ dollars, isComplete: true });
 const atLeast = (dollars: number): Cost => ({ dollars, isComplete: false });
 const unknown: Cost = { isComplete: false };
 
-test("an agent costs the highest figure that its provider has told", async ({ paseo, workspaceId, refine }) => {
+// A lower figure is that of a new count, as after `/clear`.
+test("an agent costs the highest figure told, and lacks a part for good once a lower one came", async ({
+  paseo,
+  workspaceId,
+  refine,
+}) => {
   const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
   const shows = () => events.at(-1)?.run?.stages[0]?.agents[0]?.stats?.cost;
   const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -1046,13 +1051,15 @@ test("an agent costs the highest figure that its provider has told", async ({ pa
   refine.endTurn();
   await expect.poll(shows).toEqual(all(2.5));
   refine.startTurn();
-  for (const lower of [undefined, 0, 1.25]) {
-    refine.tellCost(lower);
+  for (const none of [undefined, 0, 2.5]) {
+    refine.tellCost(none);
     await settled();
     expect(shows()).toEqual(all(2.5));
   }
+  refine.tellCost(1.25);
+  await expect.poll(shows).toEqual(atLeast(2.5));
   refine.tellCost(4);
-  await expect.poll(shows).toEqual(all(4));
+  await expect.poll(shows).toEqual(atLeast(4));
 });
 
 // The turn that begins at once can tell a usage without the figure before the plugin is done with the news of the last one.
@@ -1302,22 +1309,63 @@ test("a phase and the run count the cost of all their stages, also of a chat aft
   await expect.poll(() => costsAbove()).toEqual([atLeast(10.5), atLeast(2.5), all(8), undefined]);
 });
 
-test("a restart neither lowers a cost nor counts it twice", async ({ paseo, workspaceId, refine, costs }) => {
+test("an older answer of Paseo with a lower cost doesn't make the cost incomplete", async ({
+  paseo,
+  refine,
+  costs,
+}) => {
+  refine.tellCost(1);
+  refine.endTurn();
+  await expect.poll(() => costs()).toEqual([all(1), all(1)]);
+  await paseo.reloadPlugin();
+  let answerNow = () => {};
+  paseo.lookUpTakes = new Promise((resolve) => (answerNow = resolve));
+  // The plugin's second look after a start comes after half a second.
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  refine.tellCost(3);
+  answerNow();
+  await expect.poll(() => costs()).toEqual([all(3), all(3)]);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(costs()).toEqual([all(3), all(3)]);
+});
+
+test("a cost that starts again after a restart stays incomplete, on each line above it too", async ({
+  paseo,
+  workspaceId,
+  refine,
+  costs,
+  costsAbove,
+}) => {
   refine.tellCost(3);
   refine.endTurn();
   await expect.poll(() => costs()).toEqual([all(3), all(3)]);
   expect(storedRun(paseo, workspaceId)).toMatchObject({ format: 1 });
   await paseo.restart();
   expect(costs()).toEqual([all(3), all(3)]);
-  // A session that doesn't know its earlier total.
+  // A session that goes on with its earlier total.
+  refine.startTurn();
+  refine.tellCost(3.5);
+  await expect.poll(() => costs()).toEqual([all(3.5), all(3.5)]);
+  await paseo.restart();
+  // One that doesn't know it.
   refine.startTurn();
   refine.tellCost(1);
   refine.endTurn();
+  await expect.poll(() => costs()).toEqual([atLeast(3.5), atLeast(3.5)]);
+  expect(costsAbove()).toEqual([atLeast(3.5), atLeast(3.5), undefined, undefined]);
+  refine.tellCost(4);
+  await expect.poll(() => costs()).toEqual([atLeast(4), atLeast(4)]);
   await paseo.reloadPlugin();
-  expect(costs()).toEqual([all(3), all(3)]);
-  // One that goes on with it.
-  refine.tellCost(3.5);
-  await expect.poll(() => costs()).toEqual([all(3.5), all(3.5)]);
+  expect(costs()).toEqual([atLeast(4), atLeast(4)]);
+  expect(storedRun(paseo, workspaceId)).toMatchObject({ format: 1 });
+});
+
+test("a cost that started again while the plugin was away is incomplete", async ({ paseo, refine, costs }) => {
+  refine.tellCost(3);
+  refine.endTurn();
+  await expect.poll(() => costs()).toEqual([all(3), all(3)]);
+  await paseo.reloadPlugin(() => refine.tellCost(1));
+  await expect.poll(() => costs()).toEqual([atLeast(3), atLeast(3)]);
 });
 
 test("a cost that Paseo told while the plugin was away counts", async ({ paseo, refine, costs }) => {

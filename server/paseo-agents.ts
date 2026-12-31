@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { Uses } from "../shared/run";
-import { findAgent, type RunStore } from "./run-store";
+import { findAgent, findAnyAgent, type RunStore } from "./run-store";
 
 type Paseo = PluginServerContext["paseo"];
 type Snapshot = NonNullable<Awaited<ReturnType<ReturnType<Paseo["agents"]["ref"]>["refresh"]>>>["agent"];
@@ -32,6 +32,8 @@ export interface Seen {
   uses?: Uses;
   // The highest running total of its session, in US dollars, that Paseo has told since the plugin started.
   cost?: number;
+  // Whether a total has come in below the highest one since then, stored ones included. Its session counts anew.
+  costFell?: true;
 }
 
 const NOTHING: Seen = {
@@ -115,15 +117,25 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   const agents = new Map<string, Seen>();
   const listeners = new Set<(agentId: string) => void>();
   const costs = new Map<string, number>();
+  // How many figures of an agent's cost have come in.
+  const costsTold = new Map<string, number>();
+  const costsFell = new Set<string>();
   // The agents whose watch is gone and who have not heard why.
   const unheard = new Map<string, NodeJS.Timeout>();
   // The agents that are looked at again, because nothing else may tell of them.
   const later = new Map<string, NodeJS.Timeout>();
 
-  // At once, because a later snapshot can lack the figure and overtake this one.
-  function noteCost({ id, lastUsage }: Snapshot): void {
+  const countCosts = (agentId: string) => costsTold.get(agentId) ?? 0;
+
+  // At once, because a later snapshot can lack the figure and overtake this one. `toldBefore` is how many had come in when
+  // Paseo was asked for it: if one has come in since, this one can be older, and a lower figure means nothing.
+  function noteCost({ id, lastUsage }: Snapshot, toldBefore = countCosts(id)): void {
     const { totalCostUsd = 0 } = lastUsage ?? {};
-    if (totalCostUsd > (costs.get(id) ?? 0)) costs.set(id, totalCostUsd);
+    if (totalCostUsd <= 0) return;
+    const highest = Math.max(costs.get(id) ?? 0, findAnyAgent(runs.findByAgent(id), id)?.cost ?? 0);
+    if (totalCostUsd > highest) costs.set(id, totalCostUsd);
+    else if (totalCostUsd < highest && toldBefore === countCosts(id)) costsFell.add(id);
+    costsTold.set(id, countCosts(id) + 1);
   }
 
   function lookLater(agentId: string): void {
@@ -169,7 +181,11 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
 
   function tell(agentId: string, news: Seen): void {
     const cost = costs.get(agentId);
-    const seen = { ...news, ...(cost !== undefined && { cost }) };
+    const seen: Seen = {
+      ...news,
+      ...(cost !== undefined && { cost }),
+      ...(costsFell.has(agentId) && { costFell: true }),
+    };
     if (isDeepStrictEqual(agents.get(agentId), seen)) return;
     agents.set(agentId, seen);
     for (const listener of listeners) listener(agentId);
@@ -219,9 +235,10 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
 
   async function look(agentId: string): Promise<Seen> {
     await take(agentId, async () => {
+      const toldBefore = countCosts(agentId);
       const found = await paseo.agents.ref(agentId).refresh();
       if (!found) return GONE;
-      noteCost(found.agent);
+      noteCost(found.agent, toldBefore);
       return complete(agentId, read(found.agent));
     });
     return agents.get(agentId) ?? NOTHING;

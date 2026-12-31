@@ -6,11 +6,16 @@ import { findAnyAgent, type RunStore, withChildren } from "./run-store";
 export function noteStatsOf(runs: RunStore, agents: PaseoAgents, agentId: string): void {
   const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
   if (!agent) return;
-  const { uses: told, cost } = agents.get(agentId);
+  const { uses: told, cost, costFell } = agents.get(agentId);
   // After a restart, what Paseo has told since can be lower than what is stored.
   if (cost !== undefined && cost > (agent.cost ?? 0)) {
     runs.changeAnyAgent(agentId, (current) => {
       current.cost = cost;
+    });
+  }
+  if (costFell && !agent.costFell) {
+    runs.changeAnyAgent(agentId, (current) => {
+      current.costFell = true;
     });
   }
   if (!told) return;
