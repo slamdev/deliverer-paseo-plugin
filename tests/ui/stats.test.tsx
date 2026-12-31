@@ -1,7 +1,8 @@
 import type { PluginPaseoApi, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import { onlineManager } from "@tanstack/react-query";
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import type { ComponentType } from "react";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, onTestFinished, test } from "vitest";
 import { runSubscription, type RunView, type StageView } from "../../shared/run";
 import { loadClientPart } from "./client-part";
 import { agent, lines, outline } from "./made-up-run";
@@ -118,6 +119,15 @@ test("names the model by its id until Paseo has listed its providers, and where 
   cleanup();
   await openRunTab(stages, () => Promise.reject(new Error("Timed out waiting for provider discovery")));
   await waitFor(() => expect(lines()).toEqual([byId]));
+});
+
+// A browser without a network can still reach Paseo on its own machine.
+test("names the model by its label while the browser is offline", async () => {
+  onlineManager.setOnline(false);
+  onTestFinished(() => onlineManager.setOnline(true));
+  const stats = { uses: [opus] };
+  await openRunTab([{ name: "Refine", state: "running", stats, agents: [agent("Refine", "running")] }]);
+  await waitFor(() => expect(lines()).toEqual([`Refinerunningclaude · Opus 5.6 · high${skills}`]));
 });
 
 // From the first minute of a stage to a stage that waits for days.
