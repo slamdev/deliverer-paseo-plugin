@@ -1,6 +1,6 @@
 import { Icon, Markdown, ScrollView } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, type ScrollView as NativeScrollView, Text, View } from "react-native";
 import { answerText, isAnswered, type RoundView } from "../shared/questions";
 import { AnswerFields } from "./answer-fields";
 import { Button, type Look, useStyles } from "./look";
@@ -17,10 +17,16 @@ interface Props {
   onProblem: (problem: string | null) => void;
   // Away while the human writes in the chat, and later back at the same question.
   hidden: boolean;
+  // How much is left free below it for the on-screen keyboard. If any, the sheet gets all the room above that.
+  liftedBy: number;
+  // Also while the keyboard covers nothing of it.
+  keyboardOpen: boolean;
   onChat: () => void;
 }
 
-export function QuestionSheet({ look, workspaceId, agentId, round, problem, onProblem, hidden, onChat }: Props) {
+export function QuestionSheet(props: Props) {
+  const { look, workspaceId, agentId, round, problem, onProblem, hidden, liftedBy, keyboardOpen, onChat } = props;
+  const lifted = liftedBy > 0;
   const styles = useStyles(look);
   const { colors, touch } = styles;
   const { questions } = round;
@@ -34,6 +40,7 @@ export function QuestionSheet({ look, workspaceId, agentId, round, problem, onPr
   });
   const question = questions[at];
   const current = answers[at];
+  const scrollView = useRef<NativeScrollView>(null);
 
   function step(index: number, label: string, done: boolean) {
     const selected = index === at;
@@ -72,7 +79,9 @@ export function QuestionSheet({ look, workspaceId, agentId, round, problem, onPr
     <View
       style={{
         display: hidden ? "none" : "flex",
-        maxHeight: look.layout.compact ? "75%" : "60%",
+        // Not `flex: 1`, with which it doesn't shrink below its content on a phone, and the buttons end up under a tall
+        // keyboard.
+        ...(lifted ? { flexGrow: 1, flexShrink: 1 } : { maxHeight: look.layout.compact ? "75%" : "60%" }),
         borderTopWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.surface1,
@@ -91,6 +100,8 @@ export function QuestionSheet({ look, workspaceId, agentId, round, problem, onPr
       {/* Its own for each step, so that the next question begins at its top. */}
       <ScrollView
         key={at}
+        ref={scrollView}
+        keyboardShouldPersistTaps={keyboardOpen ? "handled" : undefined}
         style={{ flexShrink: 1 }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}
       >
@@ -105,6 +116,7 @@ export function QuestionSheet({ look, workspaceId, agentId, round, problem, onPr
               question={question}
               answer={current}
               onChange={(changed) => answer(at, changed)}
+              place={{ scrollView, liftedBy }}
             />
           </>
         ) : (
