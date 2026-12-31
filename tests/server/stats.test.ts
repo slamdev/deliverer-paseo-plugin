@@ -12,6 +12,7 @@ import {
 import { setResultRpc } from "../../shared/set-result";
 import { human } from "./stand-in/accounts";
 import type { Agent } from "./stand-in/agents";
+import type { Paseo } from "./stand-in/paseo";
 import { expect, fake, settings, test as base } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
@@ -29,6 +30,8 @@ const test = base.extend<{
   named: (stage?: string) => unknown;
   // The times on the line of a stage, then on those of its agents, each before its child agents.
   times: (stage?: string) => (Times | undefined)[];
+  // Those of the whole run, then those of the phases Plan, Build and Ship.
+  sums: () => (Times | undefined)[];
 }>({
   refine: async ({ paseo, workspaceId }, use) => {
     paseo.settings = settings({ default: small });
@@ -46,6 +49,12 @@ const test = base.extend<{
       const stage = shown(name);
       const lines = stage?.agents.flatMap((agent) => [agent, ...agent.children]) ?? [];
       return [stage, ...lines].map((line) => line?.stats?.times);
+    }),
+  sums: async ({ paseo, workspaceId }, use) =>
+    use(() => {
+      const run = paseo.plugin.watch(runSubscription, { workspaceId }).events.at(-1)?.run;
+      const { Plan, Build, Ship } = run?.phaseStats ?? {};
+      return [run?.stats, Plan, Build, Ship].map((stats) => stats?.times);
     }),
 });
 
@@ -354,6 +363,7 @@ test("a run from before the update goes on, and only what starts from then on ge
   workspaceId,
   refine,
   times,
+  sums,
   pass,
 }) => {
   const file = fileOf(paseo.dataDir, workspaceId);
@@ -375,6 +385,7 @@ test("a run from before the update goes on, and only what starts from then on ge
   old.startTurn();
   await pass(minutes(3));
   expect(times()).toEqual([undefined, undefined, undefined]);
+  expect(sums()).toEqual([undefined, undefined, undefined, undefined]);
 
   const reader = await refine.createChild({ title: "Read", ...child });
   await pass(minutes(2));
@@ -386,6 +397,7 @@ test("a run from before the update goes on, and only what starts from then on ge
   await pass(minutes(4));
   expect(times()).toEqual([time(2, 2), undefined, undefined, time(2, 2)]);
   expect(times("Spec")).toEqual([time(4, 4), time(4, 4)]);
+  expect(sums()).toEqual([time(6, 6), time(6, 6), undefined, undefined]);
   expect(stored()).toMatchObject({ format: 1 });
 });
 
@@ -516,4 +528,120 @@ test("a chat that goes on during a reload counts on in a stopped run", async ({
   await pass(minutes(4));
   expect(refine.isInTurn).toBe(true);
   expect(times()).toEqual([time(8, 18), time(8, 18)]);
+});
+
+async function finish(agent: Agent, report: object): Promise<void> {
+  expect(await agent.callTool("deliverer_report", report)).not.toHaveProperty("isError");
+  agent.endTurn();
+}
+
+const code = { branch: "newsletter" };
+
+async function reachImplement(paseo: Paseo, refine: Agent): Promise<Agent> {
+  const spec = { spec: "https://github.com/slamdev/newsletter/issues/8" };
+  const tickets = [{ reference: "https://github.com/slamdev/newsletter/issues/9", title: "Visitors sign up" }];
+  await finish(refine, briefing);
+  await finish(await paseo.waitForAgent("Spec"), spec);
+  await finish(await paseo.waitForAgent("Trim"), spec);
+  await finish(await paseo.waitForAgent("Tickets"), { tickets });
+  return paseo.waitForAgent("Implement");
+}
+
+test("a phase counts its stages and the run everything, each with parallel turns once", async ({
+  paseo,
+  refine,
+  sums,
+  pass,
+}) => {
+  await pass(minutes(3));
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(2));
+  expect(sums()).toEqual([time(5, 5), time(5, 5), undefined, undefined]);
+  refine.endTurn();
+  await pass(minutes(1));
+  explorer.endTurn();
+  await pass(minutes(10));
+  refine.startTurn();
+  const implement = await reachImplement(paseo, refine);
+  await pass(minutes(4));
+  // Plan has ended with its last stage.
+  expect(sums()).toEqual([time(10, 20), time(6, 16), time(4, 4), undefined]);
+
+  // At the same time as Implement.
+  await refine.hear("Why a newsletter?");
+  await pass(minutes(2));
+  refine.endTurn();
+  expect(sums()).toEqual([time(12, 22), time(8, 16), time(6, 6), undefined]);
+
+  await finish(implement, code);
+  await finish(await paseo.waitForAgent("Settle"), code);
+  const pr = await paseo.waitForAgent("PR");
+  await pass(minutes(5));
+  await finish(pr, code);
+  await pass(minutes(60));
+  expect(sums()).toEqual([time(17, 27), time(8, 16), time(11, 11), undefined]);
+});
+
+test("a watching Run tab gets the run again each minute, also while it is stopped or waits for the human", async ({
+  paseo,
+  workspaceId,
+  refine,
+  pass,
+}) => {
+  await pass(0);
+  const { events, close } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const shows = () => events.at(-1)?.run?.stats?.times;
+  await pass(1);
+  const before = events.length;
+  await pass(60);
+  expect(shows()).toEqual(time(1, 1));
+  await pass(60);
+  expect(shows()).toEqual(time(2, 2));
+  expect(events).toHaveLength(before + 2);
+
+  refine.endTurn();
+  await pass(minutes(3));
+  expect(shows()).toEqual(time(2, 5));
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await pass(minutes(3));
+  expect(shows()).toEqual(time(2, 8));
+
+  close();
+  const last = events.length;
+  await pass(minutes(5));
+  expect(events).toHaveLength(last);
+});
+
+test("a finished run is sent each minute only while one of its agents is in a turn", async ({
+  paseo,
+  workspaceId,
+  refine,
+  pass,
+}) => {
+  await pass(0);
+  const implement = await reachImplement(paseo, refine);
+  const helper = await implement.createChild({ title: "Sign up", ...child });
+  helper.endTurn();
+  await finish(implement, code);
+  await finish(await paseo.waitForAgent("Settle"), code);
+  await finish(await paseo.waitForAgent("PR"), code);
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  await expect.poll(() => events.at(-1)?.run?.summary).toBeTruthy();
+  await pass(5);
+  const atRest = async () => {
+    const before = events.length;
+    await pass(minutes(5));
+    expect(events).toHaveLength(before);
+  };
+  await atRest();
+  for (const agent of [refine, helper]) {
+    await agent.hear("Why a newsletter?");
+    await pass(5);
+    const before = events.length;
+    await pass(minutes(3));
+    expect(events).toHaveLength(before + 3);
+    agent.endTurn();
+    await pass(5);
+    await atRest();
+  }
 });

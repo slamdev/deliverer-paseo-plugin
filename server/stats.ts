@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
-import type { StatsView, Times, Uses } from "../shared/run";
-import { type StoredAgent, type StoredChild, withChildren } from "./run-store";
+import type { RunView, StatsView, SumsView, Times, Uses } from "../shared/run";
+import { PHASE_NAMES, PHASES } from "../shared/stages";
+import { type StoredAgent, type StoredChild, type StoredRun, withChildren } from "./run-store";
 
 type AnyAgent = StoredAgent | StoredChild;
 
@@ -52,8 +53,28 @@ export function statsOfChild(child: StoredChild, children: StoredChild[], now: n
   return statsOfLine(child, below(child.id), now);
 }
 
-export function statsOfStage(agents: StoredAgent[], now: number): StatsView | undefined {
+// Of a stage, a phase or the run, which are all told by their stage agents.
+function timesAbove(agents: StoredAgent[], now: number): Times | undefined {
   // Of a stage agent from before the update, only its new child agents can tell when the stage ended.
   const ending = agents.flatMap((agent): AnyAgent[] => (isMeasured(agent) ? [agent] : agent.children));
-  return toStats(agents, timesOf(agents.flatMap(withChildren), ending, now));
+  return timesOf(agents.flatMap(withChildren), ending, now);
+}
+
+export const statsOfStage = (agents: StoredAgent[], now: number): StatsView | undefined =>
+  toStats(agents, timesAbove(agents, now));
+
+// What the view tells of the whole run and of its phases.
+export function sumsOfRun({ agents }: StoredRun, now: number): Pick<RunView, "stats" | "phaseStats"> {
+  const sumsOf = (counted: StoredAgent[]): SumsView | undefined => {
+    const times = timesAbove(counted, now);
+    return times && { times };
+  };
+  const stats = sumsOf(agents);
+  if (!stats) return {};
+  const phaseStats: RunView["phaseStats"] = {};
+  for (const phase of PHASE_NAMES) {
+    const sums = sumsOf(agents.filter(({ stage }) => stage in PHASES[phase]));
+    if (sums) phaseStats[phase] = sums;
+  }
+  return { stats, phaseStats };
 }

@@ -2,7 +2,7 @@ import type { PluginPaseoApi, PluginWorkspacePanelProps } from "@getpaseo/plugin
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test } from "vitest";
-import { type AgentView, runSubscription, type StageView } from "../../shared/run";
+import { type AgentView, runSubscription, type RunView, type StageView } from "../../shared/run";
 import { loadClientPart } from "./client-part";
 import { noPaseo, OpenPanel, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
@@ -55,8 +55,15 @@ const listing = async () =>
     ],
   }) as unknown as Snapshot;
 
-async function openRunTab(stages: StageView[], waitForReady: () => Promise<Snapshot> = listing) {
-  server.send(runSubscription, { run: { work: "Visitors book a table", stages, summary: null } });
+const send = (stages: StageView[], sums: Pick<RunView, "stats" | "phaseStats"> = {}) =>
+  server.send(runSubscription, { run: { work: "Visitors book a table", stages, ...sums, summary: null } });
+
+async function openRunTab(
+  stages: StageView[],
+  waitForReady: () => Promise<Snapshot> = listing,
+  sums?: Pick<RunView, "stats" | "phaseStats">,
+) {
+  send(stages, sums);
   const RunTab = loadClientPart(server).panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
   const answer = () => Promise.reject(new Error("The tab makes no calls"));
   await act(async () =>
@@ -172,4 +179,43 @@ test("the times stand before the provider, and what has not started shows none",
     ]),
   );
   expect(outline().getByRole("button", { name: "Explore, finished" })).toBeTruthy();
+});
+
+const beside = (element: HTMLElement) => element.nextElementSibling?.textContent;
+
+test("the run's times stand beside its title and a phase's beside its heading, which keeps its name", async () => {
+  const stages: StageView[] = [
+    { name: "Refine", state: "finished", agents: [agent("Refine", { state: "finished" })] },
+    { name: "Implement", state: "running", agents: [agent("Implement")] },
+    { name: "Merge", state: "not started", agents: [] },
+  ];
+  const sums = (working: number, elapsed: number) => ({ times: { working, elapsed } });
+  await openRunTab(stages, listing, {
+    stats: sums(42, 185),
+    phaseStats: { Plan: sums(12, 12), Build: sums(30, 45) },
+  });
+  const phases = () =>
+    outline()
+      .getAllByRole("heading")
+      .map((heading) => [heading.textContent, beside(heading)]);
+  expect(phases()).toEqual([
+    ["Plan", "12 min"],
+    ["Build", "30 min of 45 min"],
+    ["Ship", undefined],
+  ]);
+  expect(outline().getByRole("heading", { name: "Build", level: 2 })).toBeTruthy();
+  expect(beside(screen.getByText("Run"))).toBe("42 min of 3 h 5 min");
+
+  await act(async () => send(stages, { stats: sums(43, 186), phaseStats: { Build: sums(31, 46) } }));
+  expect(phases()).toEqual([
+    ["Plan", undefined],
+    ["Build", "31 min of 46 min"],
+    ["Ship", undefined],
+  ]);
+  expect(beside(screen.getByText("Run"))).toBe("43 min of 3 h 6 min");
+
+  // A run from before the update.
+  await act(async () => send(stages));
+  expect(phases().map(([, times]) => times)).toEqual([undefined, undefined, undefined]);
+  expect(beside(screen.getByText("Run"))).toBeUndefined();
 });
