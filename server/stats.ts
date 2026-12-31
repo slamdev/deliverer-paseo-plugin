@@ -8,7 +8,6 @@ const MINUTE_MS = 60_000;
 
 const isMeasured = (agent: AnyAgent) => agent.startedAt !== undefined;
 
-// How long at least one of the agents was in a turn.
 function workingTime(agents: AnyAgent[], now: number): number {
   const turns = agents.flatMap(({ turns = [] }) => turns).toSorted((one, other) => one.beganAt - other.beganAt);
   let working = 0;
