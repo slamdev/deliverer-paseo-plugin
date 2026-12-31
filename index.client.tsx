@@ -1,5 +1,6 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { addDeliverCommand } from "./client/deliver";
+import { DeliverButton } from "./client/deliver-button";
+import { addDeliverCommand, followCaughtCommands } from "./client/deliver";
 import { foldFirstPrompts } from "./client/first-prompt";
 import { followRuns, openRun } from "./client/follow-runs";
 import { RunTab } from "./client/run-tab";
@@ -31,6 +32,8 @@ export default function contribute(client: PluginClientContext) {
     },
   });
   addDeliverCommand(client);
+  followCaughtCommands(client);
+  client.addComposerItem({ id: "deliver", Component: DeliverButton });
   followRuns(client);
   foldFirstPrompts(client);
   summarizeSentAnswers(client);

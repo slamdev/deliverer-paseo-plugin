@@ -37,6 +37,13 @@ interface ChildOptions {
   workspaceId?: string;
 }
 
+// Whose first prompt a new agent gets: the plugin's own, unless given.
+export interface Sender {
+  from?: PluginAccount;
+  // `agent` for one that another agent sends through its human's client.
+  source?: "user" | "agent";
+}
+
 interface HearOptions {
   into?: "running turn";
   meanwhile?: () => void | Promise<void>;
@@ -89,9 +96,9 @@ export class Agent {
   // How often Paseo itself has continued it after a restart.
   resumed = 0;
 
-  constructor(paseo: Paseo, workspaceId: string, created: CreateOptions) {
+  constructor(paseo: Paseo, workspaceId: string, created: CreateOptions, id: string) {
     this.#paseo = paseo;
-    this.id = created.agentId ?? crypto.randomUUID();
+    this.id = id;
     this.#workspace = paseo.workspace(workspaceId);
     this.created = created;
   }
@@ -600,7 +607,12 @@ export function agentHandle(paseo: Paseo, id: string, account: PluginAccount): A
 
 // Goes on without the plugin. The same key again gives the same agent, unless a restart of Paseo came in between. Paseo
 // remembers what it was asked for with a key, also after a failure or a restart, and takes nothing else with it.
-export async function createAgent(paseo: Paseo, workspaceId: string, options: CreateOptions): Promise<AgentHandle> {
+export async function createAgent(
+  paseo: Paseo,
+  workspaceId: string,
+  options: CreateOptions,
+  sender: Sender = {},
+): Promise<AgentHandle> {
   const key = options.idempotencyKey ?? crypto.randomUUID();
   const request = JSON.stringify([workspaceId, options]);
   if ((paseo.creationRequests.get(key) ?? request) !== request) {
@@ -608,15 +620,21 @@ export async function createAgent(paseo: Paseo, workspaceId: string, options: Cr
     throw new Error("agent_request_key_conflict");
   }
   paseo.creationRequests.set(key, request);
-  const creation = paseo.creations.get(key) ?? create(paseo, workspaceId, options);
+  const creation = paseo.creations.get(key) ?? create(paseo, workspaceId, options, sender);
   paseo.creations.set(key, creation);
   // A failed start can be tried again.
   creation.catch(() => paseo.creations.delete(key));
   return creation;
 }
 
-// In Paseo's own order: the plugin hears of the agent and its first turn before its call returns.
-async function create(paseo: Paseo, workspaceId: string, options: CreateOptions): Promise<AgentHandle> {
+// In Paseo's own order: the plugin is asked about the first prompt before there is an agent, and hears of the agent and
+// its first turn before its call returns.
+async function create(
+  paseo: Paseo,
+  workspaceId: string,
+  options: CreateOptions,
+  { from = own, source = "user" }: Sender,
+): Promise<AgentHandle> {
   const { idempotencyKey: _, ...rest } = options;
   const created = structuredClone(rest);
   const [, provider, model] = /^([^/]+)\/(.+)$/.exec(created.config.provider) ?? [];
@@ -627,6 +645,12 @@ async function create(paseo: Paseo, workspaceId: string, options: CreateOptions)
     created.config.providerOptions = { ...created.config.providerOptions, ultracode: true };
   }
   const { modeId, thinkingOptionId, providerOptions } = created.config;
+  const { directory: cwd } = paseo.workspace(workspaceId);
+  const id = created.agentId ?? crypto.randomUUID();
+  if (created.prompt) {
+    const forHook = { id, workspaceId, provider, cwd, title: created.title ?? null };
+    await paseo.admitMessage({ agent: forHook, text: created.prompt, source }, from);
+  }
   // The agent it is for isn't known here: neither its id nor its labels.
   const { metadata } = await paseo.before("agent.create.before", {
     config: {
@@ -635,16 +659,13 @@ async function create(paseo: Paseo, workspaceId: string, options: CreateOptions)
       modeId,
       thinkingOptionId,
       providerOptions,
-      cwd: paseo.workspace(workspaceId).directory,
+      cwd,
     },
     metadata: created.metadata ?? {},
     workspaceId,
   });
-  const agent = new Agent(paseo, workspaceId, { ...created, metadata });
+  const agent = new Agent(paseo, workspaceId, { ...created, metadata }, id);
   if (paseo.agents.some(({ id }) => id === agent.id)) throw new Error(`Agent ${agent.id} exists already`);
-  if (created.prompt) {
-    await paseo.admitMessage({ agent: agent.forHooks, text: created.prompt, source: "user" }, own);
-  }
   await agent.open("create");
   await paseo.untilRestart(paseo.createTakes);
   if (paseo.cannotStart) throw new Error(paseo.cannotStart);
@@ -657,7 +678,7 @@ async function create(paseo: Paseo, workspaceId: string, options: CreateOptions)
     agent.firstPrompt = "on its way";
     agent.showPrompt();
     await paseo.untilRestart(paseo.promptTakes);
-    if (!agent.hasLostItsPrompt) agent.startTurn(own);
+    if (!agent.hasLostItsPrompt) agent.startTurn(from);
   }
   if (paseo.answerLost) throw new Error(paseo.answerLost);
   return agentHandle(paseo, agent.id, own);

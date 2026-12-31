@@ -7,7 +7,7 @@ import { FORMAT, type StoredRun } from "./run-store";
 import { rowsFor } from "./settings-rows";
 import { keepTriedSkills, readOwnSkills } from "./skills";
 import { createAgent, newAgent } from "./start-agents";
-import { findReasons } from "./start-checks";
+import { defaultBranchReasons, findReasons } from "./start-checks";
 
 const HAS_A_RUN: Reason = {
   title: "This workspace already has a run",
@@ -37,15 +37,23 @@ export function handleStartRun(parts: Parts): void {
     const source = stored.status === "ready" ? stored.values.skillsDirectory : null;
     // Read once, so that what was checked is what the run gets.
     const own = source === null ? null : { directory: source, ...readOwnSkills(source) };
-    const { branch: startedOn, reasons: found } = await findReasons(paseo, workspaceId, stored, own?.reasons ?? []);
+    const checked = await findReasons(paseo, workspaceId, stored, own?.reasons ?? []);
     // That can take half a minute, in which another run can start or the branch can change.
     return inTurn(async () => {
       const directory = (await paseo.workspaces.ref(workspaceId).refresh())?.workspaceDirectory;
       const branch = directory ? await currentBranch(directory) : null;
-      const branchCreated = directory && branch ? (await readBranches(directory)).get(branch)?.created : null;
+      const branches = directory && branch ? await readBranches(directory) : null;
+      const current = branch === null ? undefined : branches?.get(branch);
+      // Paseo renames the branch of a new worktree in the background. While a branch has the old name, this is another one.
+      const isRenamed =
+        checked.branch !== null &&
+        !branches?.has(checked.branch) &&
+        (current?.renamedFrom.has(checked.branch) ?? false);
+      const startedOn = isRenamed ? branch : checked.branch;
       const reasons = [
         ...(await childWorkspaceReasons(paseo, runs, workspaceId)),
-        ...found,
+        ...checked.reasons,
+        ...defaultBranchReasons(startedOn, checked.defaults),
         ...(directory && branch !== startedOn ? [changedBranch(startedOn, branch)] : []),
       ];
       if (runs.get(workspaceId) || runs.unreadable.has(workspaceId)) return { reasons: [HAS_A_RUN] };
@@ -59,7 +67,7 @@ export function handleStartRun(parts: Parts): void {
         work,
         ...(skills && { skills }),
         ...(startedOn && { startedOn }),
-        ...(branchCreated && { branchCreated }),
+        ...(current?.created && { branchCreated: current.created }),
         agents: [agent],
       };
       runs.add(run);

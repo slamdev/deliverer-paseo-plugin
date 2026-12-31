@@ -1,4 +1,5 @@
 import { startRunRpc } from "../../shared/run";
+import type { Paseo } from "./stand-in/paseo";
 import { expect, fake, git, settings, suffixOf, test } from "./test";
 
 const work = "Visitors leave their address to get the newsletter";
@@ -70,20 +71,70 @@ test("of two starts in one folder at the same time, the second is refused", asyn
   expect(paseo.agents).toHaveLength(1);
 });
 
-test("a start is refused when another branch is checked out during the check", async ({ paseo, workspaceId }) => {
+// Starts a run, and does this to its folder once the plugin has looked at the branch.
+async function startDuringCheck(paseo: Paseo, workspaceId: string, change: (folder: string) => void) {
   let answer = () => {};
   paseo.providersTake = new Promise((resolve) => (answer = resolve));
   const start = paseo.plugin.call(startRunRpc, { workspaceId, work });
   // Long enough for the look at the branch.
   await new Promise((resolve) => setTimeout(resolve, 300));
-  git(paseo.workspace(workspaceId).directory, "switch", "--quiet", "--create", "main");
+  change(paseo.workspace(workspaceId).directory);
   answer();
-  expect((await start).reasons).toEqual([
-    {
-      title: "The branch has changed during the check",
-      detail: "It was “newsletter”, and is “main” now. Start the run again if that is right.",
-      inSettings: false,
-    },
+  return (await start).reasons;
+}
+
+const changedTo = (branch: string) => ({
+  title: "The branch has changed during the check",
+  detail: `It was “newsletter”, and is “${branch}” now. Start the run again if that is right.`,
+  inSettings: false,
+});
+
+test("a start is refused when another branch is checked out during the check", async ({ paseo, workspaceId }) => {
+  const reasons = await startDuringCheck(paseo, workspaceId, (folder) =>
+    git(folder, "switch", "--quiet", "--create", "main"),
+  );
+  expect(reasons).toEqual([changedTo("main")]);
+  expect(paseo.agents).toEqual([]);
+});
+
+// Paseo gives the branch of a new worktree its name in the background.
+test("a run goes on with the new name of a branch that is renamed during the check", async ({ paseo, workspaceId }) => {
+  const reasons = await startDuringCheck(paseo, workspaceId, (folder) =>
+    git(folder, "branch", "--move", "send-newsletter"),
+  );
+  expect(reasons).toEqual([]);
+  const refine = await paseo.waitForAgent("Refine");
+  expect(paseo.agents).toEqual([refine]);
+  // A report from another branch is told the run's own one.
+  git(paseo.workspace(workspaceId).directory, "switch", "--quiet", "--create", "experiment");
+  expect(await refine.callTool("deliverer_report", { briefing: "Send it weekly" })).toMatchObject({
+    isError: true,
+    text: expect.stringContaining("but the run's branch is send-newsletter."),
+  });
+});
+
+test("a start is refused when the branch gets the name of a default branch during the check", async ({
+  paseo,
+  workspaceId,
+}) => {
+  const reasons = await startDuringCheck(paseo, workspaceId, (folder) => git(folder, "branch", "--move", "main"));
+  expect(reasons).toMatchObject([
+    { title: "This workspace is on the default branch", detail: expect.stringContaining("which is “main” here.") },
   ]);
+  expect(paseo.agents).toEqual([]);
+});
+
+// The name is in the history of the other branch, but the branch that was checked still has it.
+test("a start is refused when a branch that once had the same name is checked out during the check", async ({
+  paseo,
+  workspaceId,
+}) => {
+  const { directory } = paseo.workspace(workspaceId);
+  git(directory, "branch", "--move", "old-newsletter");
+  git(directory, "switch", "--quiet", "--create", "newsletter");
+  const reasons = await startDuringCheck(paseo, workspaceId, (folder) =>
+    git(folder, "switch", "--quiet", "old-newsletter"),
+  );
+  expect(reasons).toEqual([changedTo("old-newsletter")]);
   expect(paseo.agents).toEqual([]);
 });

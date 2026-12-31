@@ -1,10 +1,10 @@
 import type { PluginRpcContract, PluginSubscriptionContract } from "@getpaseo/plugin";
 import type {
+  PluginAccessPolicyDecision,
   PluginAccount,
   PluginAgentPermissionDecision,
   PluginArchiveWarning,
   PluginHandlerContext,
-  PluginHookAgent,
   PluginHookPayload,
   PluginHookRequests,
   PluginHookWorkspace,
@@ -118,10 +118,13 @@ export class Plugin {
   async before<Name extends keyof PluginHookRequests>(
     name: Name,
     request: PluginHookRequests[Name],
+    ...by: By
   ): Promise<PluginHookRequests[Name]> {
     let current = request;
     for (const hook of this.#hooks.get(name) ?? []) {
-      const result = (await hook({ request: current }, this.#hookContext())) as PluginHookRequests[Name] | undefined;
+      const result = (await hook({ request: current }, this.#hookContext(...by))) as
+        | PluginHookRequests[Name]
+        | undefined;
       current = { ...current, ...result };
     }
     return current;
@@ -138,17 +141,17 @@ export class Plugin {
     return decisions.find((decision) => decision?.type === "deny") ?? decisions.find(Boolean);
   }
 
-  // Paseo asks before it takes a message for an agent, whoever it is from.
-  async admitMessage(
-    request: Omit<PluginHookPayload<"agent.message.before">["request"], "agent"> & { agent: PluginHookAgent },
-    sender = human,
-  ): Promise<void> {
+  // Paseo asks before it takes a message for an agent, whoever it is from. Rejects with what the sender is told when a
+  // hook denies it, after all of them were asked.
+  async admitMessage(request: PluginHookPayload<"agent.message.before">["request"], sender = human): Promise<void> {
     // It reaches the plugin's process on its own, after what came before.
     await new Promise(setImmediate);
+    const decisions: PluginAccessPolicyDecision[] = [];
     for (const hook of this.#hooks.get("agent.message.before") ?? []) {
-      const decision = await hook(wire({ request }), this.#hookContext(sender));
-      if (decision) throw new Error("The stand-in for Paseo lets every message through");
+      decisions.push((await hook(wire({ request }), this.#hookContext(sender))) as PluginAccessPolicyDecision);
     }
+    const denial = decisions.find((decision) => decision?.type === "deny");
+    if (denial?.type === "deny") throw new Error(denial.message ?? "Message blocked by policy");
   }
 
   // Paseo asks before it archives a workspace, and when it only wants to show what that would do.

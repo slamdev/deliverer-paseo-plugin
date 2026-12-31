@@ -8,14 +8,15 @@ import type {
   PluginServerContext,
 } from "@getpaseo/plugin/server";
 import { vi } from "vitest";
-import { own } from "./accounts";
-import { type Agent, agentHandle, createAgent } from "./agents";
+import { human, own } from "./accounts";
+import { type Agent, agentHandle, createAgent, type Sender } from "./agents";
+import { reasonOf } from "../../../shared/reason-of";
 import { only } from "../../only";
 import { type By, Plugin } from "./plugin";
 
 type Api = PluginServerContext["paseo"];
 type Providers = Awaited<ReturnType<Api["providers"]["waitForReady"]>>["entries"];
-type Refreshed = Awaited<ReturnType<ReturnType<Api["workspaces"]["ref"]>["refresh"]>>;
+type Refreshed = NonNullable<Awaited<ReturnType<ReturnType<Api["workspaces"]["ref"]>["refresh"]>>>;
 type Config = Awaited<ReturnType<Api["config"]["get"]>>["config"];
 
 type Notification = Parameters<PluginServerContext["notifications"]["send"]>[0];
@@ -43,7 +44,21 @@ export interface Workspace {
   isProjectless?: boolean;
   // Since when Paseo is archiving it.
   archivingAt?: string;
+  // What plugins keep on it.
+  metadata?: Refreshed["metadata"];
 }
+
+type CreateRequest = PluginHookRequests["workspace.create.before"];
+export type FirstMessage = Pick<NonNullable<CreateRequest["agent"]>, "images" | "attachments"> &
+  Sender & {
+    prompt: string;
+    // Whether the human has chosen "No project".
+    isProjectless?: boolean;
+    // Whether the human has chosen the isolation "New worktree".
+    isNewWorktree?: boolean;
+    // Whether the human has chosen a terminal program instead of an agent. Paseo gives it the text, not the plugin.
+    isForTerminal?: boolean;
+  };
 
 const git = (folder: string, ...args: string[]) =>
   execFileSync("git", ["-C", folder, ...args], { encoding: "utf8", stdio: "pipe" });
@@ -213,8 +228,9 @@ export class Paseo {
   async before<Name extends keyof PluginHookRequests>(
     name: Name,
     request: PluginHookRequests[Name],
+    ...by: By
   ): Promise<PluginHookRequests[Name]> {
-    return this.#plugin ? this.#plugin.before(name, request) : request;
+    return this.#plugin ? this.#plugin.before(name, request, ...by) : request;
   }
 
   async admitMessage(...message: Parameters<Plugin["admitMessage"]>): Promise<void> {
@@ -253,6 +269,60 @@ export class Paseo {
     return workspace;
   }
 
+  // The human presses Create on the New workspace screen. A hook that throws leaves no workspace. A first message that is
+  // denied leaves one without an agent, and `error` is what the human then reads in the draft chat.
+  async createWorkspace(message: FirstMessage): Promise<{ workspace: Workspace; error?: string }> {
+    const { prompt, images, attachments, isProjectless, isNewWorktree, isForTerminal, from = human, source } = message;
+    const [project] = this.workspaces;
+    if (!project) throw new Error("There is no project");
+    const { directory } = project;
+    const inProject: CreateRequest["source"] = isNewWorktree
+      ? { kind: "worktree", cwd: directory }
+      : { kind: "directory", path: directory };
+    const forHook: CreateRequest = {
+      source: isProjectless ? { kind: "managed_directory" } : inProject,
+      ...(!isForTerminal && {
+        agent: {
+          config: { provider: "fake", model: "large", cwd: directory },
+          labels: {},
+          initialPrompt: prompt,
+          images,
+          attachments,
+        },
+      }),
+      firstAgentContext: { prompt: prompt.trim() || undefined, attachments },
+    };
+    const origin = source === "agent" ? { agentId: "somebody's agent" } : {};
+    const request = await this.before("workspace.create.before", forHook, from, origin);
+    // Paseo names it after the first line, until a model has found a better name for the same text.
+    const name = request.firstAgentContext?.prompt?.trim().split("\n")[0]?.trim().slice(0, 60);
+    const id = `wks_${this.workspaces.length + 1}`;
+    const workspace: Workspace = isNewWorktree
+      ? this.addWorktree(project.id, `new-${id}`)
+      : { id, directory, isProjectless };
+    if (isNewWorktree) delete workspace.parentWorkspaceId;
+    else this.workspaces.push(workspace);
+    workspace.metadata = request.metadata;
+    if (name) workspace.name = name;
+    if (isForTerminal) return { workspace };
+    try {
+      // The hook has no say in what the agent gets.
+      await this.startAgent(workspace.id, prompt.trim(), { from, source });
+      return { workspace };
+    } catch (error) {
+      return { workspace, error: reasonOf(error) };
+    }
+  }
+
+  // The human starts an ordinary agent, unless it is `from` somebody else. Rejects when its first prompt is denied.
+  async startAgent(workspaceId: string, prompt: string, { from = human, source }: Sender = {}): Promise<Agent> {
+    const options = { config: { provider: "fake/large" }, prompt };
+    const { id } = await createAgent(this, workspaceId, options, { from, source });
+    const agent = this.agents.find((known) => known.id === id);
+    if (!agent) throw new Error(`Paseo has no agent ${id}`);
+    return agent;
+  }
+
   // With `force` as when the human archives it in spite of the warnings.
   async archiveWorkspace(id: string, { force = false } = {}): Promise<Archived> {
     const workspace = this.workspace(id);
@@ -266,7 +336,7 @@ export class Paseo {
       name,
       archivedAt: null,
       untrusted: false,
-      metadata: {},
+      metadata: { ...workspace.metadata },
     };
     this.duringArchive?.(workspace, "before checks");
     const warnings: NonNullable<Archived["warnings"]> = force ? [] : await this.plugin.archiveWarnings(forHooks);
@@ -372,15 +442,22 @@ export class Paseo {
             const known = this.workspaces.find((workspace) => workspace.id === id && !workspace.isProjectless);
             directory = known?.directory ?? null;
             if (!known) return null;
-            return only<NonNullable<Refreshed>>("workspace descriptor", {
+            return only<Refreshed>("workspace descriptor", {
               id,
               name: known.name ?? id,
               workspaceDirectory: known.directory,
               parentWorkspaceId: known.parentWorkspaceId,
               createdAt: known.createdAt,
               archivingAt: known.archivingAt ?? null,
+              metadata: { ...known.metadata },
               worktreeSlug: known.isWorktree ? path.basename(known.directory) : undefined,
             });
+          },
+          // `null` removes a key.
+          setMetadata: async (patch) => {
+            const known = this.workspace(id);
+            const all = Object.entries({ ...known.metadata, ...patch });
+            known.metadata = Object.fromEntries(all.filter(([, value]) => value !== null));
           },
           archive: async (options) => {
             if (options && typeof options === "object" && options.force) throw new Error("The plugin never forces it");

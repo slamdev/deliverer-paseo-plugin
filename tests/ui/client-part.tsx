@@ -1,11 +1,14 @@
 import type {
   PluginButton,
   PluginClientContext,
+  PluginComposerItemContribution,
+  PluginLayoutTab,
   PluginNotificationOpenHandler,
   PluginPanelTarget,
   PluginTimelineRendererContribution,
   PluginTimelineTransformerContribution,
   PluginWorkspaceLayout,
+  PluginWorkspaceLayoutState,
   PluginWorkspacePanelContribution,
   PluginWorkspaceRowBadgeItemContribution,
 } from "@getpaseo/plugin/client";
@@ -26,12 +29,33 @@ export function loadClientPart(server = new Subscriptions()) {
   const transformers: PluginTimelineTransformerContribution<"user_message">[] = [];
   const renderers: PluginTimelineRendererContribution[] = [];
   const badges: PluginWorkspaceRowBadgeItemContribution[] = [];
+  const composerItems: PluginComposerItemContribution[] = [];
   // By the workspace whose header they are in.
   const headerButtons = new Map<string, PluginButton>();
   const notificationHandlers: PluginNotificationOpenHandler[] = [];
   // What was opened, and in which workspace.
   const open = vi.fn<(workspaceId: string, target: PluginPanelTarget) => void>();
   const openSettings = vi.fn();
+  // Calls of the entry itself. A test that expects one gives the answer.
+  const rpc = vi.fn<(...call: unknown[]) => Promise<unknown>>(async () => {
+    throw new Error("This test gives no answer for a call of the client entry");
+  });
+  // By workspace.
+  const tabs = new Map<string, PluginLayoutTab[]>();
+  const layoutListeners = new Set<{ workspaceId: string; tell: () => void }>();
+  const panelsIn = (workspaceId: string) => (tabs.get(workspaceId) ?? []).map(({ panelId }) => panelId);
+  function setTabs(workspaceId: string, next: PluginLayoutTab[]): void {
+    tabs.set(workspaceId, next);
+    for (const listener of layoutListeners) if (listener.workspaceId === workspaceId) listener.tell();
+  }
+  let opened = 0;
+  // Paseo or the human opens a tab. `panelId` is a qualified one, such as `paseo/draft`.
+  function addTab(workspaceId: string, panelId: string): string {
+    const id = `tab-${++opened}`;
+    const tab = only<PluginLayoutTab>("tab", { id, panelId });
+    setTabs(workspaceId, [...(tabs.get(workspaceId) ?? []), tab]);
+    return id;
+  }
   const nothing = () => () => {};
   contribute(
     only<PluginClientContext>("client", {
@@ -42,6 +66,10 @@ export function loadClientPart(server = new Subscriptions()) {
       },
       addSlashCommand: (command) => {
         commands.set(command.name, command as Command);
+        return () => {};
+      },
+      addComposerItem: (item) => {
+        composerItems.push(item);
         return () => {};
       },
       addTimelineTransformer: (transformer) => {
@@ -72,17 +100,28 @@ export function loadClientPart(server = new Subscriptions()) {
         only<PluginWorkspaceLayout>("workspaceLayout", {
           open: (target) => {
             open(workspaceId, target);
-            return { tabId: "tab-1", paneId: null };
+            const panelId = `deliverer/${target.panelId}`;
+            const known = tabs.get(workspaceId)?.find((tab) => tab.panelId === panelId);
+            return { tabId: known?.id ?? addTab(workspaceId, panelId), paneId: null };
+          },
+          close: (tabId) => setTabs(workspaceId, tabs.get(workspaceId)?.filter(({ id }) => id !== tabId) ?? []),
+          get: () => only<PluginWorkspaceLayoutState>("layout", { tabs: tabs.get(workspaceId) ?? [] }),
+          subscribe: (listener) => {
+            const own = { workspaceId, tell: () => listener({ type: "changed" }) };
+            layoutListeners.add(own);
+            return () => void layoutListeners.delete(own);
           },
         }),
       addCommandCenterItem: nothing,
       addSettingsScreen: nothing,
       openSettings,
+      rpc: rpc as unknown as PluginClientContext["rpc"],
     }),
   );
   return {
     panels,
     commands,
+    composerItems,
     transformers,
     renderers,
     badges,
@@ -90,6 +129,9 @@ export function loadClientPart(server = new Subscriptions()) {
     notificationHandlers,
     open,
     openSettings,
+    rpc,
+    addTab,
+    panelsIn,
   };
 }
 

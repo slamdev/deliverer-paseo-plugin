@@ -1,4 +1,4 @@
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginSubscriptionHandle } from "@getpaseo/plugin/client";
 
 type Paseo = Pick<PluginClientContext["paseo"], "observeEvents">;
 
@@ -19,6 +19,21 @@ export function onReconnect(paseo: Paseo, reconnected: () => void): () => void {
   return onConnect(paseo, () => {
     if (connectedBefore) reconnected();
     connectedBefore = true;
+  });
+}
+
+// Subscribes for as long as the client part runs, and again after a restart of Paseo.
+export function keepSubscribed(paseo: Paseo, subscribe: () => PluginSubscriptionHandle): void {
+  function open(): PluginSubscriptionHandle {
+    const subscription = subscribe();
+    // Refused while the plugin is away.
+    subscription.ready.catch(() => {});
+    return subscription;
+  }
+  let current = open();
+  onReconnect(paseo, () => {
+    current();
+    current = open();
   });
 }
 
