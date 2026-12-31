@@ -1677,6 +1677,33 @@ test("late news of a figure doesn't cover a later turn that was cut short withou
   expect(costs()).toEqual([all(3), all(3)]);
 });
 
+test.for([
+  { outcome: canceled, dollars: 2 },
+  { outcome: { kind: "failed", error: { message: "Overloaded" } }, dollars: 2 },
+  { outcome: canceled, dollars: undefined },
+] as const)(
+  "a turn in a stopped run that ended as $outcome.kind before the first hook counts by its figure: $dollars",
+  async ({ outcome, dollars }, { paseo, workspaceId, refine, costs, pass }) => {
+    await pass(0);
+    refine.tellCost(1);
+    refine.endTurn();
+    await paseo.plugin.call(stopRunRpc, { workspaceId });
+    await pass(1);
+    // The plugin would end it itself.
+    paseo.cannotStop = "This agent hangs";
+    await paseo.reloadPlugin(
+      () => refine.startTurn(),
+      () => {
+        refine.tellCost(dollars);
+        refine.endTurn(outcome);
+      },
+    );
+    await pass(5);
+    const expected = dollars === undefined ? atLeast(1) : all(dollars);
+    expect(costs()).toEqual([expected, expected]);
+  },
+);
+
 test("a repeated figure doesn't cover a turn that failed without the plugin in a stopped run", async ({
   paseo,
   workspaceId,

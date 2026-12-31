@@ -30,6 +30,7 @@ import {
   hasEndedTurn,
   hasUnheardTotal,
   isByItself,
+  openTurnOf,
 } from "./turns";
 
 // Paseo calls the plugin's hooks from a moment after the server entry has returned, and says nowhere from when. After a
@@ -354,7 +355,12 @@ export async function catchUp(
   for (const id of agentIds().filter(agents.knows)) noteCommand(id, { endedWithPaseo: true });
   agents.subscribe((agentId) => {
     noteCommand(agentId);
-    if (!agents.get(agentId).inTurn) endCountedOn(runs, agentId);
+    if (!agents.get(agentId).inTurn) {
+      const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+      // With its id, or the next look would take it for another turn.
+      if (!isUp && agent && openTurnOf(agent)) noteEndOfHalted(agentId);
+      endCountedOn(runs, agentId);
+    }
     if (isUp) noteTurnId(agentId);
   });
   // Once more for what happened after that and before the first hook.
