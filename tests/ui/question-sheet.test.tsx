@@ -7,7 +7,7 @@ import { type AgentView, runSubscription, type StageView } from "../../shared/ru
 import { loadClientPart } from "./client-part";
 import { toast } from "./paseo-ui";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
-import { freeBelow, isShown, MadeUpKeyboard, placeRunTab } from "./screen";
+import { freeBelow, giveHeight, isShown, MadeUpKeyboard, makeScrollable, placeRunTab } from "./screen";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const nothing: Answer = { picks: [], text: "" };
@@ -588,4 +588,87 @@ test("a chat that opens under an open keyboard has its sheet lifted", async () =
   await openOnPhone();
   await waitFor(() => expect(freeBelow(sheet())).toBe(280));
   expect(isShown(chat())).toBe(false);
+});
+
+// What scrolls in the sheet. The text field is at its end, so scrolled down to 900 it is in view.
+function scrollingPart() {
+  const part = sheet().children[1] as HTMLElement;
+  makeScrollable(part, 900);
+  return part;
+}
+
+function putCursorAt(place: number) {
+  field().setSelectionRange(place, place);
+  fireEvent.select(field());
+}
+
+async function openForTheField() {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  server.ask("round-1");
+  await openOnPhone();
+  const part = scrollingPart();
+  act(() => field().focus());
+  await keyboard.open(300);
+  return { keyboard, part };
+}
+
+test("the text field is scrolled into view when the keyboard opens for it, and when that changes its height", async () => {
+  const { keyboard, part } = await openForTheField();
+  expect(part.scrollTop).toBe(900);
+  part.scrollTop = 100;
+  await keyboard.open(420);
+  expect(part.scrollTop).toBe(900);
+});
+
+test("the text field is scrolled into view when it grows, and not at every letter", async () => {
+  const { part } = await openForTheField();
+  await giveHeight(field(), 44);
+  part.scrollTop = 100;
+  type("In the");
+  await giveHeight(field(), 44);
+  expect(part.scrollTop).toBe(100);
+  type("In the morning, before the sun gets to the beds");
+  await giveHeight(field(), 62);
+  expect(part.scrollTop).toBe(900);
+
+  // A line less.
+  part.scrollTop = 100;
+  type("In the");
+  await giveHeight(field(), 44);
+  expect(part.scrollTop).toBe(100);
+});
+
+// The end of the field would push the line that the human types in out of view.
+test("a text higher than the sheet is scrolled to its end only while the human types there", async () => {
+  const { part } = await openForTheField();
+  await giveHeight(part, 280);
+  part.scrollTop = 100;
+  type("A long answer");
+  putCursorAt(13);
+  await giveHeight(field(), 400);
+  expect(part.scrollTop).toBe(900);
+
+  part.scrollTop = 500;
+  type("A very long answer");
+  putCursorAt(7);
+  await giveHeight(field(), 418);
+  expect(part.scrollTop).toBe(500);
+});
+
+test("a keyboard that is not there for the text field leaves the sheet where it is scrolled to", async () => {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  server.ask("round-1");
+  await openOnPhone();
+  const part = scrollingPart();
+  await keyboard.open(300);
+  expect(part.scrollTop).toBe(0);
+});
+
+test("the next question's text field does not take the focus by itself", async () => {
+  await openForTheField();
+  press("button", "Next");
+  expect(screen.getByText("2 of 3: Who gets a reminder")).toBeTruthy();
+  expect(document.activeElement).toBe(document.body);
 });
