@@ -217,7 +217,26 @@ function toolReasons(
 interface BranchCheck {
   // The one that was checked, if any is checked out.
   branch: string | null;
+  // Those of the repository. None without a branch.
+  defaults: string[];
+  // Without that of `defaultBranchReasons`, because the branch can get another name until the run starts.
   reasons: Reason[];
+}
+
+const refuse = (title: string, why: string): Reason[] => [
+  {
+    title,
+    detail: `${why} Create a new workspace with the isolation “New worktree”, and start the run there.`,
+    inSettings: false,
+  },
+];
+
+export function defaultBranchReasons(branch: string | null, defaults: string[]): Reason[] {
+  if (branch === null || !defaults.includes(branch)) return [];
+  return refuse(
+    "This workspace is on the default branch",
+    `A run commits to the branch that is checked out, which is “${branch}” here.`,
+  );
 }
 
 async function checkBranch(paseo: Paseo, workspaceId: string): Promise<BranchCheck> {
@@ -226,29 +245,18 @@ async function checkBranch(paseo: Paseo, workspaceId: string): Promise<BranchChe
   const { directory } = workspace;
   if (directory === null) throw new Error("Paseo does not know the folder of this workspace");
 
-  const refuse = (title: string, why: string): Reason[] => [
-    {
-      title,
-      detail: `${why} Create a new workspace with the isolation “New worktree”, and start the run there.`,
-      inSettings: false,
-    },
-  ];
+  const none = { branch: null, defaults: [] };
   const why = "A run commits its work to a branch of its own.";
   const fault = await findRepositoryFault(directory);
-  if (fault?.isNone) return { branch: null, reasons: refuse("This folder is not a Git repository", why) };
+  if (fault?.isNone) return { ...none, reasons: refuse("This folder is not a Git repository", why) };
   if (fault) {
     // A new worktree doesn't help: Git refuses that for the same reason.
     const reason = { title: "Git cannot work in this folder", detail: fault.failure, inSettings: false };
-    return { branch: null, reasons: [reason] };
+    return { ...none, reasons: [reason] };
   }
   const branch = await currentBranch(directory);
-  if (!branch) return { branch: null, reasons: refuse("No branch is checked out here", why) };
-  if (!(await defaultBranches(directory, { isFresh: true })).includes(branch)) return { branch, reasons: [] };
-  const reasons = refuse(
-    "This workspace is on the default branch",
-    `A run commits to the branch that is checked out, which is “${branch}” here.`,
-  );
-  return { branch, reasons };
+  if (!branch) return { ...none, reasons: refuse("No branch is checked out here", why) };
+  return { branch, defaults: await defaultBranches(directory, { isFresh: true }), reasons: [] };
 }
 
 // Everything that stands in the way of a run and takes a moment to find out, in the order the human reads it, and the
@@ -259,7 +267,7 @@ export async function findReasons(
   settings: StoredSettings,
   skillReasons: Reason[],
 ): Promise<BranchCheck> {
-  const [{ entries: providers }, { config }, { branch, reasons }] = await Promise.all([
+  const [{ entries: providers }, { config }, { branch, defaults, reasons }] = await Promise.all([
     paseo.providers.waitForReady({ timeoutMs: PROVIDERS_TAKE_MS }),
     paseo.config.get(),
     checkBranch(paseo, workspaceId),
@@ -277,5 +285,5 @@ export async function findReasons(
     ...skillReasons,
     ...reasons,
   ];
-  return { branch, reasons: all };
+  return { branch, defaults, reasons: all };
 }
