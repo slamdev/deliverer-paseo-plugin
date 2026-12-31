@@ -148,7 +148,7 @@ The plugin's tab in a workspace, where the human follows its run and answers.
 _Avoid_: Run panel
 
 **Run outline**:
-The list in the Run tab of a run's stages, grouped by phase, with their agents and the tickets that wait to start, each with its state. A phase shows only its name. It stands beside the chat, and on a phone the two take turns.
+The list in the Run tab of a run's stages, grouped by phase, with their agents and the tickets that wait to start, each with its state. A phase shows no state. It stands beside the chat, and on a phone the two take turns.
 _Avoid_: Sidebar, which is Paseo's own, and tree
 
 **Question round**:
@@ -162,6 +162,24 @@ _Avoid_: Form, dialog
 **Question tool**:
 The plugin tool an agent calls to ask a question round.
 _Avoid_: Ask tool
+
+### Stats
+
+**Stats**:
+What the run outline shows of the work done: working time, elapsed time, cost, provider, model and thinking level. Each line counts everything below it, replaced agents included.
+_Avoid_: Usage, which is what a usage limit is about, and metrics
+
+**Working time**:
+The time in which at least one of the agents that a line counts was in a turn. Parallel work counts once, and waiting between turns does not count.
+_Avoid_: Duration, time spent
+
+**Elapsed time**:
+The time from the start to the finish, with all waiting included. What an agent does after its stage has finished does not extend it.
+_Avoid_: Duration, total time
+
+**Cost**:
+What the work of an agent costs in US dollars by its provider's own estimate, which on a subscription is not what the human pays.
+_Avoid_: Price, spend
 
 ### Stopping and going on
 

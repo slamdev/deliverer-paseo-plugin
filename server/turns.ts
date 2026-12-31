@@ -1,9 +1,16 @@
 import type { PluginAccount, PluginServerContext } from "@getpaseo/plugin/server";
 import type { Start } from "./catch-up";
-import type { PaseoAgents, Seen } from "./paseo-agents";
-import { findAnyAgent, findStageAgent, isHalted, type RunStore, type StoredAgent, type StoredChild } from "./run-store";
-
-type AnyAgent = StoredAgent | StoredChild;
+import { hasBroughtTotal, type PaseoAgents, type Seen } from "./paseo-agents";
+import {
+  type AnyAgent,
+  findAnyAgent,
+  findStageAgent,
+  isHalted,
+  isStageAgent,
+  type RunStore,
+  type StoredRun,
+  withChildren,
+} from "./run-store";
 
 // By the ID that Paseo gives the account of a plugin. That the account is marked as a service doesn't tell: so are those of
 // Paseo's schedules and of Paseo itself.
@@ -27,9 +34,69 @@ interface Begun {
   isHalted?: boolean;
 }
 
-// Notes that a turn has begun.
-export function beginTurn(agent: AnyAgent, { bySomebody = false, goesOn = false, isHalted = false }: Begun = {}): void {
+export const openTurnOf = ({ turns }: AnyAgent) => turns?.find(({ endedAt }) => endedAt === undefined);
+
+// Counts the time of a turn from now on.
+function startCounting(run: StoredRun, agent: AnyAgent): void {
+  // Nobody knows when one ended that is still open.
+  const ended = (agent.turns ?? []).filter(({ endedAt }) => endedAt !== undefined);
+  agent.turns = [...ended, { beganAt: Date.now() }];
+  // A chat after the end of its stage agent doesn't count towards its elapsed time.
+  if (!isStageAgent(agent) && findStageAgent(run, agent.id)?.endedAt === undefined) delete agent.endedAt;
+}
+
+// Whether the agent is still in the turn is another matter: after a restart, that tells who goes on.
+function stopCounting(agent: AnyAgent): void {
+  const open = openTurnOf(agent);
+  if (open) open.endedAt = Date.now();
+}
+
+// Counts the turn on that an agent is in when the plugin starts.
+export function countOn(runs: RunStore, agentId: string): void {
+  const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+  if (!agent || openTurnOf(agent)) return;
+  runs.changeAnyAgent(agentId, (current, run) => {
+    // One that the plugin knew before goes on.
+    if (!current.inTurn) current.costLacks ??= "running turn";
+    startCounting(run, current);
+  });
+}
+
+// To be called when Paseo says that an agent is in no turn. Ends one that nothing but `countOn` has noted, because the
+// plugin may never hear of its end otherwise.
+export function endCountedOn(runs: RunStore, agentId: string): void {
+  const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+  if (!agent || agent.inTurn || !openTurnOf(agent)) return;
+  runs.changeAnyAgent(agentId, (current) => closeTurn(current, { hasBegun: true }));
+}
+
+// To be called when the plugin stops, because no hook tells it of the end of a turn from then on.
+export function stopCountingAll(runs: RunStore): void {
+  for (const { workspaceId, agents } of runs.all()) {
+    if (!agents.flatMap(withChildren).some(openTurnOf)) continue;
+    try {
+      runs.change(workspaceId, (run) => run.agents.flatMap(withChildren).forEach(stopCounting));
+    } catch (error) {
+      console.error(`Could not store when the turns in the run of ${workspaceId} ended:`, error);
+    }
+  }
+}
+
+// Notes that a turn of this agent of the run has begun.
+export function beginTurn(
+  run: StoredRun,
+  agent: AnyAgent,
+  { bySomebody = false, goesOn = false, isHalted = false }: Begun = {},
+): void {
+  // Paseo continues an agent after a restart without telling that the turn before was cut off.
+  if (agent.inTurn) {
+    agent.turnHasEnded = true;
+    if (agent.costLacks) agent.costLacks = "ended turn";
+  }
+  agent.costLacks ??= "running turn";
   agent.inTurn = true;
+  delete agent.unheardTurn;
+  startCounting(run, agent);
   const { humanWrote = [], sending } = agent;
   const direct = humanWrote.filter(({ how }) => how !== "queued");
   // The human's own client also sends their answers from the Run tab. Those are at work, and no talk.
@@ -49,12 +116,69 @@ export function beginTurn(agent: AnyAgent, { bySomebody = false, goesOn = false,
   mark(agent, "heard", joining.length > 0);
 }
 
-// Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.
-export function endTurnUnheard(agent: AnyAgent, { endedTurnId }: Seen): void {
+// Ends it with the agent's last turn, which can have ended before anyone took it for ended. A later chat doesn't move it.
+export function endElapsedTime(agent: AnyAgent): void {
+  agent.endedAt ??= agent.turns?.at(-1)?.endedAt ?? Date.now();
+}
+
+// To be called when nothing is about to let the agent carry on. A stage agent ends when it has finished or was dismissed.
+export function endElapsedTimeOfChild(agent: AnyAgent): void {
+  if (!isStageAgent(agent) && !agent.inTurn) endElapsedTime(agent);
+}
+
+// An older version that ended its turns stored only the id.
+export const hasEndedTurn = ({ turnHasEnded, endedTurnId }: AnyAgent) => turnHasEnded ?? endedTurnId !== undefined;
+
+interface Closing {
+  // Whether the agent is about to carry on, so that its elapsed time runs on.
+  goesOn?: boolean;
+  // Whether the turn is known to have begun although nobody noted that.
+  hasBegun?: boolean;
+  // Whether the turn is known to have brought a total.
+  hasTotal?: boolean;
+}
+
+// Notes that an agent's turn has ended, or that its first one will not begin.
+export function closeTurn(agent: AnyAgent, { goesOn = false, hasBegun = false, hasTotal = false }: Closing = {}): void {
+  // Without the field, a turn that was noted has brought a total, or an earlier version noted it.
+  const isUnnoted = hasBegun && !agent.inTurn && !openTurnOf(agent);
+  if (hasTotal) delete agent.costLacks;
+  else if (agent.costLacks || isUnnoted) agent.costLacks = "ended turn";
+  agent.turnHasEnded = agent.inTurn || hasBegun || hasEndedTurn(agent);
   agent.inTurn = false;
+  stopCounting(agent);
+  if (!goesOn) endElapsedTimeOfChild(agent);
+}
+
+// Whether a turn that ended without the plugin brought a total.
+export const hasUnheardTotal = ({ endedTurnId: before }: AnyAgent, seen: Seen) =>
+  seen.endedTurnId !== before && hasBroughtTotal(seen, seen.endedTurnId, seen.error === undefined);
+
+// Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.
+export function endTurnUnheard(agent: AnyAgent, seen: Seen, options?: Closing): void {
+  const { endedTurnId } = seen;
+  closeTurn(agent, { ...options, hasTotal: hasUnheardTotal(agent, seen) });
   agent.endedTurnId = endedTurnId;
   agent.lastTurn = { kind: "canceled" };
   delete agent.notStopped;
+}
+
+export function takeOverUnheard(agent: AnyAgent): void {
+  const { unheardTurn } = agent;
+  delete agent.unheardTurn;
+  if (!unheardTurn) return;
+  const { turnId, turnIdBefore: _, ...ended } = unheardTurn;
+  // An older version of the plugin keeps it while it notes later turns.
+  if (turnId === agent.endedTurnId) agent.lastTurn = ended;
+}
+
+// Lets a run that was stopped go on. It never goes on with the agents that it no longer waits for.
+export function liftStop(run: StoredRun): void {
+  delete run.stopped;
+  run.agents
+    .filter(({ dismissed }) => !dismissed)
+    .flatMap(withChildren)
+    .forEach(takeOverUnheard);
 }
 
 // How Paseo's ids of the turns begin that Claude starts by itself.
@@ -96,7 +220,7 @@ export function noteTurns(
     const isSoon = Date.now() - (endedAt.get(id) ?? 0) < GOES_ON_WITHIN_MS;
     runs.changeAnyAgent(id, (current, run) => {
       const stageAgent = findStageAgent(run, id);
-      beginTurn(current, {
+      beginTurn(run, current, {
         bySomebody: isBySomebody(account, origin),
         // A message that just missed the turn before begins one in the human's name. What the plugin tells an agent that the
         // run no longer waits for replaces the turn before where the provider can't take it in.
@@ -119,8 +243,16 @@ export function noteTurns(
         current.humanWrote = current.humanWrote?.filter((message) => message !== unanswered);
         if (!current.humanWrote?.length) delete current.humanWrote;
       }
-      current.inTurn = false;
+      const seen = agents.get(id);
+      // Some turns have an id only for Paseo's client, which can have told it before.
+      const itsId = turnId ?? (seen.endedTurnId === current.endedTurnId ? undefined : seen.endedTurnId);
+      const hasTotal = hasBroughtTotal(seen, itsId, outcome.kind === "completed");
+      const open = openTurnOf(current);
+      if (open && turnId) open.id = turnId;
+      closeTurn(current, { hasBegun: turnId !== null, hasTotal });
       if (turnId) current.endedTurnId = turnId;
+      // Paseo's news of this turn can have come first, and tells less of its end.
+      delete current.unheardTurn;
       delete current.notStopped;
       current.lastTurn = {
         kind: outcome.kind,
@@ -147,7 +279,9 @@ export function noteTurns(
     goOn(agentId);
   }
   server.addHook("agent.close.after", async ({ agent: { id } }, { origin }) => {
+    endCountedOn(runs, id);
     const agent = findAnyAgent(runs.findByAgent(id), id);
+    if (agent && openTurnOf(agent)) runs.changeAnyAgent(id, stopCounting);
     if (!agent || !isAtTurn(agent)) return;
     const { endedTurnId } = agent;
     // Another agent has ended it for good.

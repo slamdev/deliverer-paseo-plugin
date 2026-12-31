@@ -71,12 +71,14 @@ What they don't tell at a glance:
 - **Expecting that something does not happen** takes a wait longer than the plugin's own delay, a constant named `*_MS`
   in the `server` file that does it. Notifications are held back, those of a usage limit for minutes, and the plugin
   catches up in several steps after a start.
-- **`pass` moves only timers that are set after its first call.** Call `pass(0)` before the plugin sets the one you
-  mean.
+- **`pass` moves the date, and only timers that are set after its first call.** Call `pass(0)` before the plugin sets the
+  one you mean.
 - **Whose message it is** decides what the plugin does. `hear` comes from the human and `startTurn` from Paseo itself,
   unless given another account from `tests/server/stand-in/accounts.ts`.
 - **How a turn ends**: `endTurn` calls the plugin's hook. After `close` and `restart`, no hook tells that the turn was
   cut off.
+- **What an agent costs** is what the test last gave it with `tellCost`, the running total of its session. Until then
+  its snapshots hold no usage, and again after `close` and `restart`, as in Paseo.
 - **Claude's two reviewers** need a row whose provider is of Claude's type, `claude` in `test.ts`.
 - **After `reloadPlugin()` or `restart()`**, subscriptions have ended, so watch anew.
 - **An error that a hook throws** fails the test at its end. A test that causes one on purpose takes it out of
@@ -175,9 +177,9 @@ branch `work` of an empty Git repository, with the plugin allowed and its client
 - **A child agent must match a settings row**, or the plugin refuses it. Under Implement, Settle and Merge that is the
   Implementer row, model `small` and mode `auto`, which no test may change. Under Review, the row of a reviewer that is
   on fits too.
-- **`testWithOwnPaseo`** gives a file its own Paseo, which costs seconds. Take it for notifications, `reloadPlugin` or
-  `restartPaseo`, a second plugin, child agents that must match the Default row, and any run with Review. For that, pass
-  `{ review: { custom: [] } }`, which switches Claude's two reviewers on.
+- **`testWithOwnPaseo`** gives a file its own Paseo, which costs seconds. Take it for notifications, `reloadPlugin`,
+  `whilePluginIsOff` or `restartPaseo`, a second plugin, child agents that must match the Default row, and any run with
+  Review. For that, pass `{ review: { custom: [] } }`, which switches Claude's two reviewers on.
 
 Show that a new test is steady with `npm run check:e2e -- --repeat-each 20`, and that it passes one at a time after all
 the others, as in CI, with `npm run check:e2e -- --workers 1`.
@@ -188,8 +190,9 @@ Both really call tools, need no model and no login, and offer the models `large`
 
 - **The fake agent**, `dev/fake-agent.ts`, provider `fake`, stands in for any agent. Use it unless you need a reviewer.
 - **The fake Claude**, `dev/fake-claude.ts`, provider `fake-claude`, is of Claude's type, which only Claude's two
-  reviewers need. It plays only the steps `tool`, `shell`, `say` and `wait`. It can't be cancelled, and forgets what it
-  saved when Paseo ends its process.
+  reviewers need. It also reports a cost, $0.25 more with each turn, which Paseo takes from no agent of the other kind.
+  It plays only the steps `tool`, `shell`, `say` and `wait`. It can't be cancelled, and forgets what it saved when Paseo
+  ends its process.
 
 `runFakeAgent` starts one, waits for the end of its turn and returns what it said. `startFakeAgent` returns its id.
 

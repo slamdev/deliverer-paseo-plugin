@@ -1,11 +1,21 @@
 import { isDeepStrictEqual } from "node:util";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { findAgent, type RunStore } from "./run-store";
+import type { Uses } from "../shared/run";
+import { findAgent, findAnyAgent, type RunStore } from "./run-store";
 
 type Paseo = PluginServerContext["paseo"];
 type Snapshot = NonNullable<Awaited<ReturnType<ReturnType<Paseo["agents"]["ref"]>["refresh"]>>>["agent"];
 
-// What Paseo says about an agent now, as far as a state depends on it.
+// By the last ended turn that Paseo named together with a total.
+interface BroughtBy {
+  endedTurnId?: string;
+  // Whether that one brought it, or else the turn after it while it ran.
+  isOfEnded: boolean;
+  // The end of a turn can be told only once the next one runs.
+  isNextRunning: boolean;
+}
+
+// What Paseo says about an agent now, as far as a state or the stats depend on it.
 export interface Seen {
   // Also when the next turn follows the last one at once, for example for a message that waited.
   inTurn: boolean;
@@ -28,7 +38,21 @@ export interface Seen {
   endedTurnId?: string;
   // Why that turn failed.
   error?: string;
+  uses?: Uses;
+  // The highest running total of its session, in US dollars, that Paseo has told since the plugin started.
+  cost?: number;
+  broughtBy?: BroughtBy;
+  // Whether a total has come in below the highest one since then, stored ones included. Its session counts anew.
+  costFell?: true;
+  // The id of the last ended turn after which a snapshot had a total, which can be a repetition of an older one.
+  totalAfter?: string;
 }
+
+// Whether the turn with this id brought a total. Where it completed, one that is the same as before counts too: Paseo
+// doesn't tell a turn that cost nothing from one that brought none, and the first is the likelier.
+export const hasBroughtTotal = ({ broughtBy, totalAfter }: Seen, turnId: string | undefined, isCompleted: boolean) =>
+  turnId !== undefined &&
+  ((broughtBy?.isOfEnded && broughtBy.endedTurnId === turnId) || (isCompleted && totalAfter === turnId));
 
 const NOTHING: Seen = {
   inTurn: false,
@@ -59,6 +83,12 @@ const WATCH_NEWS_TAKES_MS = 60_000;
 // every word that they write.
 const LOOK_AGAIN_MS = 60_000;
 
+function readUses({ provider, model, runtimeInfo, effectiveThinkingOptionId: thinking }: Snapshot): Uses {
+  // The configured one can be missing or another name of the one that runs.
+  const running = runtimeInfo?.model ?? model;
+  return { provider, ...(running && { model: running }), ...(thinking && { thinking }) };
+}
+
 function read(agent: Snapshot): Seen {
   const { status, nextTurnPending, pendingPermissions, backgroundWork, waitingOn = 0, archivedAt } = agent;
   // As Paseo counts them for `waitingOn`, which adds the agents.
@@ -75,6 +105,7 @@ function read(agent: Snapshot): Seen {
     isClosed: status === "closed",
     ...(agent.lastSettledTurnId && { endedTurnId: agent.lastSettledTurnId }),
     ...(agent.lastError && { error: agent.lastError }),
+    uses: readUses(agent),
   };
 }
 
@@ -103,10 +134,43 @@ export interface PaseoAgents {
 export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<PaseoAgents> {
   const agents = new Map<string, Seen>();
   const listeners = new Set<(agentId: string) => void>();
+  // The highest total of each agent, and the moment of the snapshot that brought it.
+  const highestCosts = new Map<string, { dollars: number; toldAt: number; broughtBy?: BroughtBy }>();
+  // The agents with a lower total after that.
+  const costsFell = new Set<string>();
+  // The ended turn that the last snapshot of each agent named, and the one that the last snapshot with a total did.
+  const endedTurns = new Map<string, string | null | undefined>();
+  const totalsAfter = new Map<string, string>();
   // The agents whose watch is gone and who have not heard why.
   const unheard = new Map<string, NodeJS.Timeout>();
   // The agents that are looked at again, because nothing else may tell of them.
   const later = new Map<string, NodeJS.Timeout>();
+
+  // At once, because a later snapshot can lack the figure and overtake this one. An answer of Paseo and its news can each
+  // hold an older figure than the other that came first, so only a lower one from a later snapshot is a fall. That moment
+  // never goes back, but can stay the same while the figure rises.
+  function noteCost({ id, lastUsage, updatedAt, status, lastSettledTurnId }: Snapshot): void {
+    // The first news of an end can come only once the next turn runs, and the figure in it is still that of the ended one.
+    const isFirstOfEnd = lastSettledTurnId !== endedTurns.get(id);
+    endedTurns.set(id, lastSettledTurnId);
+    const { totalCostUsd = 0 } = lastUsage ?? {};
+    if (totalCostUsd <= 0) return;
+    if (lastSettledTurnId) totalsAfter.set(id, lastSettledTurnId);
+    const toldAt = Date.parse(updatedAt);
+    const told = highestCosts.get(id) ?? { dollars: 0, toldAt: 0 };
+    const stored = findAnyAgent(runs.findByAgent(id), id)?.cost ?? 0;
+    // What is stored beyond that is from before the plugin started, and so older than any snapshot.
+    const highest = stored > told.dollars ? { dollars: stored, toldAt: 0 } : told;
+    if (totalCostUsd > highest.dollars) {
+      const isRunning = status === "running";
+      const broughtBy = {
+        ...(lastSettledTurnId && { endedTurnId: lastSettledTurnId }),
+        isOfEnded: Boolean(lastSettledTurnId) && (!isRunning || isFirstOfEnd),
+        isNextRunning: isRunning,
+      };
+      highestCosts.set(id, { dollars: totalCostUsd, toldAt, broughtBy });
+    } else if (totalCostUsd < highest.dollars && toldAt > highest.toldAt) costsFell.add(id);
+  }
 
   function lookLater(agentId: string): void {
     clearTimeout(later.get(agentId));
@@ -146,6 +210,19 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   function note(agentId: string, news: Seen): void {
     const seen = holdWatch(agentId, news);
     if (seen.runsSubagents) lookLater(agentId);
+    tell(agentId, seen);
+  }
+
+  function tell(agentId: string, news: Seen): void {
+    const { dollars: cost, broughtBy } = highestCosts.get(agentId) ?? {};
+    const totalAfter = totalsAfter.get(agentId);
+    const seen: Seen = {
+      ...news,
+      ...(cost !== undefined && { cost }),
+      ...(broughtBy && { broughtBy }),
+      ...(totalAfter && { totalAfter }),
+      ...(costsFell.has(agentId) && { costFell: true }),
+    };
     if (isDeepStrictEqual(agents.get(agentId), seen)) return;
     agents.set(agentId, seen);
     for (const listener of listeners) listener(agentId);
@@ -183,7 +260,12 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   async function take(agentId: string, reading: () => Seen | Promise<Seen>): Promise<void> {
     const number = ++readings;
     const seen = await reading();
-    if ((noted.get(agentId) ?? 0) > number) return;
+    if ((noted.get(agentId) ?? 0) > number) {
+      // Its cost still counts.
+      const newer = agents.get(agentId);
+      if (newer) tell(agentId, newer);
+      return;
+    }
     noted.set(agentId, number);
     note(agentId, seen);
   }
@@ -191,7 +273,9 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   async function look(agentId: string): Promise<Seen> {
     await take(agentId, async () => {
       const found = await paseo.agents.ref(agentId).refresh();
-      return found ? complete(agentId, read(found.agent)) : GONE;
+      if (!found) return GONE;
+      noteCost(found.agent);
+      return complete(agentId, read(found.agent));
     });
     return agents.get(agentId) ?? NOTHING;
   }
@@ -202,6 +286,7 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
       return;
     }
     const { id } = update.agent;
+    noteCost(update.agent);
     const seen = read(update.agent);
     takeNews(id, () =>
       complete(id, seen).catch((error: unknown) => {

@@ -76,7 +76,7 @@ export const test = base.extend<{
   paseo: Paseo;
   workspaceId: string;
   // For what the plugin does later than a test can wait for. Lets that time go by, and from the first call on sets the
-  // timers of the plugin by this clock.
+  // timers and the date by this clock.
   pass: (seconds: number) => Promise<void>;
 }>({
   // oxlint-disable-next-line no-empty-pattern -- Vitest insists on a destructured first argument.
@@ -84,7 +84,8 @@ export const test = base.extend<{
     try {
       await use(async (seconds) => {
         // Again, it would forget the timers that are set.
-        if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+        const toFake = ["setTimeout", "clearTimeout", "Date"] as const;
+        if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: [...toFake], shouldAdvanceTime: true });
         // The hooks reach the plugin a moment later.
         await new Promise(setImmediate);
         await vi.advanceTimersByTimeAsync(seconds * 1000);

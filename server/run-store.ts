@@ -3,7 +3,15 @@ import path from "node:path";
 import { z } from "zod";
 import { answerSchema, questionSchema } from "../shared/questions";
 import { reasonOf } from "../shared/reason-of";
-import { endingSchema, type Reason, reasonSchema, skillsSchema, stageIdSchema, ticketTypeSchema } from "../shared/run";
+import {
+  endingSchema,
+  type Reason,
+  reasonSchema,
+  skillsSchema,
+  stageIdSchema,
+  ticketTypeSchema,
+  usesSchema,
+} from "../shared/run";
 import { REVIEWER_IDS, rowSchema } from "../shared/settings";
 import { STAGE_NAMES } from "../shared/stages";
 
@@ -117,7 +125,12 @@ const anyAgentShape = {
   inTurn: z.boolean(),
   // How the last one ended, with the provider's message if it failed.
   lastTurn: lastTurnSchema.optional(),
-  // Paseo's id of the last one that has ended. A turn that Paseo's restart cuts off never ends for Paseo.
+  // The same of a later one that went by without the plugin while its run was stopped or no longer waited for it. It takes
+  // the place of `lastTurn` once a stopped run goes on, because until then the agent would seem to have finished what it
+  // was stopped at. `turnIdBefore` is the `endedTurnId` that it replaced.
+  unheardTurn: lastTurnSchema.extend({ turnId: z.string(), turnIdBefore: z.string().optional() }).optional(),
+  // Paseo's id of the last one that has ended. A turn that Paseo's restart cuts off never ends for Paseo. In the file,
+  // `unheardTurn` doesn't count here, for the sake of older versions.
   endedTurnId: z.string().optional(),
   // The plugin's messages that the agent has not got yet, in order. What Paseo has not confirmed is sent again after a
   // restart.
@@ -139,6 +152,28 @@ const anyAgentShape = {
   stoppedAtWork: z.boolean().optional(),
   // Whether its turn goes on although the plugin tried to stop it.
   notStopped: z.boolean().optional(),
+  // What it works with, or did last.
+  uses: usesSchema.loose().optional(),
+  // Whether one of its turns has begun and ended, also by a restart or a close, which leave neither an id nor a lasting
+  // `lastTurn`. `false` once a first one has ended that never began, for which Paseo can still tell an id.
+  turnHasEnded: z.boolean().optional(),
+  // The highest running total of its session, in US dollars, that its provider has told. Missing until there is one.
+  cost: z.number().optional(),
+  // Whether a lower total than that has come in since. Its session then counts anew, so the cost lacks a part for good.
+  costFell: z.boolean().optional(),
+  // Which turn has brought no total since the last one: the running one, or one that has ended, after which the cost lacks
+  // a part until the next total. Missing where none has, and for an agent that an earlier version stored, of which nobody
+  // knows.
+  costLacks: z.enum(["running turn", "ended turn"]).optional(),
+  // When the run took it up. Missing for one from before this was stored, which never gets times. All moments are in
+  // milliseconds.
+  startedAt: z.number().optional(),
+  // When its elapsed time ended, if it has.
+  endedAt: z.number().optional(),
+  // Its turns, in order. One without an end is still open. The id is Paseo's, where the hook of its end had one.
+  turns: z
+    .array(z.looseObject({ beganAt: z.number(), endedAt: z.number().optional(), id: z.string().optional() }))
+    .optional(),
 };
 
 const storedChildSchema = z.looseObject({
@@ -288,6 +323,7 @@ const storedRunSchema = z.looseObject({
 export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
 export type StoredChild = StoredAgent["children"][number];
+export type AnyAgent = StoredAgent | StoredChild;
 export type StoredChildWorkspace = z.infer<typeof storedChildWorkspaceSchema>;
 export type KnownBranch = z.infer<typeof knownBranchSchema>;
 export type StoredTicket = z.infer<typeof storedTicketSchema>;
@@ -413,6 +449,42 @@ function readRun(file: string): { run: StoredRun } | { why: Reason } {
   return damaged(file, [issue?.path.join("."), issue?.message].filter(Boolean).join(": "));
 }
 
+// The plugin stores the end of every open turn when it stops. One that is open in a file was cut off by a crash, and nobody
+// knows how long it went on. Its beginning is still the last that is known of the agent.
+function cutOpenTurns({ agents }: StoredRun): void {
+  for (const turn of agents.flatMap(withChildren).flatMap(({ turns = [] }) => turns)) turn.endedAt ??= turn.beganAt;
+}
+
+// An older version of the plugin stores no end of the elapsed time, and keeps the start that this one has stored.
+function addMissingEnds({ agents }: StoredRun): void {
+  for (const agent of agents.flatMap(withChildren)) {
+    const hasEnded = isStageAgent(agent)
+      ? agent.finished || agent.dismissed !== undefined
+      : !agent.inTurn && agent.lastTurn !== undefined;
+    if (!hasEnded || agent.startedAt === undefined) continue;
+    agent.endedAt ??= agent.turns?.at(-1)?.endedAt ?? agent.startedAt;
+  }
+}
+
+// An older version of the plugin doesn't know `unheardTurn`, and finds out how such a turn ended only while `endedTurnId`
+// differs from the id that Paseo names. So the file keeps the one before.
+function toFile(run: StoredRun): StoredRun {
+  const stored = structuredClone(run);
+  for (const agent of stored.agents.flatMap(withChildren)) {
+    const { unheardTurn, endedTurnId } = agent;
+    if (unheardTurn && unheardTurn.turnId === endedTurnId) agent.endedTurnId = unheardTurn.turnIdBefore;
+  }
+  return stored;
+}
+
+// Takes that back, unless an older version has noted a later turn.
+function fromFile({ agents }: StoredRun): void {
+  for (const agent of agents.flatMap(withChildren)) {
+    const { unheardTurn, endedTurnId } = agent;
+    if (unheardTurn && unheardTurn.turnIdBefore === endedTurnId) agent.endedTurnId = unheardTurn.turnId;
+  }
+}
+
 const fileNameOf = (workspaceId: string) => `${encodeURIComponent(workspaceId)}.json`;
 
 // Whose run a file in the folder is, or `null` for one that the store didn't name, such as a copy.
@@ -440,6 +512,9 @@ export function openRunStore(dataDir: string): RunStore {
     // A copy can also have a name that the store could have given.
     else if (read.run.workspaceId === workspaceId) runs.set(workspaceId, read.run);
   }
+  runs.forEach(fromFile);
+  runs.forEach(cutOpenTurns);
+  runs.forEach(addMissingEnds);
 
   // The workspace of each agent's run. A search through all runs that were ever stored would be too slow, because it is
   // needed for each agent several times during a start.
@@ -454,7 +529,7 @@ export function openRunStore(dataDir: string): RunStore {
     if (isClosed) return;
     const file = path.join(folder, fileNameOf(run.workspaceId));
     // Renamed into place, so that a crash leaves the old file or the new one, and never half of one.
-    writeFileSync(`${file}.new`, JSON.stringify(run, null, 2));
+    writeFileSync(`${file}.new`, JSON.stringify(toFile(run), null, 2));
     renameSync(`${file}.new`, file);
     runs.set(run.workspaceId, run);
     index(run);

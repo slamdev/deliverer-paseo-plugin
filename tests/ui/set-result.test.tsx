@@ -2,27 +2,14 @@ import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { type AgentView, type RunView, runSubscription, type Settable, type StageView } from "../../shared/run";
+import { type RunView, runSubscription, type Settable, type StageView } from "../../shared/run";
 import { loadClientPart } from "./client-part";
+import { agent, lines } from "./made-up-run";
 import { noPaseo, OpenPanel, renderInPaseo, surfaceProps } from "./render";
-import { Subscriptions, triedSkills } from "./subscriptions";
+import { Subscriptions } from "./subscriptions";
 
 const work = "Guests ask for a table by the window";
 const forge = "https://github.com/slamdev/tables/issues";
-
-const agent = (name: string, state: AgentView["state"], more: Partial<AgentView> = {}): AgentView => ({
-  id: name,
-  name,
-  state,
-  failure: [],
-  startedWith: work,
-  skills: triedSkills,
-  created: true,
-  round: null,
-  sentRounds: [],
-  children: [],
-  ...more,
-});
 
 let server: Subscriptions;
 let files: string[];
@@ -329,11 +316,6 @@ test("on a phone, the form opens from the outline", async () => {
   await chooseBriefing();
   expect(form().getByRole("textbox", { name: "Briefing" })).toBeTruthy();
 });
-
-const lines = () =>
-  within(screen.getByRole("group", { name: "Run outline" }))
-    .getAllByRole("listitem")
-    .map(({ textContent }) => textContent);
 
 test("a stage and a ticket that were set by hand are marked, also one that never had an agent", async () => {
   const [window, ahead, guest] = onMap.tickets.map(({ title }) => title) as [string, string, string];
