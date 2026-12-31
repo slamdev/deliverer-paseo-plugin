@@ -1,6 +1,19 @@
 ---
 # `Without a map` stands in backticks, because it is a heading of this suffix, and a test takes what is in quotation
 # marks for a quote from the skill.
+#
+# The submitted text itself has to name the issue, because Refine can also find one that asks for the same. Nobody gave
+# it that one to overwrite, and in a try it asked whether the work is that issue and took the yes for enough.
+#
+# An edit that somebody makes to the issue during the conversation goes into the briefing. In an old briefing it would be
+# lost with that, and in the original text it would stay without a decision that covers it. Refine has to look at it in
+# an earlier call, because in one that reads and writes at once it sees the edit too late or not at all. It reads the
+# issue once more for the write, because the user can take long to answer a question about an edit, and a later edit to
+# the original text would be lost.
+#
+# The old source line can be the only place that holds the words typed as text, or that names another issue the work came
+# from. Replacing the briefing would lose it, so it moves into the section. One that names nothing but the issue it
+# stands in is left out, because the new source line says the same.
 sent: First prompt of the Refine agent, after the skill `wayfinder`
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
@@ -51,7 +64,7 @@ So far you have asked broadly, to find the open decisions. Now settle them:
 
 1. **Grill in depth**, with `grilling` and `domain-modeling`, until no decision is open. What the user has already answered is settled, so don't ask it again.
 2. **If fog turns up after all, or the user asks for a map**, say so and chart one, as the skill describes. This is possible until the briefing is published.
-3. **Publish a briefing** once the user has confirmed that you have a shared understanding. That is the go-ahead, and you need no other. Publish it as a new issue without a triage label, or as `briefing.md` in the feature's folder. The next agent writes the spec from it and cannot ask about it, so whatever is missing will be guessed. Its title names the work. Its body is:
+3. **Publish a briefing** once the user has confirmed that you have a shared understanding. That is the go-ahead, and you need no other. The briefing goes into an existing issue only if the text under `The work` names that issue and the work is exactly that issue. If so, read the issue again in a call before the one that writes, and look at what somebody else has changed in its body during this conversation, in the original text or in an old briefing: that goes into the new briefing, and where it contradicts what the user decided, ask the user. Right before you write, read the issue once more, and make its body the briefing, then the heading `## Original issue`, then the text that the body has at that moment, word for word. An issue without a body gets no such section. If the body already holds such a briefing, from an earlier run or from you, replace only that briefing. An `## Original issue` section below it stays as it is, word for word. Where there is none, add one that holds the old source line with any quote it has, word for word, unless that line names nothing but this issue. The issue's title, labels and comments stay untouched. Otherwise publish the briefing as a new issue without a triage label, or as `briefing.md` in the feature's folder, with a title that names the work. The next agent writes the spec from it and cannot ask about it, so whatever is missing will be guessed. The briefing has this form:
 
 ```markdown
 **Source:** <the submitted issue, and whether this work is that issue or only mentions it. Otherwise: "submitted as text", followed by that text word for word as a quote>
