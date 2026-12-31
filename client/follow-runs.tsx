@@ -9,7 +9,7 @@ import { WorkspaceRowBadge, type WorkspaceRowBadgeProps } from "@getpaseo/plugin
 import { useEffect, useSyncExternalStore } from "react";
 import { countQuestions } from "../shared/questions";
 import { allRunsSubscription, nameOfEnd, notificationDataSchema, type Standing } from "../shared/run";
-import { onReconnect } from "./plugin-away";
+import { keepSubscribed } from "./plugin-away";
 import { lookOfEnd, STATES } from "./state-words";
 
 function badgeOf({ stage, state, ending, questions }: Standing): WorkspaceRowBadgeProps {
@@ -85,8 +85,8 @@ export function followRuns(client: PluginClientContext): void {
     }
   }
 
-  function followStandings() {
-    const subscription = client.subscribe(allRunsSubscription, {}, ({ runs, isChange }) => {
+  keepSubscribed(client.paseo, () =>
+    client.subscribe(allRunsSubscription, {}, ({ runs, isChange }) => {
       if (!isChange) standings = new Map();
       for (const standing of runs) standings.set(standing.workspaceId, standing);
       runOfChild = new Map(
@@ -94,16 +94,8 @@ export function followRuns(client: PluginClientContext): void {
       );
       addMissingButtons();
       for (const listener of listeners) listener();
-    });
-    // Refused while the plugin is away.
-    subscription.ready.catch(() => {});
-    return subscription;
-  }
-  let unfollow = followStandings();
-  onReconnect(client.paseo, () => {
-    unfollow();
-    unfollow = followStandings();
-  });
+    }),
+  );
 
   function subscribe(listener: () => void) {
     listeners.add(listener);

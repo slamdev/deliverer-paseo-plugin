@@ -2,6 +2,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { offerAgentTools } from "./server/agent-tools";
 import { handleAnswers } from "./server/answers";
 import { declineOtherQuestionTools } from "./server/question-tool";
+import { catchCommands } from "./server/catch-commands";
 import { catchUp, followStart, noteArchives } from "./server/catch-up";
 import { adoptChildren, noteChosenSettings } from "./server/child-agents";
 import { followArchives } from "./server/child-workspaces";
@@ -67,6 +68,7 @@ export default async function contribute(server: PluginServerContext) {
   remindAgents(runs, agents, messages, start);
   closeAnswers(runs, agents, start);
   handleStartRun(parts);
+  catchCommands(server);
   handleAnswers(server, runs, messages);
   handleReviewRules(server);
   handleWatchRun(server, runs, agents, review, clear);
