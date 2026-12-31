@@ -40,8 +40,8 @@ const isForgeItem = (attachment: Attachment): attachment is ForgeItem => "number
 // attaches a typed link by itself only when it has "issues" in it.
 const comparable = (text: string): string => text.toLowerCase().replaceAll("/-/work_items/", "/-/issues/");
 
-// Paseo attaches an issue or a PR by itself when its link is typed, by the same loose reading: with http, in any case, or
-// as the link of a page below it. It also attaches a PR that is picked as the starting point, without any link.
+// At least as loose as Paseo, which attaches an issue or a PR by itself when its link is typed: also with http, in any
+// case, or as the link of a page below it. It also attaches a PR that is picked as the starting point, without any link.
 function hasLinkOf({ url }: ForgeItem, work: string): boolean {
   const link = comparable(url).replace(/^https?:\/\//, "");
   const [, ...afterLinks] = comparable(work).split(link);
