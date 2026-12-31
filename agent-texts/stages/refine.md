@@ -4,9 +4,9 @@
 #
 # The submitted issue is read again right before the write, so that an edit made during the conversation survives.
 # One made to a briefing that is about to be replaced would be lost all the same, so it goes into the new briefing.
-# The old source line can be the only place that holds the words typed as text, or names the issue where the work was
-# first asked for. Replacing the briefing would lose it, so it moves into the section. One that names nothing but the
-# issue it stands in is left out, because the new source line says the same.
+# The old source line can be the only place that holds the words typed as text, or that names another issue the work came
+# from. Replacing the briefing would lose it, so it moves into the section. One that names nothing but the issue it
+# stands in is left out, because the new source line says the same.
 sent: First prompt of the Refine agent, after the skill `wayfinder`
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
