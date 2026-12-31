@@ -181,9 +181,26 @@ test("the times stand before the provider, and what has not started shows none",
   expect(outline().getByRole("button", { name: "Explore, finished" })).toBeTruthy();
 });
 
+test.for([
+  [{ dollars: 6.1, isComplete: true }, " · $6.10"],
+  // The sum of 0.1 and 0.2.
+  [{ dollars: 0.30000000000000004, isComplete: true }, " · $0.30"],
+  [{ dollars: 1234.567, isComplete: true }, " · $1234.57"],
+  [{ dollars: 4.1, isComplete: false }, " · $4.10+"],
+  [{ isComplete: false }, " · no cost"],
+  // During an agent's first turn.
+  [undefined, ""],
+] as const)("shows the cost %o as “%s” between the times and the provider", async ([cost, words]) => {
+  const stats = { times: { working: 42, elapsed: 185 }, ...(cost && { cost }), uses: [opus] };
+  await openRunTab([{ name: "Refine", state: "running", stats, agents: [agent("Refine")] }]);
+  await waitFor(() =>
+    expect(lines()).toEqual([`Refinerunning42 min of 3 h 5 min${words} · claude · Opus 5.6 · high${skills}`]),
+  );
+});
+
 const beside = (element: HTMLElement) => element.nextElementSibling?.textContent;
 
-test("the run's times stand beside its title and a phase's beside its heading, which keeps its name", async () => {
+test("the run's stats stand beside its title and a phase's beside its heading, which keeps its name", async () => {
   const stages: StageView[] = [
     { name: "Refine", state: "finished", agents: [agent("Refine", { state: "finished" })] },
     { name: "Implement", state: "running", agents: [agent("Implement")] },
@@ -191,20 +208,23 @@ test("the run's times stand beside its title and a phase's beside its heading, w
   ];
   const sums = (working: number, elapsed: number) => ({ times: { working, elapsed } });
   await openRunTab(stages, listing, {
-    stats: sums(42, 185),
-    phaseStats: { Plan: sums(12, 12), Build: sums(30, 45) },
+    stats: { ...sums(42, 185), cost: { dollars: 4.1, isComplete: false } },
+    phaseStats: {
+      Plan: { ...sums(12, 12), cost: { dollars: 4.1, isComplete: true } },
+      Build: { ...sums(30, 45), cost: { isComplete: false } },
+    },
   });
   const phases = () =>
     outline()
       .getAllByRole("heading")
       .map((heading) => [heading.textContent, beside(heading)]);
   expect(phases()).toEqual([
-    ["Plan", "12 min"],
-    ["Build", "30 min of 45 min"],
+    ["Plan", "12 min · $4.10"],
+    ["Build", "30 min of 45 min · no cost"],
     ["Ship", undefined],
   ]);
   expect(outline().getByRole("heading", { name: "Build", level: 2 })).toBeTruthy();
-  expect(beside(screen.getByText("Run"))).toBe("42 min of 3 h 5 min");
+  expect(beside(screen.getByText("Run"))).toBe("42 min of 3 h 5 min · $4.10+");
 
   await act(async () => send(stages, { stats: sums(43, 186), phaseStats: { Build: sums(31, 46) } }));
   expect(phases()).toEqual([

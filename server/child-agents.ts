@@ -63,7 +63,7 @@ function whyRefused(chosen: Partial<SettingsRow>, { children, reviewers }: Rows)
   return `This agent was not created. ${right.join(" ")} Create it again with exactly these.`;
 }
 
-interface Child extends Pick<StoredChild, "id" | "parentId" | "title" | "workspaceId" | "created" | "uses"> {
+interface Child extends Pick<StoredChild, "id" | "parentId" | "title" | "workspaceId" | "created" | "uses" | "cost"> {
   cwd: string;
 }
 
@@ -90,9 +90,10 @@ export async function adoptChildren(paseo: Paseo, runs: RunStore, agents: PaseoA
       const { id, title, workspaceId = null, cwd } = agent;
       try {
         if (!findAnyAgent(run, id)) {
-          // Whoever stores what an agent uses heard of this one before the run knew it.
-          const { isGone, uses } = await agents.look(id);
-          const known = { id, parentId, title, workspaceId, cwd, created: !isGone, ...(uses && { uses }) };
+          // Whoever stores what an agent uses and costs heard of this one before the run knew it.
+          const { isGone, uses, cost } = await agents.look(id);
+          const stats = { ...(uses && { uses }), ...(cost !== undefined && { cost }) };
+          const known = { id, parentId, title, workspaceId, cwd, created: !isGone, ...stats };
           const add = await readChild(paseo, run, known);
           runs.change(run.workspaceId, (current) => {
             const stageAgent = findStageAgent(current, parentId);

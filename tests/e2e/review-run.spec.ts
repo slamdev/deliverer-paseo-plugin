@@ -150,6 +150,8 @@ test("a run with Review goes round by round until nothing is found", async ({ pa
 
   await expect(agent("Fixes of round 1")).toContainText("Fixes of round 1running", { timeout: 20_000 });
   await expect(agent("Code review")).toContainText("Code reviewfinished");
+  // What the outline tells of its work comes from Paseo.
+  await expect(agent("Code review")).toContainText(" · $0.25 · fake-claude · Large");
   await expect(agent("Security review")).toContainText("Security reviewfinished");
   await expect(agent("Wording")).toContainText("Wordingfinished");
   goOn(workspace, "fix");

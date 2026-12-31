@@ -30,6 +30,8 @@ export interface Seen {
   // Why that turn failed.
   error?: string;
   uses?: Uses;
+  // The highest running total of its session, in US dollars, that Paseo has told since the plugin started.
+  cost?: number;
 }
 
 const NOTHING: Seen = {
@@ -112,10 +114,17 @@ export interface PaseoAgents {
 export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<PaseoAgents> {
   const agents = new Map<string, Seen>();
   const listeners = new Set<(agentId: string) => void>();
+  const costs = new Map<string, number>();
   // The agents whose watch is gone and who have not heard why.
   const unheard = new Map<string, NodeJS.Timeout>();
   // The agents that are looked at again, because nothing else may tell of them.
   const later = new Map<string, NodeJS.Timeout>();
+
+  // At once, because a later snapshot can lack the figure and overtake this one.
+  function noteCost({ id, lastUsage }: Snapshot): void {
+    const { totalCostUsd = 0 } = lastUsage ?? {};
+    if (totalCostUsd > (costs.get(id) ?? 0)) costs.set(id, totalCostUsd);
+  }
 
   function lookLater(agentId: string): void {
     clearTimeout(later.get(agentId));
@@ -153,7 +162,8 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   }
 
   function note(agentId: string, news: Seen): void {
-    const seen = holdWatch(agentId, news);
+    const cost = costs.get(agentId);
+    const seen = { ...holdWatch(agentId, news), ...(cost !== undefined && { cost }) };
     if (seen.runsSubagents) lookLater(agentId);
     if (isDeepStrictEqual(agents.get(agentId), seen)) return;
     agents.set(agentId, seen);
@@ -200,7 +210,9 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   async function look(agentId: string): Promise<Seen> {
     await take(agentId, async () => {
       const found = await paseo.agents.ref(agentId).refresh();
-      return found ? complete(agentId, read(found.agent)) : GONE;
+      if (!found) return GONE;
+      noteCost(found.agent);
+      return complete(agentId, read(found.agent));
     });
     return agents.get(agentId) ?? NOTHING;
   }
@@ -211,6 +223,7 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
       return;
     }
     const { id } = update.agent;
+    noteCost(update.agent);
     const seen = read(update.agent);
     takeNews(id, () =>
       complete(id, seen).catch((error: unknown) => {

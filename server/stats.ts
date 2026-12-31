@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { RunView, StatsView, SumsView, Times, Uses } from "../shared/run";
+import type { Cost, RunView, StatsView, SumsView, Uses } from "../shared/run";
 import { PHASE_NAMES, PHASES } from "../shared/stages";
 import { type StoredAgent, type StoredChild, type StoredRun, withChildren } from "./run-store";
 
@@ -21,27 +21,42 @@ function workingTime(agents: AnyAgent[], now: number): number {
   return working;
 }
 
+// Whether a turn of the agent has ended, so that its cost should be known. Some messages of the plugin clear `lastTurn`.
+const hadTurn = ({ turns = [], lastTurn, endedTurnId }: AnyAgent) =>
+  lastTurn !== undefined || endedTurnId !== undefined || turns.some(({ endedAt }) => endedAt !== undefined);
+
+function costOf(agents: AnyAgent[]): Cost | undefined {
+  const known = agents.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
+  const isComplete = !agents.some((agent) => agent.cost === undefined && hadTurn(agent));
+  if (known.length === 0) return isComplete ? undefined : { isComplete };
+  return { dollars: known.reduce((sum, cost) => sum + cost, 0), isComplete };
+}
+
 // `counted` are all agents of the line, and `ending` those that its elapsed time ends with.
-function timesOf(counted: AnyAgent[], ending: AnyAgent[], now: number): Times | undefined {
+function sumsOf(counted: AnyAgent[], ending: AnyAgent[], now: number): SumsView | undefined {
   const measured = counted.filter(isMeasured);
   const starts = measured.flatMap(({ startedAt }) => (startedAt === undefined ? [] : [startedAt]));
   if (starts.length === 0) return undefined;
   const end = Math.max(...ending.filter(isMeasured).map(({ endedAt = now }) => endedAt));
   const inMinutes = (time: number) => Math.floor(time / MINUTE_MS);
-  return { working: inMinutes(workingTime(measured, now)), elapsed: inMinutes(end - Math.min(...starts)) };
+  const cost = costOf(measured);
+  return {
+    times: { working: inMinutes(workingTime(measured, now)), elapsed: inMinutes(end - Math.min(...starts)) },
+    ...(cost && { cost }),
+  };
 }
 
-function toStats(own: AnyAgent[], times: Times | undefined): StatsView | undefined {
+function toStats(own: AnyAgent[], sums: SumsView | undefined): StatsView | undefined {
   const uses = own.flatMap(({ uses: some }): Uses[] => (some ? [some] : []));
-  if (uses.length === 0 && !times) return undefined;
+  if (uses.length === 0 && !sums) return undefined;
   return {
-    ...(times && { times }),
+    ...sums,
     uses: uses.filter((one, index) => uses.findIndex((other) => isDeepStrictEqual(other, one)) === index),
   };
 }
 
 const statsOfLine = (agent: AnyAgent, below: StoredChild[], now: number) =>
-  toStats([agent], isMeasured(agent) ? timesOf([agent, ...below], [agent], now) : undefined);
+  toStats([agent], isMeasured(agent) ? sumsOf([agent, ...below], [agent], now) : undefined);
 
 export const statsOfAgent = (agent: StoredAgent, now: number): StatsView | undefined =>
   statsOfLine(agent, agent.children, now);
@@ -54,26 +69,25 @@ export function statsOfChild(child: StoredChild, children: StoredChild[], now: n
 }
 
 // Of a stage, a phase or the run, which are all told by their stage agents.
-function timesAbove(agents: StoredAgent[], now: number): Times | undefined {
+function sumsAbove(agents: StoredAgent[], now: number): SumsView | undefined {
   // Of a stage agent from before the update, only its new child agents can tell when the stage ended.
   const ending = agents.flatMap((agent): AnyAgent[] => (isMeasured(agent) ? [agent] : agent.children));
-  return timesOf(agents.flatMap(withChildren), ending, now);
+  return sumsOf(agents.flatMap(withChildren), ending, now);
 }
 
 export const statsOfStage = (agents: StoredAgent[], now: number): StatsView | undefined =>
-  toStats(agents, timesAbove(agents, now));
+  toStats(agents, sumsAbove(agents, now));
 
 // What the view tells of the whole run and of its phases.
 export function sumsOfRun({ agents }: StoredRun, now: number): Pick<RunView, "stats" | "phaseStats"> {
-  const sumsOf = (counted: StoredAgent[]): SumsView | undefined => {
-    const times = timesAbove(counted, now);
-    return times && { times };
-  };
-  const stats = sumsOf(agents);
+  const stats = sumsAbove(agents, now);
   if (!stats) return {};
   const phaseStats: RunView["phaseStats"] = {};
   for (const phase of PHASE_NAMES) {
-    const sums = sumsOf(agents.filter(({ stage }) => stage in PHASES[phase]));
+    const sums = sumsAbove(
+      agents.filter(({ stage }) => stage in PHASES[phase]),
+      now,
+    );
     if (sums) phaseStats[phase] = sums;
   }
   return { stats, phaseStats };
