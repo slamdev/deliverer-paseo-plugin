@@ -1,5 +1,6 @@
 import { caughtCommandsSubscription } from "../../shared/deliver";
 import { human, pluginAccount } from "./stand-in/accounts";
+import type { FirstMessage } from "./stand-in/paseo";
 import { expect, test as base } from "./test";
 
 const work = "Visitors book a table";
@@ -49,7 +50,7 @@ test("a second message in the workspace reaches its agent", async ({ paseo, told
   expect(told).toHaveLength(1);
 });
 
-test.for([
+test.for<[string, FirstMessage]>([
   ["a command from an agent", { prompt: command, from: human, source: "agent" }],
   ["a command from a plugin", { prompt: command, from: pluginAccount("other") }],
   ["another command", { prompt: `/delivery ${work}` }],

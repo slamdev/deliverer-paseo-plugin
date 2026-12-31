@@ -49,7 +49,8 @@ export interface Workspace {
 }
 
 type CreateRequest = PluginHookRequests["workspace.create.before"];
-type FirstMessage = Pick<NonNullable<CreateRequest["agent"]>, "images" | "attachments"> & Sender & { prompt: string };
+export type FirstMessage = Pick<NonNullable<CreateRequest["agent"]>, "images" | "attachments"> &
+  Sender & { prompt: string };
 
 const git = (folder: string, ...args: string[]) =>
   execFileSync("git", ["-C", folder, ...args], { encoding: "utf8", stdio: "pipe" });
