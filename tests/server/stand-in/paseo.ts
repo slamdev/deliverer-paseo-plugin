@@ -54,6 +54,8 @@ export type FirstMessage = Pick<NonNullable<CreateRequest["agent"]>, "images" | 
     prompt: string;
     // Whether the human has chosen "No project".
     isProjectless?: boolean;
+    // Whether the human has chosen a terminal program instead of an agent. Paseo gives it the text, not the plugin.
+    isForTerminal?: boolean;
   };
 
 const git = (folder: string, ...args: string[]) =>
@@ -268,19 +270,21 @@ export class Paseo {
   // The human presses Create on the New workspace screen. A hook that throws leaves no workspace. A first message that is
   // denied leaves one without an agent, and `error` is what the human then reads in the draft chat.
   async createWorkspace(message: FirstMessage): Promise<{ workspace: Workspace; error?: string }> {
-    const { prompt, images, attachments, isProjectless, from = human, source } = message;
+    const { prompt, images, attachments, isProjectless, isForTerminal, from = human, source } = message;
     const [project] = this.workspaces;
     if (!project) throw new Error("There is no project");
     const { directory } = project;
     const forHook: CreateRequest = {
       source: isProjectless ? { kind: "managed_directory" } : { kind: "directory", path: directory },
-      agent: {
-        config: { provider: "fake", model: "large", cwd: directory },
-        labels: {},
-        initialPrompt: prompt,
-        images,
-        attachments,
-      },
+      ...(!isForTerminal && {
+        agent: {
+          config: { provider: "fake", model: "large", cwd: directory },
+          labels: {},
+          initialPrompt: prompt,
+          images,
+          attachments,
+        },
+      }),
       firstAgentContext: { prompt: prompt.trim() || undefined, attachments },
     };
     const origin = source === "agent" ? { agentId: "somebody's agent" } : {};
@@ -291,6 +295,7 @@ export class Paseo {
     const workspace: Workspace = { id, directory, isProjectless, metadata: request.metadata };
     if (name) workspace.name = name;
     this.workspaces.push(workspace);
+    if (isForTerminal) return { workspace };
     try {
       // The hook has no say in what the agent gets.
       await this.startAgent(id, prompt.trim(), { from, source });

@@ -199,6 +199,19 @@ test.for<[string, FirstMessage, string]>([
   expect(told).toEqual([]);
 });
 
+// Paseo gives the text to the terminal program, and the workspace has no draft chat to start a run from.
+test.for<[string, FirstMessage]>([
+  ["with work", { prompt: command }],
+  ["without work", { prompt: "/deliver" }],
+  ["without a project", { prompt: command, isProjectless: true }],
+])("a command for a terminal is left alone, %s", async ([, message], { paseo, told }) => {
+  const { workspace } = await paseo.createWorkspace({ ...message, isForTerminal: true });
+  expect(workspace.name).toBe(message.prompt);
+  const agent = await paseo.startAgent(workspace.id, command);
+  expect(agent.created.prompt).toBe(command);
+  expect(told).toEqual([]);
+});
+
 // The human types it to an agent there, and it could be anything they are still writing about.
 test("a command in a workspace that was created without it reaches the agent", async ({ paseo, workspaceId, told }) => {
   const agent = await paseo.startAgent(workspaceId, command);

@@ -62,7 +62,8 @@ export function catchCommands(server: PluginServerContext): void {
   server.addHook("workspace.create.before", async ({ request }, { account, origin }) => {
     const { firstAgentContext, agent, source } = request;
     const work = workOf(firstAgentContext?.prompt ?? "");
-    if (work === undefined || isPlugin(account) || origin.agentId) return;
+    // Without an agent it is a workspace for a terminal program, which gets the text itself. The mark would stay there.
+    if (!agent || work === undefined || isPlugin(account) || origin.agentId) return;
     const attachments = firstAgentContext?.attachments ?? [];
     // First, because Paseo drops a forked chat from the screen with any refusal, and the next send would start without it.
     if (!attachments.every((one) => isFile(one) || isForgeItem(one))) throw new Error(TAKES_NO_OTHERS);
@@ -72,7 +73,7 @@ export function catchCommands(server: PluginServerContext): void {
     if (!work) throw new Error(NO_WORK);
     // The choice "No project". Paseo hides such a workspace from plugins, so the command could not be caught in it.
     if (source.kind === "managed_directory") throw new Error(NEEDS_PROJECT);
-    if (agent?.images?.length || attachments.some(isFile)) throw new Error(TAKES_NO_FILES);
+    if (agent.images?.length || attachments.some(isFile)) throw new Error(TAKES_NO_FILES);
     return {
       ...request,
       metadata: { ...request.metadata, [MARK]: true },
