@@ -2,7 +2,7 @@ import type { PluginPaseoApi, PluginWorkspacePanelProps } from "@getpaseo/plugin
 import { onlineManager } from "@tanstack/react-query";
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import type { ComponentType } from "react";
-import { beforeEach, expect, onTestFinished, test } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { runSubscription, type RunView, type StageView } from "../../shared/run";
 import { loadClientPart } from "./client-part";
 import { agent, lines, outline } from "./made-up-run";
@@ -119,6 +119,25 @@ test("names the model by its id until Paseo has listed its providers, and where 
   cleanup();
   await openRunTab(stages, () => Promise.reject(new Error("Timed out waiting for provider discovery")));
   await waitFor(() => expect(lines()).toEqual([byId]));
+});
+
+// Paseo can still be starting when the tab is opened.
+test("names the model by its label a while after the list of providers failed to load, and then asks no more", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => void vi.useRealTimers());
+  const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+  const isStarting = new Error("Paseo is starting");
+  const waitForReady = vi.fn(listing).mockRejectedValueOnce(isStarting).mockRejectedValueOnce(isStarting);
+  const stats = { uses: [opus] };
+  await openRunTab([{ name: "Refine", state: "running", stats, agents: [agent("Refine", "running")] }], waitForReady);
+  await pass(10);
+  expect(waitForReady).toHaveBeenCalledTimes(1);
+  expect(lines()).toEqual([`Refinerunningclaude · claude-opus-5-6 · high${skills}`]);
+  await pass(60);
+  await pass(60);
+  expect(lines()).toEqual([`Refinerunningclaude · Opus 5.6 · high${skills}`]);
+  await pass(600);
+  expect(waitForReady).toHaveBeenCalledTimes(3);
 });
 
 // A browser without a network can still reach Paseo on its own machine.
