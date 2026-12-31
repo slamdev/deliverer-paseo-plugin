@@ -7,17 +7,21 @@ const work = "Visitors book a table";
 const command = `/deliver ${work}`;
 
 const file = { type: "text" as const, mimeType: "text/plain" as const, text: "Menu" };
-const item = { number: 7, title: "Bookings", url: "https://github.com/some/cafe/issues/7" };
+const item = { number: 7, title: "Bookings" };
+const issueLink = "https://github.com/some/cafe/issues/7";
+const prLink = "https://github.com/some/cafe/pull/7";
 const issue = {
   type: "forge_issue" as const,
   mimeType: "application/paseo-forge-issue" as const,
   forge: "github",
+  url: issueLink,
   ...item,
 };
 const pr = {
   type: "forge_change_request" as const,
   mimeType: "application/paseo-forge-change-request" as const,
   forge: "github",
+  url: prLink,
   ...item,
 };
 const upload = {
@@ -31,7 +35,15 @@ const upload = {
 // An item that another plugin offers to attach, and the chat that a fork brings along.
 const resource = {
   ...file,
-  externalResource: { ...item, provider: "x", providerLabel: "X", resourceType: "issue", id: "7", identifier: "X-7" },
+  externalResource: {
+    ...item,
+    url: "https://x.example/7",
+    provider: "x",
+    providerLabel: "X",
+    resourceType: "issue",
+    id: "7",
+    identifier: "X-7",
+  },
 };
 const chat = { ...file, contextKind: "chat_history" };
 const image = { data: "aGk=", mimeType: "image/png" };
@@ -60,6 +72,21 @@ test.for([
     expect(paseo.agents).toEqual([]);
   },
 );
+
+// Paseo attaches an issue or a PR by itself when its link is typed.
+test.for<[string, string, FirstMessage["attachments"]]>([
+  ["an issue", issueLink, [issue]],
+  ["a PR", `Go on with ${prLink}.`, [pr]],
+  ["an issue and a PR", `${issueLink} as in ${prLink}`, [issue, pr]],
+  ["a PR, by the link of one of its pages", `${prLink}/files#top`, [pr]],
+  ["an issue, by a link typed another way", "http://www.GitHub.com/Some/Cafe/issues/7", [issue]],
+  ["an issue, after the link of another one", `${issueLink}0 and ${issueLink}`, [issue]],
+])("a command with the link of %s in its text takes it attached", async ([, text, attachments], { paseo, told }) => {
+  const { workspace, error } = await paseo.createWorkspace({ prompt: `/deliver ${text}`, attachments });
+  expect(told).toEqual([{ workspaceId: workspace.id, work: text }]);
+  expect(error).toBe(DENIAL);
+  expect(paseo.agents).toEqual([]);
+});
 
 test("the workspace is named after the work", async ({ paseo }) => {
   const { workspace } = await paseo.createWorkspace({ prompt: command });
@@ -108,8 +135,9 @@ const NO_WORK = "Say what to deliver: /deliver <work>";
 const NO_PROJECT = "/deliver needs a project, because a run works in its Git repository. Choose one and send again.";
 const NO_FILES =
   "/deliver takes no files. Remove them, send again, and attach them in Refine's chat once the run has started.";
-const NO_LINKED =
-  "/deliver takes no attached issues, PRs or chats. Remove them, put their links or what matters in them into the text, and send again. A PR you start from stays the starting point.";
+const NO_LINK = "/deliver passes on only the text. Put the link of each attached issue or PR into it, and send again.";
+const NO_OTHERS =
+  "/deliver passes on only the text. Put what matters in the attached chat or plugin item into it, and send again without the attachment.";
 
 test.for<[string, FirstMessage, string]>([
   ["without work", { prompt: "/deliver" }, NO_WORK],
@@ -118,10 +146,20 @@ test.for<[string, FirstMessage, string]>([
   ["with a file", { prompt: command, attachments: [file] }, NO_FILES],
   ["with an uploaded file", { prompt: command, attachments: [upload] }, NO_FILES],
   ["with an image", { prompt: command, images: [image] }, NO_FILES],
-  ["with an issue", { prompt: command, attachments: [issue] }, NO_LINKED],
-  ["with a PR", { prompt: command, attachments: [pr] }, NO_LINKED],
-  ["with an item of another plugin", { prompt: command, attachments: [resource] }, NO_LINKED],
-  ["with a forked chat", { prompt: command, attachments: [chat] }, NO_LINKED],
+  ["with an issue", { prompt: command, attachments: [issue] }, NO_LINK],
+  ["with a PR", { prompt: command, attachments: [pr] }, NO_LINK],
+  ["with an issue and the link of another one", { prompt: `/deliver ${issueLink}0`, attachments: [issue] }, NO_LINK],
+  ["with a PR and an issue, and the link of one", { prompt: `/deliver ${prLink}`, attachments: [pr, issue] }, NO_LINK],
+  ["with a typed PR and a file", { prompt: `/deliver ${prLink}`, attachments: [pr, file] }, NO_FILES],
+  ["with a typed PR and an image", { prompt: `/deliver ${prLink}`, attachments: [pr], images: [image] }, NO_FILES],
+  ["with a typed issue and a chat", { prompt: `/deliver ${issueLink}`, attachments: [issue, chat] }, NO_OTHERS],
+  ["with a file and a chat", { prompt: command, attachments: [file, chat] }, NO_OTHERS],
+  ["with a chat but without a project", { prompt: command, attachments: [chat], isProjectless: true }, NO_OTHERS],
+  ["with a chat but without work", { prompt: "/deliver", attachments: [chat] }, NO_OTHERS],
+  ["with an issue and a chat", { prompt: command, attachments: [issue, chat] }, NO_OTHERS],
+  ["with an item of another plugin", { prompt: command, attachments: [resource] }, NO_OTHERS],
+  ["with the item and its link", { prompt: "/deliver https://x.example/7", attachments: [resource] }, NO_OTHERS],
+  ["with a forked chat", { prompt: command, attachments: [chat] }, NO_OTHERS],
   ["with a PR and a file", { prompt: command, attachments: [pr, file] }, NO_FILES],
   ["with a PR and an image", { prompt: command, attachments: [pr], images: [image] }, NO_FILES],
   ["without a project but with a file", { prompt: command, attachments: [file], isProjectless: true }, NO_PROJECT],
