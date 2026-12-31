@@ -52,6 +52,8 @@ const reportSchema = z.looseObject({
   // Whether nothing of the map is left to work.
   complete: z.boolean().optional(),
   spec: z.string().optional(),
+  // Of the spec. Missing if the human set the result by hand or an earlier version stored it.
+  title: z.string().optional(),
   tickets: z.array(z.looseObject({ reference: z.string(), title: z.string() })).optional(),
   pr: z.string().optional(),
   branch: z.string().optional(),

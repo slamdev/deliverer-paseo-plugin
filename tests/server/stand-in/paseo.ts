@@ -185,6 +185,10 @@ export class Paseo {
   teardownTakes: Promise<void> | undefined;
   // Why such a command fails, for which Paseo keeps the folder.
   teardownFails: string | undefined;
+  // Why it renames no workspace.
+  cannotRename: string | undefined;
+  // What it waits for before it renames one.
+  renameTakes: Promise<void> | undefined;
   // Whether the plugin has sent so many notifications that Paseo drops the next ones.
   tooManyNotifications = false;
   // What the plugin's hooks for events threw. A test that expects some takes them out.
@@ -452,6 +456,17 @@ export class Paseo {
               metadata: { ...known.metadata },
               worktreeSlug: known.isWorktree ? path.basename(known.directory) : undefined,
             });
+          },
+          setTitle: async (title) => {
+            await this.renameTakes;
+            if (this.cannotRename) throw new Error(this.cannotRename);
+            const known = this.workspaces.find((workspace) => workspace.id === id);
+            if (!known) throw new Error("Workspace not found");
+            // Without a title, Paseo shows a name that it derives.
+            const trimmed = title?.trim() || null;
+            if (trimmed === null) delete known.name;
+            else known.name = trimmed;
+            return { title: trimmed };
           },
           // `null` removes a key.
           setMetadata: async (patch) => {

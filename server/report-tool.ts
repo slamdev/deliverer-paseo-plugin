@@ -149,6 +149,14 @@ async function findWaiting(paseo: Paseo, runs: RunStore, agentId: string): Promi
   return agent !== undefined && (isUnconfirmed(agent) || (agent.humanWrote ?? []).some(({ how }) => how !== "queued"));
 }
 
+// Nothing waits for it, because a name must not hold up the run.
+function rename(paseo: Paseo, workspaceId: string, title: string): void {
+  paseo.workspaces
+    .ref(workspaceId)
+    .setTitle(title)
+    .catch((error: unknown) => console.error(`Could not rename workspace ${workspaceId}:`, error));
+}
+
 // `afterReport` is called for refused reports too.
 export function createReportTool(
   runs: RunStore,
@@ -164,9 +172,14 @@ export function createReportTool(
       const worktree = await lookAtWorktree(cwd, runs.findByAgent(id), references(report));
       const messageWaits = await findWaiting(paseo, runs, id);
       let result = refuse("this agent belongs to no run.");
+      let accepted: { workspaceId: string; title: string | undefined } | undefined;
       runs.changeAgent(id, (agent, run) => {
+        const hadReported = agent.report !== undefined;
         result = answer(run, agent, report, worktree, references, messageWaits);
+        if (!hadReported && agent.report) accepted = { workspaceId: run.workspaceId, title: agent.report.title };
       });
+      // Not for the same report again, because the human may have renamed the workspace since.
+      if (accepted?.title !== undefined) rename(paseo, accepted.workspaceId, accepted.title);
       afterReport(id);
       return result;
     },

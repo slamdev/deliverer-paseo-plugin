@@ -74,7 +74,8 @@
         ],
         "finished": true,
         "report": {
-          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/182"
+          "spec": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/182",
+          "title": "Rooms for the plants"
         },
         "children": []
       },
@@ -1270,11 +1271,15 @@
       ]
     }
   ],
+  "published-spec.json": {
+    "url": "https://github.com/slamdev/deliverer-paseo-plugin-test/issues/182",
+    "title": "Spec: Rooms for the plants"
+  },
   "leftovers.json": {
     "workspaces": [
       {
         "workspaceId": "wks_34c2955d7d579986",
-        "name": "rooms-20261228-0214-41b8"
+        "name": "Rooms for the plants"
       }
     ],
     "worktrees": [

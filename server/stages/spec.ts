@@ -14,7 +14,14 @@ export const spec: Stage = {
   text: "stages/spec",
   values: (run) => ({ briefingOrMap: input(run) }),
   report: {
-    fields: z.object({ spec: z.string().describe(`The spec: ${ISSUE}`) }),
+    fields: z.object({
+      spec: z.string().describe(`The spec: ${ISSUE}`),
+      title: z
+        .string()
+        .trim()
+        .min(1)
+        .describe('The title of the spec, without its number and without a leading "Spec:".'),
+    }),
     references: ({ spec }) => issue(spec),
   },
 };

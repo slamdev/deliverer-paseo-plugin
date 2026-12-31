@@ -77,7 +77,10 @@ const script: Script = [
   { prompt: promptOf(refund), steps: [report({ outcome: "closed", workable: [] })] },
   { prompt: `Read the whole map ${map}`, steps: [ask("Is cancelling out of scope?")] },
   { prompt: "**Is cancelling out of scope?**", steps: [report({ complete: true })] },
-  { prompt: `## Your input\n\n${map}`, steps: [publish(spec), report({ spec })] },
+  {
+    prompt: `## Your input\n\n${map}`,
+    steps: [publish(spec), report({ spec, title: "Visitors book a table online" })],
+  },
   // It finds nothing to cut, and so asks nothing.
   { prompt: `The spec to check is ${spec}.`, steps: [report({ spec })] },
   // It finds no assumption, and so asks nothing. Before Tickets, whose words its prompt has too.

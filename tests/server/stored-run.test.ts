@@ -12,6 +12,7 @@ import { bothOn, claude, customReviewer, expect, fake, settings, test } from "./
 const work = "Visitors leave their address to get the newsletter";
 const forge = "https://github.com/slamdev/newsletter";
 const spec = `${forge}/issues/2`;
+const title = "Visitors get the newsletter";
 const tickets = [{ reference: `${forge}/issues/3`, title: "Visitors sign up" }];
 const pr = `${forge}/pull/4`;
 
@@ -23,7 +24,7 @@ async function finish(agent: Agent, value: object): Promise<void> {
 async function startTickets(paseo: Paseo, workspaceId: string): Promise<Agent> {
   await paseo.plugin.call(startRunRpc, { workspaceId, work });
   await finish(await paseo.waitForAgent("Refine"), { briefing: `${forge}/issues/1` });
-  await finish(await paseo.waitForAgent("Spec"), { spec });
+  await finish(await paseo.waitForAgent("Spec"), { spec, title });
   await finish(await paseo.waitForAgent("Trim"), { spec });
   return paseo.waitForAgent("Tickets");
 }
@@ -75,7 +76,7 @@ test("a run that has not left Spec gets Trim next", async ({ paseo, workspaceId 
   await finish(await paseo.waitForAgent("Refine"), { briefing: `${forge}/issues/1` });
   const specAgent = await paseo.waitForAgent("Spec");
   await paseo.reloadPlugin();
-  await finish(specAgent, { spec });
+  await finish(specAgent, { spec, title });
   expect((await paseo.waitForAgent("Trim")).created.prompt).toContain(spec);
 });
 
@@ -122,6 +123,25 @@ test("a run that was past Spec before Trim existed goes on to its end without it
     "Merge",
     "Rollout",
   ]);
+});
+
+// The plugin is updated from a version whose Spec reported no title.
+test("a run whose stored spec has no title goes on", async ({ paseo, workspaceId }) => {
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  await finish(await paseo.waitForAgent("Refine"), { briefing: `${forge}/issues/1` });
+  await finish(await paseo.waitForAgent("Spec"), { spec, title });
+  const trim = await paseo.waitForAgent("Trim");
+  await expect.poll(() => paseo.workspace(workspaceId).name).toBe(title);
+  paseo.workspace(workspaceId).name = "Letters";
+  await paseo.reloadPlugin(() => {
+    const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
+    const run = JSON.parse(readFileSync(file, "utf8"));
+    for (const { report } of run.agents) delete report?.title;
+    writeFileSync(file, JSON.stringify(run));
+  });
+  await finish(trim, { spec });
+  expect((await paseo.waitForAgent("Tickets")).created.prompt).toContain(spec);
+  expect(paseo.workspace(workspaceId).name).toBe("Letters");
 });
 
 // The plugin is updated from a version without Settle.

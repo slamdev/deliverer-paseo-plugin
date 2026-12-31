@@ -80,7 +80,7 @@ test("Trim starts with the spec after a map too", async ({ paseo, workspaceId, r
   paseo.settings = settings({ default: fake, trim: { ...fake, model: "small", thinking: "high" } });
   await finish(refine, { map, workable: [] });
   await finish(await paseo.waitForAgent("Map agent"), { complete: true });
-  await finish(await paseo.waitForAgent("Spec"), { spec });
+  await finish(await paseo.waitForAgent("Spec"), { spec, title: "Visitors get the newsletter" });
   expect(suffixOf(await paseo.waitForAgent("Trim"))).toBe(storedPrompt("trim"));
 });
 
@@ -693,7 +693,7 @@ test("a finished run with a map links it", async ({ paseo, workspaceId, refine, 
   const [spec, tickets] = [law.reference, [{ reference: form.reference, title: form.title }]];
   const reports = {
     "Map agent": { complete: true },
-    Spec: { spec },
+    Spec: { spec, title: "Visitors get the newsletter" },
     Trim: { spec },
     Tickets: { tickets },
     Implement: { pr: "https://github.com/slamdev/newsletter/pull/8" },

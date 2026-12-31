@@ -11,6 +11,7 @@ import {
   type Leftovers,
   type Press,
   type PrReading,
+  type PublishedSpec,
   type PullRequest,
   readEvidence,
   type Release,
@@ -31,6 +32,7 @@ interface Files {
   chats: Record<string, { items: ChatItem[] }>;
   "agent-details.json": AgentDetails[];
   "code-looks.jsonl": CodeLook[];
+  "published-spec.json": PublishedSpec;
   "leftovers.json": Leftovers;
   "pull-request.json": PullRequest;
   "releases.json": Release[];
@@ -41,7 +43,7 @@ interface Files {
 
 // Two whole runs of 2026-12-28, trimmed: rooms with Review, and calendar without it. Of the question rounds, only their
 // ids are left, of each prompt its beginning, and of the PR's text its closing words. `<throwaway>` stands for a folder
-// of the machine.
+// of the machine. Both are older than point 9, so the titles of their specs and workspaces are made up.
 const recorded = (work: Work) =>
   JSON.parse(readFileSync(path.join(import.meta.dirname, `recorded-evidence/${work}.json`), "utf8")) as Files;
 
@@ -66,16 +68,16 @@ function judge(work: Work, change: (files: Files) => unknown = () => {}) {
 const withOutcome = ({ points }: ReturnType<typeof judge>, wanted: string) =>
   points.filter(({ outcome }) => outcome === wanted).map(({ number }) => number);
 
-test("the recorded calendar run passes all eight points", () => {
+test("the recorded calendar run passes all nine points", () => {
   const verdict = judge("calendar");
-  expect(withOutcome(verdict, "passed")).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(withOutcome(verdict, "passed")).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(verdict.exitCode).toBe(0);
   expect(verdict.lastLine).toBe("Every point was seen on calendar");
 });
 
 test("the recorded rooms run passes all points but 5, which is not seen", () => {
   const verdict = judge("rooms");
-  expect(withOutcome(verdict, "passed")).toEqual([1, 2, 3, 4, 6, 7, 8]);
+  expect(withOutcome(verdict, "passed")).toEqual([1, 2, 3, 4, 6, 7, 8, 9]);
   expect(withOutcome(verdict, "not seen")).toEqual([5]);
   expect(verdict.exitCode).toBe(0);
   expect(verdict.lastLine).toBe("Not seen on rooms: 5 (Each cut-off agent continued once, an open round there again)");
@@ -105,6 +107,13 @@ function rewriteClosing(files: Files, issue: string, rewrite: (line: string) => 
 }
 const rewriteTicket = (files: Files, rewrite: (line: string) => string) =>
   rewriteClosing(files, stageAgent(files, "tickets").report!.tickets![0]!.reference, rewrite);
+
+// Spec reports another title, and the workspace gets it.
+function renameTo(files: Files, rewrite: (title: string) => string): void {
+  const report = stageAgent(files, "spec").report!;
+  report.title = rewrite(report.title!);
+  files["leftovers.json"].workspaces[0]!.name = report.title;
+}
 
 // One thing changed, and the point that it fails.
 const changes: [number, string, (files: Files) => unknown][] = [
@@ -241,6 +250,11 @@ const changes: [number, string, (files: Files) => unknown][] = [
   [8, "only another stage got answers", (files) => (files["presses.jsonl"].at(-1)!.round = "another")],
   [8, "there is no release", (files) => (files["releases.json"] = [])],
   [8, "the release is of another commit", (files) => (files["releases.json"][0]!.commit = "4be1a7c")],
+  [9, "the workspace has another name", (files) => (files["leftovers.json"].workspaces[0]!.name = "Letters")],
+  [9, "Spec reported no title", (files) => delete stageAgent(files, "spec").report!.title],
+  [9, "the title keeps the prefix", (files) => renameTo(files, (title) => `Spec: ${title}`)],
+  [9, "the title has the issue's number", (files) => renameTo(files, (title) => `${title} (#182)`)],
+  [9, "the spec has another title", (files) => (files["published-spec.json"].title = "Spec: Letters")],
 ];
 
 test.each(
@@ -522,12 +536,13 @@ test("a PR that the PR agent has not handed on may be a draft without its closin
 
 // Each file with the points that can't be passed without it.
 test.each<[keyof Files, number[]]>([
-  ["stored-run.json", [1, 2, 3, 4, 5, 6, 7, 8]],
+  ["stored-run.json", [1, 2, 3, 4, 5, 6, 7, 8, 9]],
   ["presses.jsonl", [2, 8]],
   ["chats", [2, 4, 5]],
   ["agent-details.json", [4]],
   ["code-looks.jsonl", [3]],
-  ["leftovers.json", [7]],
+  ["published-spec.json", [9]],
+  ["leftovers.json", [7, 9]],
   ["pull-request.json", [1, 8]],
   ["releases.json", [8]],
   ["restart.json", [5]],
@@ -543,7 +558,6 @@ test.each<[keyof Files, number[]]>([
 test.each<[number, string, (files: Files) => unknown]>([
   [1, "the commit of main afterwards", (files) => delete files["facts.json"].mainAfter],
   [1, "a check of the PR", (files) => (files["pull-request.json"].statusCheckRollup = [])],
-  [1, "the reported spec", (files) => files["stored-run.json"].agents.forEach(({ report }) => delete report?.spec)],
   [3, "a look after Spec", (files) => files["code-looks.jsonl"].splice(2, 1)],
   [3, "a look when Implement started", (files) => (lookAtImplement(files).implementStarted = false)],
   [2, "the submit", (files) => files["presses.jsonl"].shift()],
@@ -558,7 +572,6 @@ test.each<[number, string, (files: Files) => unknown]>([
       files["agent-details.json"] = files["agent-details.json"].filter(({ Id }) => !ids.includes(Id));
     },
   ],
-  [7, "the run's workspace", (files) => files["leftovers.json"].workspaces.pop()],
   [7, "the run's worktree", (files) => files["leftovers.json"].worktrees.pop()],
   [
     4,
@@ -587,10 +600,25 @@ test.each<[number, string, (files: Files) => unknown]>([
   ],
   [6, "an unfinished check", (files) => files["pr-readings.jsonl"].splice(0, 2)],
   [8, "that Merge reported the merge", (files) => delete stageAgent(files, "merge").report!.merged],
+  [9, "the title of the reported spec", (files) => (files["published-spec.json"].url += "0")],
   [8, "the ending", (files) => delete stageAgent(files, "rollout").report!.ending],
 ])("point %i is not seen without %s", (point, _, change) => {
   const verdict = judge("calendar", change);
   expect(withOutcome(verdict, "not seen")).toEqual([point]);
+  expect(withOutcome(verdict, "failed")).toEqual([]);
+});
+
+// The same for a part that two points need.
+test.each<[number[], string, (files: Files) => unknown]>([
+  [
+    [1, 9],
+    "the reported spec",
+    (files) => files["stored-run.json"].agents.forEach(({ report }) => delete report?.spec),
+  ],
+  [[7, 9], "the run's workspace", (files) => files["leftovers.json"].workspaces.pop()],
+])("points %j are not seen without %s", (points, _, change) => {
+  const verdict = judge("calendar", change);
+  expect(withOutcome(verdict, "not seen")).toEqual(points);
   expect(withOutcome(verdict, "failed")).toEqual([]);
 });
 
@@ -613,7 +641,7 @@ function untilSpec(files: Files): void {
 
 test.each(["rooms", "calendar"] as const)("a %s run with --until passes no point and doesn't fail", (work) => {
   const verdict = judge(work, untilSpec);
-  expect(withOutcome(verdict, "not seen")).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(withOutcome(verdict, "not seen")).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(verdict.exitCode).toBe(0);
 });
 
@@ -629,7 +657,7 @@ function untilMerge(files: Files): void {
 
 test.each(["rooms", "calendar"] as const)("a %s run with --until merge has an open PR and doesn't fail", (work) => {
   const verdict = judge(work, untilMerge);
-  expect(withOutcome(verdict, "not seen")).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(withOutcome(verdict, "not seen")).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(verdict.exitCode).toBe(0);
 });
 
@@ -655,7 +683,7 @@ test.each(["rooms", "calendar"] as const)("a %s run with --until rollout has a m
     untilRollout(files);
     files["releases.json"] = [];
   });
-  expect(withOutcome(verdict, "not seen")).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(withOutcome(verdict, "not seen")).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   expect(verdict.exitCode).toBe(0);
 });
 

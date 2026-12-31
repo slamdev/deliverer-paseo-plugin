@@ -7,6 +7,7 @@ import { expect, goOn, test, writeScript } from "./test";
 const folder = ".scratch/booking";
 const briefing = `${folder}/briefing.md`;
 const spec = `${folder}/spec.md`;
+const title = "Bookings over the website";
 const tickets = [
   { reference: `${folder}/issues/01-book.md`, title: "Visitors book a table" },
   { reference: `${folder}/issues/02-cancel.md`, title: "Visitors cancel a table" },
@@ -45,7 +46,7 @@ const script: Script = [
     prompt: "**Do visitors pay a deposit?**",
     steps: [publish(briefing), report({ briefing }), { wait: "end Refine's turn" }],
   },
-  { prompt: "**Test it at the booking form?**", steps: [publish(spec), report({ spec })] },
+  { prompt: "**Test it at the booking form?**", steps: [publish(spec), report({ spec, title })] },
   {
     prompt: "**Drop the waiting list?**",
     steps: [
@@ -143,9 +144,13 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
 
   await expect(runTab.getByText("Spec started with")).toBeVisible();
   await expect(runTab.getByText(briefing, { exact: true })).toBeVisible();
+  const oldName = page.getByRole("button", { name: workspace.title, exact: true });
+  await expect(oldName).toBeVisible();
   await answerRound(runTab, "Test it at the booking form?");
 
   await expect(runTab.getByText("Trim started with")).toBeVisible();
+  await expect(page.getByRole("button", { name: title, exact: true })).toBeVisible();
+  await expect(oldName).toHaveCount(0);
   await answerRound(runTab, "Drop the waiting list?");
 
   await expect(runTab.getByText("Tickets started with")).toBeVisible();

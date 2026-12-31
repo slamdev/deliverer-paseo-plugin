@@ -52,7 +52,10 @@ const script: Script = [
     steps: [report({ tickets: [{ reference: `${forge}/3`, title: "Form" }] })],
   },
   { prompt: `The spec to check is ${forge}/2.`, steps: [report({ spec: `${forge}/2` })] },
-  { prompt: `## Your input\n\n${forge}/1`, steps: [report({ spec: `${forge}/2` })] },
+  {
+    prompt: `## Your input\n\n${forge}/1`,
+    steps: [report({ spec: `${forge}/2`, title: "Visitors book a table online" })],
+  },
   {
     prompt: "Take bookings for tables",
     steps: [{ shell: "git commit --quiet --allow-empty --message Start" }, report({ briefing: `${forge}/1` })],

@@ -16,7 +16,7 @@ const test = base.extend<{
       if (stage === "Refine") return agent;
       const reports = [
         ["Spec", { briefing: `${forge}/1` }],
-        ["Trim", { spec: `${forge}/2` }],
+        ["Trim", { spec: `${forge}/2`, title: "Visitors get the newsletter" }],
         ["Tickets", { spec: `${forge}/2` }],
         ["Implement", { tickets: [{ reference: `${forge}/3`, title: "Visitors sign up" }] }],
         ["Settle", { pr: "https://github.com/slamdev/newsletter/pull/9" }],

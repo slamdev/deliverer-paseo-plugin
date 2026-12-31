@@ -673,7 +673,7 @@ test.for([
     commit(directory, "briefing.md", "spec.md", "ticket.md");
     const reports = [
       { stage: "Refine", report: { briefing: "briefing.md" } },
-      { stage: "Spec", report: { spec: "spec.md" } },
+      { stage: "Spec", report: { spec: "spec.md", title: "Visitors get the newsletter" } },
       { stage: "Trim", report: { spec: "spec.md" } },
       { stage: "Tickets", report: { tickets: [{ reference: "ticket.md", title: "Visitors sign up" }] } },
       { stage: "Implement", report: { branch: "newsletter" } },

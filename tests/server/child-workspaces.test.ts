@@ -37,7 +37,7 @@ const test = base.extend<{ play: Play }>({
     let implement = await paseo.waitForAgent("Refine");
     const reports = [
       ["Spec", { briefing: `${forge}/issues/1` }],
-      ["Trim", { spec: `${forge}/issues/2` }],
+      ["Trim", { spec: `${forge}/issues/2`, title: "Visitors get the newsletter" }],
       ["Tickets", { spec: `${forge}/issues/2` }],
       ["Implement", { tickets: [{ reference: `${forge}/issues/3`, title: "Visitors sign up" }] }],
     ] as const;

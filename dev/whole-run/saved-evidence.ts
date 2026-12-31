@@ -57,6 +57,9 @@ const codeLookSchema = z.object({
   branches: z.array(z.object({ name: z.string(), files: z.array(z.string()) })),
 });
 
+// The address that Spec reported, and the title of that issue right after. Trim may change it.
+const publishedSpecSchema = z.object({ url: z.string(), title: z.string() });
+
 const leftoversSchema = z.object({
   // Paseo's, also those that it shows nobody.
   workspaces: z.array(z.object({ workspaceId: z.string(), name: z.string() })),
@@ -150,6 +153,7 @@ const allowedPromptSchema = z.object({ agent: z.string(), tool: z.string(), desc
 export type Press = z.infer<typeof pressSchema>;
 export type AgentDetails = z.infer<typeof agentDetailsSchema>;
 export type CodeLook = z.infer<typeof codeLookSchema>;
+export type PublishedSpec = z.infer<typeof publishedSpecSchema>;
 export type Leftovers = z.infer<typeof leftoversSchema>;
 export type PullRequest = z.infer<typeof pullRequestSchema>;
 export type Release = z.infer<typeof releaseSchema>;
@@ -174,6 +178,7 @@ export interface SavedEvidence {
   agentDetails?: AgentDetails[];
   // One for each time that a stage ended or Implement started.
   codeLooks?: CodeLook[];
+  publishedSpec?: PublishedSpec;
   leftovers?: Leftovers;
   pullRequest?: PullRequest;
   releases?: Release[];
@@ -239,6 +244,7 @@ export function readEvidence(folder: string): SavedEvidence {
     chats: readChats(),
     agentDetails: readJson("agent-details.json", z.array(agentDetailsSchema)),
     codeLooks: readLines("code-looks.jsonl", codeLookSchema),
+    publishedSpec: readJson("published-spec.json", publishedSpecSchema),
     leftovers: readJson("leftovers.json", leftoversSchema),
     pullRequest: readJson("pull-request.json", pullRequestSchema),
     releases: readJson("releases.json", z.array(releaseSchema)),

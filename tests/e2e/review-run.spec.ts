@@ -63,7 +63,7 @@ const script: Script = [
   { prompt: securityReview, steps: [{ wait: "review" }, { say: "No findings" }] },
   { prompt: wordingReview, steps: [{ wait: "review" }, { say: nit }] },
   { prompt: fix, steps: [{ wait: "fix" }, publish("fixed.txt")] },
-  { prompt: `## Your input\n\n${issue(1)}`, steps: [report({ spec })] },
+  { prompt: `## Your input\n\n${issue(1)}`, steps: [report({ spec, title: "Visitors book a table online" })] },
   { prompt: `The spec to check is ${spec}.`, steps: [report({ spec })] },
   {
     prompt: `The spec is ${spec}. Read it`,

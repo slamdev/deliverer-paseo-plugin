@@ -12,7 +12,11 @@ test("a failed stage is retried with the answers and a corrected reference, and 
   writeScript(workspace, [
     {
       prompt: `The user already answered these questions, in this order. A later answer replaces an earlier one to the same question. Do not ask them again:\n\n**${seam}**\nSettle this: ${seam}\n\nAnswer: Yes`,
-      steps: [publish("docs/spec.md"), report({ spec: "docs/spec.md" }), { say: "I carried on from there" }],
+      steps: [
+        publish("docs/spec.md"),
+        report({ spec: "docs/spec.md", title: "Visitors book a table online" }),
+        { say: "I carried on from there" },
+      ],
     },
     { prompt: "The spec to check is docs/spec.md.", steps: [report({ spec: "docs/spec.md" })] },
     { prompt: "The spec is docs/spec.md. Read it", steps: [{ wait: "never" }] },
