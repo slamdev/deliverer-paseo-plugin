@@ -787,6 +787,11 @@ test.for([
     });
     await aWhile();
     expect(states()[1]).toBe(state);
+
+    await paseo.plugin.call(stopRunRpc, { workspaceId });
+    await paseo.plugin.call(continueRunRpc, { workspaceId });
+    await expect.poll(() => refine.messages).toHaveLength(1);
+    expect(states()[1]).toBe(state);
   },
 );
 

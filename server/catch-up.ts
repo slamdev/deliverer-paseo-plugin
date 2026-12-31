@@ -349,7 +349,8 @@ export async function catchUp(
     const run = runs.findByAgent(id);
     const agent = findAnyAgent(run, id);
     if (!run || !agent?.unheardTurn || !goesOnAlone(run, id)) continue;
-    if (!agent.lastTurn && !agent.inTurn && !agent.sending) runs.changeAnyAgent(id, takeOverUnheard);
+    const isOutdated = agent.lastTurn || agent.inTurn || agent.sending;
+    runs.changeAnyAgent(id, isOutdated ? (current) => delete current.unheardTurn : takeOverUnheard);
   }
   const cutOffMessages = agentIds().filter((id) => {
     const run = runs.findByAgent(id);
