@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { z } from "zod";
-import { caughtCommandsSubscription, workOf } from "../shared/deliver";
+import { caughtCommandsSubscription, NO_WORK, workOf } from "../shared/deliver";
 import { isOwn } from "./chat";
 import { isPlugin } from "./turns";
 
@@ -13,8 +13,7 @@ const MARK = "deliverer.command";
 // was told. At most 400 characters, or Paseo ignores the denial.
 const DENIAL = "The run did not start. Send the command again to start it.";
 
-// Paseo shows these on the New workspace screen, after words of its own. It keeps the text and the files there.
-const NO_WORK = "Say what to deliver: /deliver <work>";
+// Paseo shows this on the New workspace screen, after words of its own. It keeps the text and the files there.
 const TAKES_NO_FILES =
   "/deliver takes no files. Remove them, send again, and attach them in Refine's chat once the run has started.";
 

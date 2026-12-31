@@ -1,7 +1,7 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { useSyncExternalStore } from "react";
 import type { z } from "zod";
-import { caughtCommandsSubscription } from "../shared/deliver";
+import { caughtCommandsSubscription, NO_WORK } from "../shared/deliver";
 import { reasonOf } from "../shared/reason-of";
 import { type Reason, startRunRpc } from "../shared/run";
 import { keepSubscribed } from "./plugin-away";
@@ -73,7 +73,7 @@ export function addDeliverCommand(client: PluginClientContext): void {
       const work = args.trim();
       // Paseo has emptied the message box by now and shows an error as a toast, so only a command without a text may end
       // in one.
-      if (!work) throw new Error(`Say what to deliver: ${USAGE}`);
+      if (!work) throw new Error(NO_WORK);
       begin((input) => rpc(startRunRpc, input), workspace.id, work);
       workspaceLayout.open({ panelId: "run" });
     },
