@@ -187,14 +187,16 @@ export async function catchUp(
   }
 
   // How the turn ended that Paseo names as the last one. Whether it was stopped, Paseo doesn't say.
-  function endTurn(agentId: string, { endedTurnId, error }: Seen): void {
+  const readEnd = ({ endedTurnId, error }: Seen): AnyAgent["lastTurn"] =>
+    error === undefined
+      ? { kind: "completed", ...(isByItself(endedTurnId) && { byItself: true }) }
+      : { kind: "failed", message: error };
+
+  function endTurn(agentId: string, seen: Seen): void {
     runs.changeAnyAgent(agentId, (agent) => {
       closeTurn(agent, { hasBegun: true });
-      agent.endedTurnId = endedTurnId;
-      agent.lastTurn =
-        error === undefined
-          ? { kind: "completed", ...(isByItself(endedTurnId) && { byItself: true }) }
-          : { kind: "failed", message: error };
+      agent.endedTurnId = seen.endedTurnId;
+      agent.lastTurn = readEnd(seen);
     });
   }
 
@@ -245,12 +247,14 @@ export async function catchUp(
 
   // A turn that went by without the plugin, of an agent that it leaves alone.
   function noteEndOfHalted(agentId: string): void {
-    const { inTurn, endedTurnId } = agents.get(agentId);
+    const seen = agents.get(agentId);
+    const { inTurn, endedTurnId } = seen;
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
     if (!agent?.created || agent.inTurn || inTurn || !endedTurnId || agent.endedTurnId === endedTurnId) return;
     runs.changeAnyAgent(agentId, (current) => {
       closeTurn(current, { hasBegun: true });
       current.endedTurnId = endedTurnId;
+      current.unheardTurn = readEnd(seen);
     });
   }
 

@@ -125,6 +125,9 @@ const anyAgentShape = {
   inTurn: z.boolean(),
   // How the last one ended, with the provider's message if it failed.
   lastTurn: lastTurnSchema.optional(),
+  // The same of a later one that went by without the plugin while its run was stopped. It takes the place of `lastTurn`
+  // once the run goes on, because until then the agent would seem to have finished what it was stopped at.
+  unheardTurn: lastTurnSchema.optional(),
   // Paseo's id of the last one that has ended. A turn that Paseo's restart cuts off never ends for Paseo.
   endedTurnId: z.string().optional(),
   // The plugin's messages that the agent has not got yet, in order. What Paseo has not confirmed is sent again after a

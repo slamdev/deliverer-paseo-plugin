@@ -30,7 +30,7 @@ import { valuesOfUnheard } from "./start-agents";
 import { findRowFaults } from "./start-checks";
 import { hitUsageLimit, isAtWork, readOwnState, readState } from "./states";
 import type { Stopping } from "./stop-run";
-import { endElapsedTimeOfChild } from "./turns";
+import { countUnheardTurns, endElapsedTimeOfChild } from "./turns";
 
 // Paseo tells an agent two seconds later that a turn of its child agent has ended, also when that was stopped.
 const NEWS_TAKES_MS = 2_500;
@@ -319,6 +319,7 @@ export function continueRuns(
     const continued = runs.change(workspaceId, (run) => {
       // Before anything is sent, because turns in a stopped run are cancelled.
       delete run.stopped;
+      countUnheardTurns(run);
       for (const agent of run.agents) {
         if (isLeftOut(agent)) continue;
         // For anything else, one that has reported would only get in the way of the active stage.

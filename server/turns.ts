@@ -87,6 +87,7 @@ export function beginTurn(
   // Paseo continues an agent after a restart without telling that the turn before was cut off.
   if (agent.inTurn) agent.turnHasEnded = true;
   agent.inTurn = true;
+  delete agent.unheardTurn;
   startCounting(run, agent);
   const { humanWrote = [], sending } = agent;
   const direct = humanWrote.filter(({ how }) => how !== "queued");
@@ -131,6 +132,7 @@ interface Closing {
 export function closeTurn(agent: AnyAgent, { goesOn = false, hasBegun = false }: Closing = {}): void {
   agent.turnHasEnded = agent.inTurn || hasBegun || hasEndedTurn(agent);
   agent.inTurn = false;
+  delete agent.unheardTurn;
   stopCounting(agent);
   if (!goesOn) endElapsedTimeOfChild(agent);
 }
@@ -141,6 +143,15 @@ export function endTurnUnheard(agent: AnyAgent, { endedTurnId }: Seen, options?:
   agent.endedTurnId = endedTurnId;
   agent.lastTurn = { kind: "canceled" };
   delete agent.notStopped;
+}
+
+// To be called when a run that was stopped goes on. The run never goes on with the agents that it no longer waits for.
+export function countUnheardTurns({ agents }: StoredRun): void {
+  for (const agent of agents.filter(({ dismissed }) => !dismissed).flatMap(withChildren)) {
+    if (!agent.unheardTurn) continue;
+    agent.lastTurn = agent.unheardTurn;
+    delete agent.unheardTurn;
+  }
 }
 
 // How Paseo's ids of the turns begin that Claude starts by itself.

@@ -691,6 +691,93 @@ test("an agent hears which child agent a restart cut off before it got its task"
   await expect.poll(states).toEqual(["running", "failed"]);
 });
 
+// Nothing but its id tells of that turn, and only while the run is stopped.
+test("a child agent whose only turn went by without the plugin in a stopped run has finished once the run goes on", async ({
+  paseo,
+  workspaceId,
+  refine,
+  states,
+}) => {
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  await paseo.reloadPlugin(async () => (await refine.createChild(explore)).endTurn());
+  await aWhile();
+  expect(states()).toEqual(["stopped", "stopped"]);
+  await paseo.reloadPlugin();
+  await aWhile();
+  expect(states()).toEqual(["stopped", "stopped"]);
+  expect(refine.messages).toHaveLength(0);
+
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => refine.messages).toHaveLength(1);
+  expect(states()).toEqual(["running", "finished"]);
+  refine.startTurn();
+  refine.endTurn();
+  await expect.poll(() => heard(refine).flat().at(-1)).toBe(REMINDER);
+  await paseo.reloadPlugin();
+  await aWhile();
+  expect(states()).toEqual(["running", "finished"]);
+});
+
+// The end of its last stage takes the stop back, because that came too late.
+test("a child agent whose only turn went by without the plugin has finished once the stopped run has ended", async ({
+  paseo,
+  workspaceId,
+  run,
+}) => {
+  const spec = { spec: "https://github.com/slamdev/newsletter/issues/8" };
+  const tickets = [{ reference: "https://github.com/slamdev/newsletter/issues/9", title: "Visitors sign up" }];
+  const code = { branch: "newsletter" };
+  const reports = {
+    Refine: { briefing: "https://github.com/slamdev/newsletter/issues/7" },
+    Spec: spec,
+    Trim: spec,
+    Tickets: { tickets },
+    Implement: code,
+    Settle: code,
+  };
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  for (const [stage, report] of Object.entries(reports)) {
+    const agent = await paseo.waitForAgent(stage);
+    await agent.callTool("deliverer_report", report);
+    agent.endTurn();
+  }
+  const pr = await paseo.waitForAgent("PR");
+  await pr.callTool("deliverer_report", code);
+  paseo.cannotStop = "This agent hangs";
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await paseo.reloadPlugin(async () => {
+    (await pr.createChild(explore)).endTurn();
+    pr.endTurn();
+  });
+  await expect.poll(() => run()?.summary).toBeTruthy();
+  const shown = run()?.stages.find(({ name }) => name === "PR")?.agents[0];
+  expect(shown).toMatchObject({ state: "finished", children: [{ state: "finished" }] });
+});
+
+test("an agent whose failed turn was followed by one without the plugin in a stopped run counts by that one once the run goes on", async ({
+  paseo,
+  workspaceId,
+  refine,
+  run,
+  states,
+}) => {
+  refine.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+  await expect.poll(states).toEqual(["failed"]);
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await paseo.reloadPlugin(() => {
+    refine.startTurn(human);
+    refine.endTurn();
+  });
+  await aWhile();
+  expect(run()?.stages[0]?.agents[0]).toMatchObject({ state: "stopped", failure: [{ detail: "Overloaded" }] });
+  expect(refine.messages).toHaveLength(0);
+
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  // It needs no word that its last turn failed.
+  await expect.poll(() => heard(refine)).toEqual([[REMINDER]]);
+});
+
 test("a child agent that a woken agent of a stopped run started without the plugin is stopped too", async ({
   paseo,
   workspaceId,
