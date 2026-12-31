@@ -9,6 +9,7 @@ import { stageAfter } from "./stages";
 import { createAgent, newAgent, type Starting } from "./start-agents";
 import { findRowFaults } from "./start-checks";
 import { isOver } from "./states";
+import { endElapsedTime } from "./turns";
 
 export interface Moving extends Starting {
   // To be called after a report, because the end of a turn that was cancelled during the call comes before the report.
@@ -26,7 +27,12 @@ export function moveRunsOn(parts: Parts): Moving["moveOn"] {
     const stored = await settings.read();
     const stage = stageAfter(agent, isReviewOn(stored));
     // The report counts, and what follows from it waits until the run is continued.
-    if (stage && run.stopped) return;
+    if (stage && run.stopped) {
+      runs.changeAgent(agentId, (current) => {
+        if (isOver(current)) endElapsedTime(current);
+      });
+      return;
+    }
     const rows = stage ? rowsFor(stored, stage) : null;
     const faults = stage ? await findRowFaults(server.paseo, stored, stage) : [];
     const next = stage && newAgent(stage, run.skills ?? keepTriedSkills(copies));
@@ -36,7 +42,7 @@ export function moveRunsOn(parts: Parts): Moving["moveOn"] {
       const ended = findAgent(current, agentId);
       if (!ended || !isOver(ended) || (stage && current.stopped)) return;
       ended.finished = true;
-      ended.endedAt ??= Date.now();
+      endElapsedTime(ended);
       // The report was all that the run needed of a turn that a stop cut off.
       if (!ended.openAnswer) for (const one of withChildren(ended)) delete one.stoppedAtWork;
       markForClearing(current, agentId);

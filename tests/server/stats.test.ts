@@ -335,6 +335,36 @@ test("the elapsed time runs on in a run that has failed or was stopped", async (
   await paseo.plugin.call(continueRunRpc, { workspaceId });
 });
 
+test("a stage that has reported ends with that turn, also in a stopped run that waits to be continued", async ({
+  paseo,
+  workspaceId,
+  refine,
+  shown,
+  times,
+  sums,
+  pass,
+}) => {
+  await pass(minutes(3));
+  await refine.callTool("deliverer_report", briefing);
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => shown("Refine")?.state).toBe("finished");
+  await pass(minutes(60));
+  expect(times()).toEqual([time(3, 3), time(3, 3)]);
+  // The phase and the run go by the same end.
+  expect(sums()).toEqual([time(3, 3), time(3, 3), undefined, undefined]);
+
+  await refine.hear("Why a newsletter?");
+  await pass(minutes(2));
+  refine.endTurn();
+  expect(times()).toEqual([time(5, 3), time(5, 3)]);
+
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await paseo.waitForAgent("Spec");
+  await pass(minutes(4));
+  expect(times()).toEqual([time(5, 3), time(5, 3)]);
+  expect(sums()).toEqual([time(9, 69), time(9, 69), undefined, undefined]);
+});
+
 test("a replaced agent ends when it is replaced, and counts in its stage", async ({ paseo, refine, times, pass }) => {
   await pass(minutes(3));
   await paseo.plugin.call(retryRpc, { agentId: refine.id, withAnswers: false, corrections: [] });
