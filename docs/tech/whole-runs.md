@@ -41,6 +41,8 @@ one if the run skips it, so the last stage tried is the one before. Without it, 
 
 - **A stage's suffix** is its file in `agent-texts/stages` with the blocks it includes from `agent-texts/shared`. The
   child rules are in the block `child-agents`. A skill's text that a suffix relies on counts as that suffix.
+- **Refine writes its briefing into an existing issue only when that issue is the work**, and both works of the harness
+  are typed as text. A change to that path needs a run by hand from an issue in the test repository, with `--github` too.
 - **Trim asks only when it finds something**, so a run may show no question of it.
 - **A restart happens only in a run to its end.**
 - **By hand** means in a throwaway Paseo with `up --with claude`, where you bring about the moment that sends the text.
