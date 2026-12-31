@@ -719,6 +719,16 @@ test("an agent lacks its cost once a turn has ended without one, also a failed o
   await expect.poll(() => costs()).toEqual([all(1.5), all(1.5)]);
 });
 
+test("an agent lacks nothing while its first turn goes on through a reload", async ({ paseo, refine, costs, pass }) => {
+  await pass(0);
+  await paseo.reloadPlugin();
+  // The plugin catches up in several steps.
+  await pass(5);
+  expect(costs()).toEqual([undefined, undefined]);
+  refine.endTurn();
+  await expect.poll(() => costs()).toEqual([unknown, unknown]);
+});
+
 test("a line counts the cost of all agents below it, and says when one lacks its own", async ({
   paseo,
   refine,
