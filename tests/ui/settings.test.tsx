@@ -1,14 +1,18 @@
-import type { PluginPaseoApi } from "@getpaseo/plugin/client";
+import type { PluginPaseoApi, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { useState } from "react";
+import { type ComponentType, useState } from "react";
 import { Pressable, Text } from "react-native";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { SettingsScreen } from "../../client/settings";
 import bundled from "../../server/skills.generated.json";
+import { runSubscription } from "../../shared/run";
 import { settingsDocument } from "../../shared/settings";
+import { loadClientPart } from "./client-part";
+import { agent } from "./made-up-run";
 import { toast } from "./paseo-ui";
-import { renderInPaseo, surfaceProps } from "./render";
+import { OpenPanel, renderInPaseo, surfaceProps } from "./render";
+import { Subscriptions } from "./subscriptions";
 
 type Snapshot = Awaited<ReturnType<PluginPaseoApi["providers"]["waitForReady"]>>;
 type Entry = Snapshot["entries"][number];
@@ -123,8 +127,8 @@ async function shows(name: string, fields: Record<string, string>) {
 }
 
 // The screen, which the human leaves and opens again.
-function Leavable() {
-  const [isOpen, setIsOpen] = useState(true);
+function Leavable({ isOpenAtFirst = true }) {
+  const [isOpen, setIsOpen] = useState(isOpenAtFirst);
   return (
     <>
       <Pressable role="button" onPress={() => setIsOpen(!isOpen)}>
@@ -887,6 +891,38 @@ test("goes on with the last providers when they can't be loaded again", async ()
   await act(async () => again.reject(new Error("Timed out after 60 seconds")));
   expect((await textField("skills", "Directory of your own")).value).toBe("/home/ada");
   expect(screen.queryByText("Could not load the providers")).toBeNull();
+});
+
+// The Run tab names models by a list that can be hours old, on which a provider can still be switched off.
+test("shows why the providers could not be loaded also while a Run tab is open", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => void vi.useRealTimers());
+  const server = new Subscriptions();
+  const uses = [{ provider: "claude", model: "claude-opus" }];
+  const agents = [agent("Refine", "running", { stats: { uses } })];
+  server.send(runSubscription, {
+    run: { work: "Visitors book a table", stages: [{ name: "Refine", state: "running", agents }], summary: null },
+  });
+  const RunTab = loadClientPart(server).panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
+  const waitForReady = vi.fn(offering(claude).providers.waitForReady);
+  renderInPaseo(
+    <>
+      <OpenPanel Component={RunTab} />
+      <Leavable isOpenAtFirst={false} />
+    </>,
+    store({ rows: { default: onClaude } }).answer,
+    { providers: { waitForReady } },
+    server,
+  );
+  await waitFor(() => expect(waitForReady).toHaveBeenCalledTimes(1));
+  waitForReady.mockRejectedValueOnce(new Error("Timed out after 60 seconds"));
+  await press("Open");
+  expect(await screen.findByText("Could not load the providers")).toBeTruthy();
+  // They wait for the button.
+  await act(() => vi.advanceTimersByTimeAsync(600_000));
+  expect(waitForReady).toHaveBeenCalledTimes(2);
+  await press("Try again");
+  await shows("default", { Model: "Opus" });
 });
 
 test("says when Paseo offers no provider at all", async () => {

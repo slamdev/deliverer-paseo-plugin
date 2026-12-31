@@ -163,7 +163,7 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   await expect(runTab.getByText(/This agent was not created\. Agents here use provider/)).toBeVisible();
   // One, because the other was refused.
   const child = outline.filter({ hasText: "Booking form" });
-  await expect(child).toHaveText("Booking formrunning");
+  await expect(child).toContainText("Booking formrunning");
   await child.getByRole("button").click();
   await expect(runTab.getByText(/deliverer_skill/)).toBeVisible();
   await expect(runTab.getByText(/deliverer_(ask|report)/)).toHaveCount(0);
@@ -179,14 +179,14 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   await runTab.getByRole("button", { name: "Send answers" }).click();
   // It reports only once its implementer is done.
   const overruled = outline.filter({ hasText: "Overruled" });
-  await expect(overruled).toHaveText("Overruledrunning");
+  await expect(overruled).toContainText("Overruledrunning");
   await expect(outline.nth(6)).toHaveText(/^Settlerunning/);
   await expect(outline.last()).toHaveText("Rolloutnot started");
   goOn(workspace, "change it");
 
   await expect(runTab.getByText("Merge started with")).toBeVisible({ timeout: 20_000 });
   const comment = outline.filter({ hasText: "Early comment" });
-  await expect(comment).toHaveText("Early commentrunning");
+  await expect(comment).toContainText("Early commentrunning");
   await expect(runTab.getByText(openComment)).toBeVisible();
   await expect(outline.filter({ hasText: /^Merge/ })).toHaveText(/^Merge1 question/);
   goOn(workspace, "fix the comment");
@@ -194,7 +194,7 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   // The end of its implementer wakes Merge, whose new round takes the place of the open one.
   await expect(runTab.getByText(nothingOpen)).toBeVisible();
   await expect(runTab.getByText(openComment)).toHaveCount(0);
-  await expect(comment).toHaveText("Early commentfinished");
+  await expect(comment).toContainText("Early commentfinished");
   await expect(runTab.getByText("Shipped", { exact: true })).toHaveCount(0);
   await runTab.getByRole("radio", { name: NOBODY }).click();
   await runTab.getByRole("button", { name: "Review", exact: true }).click();
@@ -206,8 +206,8 @@ test("a run without a map goes from /deliver over its briefing to its summary", 
   await expect(outline).toContainText(stages);
   await expect(outline.filter({ hasText: "Work the map" })).toHaveCount(0);
   await expect(outline.filter({ hasText: "not started" })).toHaveCount(0);
-  await expect(child).toHaveText("Booking formfinished");
-  await expect(overruled).toHaveText("Overruledfinished");
+  await expect(child).toContainText("Booking formfinished");
+  await expect(overruled).toContainText("Overruledfinished");
   // They worked in the run's workspace, so nobody had to merge this.
   for (const file of ["refused.txt", "reply.txt"]) expect(existsSync(path.join(workspace.path, file))).toBe(true);
 

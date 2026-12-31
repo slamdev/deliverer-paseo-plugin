@@ -9,6 +9,7 @@ import { Header, type Look, useStyles } from "./look";
 import { pressOnSpace } from "./press-on-space";
 import { RetryDialog } from "./retry-dialog";
 import { SetResult } from "./set-result";
+import { describeStats } from "./stats-words";
 import { STATES } from "./state-words";
 
 // At the top of the run outline, with the run's controls behind "···".
@@ -75,7 +76,7 @@ export function RunHeader({ look, workspaceId, run }: { look: Look; workspaceId:
 
   return (
     <>
-      <Header look={look} title="Run" detail={run.work}>
+      <Header look={look} title="Run" stats={run.stats && describeStats(run.stats)} detail={run.work}>
         {controls.length > 0 && (
           <Pressable
             role="button"

@@ -25,12 +25,15 @@ import {
   type StoredAgent,
   type StoredChild,
   type StoredRun,
+  withChildren,
 } from "./run-store";
 import { toSettable } from "./set-result";
 import { findStage } from "./stages";
 import { findCode } from "./stages/pr-or-branch";
 import { answersKnownTo } from "./stages/retry";
+import { statsOfAgent, statsOfChild, statsOfRun, statsOfStage } from "./stats";
 import { childrenAtUsageLimit, readChildState, readState, seenWithChildren, stageState } from "./states";
+import { openTurnOf } from "./turns";
 import { watchUnreadableRun } from "./unreadable-run";
 
 function toRounds({ stopped }: StoredRun, agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
@@ -62,7 +65,7 @@ function toSummary(run: StoredRun): Summary | null {
   };
 }
 
-function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): ChildView[] {
+function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents, now: number): ChildView[] {
   const limited = isHalted(run, agent) ? [] : childrenAtUsageLimit(agent, seen);
   const startedBy = (parentId: string, depth: number): ChildView[] =>
     agent.children
@@ -72,6 +75,7 @@ function toChildren(run: StoredRun, agent: StoredAgent, seen: PaseoAgents): Chil
         {
           id: child.id,
           name: nameOfChild(child),
+          stats: statsOfChild(child, agent.children, now),
           state: readChildState(run, agent, child, seenWithChildren(seen, child, agent.children)),
           depth,
           ...(limited.includes(child) && { atUsageLimit: true }),
@@ -121,12 +125,13 @@ function isShown(run: StoredRun, stage: StageId, reviewIsOn: boolean): boolean {
   return has("review") || (reviewIsOn && !has("pr"));
 }
 
-function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView {
+function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean, now: number): RunView {
   const leftovers = toLeftovers(run);
   const settable = toSettable(run, seen);
   const shown = STAGE_IDS.filter((stage) => isShown(run, stage, reviewIsOn));
   return {
     work: run.work,
+    ...statsOfRun(run, now),
     stages: shown.map((stage) => {
       const agents = run.agents
         .filter((agent) => agent.stage === stage)
@@ -135,6 +140,7 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView
         .map((agent) => ({
           id: agent.id,
           name: nameOf(agent),
+          stats: statsOfAgent(agent, now),
           ...(agent.ticket && { ticketType: agent.ticket.type }),
           ...(agent.dismissed === "replaced" && { replaced: true }),
           ...(canBeReplaced(agent) && { retry: toRetry(run, agent) }),
@@ -146,11 +152,15 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView
           ...(agent.dismissed && { dismissed: true }),
           ...(agent.setByHand && { setByHand: true }),
           ...toRounds(run, agent),
-          children: toChildren(run, agent, seen),
+          children: toChildren(run, agent, seen, now),
         }));
       return {
         name: STAGE_NAMES[stage],
         state: stageState(run, stage, seen),
+        stats: statsOfStage(
+          run.agents.filter((agent) => agent.stage === stage),
+          now,
+        ),
         agents,
         ...(run.agents.some((agent) => endsStage(agent, stage)) && { setByHand: true }),
         ...(stage === "workTheMap" && { waitingTickets: run.waitingTickets ?? [] }),
@@ -163,6 +173,15 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean): RunView
     summary: toSummary(run),
   };
 }
+
+// The times are told in whole minutes.
+const SEND_AGAIN_MS = 60_000;
+
+// Whether its times go on without any news of it.
+const timesMoveOn = (run: StoredRun) =>
+  !isFinished(run) ||
+  // A turn that the plugin found under way at its start can be noted by its times alone.
+  run.agents.flatMap(withChildren).some((agent) => agent.inTurn || openTurnOf(agent));
 
 export function handleWatchRun(
   server: PluginServerContext,
@@ -182,7 +201,7 @@ export function handleWatchRun(
     }
     const send = () => {
       const run = runs.get(workspaceId);
-      push({ run: run ? toView(run, agents, review.isOn()) : null }).catch((error: unknown) => {
+      push({ run: run ? toView(run, agents, review.isOn(), Date.now()) : null }).catch((error: unknown) => {
         console.error(`Could not send the run of ${workspaceId}:`, error);
       });
     };
@@ -196,9 +215,21 @@ export function handleWatchRun(
       review.subscribe(send),
     ];
     send();
+    let timer: NodeJS.Timeout;
+    const sendLater = () => {
+      timer = setTimeout(() => {
+        const current = runs.get(workspaceId);
+        if (current && timesMoveOn(current)) send();
+        sendLater();
+      }, SEND_AGAIN_MS).unref();
+    };
+    sendLater();
     // No stage of a finished run ends any more, after which the notes would be looked at again.
     const run = runs.get(workspaceId);
     if (run && isFinished(run) && toLeftovers(run)) void clear(workspaceId);
-    return () => stops.forEach((stop) => stop());
+    return () => {
+      clearTimeout(timer);
+      stops.forEach((stop) => stop());
+    };
   });
 }

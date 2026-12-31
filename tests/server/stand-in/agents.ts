@@ -63,6 +63,12 @@ export class Agent {
   readonly #workspace: Workspace;
   readonly created: CreateOptions;
   model: string | undefined;
+  // What its provider says it really works with, once that has said so.
+  #runs: { model?: string | null; thinkingOptionId?: string | null } | undefined;
+  // What its provider last told of its use. Paseo forgets it when the agent is closed.
+  #usage: Snapshot["lastUsage"];
+  // When it last did something. Paseo lets that only move on, also within a millisecond.
+  #updatedAt = Date.now();
   // What it was sent after its first prompt, in order.
   readonly messages: { text: string; options: SendOptions }[] = [];
   #tools: AgentToolDefinition[] = [];
@@ -123,6 +129,13 @@ export class Agent {
       id: this.id,
       workspaceId: this.workspaceId,
       cwd: this.#workspace.directory,
+      provider: this.forHooks.provider,
+      model: this.model ?? null,
+      effectiveThinkingOptionId:
+        this.#runs?.thinkingOptionId === undefined
+          ? (this.created.config.thinkingOptionId ?? null)
+          : this.#runs.thinkingOptionId,
+      runtimeInfo: this.#runs && { provider: this.forHooks.provider, sessionId: null, ...this.#runs },
       title: this.created.title ?? null,
       labels: { ...this.created.labels },
       status: this.seemsIdle && this.#status === "closed" ? "idle" : this.#status,
@@ -133,6 +146,8 @@ export class Agent {
       archivedAt: this.#archived ? new Date(0).toISOString() : null,
       lastSettledTurnId: this.#settledTurnId,
       lastError: this.#lastError,
+      lastUsage: this.#usage,
+      updatedAt: new Date(this.#updatedAt).toISOString(),
     });
   }
 
@@ -375,6 +390,7 @@ export class Agent {
     this.#permissions = [];
     const { watches, heartbeats } = this.#waitsFor;
     this.#waitsFor = { ...NOTHING, watches, heartbeats };
+    this.#usage = undefined;
     if (!this.isInTurn) this.#paseo.tellOfAgent(this);
     this.#become("closed");
     this.#paseo.emit("agent.close.after", { agent: this.forHooks }, by && human, by && { agentId: by.id });
@@ -398,6 +414,19 @@ export class Agent {
     this.#paseo.tellOfAgent(this);
   }
 
+  // Its provider tells what it works with from now on. `null` is a model that it doesn't know, or no level.
+  workWith(runs: { model?: string | null; thinkingOptionId?: string | null }): void {
+    this.#runs = { ...this.#runs, ...runs };
+    this.#paseo.tellOfAgent(this);
+  }
+
+  // Its provider tells the running total of its session in US dollars, or a usage without that.
+  tellCost(totalCostUsd?: number): void {
+    this.#updatedAt = Math.max(Date.now(), this.#updatedAt + 1);
+    this.#usage = { outputTokens: 1, ...(totalCostUsd !== undefined && { totalCostUsd }) };
+    this.#paseo.tellOfAgent(this);
+  }
+
   waitFor(what: Partial<typeof NOTHING>): void {
     const { subagents: _, ...before } = this.#waitsFor;
     this.#waitsFor = { ...NOTHING, ...what };
@@ -406,11 +435,19 @@ export class Agent {
     if (!isDeepStrictEqual(before, now)) this.#paseo.tellOfAgent(this);
   }
 
-  // Its first turn never begins, and Paseo tells of its end alone.
-  loseItsPrompt(outcome: PluginHookPayload<"agent.turn.after">["outcome"]): void {
+  // Its first turn never begins, and Paseo tells of its end alone. Its news of that comes first, with an id that it makes
+  // up for the turn, and which the hook lacks. `hookTakes` is what the hook waits for.
+  loseItsPrompt(
+    outcome: PluginHookPayload<"agent.turn.after">["outcome"],
+    { hookTakes }: { hookTakes?: Promise<void> } = {},
+  ): void {
     this.firstPrompt = "lost";
-    this.#paseo.emit("agent.turn.after", { agent: this.forHooks, turnId: null, outcome }, system);
+    this.#settledTurnId = crypto.randomUUID();
+    if (outcome.kind === "failed") this.#lastError = outcome.error.message;
     this.#become(outcome.kind === "failed" ? "error" : "idle");
+    const tell = () => this.#paseo.emit("agent.turn.after", { agent: this.forHooks, turnId: null, outcome }, system);
+    if (hookTakes) void hookTakes.then(tell);
+    else tell();
   }
 
   get hasLostItsPrompt(): boolean {

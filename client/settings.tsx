@@ -1,4 +1,4 @@
-import { type PluginSurfaceProps, usePaseo, useRpc } from "@getpaseo/plugin/client";
+import { type PluginSurfaceProps, useRpc } from "@getpaseo/plugin/client";
 import {
   Modal,
   SettingsAction,
@@ -43,6 +43,7 @@ import { PHASES, type StageId } from "../shared/stages";
 import shipped from "../shared/tried-commit.generated.json";
 import { Button, useStyles } from "./look";
 import { useChanges } from "./use-changes";
+import { useProviders } from "./use-providers";
 
 const FIELDS: [Field, string][] = [
   ["provider", "Provider"],
@@ -80,17 +81,10 @@ const REVIEWER_NAME_LENGTH = 60;
 const NEEDS_CLAUDE = "Needs Claude, and Paseo has no Claude provider that is switched on and works.";
 
 export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
-  const paseo = usePaseo();
   const { settings, shown, saving, type, leave, press } = useChanges();
   // The id of the custom reviewer that the human is asked about.
   const [removing, setRemoving] = useState<string | null>(null);
-  const providers = useQuery({
-    queryKey: ["providers"],
-    queryFn: () => paseo.providers.waitForReady(),
-    // By default React Query keeps the screen loading for seconds before it shows an error.
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
+  const providers = useProviders();
 
   if (settings.status === "error") {
     return (

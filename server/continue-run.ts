@@ -30,6 +30,7 @@ import { valuesOfUnheard } from "./start-agents";
 import { findRowFaults } from "./start-checks";
 import { hitUsageLimit, isAtWork, readOwnState, readState } from "./states";
 import type { Stopping } from "./stop-run";
+import { endElapsedTimeOfChild, liftStop } from "./turns";
 
 // Paseo tells an agent two seconds later that a turn of its child agent has ended, also when that was stopped.
 const NEWS_TAKES_MS = 2_500;
@@ -239,6 +240,7 @@ export function continueRuns(
         toArchive.push(child.id);
         child.lastTurn = { kind: "canceled" };
         child.promptLost = true;
+        endElapsedTimeOfChild(child);
       }
       for (const child of continued) {
         if (unstarted.includes(child)) continue;
@@ -316,7 +318,7 @@ export function continueRuns(
 
     const continued = runs.change(workspaceId, (run) => {
       // Before anything is sent, because turns in a stopped run are cancelled.
-      delete run.stopped;
+      liftStop(run);
       for (const agent of run.agents) {
         if (isLeftOut(agent)) continue;
         // For anything else, one that has reported would only get in the way of the active stage.
@@ -328,6 +330,10 @@ export function continueRuns(
           delete agent.sending;
           agent.lastTurn ??= { kind: "canceled" };
         }
+        // Before the next start of the plugin, nothing sends what is left behind.
+        const isLeftBehind = (child: StoredChild) =>
+          isUnconfirmed(child) && !toSendAgain.includes(child.id) && !messages.isUnderWay(child.id);
+        agent.children.filter(isLeftBehind).forEach(endElapsedTimeOfChild);
       }
       for (const stageAgent of run.agents) {
         for (const agent of withChildren(stageAgent)) {

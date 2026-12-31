@@ -1,7 +1,7 @@
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { roundSchema } from "./questions";
-import { STAGE_IDS, STAGE_NAMES } from "./stages";
+import { PHASE_NAMES, STAGE_IDS, STAGE_NAMES } from "./stages";
 
 export const stageIdSchema = z.enum(STAGE_IDS);
 
@@ -29,9 +29,51 @@ export const skillsSchema = z.discriminatedUnion("from", [
 
 export type SkillsView = z.infer<typeof skillsSchema>;
 
+// What an agent works with, by the ids of Paseo. What is not known is missing.
+export const usesSchema = z.object({
+  provider: z.string(),
+  model: z.string().optional(),
+  // The thinking level.
+  thinking: z.string().optional(),
+});
+
+export type Uses = z.infer<typeof usesSchema>;
+
+// Both in whole minutes, rounded down. Never moments, because the clock of a phone can differ from the server's.
+const timesSchema = z.object({ working: z.number(), elapsed: z.number() });
+
+export type Times = z.infer<typeof timesSchema>;
+
+const costSchema = z.object({
+  // In US dollars. Missing where no agent's cost is known.
+  dollars: z.number().optional(),
+  // Whether no agent lacks its cost or a part of it.
+  isComplete: z.boolean(),
+});
+
+export type Cost = z.infer<typeof costSchema>;
+
+// Of a phase and of the whole run.
+const statsSchema = z.object({
+  // Missing for an agent from before they were stored, and for a line that counts no other.
+  times: timesSchema.optional(),
+  // Missing as well until the first turn of an agent that it counts has ended.
+  cost: costSchema.optional(),
+});
+
+const statsWithUsesSchema = statsSchema.extend({
+  // What it works with now or did last. Of a stage, each different one of its stage agents once, in the order they started.
+  uses: z.array(usesSchema),
+});
+
+export type StatsView = z.infer<typeof statsSchema>;
+export type StatsWithUsesView = z.infer<typeof statsWithUsesSchema>;
+
 const childSchema = z.object({
   id: z.string(),
   name: z.string(),
+  // Missing until something is known.
+  stats: statsWithUsesSchema.optional(),
   state: z.enum(agentStates),
   // 1 for one that the stage agent started, 2 for a child agent of that one, and so on.
   depth: z.number(),
@@ -67,6 +109,8 @@ const agentSchema = z.object({
   id: z.string(),
   // What the Run tab calls it: a stage agent has the name of its stage, and a ticket agent the title of its ticket.
   name: z.string(),
+  // As for a child agent.
+  stats: statsWithUsesSchema.optional(),
   // Only for a ticket agent.
   ticketType: ticketTypeSchema.optional(),
   // Whether a fresh agent took its place through Retry. The run no longer waits for it, and its chat stays.
@@ -107,6 +151,8 @@ const agentSchema = z.object({
 const stageSchema = z.object({
   name: z.enum(STAGE_NAMES),
   state: z.enum([...agentStates, "not started"]),
+  // Missing until something is known.
+  stats: statsWithUsesSchema.optional(),
   // None as long as the stage has not started.
   agents: z.array(agentSchema),
   // Only if the human set its result by hand. On Work the map that is the end of the map, and not of one ticket.
@@ -153,6 +199,9 @@ const runSchema = z.object({
   work: z.string(),
   // In order. Work the map only once there is a map.
   stages: z.array(stageSchema),
+  // Missing until something is measured, as is each phase.
+  stats: statsSchema.optional(),
+  phaseStats: z.partialRecord(z.enum(PHASE_NAMES), statsSchema).optional(),
   // Only if there are any.
   leftovers: leftoversSchema.optional(),
   // Only while the run is stopped: the names of the agents that go on although they were to stop.
