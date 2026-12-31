@@ -394,6 +394,54 @@ test("a replaced agent ends when it is replaced, and counts in its stage", async
   expect(times()).toEqual([time(8, 8), time(4, 3), time(5, 5)]);
 });
 
+// The human logs in again before they press Continue.
+test("an agent that is started anew because it never began goes on with the elapsed time of the first try", async ({
+  paseo,
+  workspaceId,
+  shown,
+  times,
+  timesAbove,
+  pass,
+}) => {
+  await pass(0);
+  paseo.promptTakes = new Promise(() => {});
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const first = await paseo.waitForAgent("Refine");
+  first.loseItsPrompt({ kind: "failed", error: { message: "Please log in" } });
+  await expect.poll(() => shown("Refine")?.state).toBe("failed");
+  first.close();
+  await pass(minutes(120));
+  paseo.promptTakes = undefined;
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => paseo.agents.length).toBe(2);
+  await pass(minutes(5));
+  expect(times()).toEqual([time(5, 125), time(5, 125)]);
+  expect(timesAbove()).toEqual([time(5, 125), time(5, 125), undefined, undefined]);
+});
+
+test("an agent from before the update that is started anew counts from then on", async ({
+  paseo,
+  workspaceId,
+  shown,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  paseo.promptTakes = new Promise(() => {});
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const first = await paseo.waitForAgent("Refine");
+  first.loseItsPrompt({ kind: "failed", error: { message: "Please log in" } });
+  await expect.poll(() => shown("Refine")?.state).toBe("failed");
+  first.close();
+  await paseo.reloadPlugin(() => forgetStats(paseo, workspaceId));
+  await pass(minutes(120));
+  paseo.promptTakes = undefined;
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => paseo.agents.length).toBe(2);
+  await pass(minutes(5));
+  expect(times()).toEqual([time(5, 5), time(5, 5)]);
+});
+
 test("a stage ends with the last end of its agents, and an agent with the result that the human sets", async ({
   paseo,
   workspaceId,

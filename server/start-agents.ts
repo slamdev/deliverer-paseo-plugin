@@ -195,12 +195,14 @@ export function startAgentsAgain(parts: Parts, messages: Messages): Starting {
   async function startUnderNewId(workspaceId: string, agentId: string, heard: string[] = []): Promise<void> {
     let id: string | undefined;
     runs.changeAgent(agentId, (agent, run) => {
-      const { stage, skills, ticket, replaces, withAnswers, corrected, unheard = [], dismissed } = agent;
+      const { stage, skills, ticket, replaces, withAnswers, corrected, unheard = [], dismissed, startedAt } = agent;
       // The one that took its place names it.
       if (dismissed) return;
       const all = [...unheard, ...heard];
       const fresh: StoredAgent = {
         ...newAgent(stage, skills, ticket),
+        // Without a start, the earlier one is from before the update. What starts from now on counts.
+        ...(startedAt !== undefined && { startedAt }),
         ...(replaces !== undefined && { replaces }),
         ...(withAnswers && { withAnswers }),
         ...(corrected && { corrected }),
