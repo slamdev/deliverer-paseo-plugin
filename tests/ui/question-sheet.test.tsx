@@ -7,6 +7,7 @@ import { type AgentView, runSubscription, type StageView } from "../../shared/ru
 import { loadClientPart } from "./client-part";
 import { toast } from "./paseo-ui";
 import { messageBox, noPaseo, panelProps, renderInPaseo } from "./render";
+import { freeBelow, giveHeight, isShown, MadeUpKeyboard, makeScrollable, placeRunTab } from "./screen";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const nothing: Answer = { picks: [], text: "" };
@@ -105,11 +106,16 @@ beforeEach(() => {
   server = new Server();
 });
 
-async function openRunTab(round = server.round) {
+async function openRunTab(round = server.round, compact = false) {
   server.show(round);
   const RunTab = loadClientPart(server.subscriptions).panels.get("run")
     ?.Component as ComponentType<PluginWorkspacePanelProps>;
-  renderInPaseo(<RunTab {...panelProps} />, server.answer, noPaseo, server.subscriptions);
+  renderInPaseo(
+    <RunTab {...panelProps} layout={{ ...panelProps.layout, compact }} />,
+    server.answer,
+    noPaseo,
+    server.subscriptions,
+  );
   await screen.findByLabelText("Chat of agent-1");
 }
 
@@ -434,4 +440,253 @@ test("the run outline shows how many questions are open", async () => {
   expect(items("Run outline", "group")[0]).toMatch(/^Refine1 question(?!s)/);
   server.show(null);
   expect(items("Run outline", "group")[0]).toMatch(/^Refinerunning/);
+});
+
+const sheet = () => screen.getByRole("tablist", { hidden: true }).parentElement!.parentElement!;
+const chat = () => screen.getByLabelText("Chat of agent-1");
+const field = () => screen.getByRole("textbox") as HTMLTextAreaElement;
+
+function makeUpScreen() {
+  const keyboard = new MadeUpKeyboard();
+  // Above the screen's end, as with a bar of the system below the Run tab.
+  placeRunTab({ bottom: 780 });
+  return keyboard;
+}
+
+async function askOnPhone() {
+  const keyboard = makeUpScreen();
+  server.ask("round-1");
+  await openRunTab(server.round, true);
+  return keyboard;
+}
+
+test("the sheet sits right above the keyboard, in the chat's room", async () => {
+  const keyboard = await askOnPhone();
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("75%");
+  expect(isShown(chat())).toBe(true);
+
+  await keyboard.open(300);
+  expect(freeBelow(sheet())).toBe(280);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("none");
+  expect(isShown(chat())).toBe(false);
+  expect(screen.getByRole("button", { name: "Back to the run" })).toBeTruthy();
+});
+
+// As with emojis, and with a bar that is higher than what is left of the keyboard.
+test("the room below the sheet follows the keyboard's height", async () => {
+  const keyboard = await askOnPhone();
+  await keyboard.open(300);
+  await keyboard.open(420);
+  expect(freeBelow(sheet())).toBe(400);
+  await keyboard.open(200);
+  expect(freeBelow(sheet())).toBe(180);
+
+  await keyboard.open(20);
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("75%");
+  expect(isShown(chat())).toBe(true);
+});
+
+test("the room below the sheet follows the Run tab to another place on the screen", async () => {
+  const keyboard = await askOnPhone();
+  await keyboard.open(300);
+  await keyboard.close();
+  placeRunTab({ bottom: 700 });
+  await keyboard.open(300);
+  expect(freeBelow(sheet())).toBe(200);
+});
+
+test("opening and closing the keyboard keeps the question, the answer and the field with its focus", async () => {
+  const keyboard = await askOnPhone();
+  press("button", "Next");
+  press("checkbox", "The kitchen");
+  const before = field();
+  before.focus();
+  type("Also the");
+
+  await keyboard.open(300);
+  expect(field()).toBe(before);
+  expect(document.activeElement).toBe(before);
+  type("Also the waiters");
+  await keyboard.close();
+  expect(field()).toBe(before);
+  expect(document.activeElement).toBe(before);
+  expect(before.value).toBe("Also the waiters");
+  expect(screen.getByText("2 of 3: Who gets a reminder")).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "The kitchen" }).getAttribute("aria-checked")).toBe("true");
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("75%");
+  expect(isShown(chat())).toBe(true);
+});
+
+test("the sheet is lifted in the wide layout too, beside the run outline", async () => {
+  const keyboard = makeUpScreen();
+  server.ask("round-1");
+  await openRunTab();
+  expect(getComputedStyle(sheet()).maxHeight).toBe("60%");
+  const outline = screen.getByRole("group", { name: "Run outline" });
+  const belowOutline = freeBelow(outline);
+
+  await keyboard.open(300);
+  expect(freeBelow(sheet())).toBe(280);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("none");
+  expect(isShown(chat())).toBe(false);
+  expect(isShown(outline)).toBe(true);
+  expect(freeBelow(outline)).toBe(belowOutline);
+
+  await keyboard.close();
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("60%");
+  expect(isShown(chat())).toBe(true);
+});
+
+test("a problem with saving shows in the lifted sheet", async () => {
+  const keyboard = await askOnPhone();
+  await keyboard.open(300);
+  server.refused = "The disk is full";
+  type("Until noon");
+  const problem = await screen.findByRole("alert");
+  expect(problem.textContent).toBe("Your answers are not saved: The disk is full");
+  expect(sheet().contains(problem)).toBe(true);
+  expect(freeBelow(sheet())).toBe(280);
+});
+
+// Paseo lifts its message box, and would do so on top of what the plugin leaves free.
+test("with the keyboard open, only the sheet is lifted, and as soon as it is back", async () => {
+  const keyboard = await askOnPhone();
+  await keyboard.open(300);
+  press("button", "Chat");
+  expect(isShown(chat())).toBe(true);
+  expect(freeBelow(chat())).toBe(0);
+
+  press("button", "Back to the questions");
+  expect(freeBelow(sheet())).toBe(280);
+  expect(isShown(chat())).toBe(false);
+
+  press("button", "Chat");
+  server.ask("round-2", questions.slice(2));
+  expect(screen.getByText("1 of 1: The largest party")).toBeTruthy();
+  expect(freeBelow(sheet())).toBe(280);
+  expect(isShown(chat())).toBe(false);
+});
+
+// No event tells of it then.
+test("a chat that opens under an open keyboard has its sheet lifted", async () => {
+  const keyboard = makeUpScreen();
+  await keyboard.open(300);
+  server.ask("round-1");
+  await openRunTab(server.round, true);
+  await waitFor(() => expect(freeBelow(sheet())).toBe(280));
+  expect(isShown(chat())).toBe(false);
+});
+
+// What scrolls in the sheet. The text field is at its end, so scrolled down to 900 it is in view.
+function scrollingPart() {
+  const part = sheet().children[1] as HTMLElement;
+  makeScrollable(part, 900);
+  return part;
+}
+
+function putCursorAt(place: number) {
+  field().setSelectionRange(place, place);
+  fireEvent.select(field());
+}
+
+async function openForTheField() {
+  const keyboard = await askOnPhone();
+  const part = scrollingPart();
+  act(() => field().focus());
+  await keyboard.open(300);
+  return { keyboard, part };
+}
+
+test("the text field is scrolled into view when the keyboard opens for it, and when that changes its height", async () => {
+  const { keyboard, part } = await openForTheField();
+  expect(part.scrollTop).toBe(900);
+  part.scrollTop = 100;
+  await keyboard.open(420);
+  expect(part.scrollTop).toBe(900);
+});
+
+test("the text field is scrolled into view when it grows, and not at every letter", async () => {
+  const { part } = await openForTheField();
+  await giveHeight(field(), 44);
+  part.scrollTop = 100;
+  type("In the");
+  await giveHeight(field(), 44);
+  expect(part.scrollTop).toBe(100);
+  type("In the morning, before the sun gets to the beds");
+  await giveHeight(field(), 62);
+  expect(part.scrollTop).toBe(900);
+
+  // A line less.
+  part.scrollTop = 100;
+  type("In the");
+  await giveHeight(field(), 44);
+  expect(part.scrollTop).toBe(100);
+});
+
+test("a text higher than the sheet is scrolled to its end only while the human types there", async () => {
+  const { part } = await openForTheField();
+  await giveHeight(part, 280);
+  part.scrollTop = 100;
+  type("A long answer");
+  putCursorAt(13);
+  await giveHeight(field(), 400);
+  expect(part.scrollTop).toBe(900);
+
+  part.scrollTop = 500;
+  type("A very long answer");
+  putCursorAt(7);
+  await giveHeight(field(), 418);
+  expect(part.scrollTop).toBe(500);
+});
+
+test("a keyboard that is not there for the text field leaves the sheet where it is scrolled to", async () => {
+  const keyboard = await askOnPhone();
+  const part = scrollingPart();
+  await keyboard.open(300);
+  expect(part.scrollTop).toBe(0);
+});
+
+test("the next question's text field does not take the focus by itself", async () => {
+  await openForTheField();
+  press("button", "Next");
+  expect(screen.getByText("2 of 3: Who gets a reminder")).toBeTruthy();
+  expect(document.activeElement).toBe(document.body);
+});
+
+// The only taps with which react-native-web shows whether the sheet's scroll view leaves taps to what is in it: on an
+// empty place, while it still scrolls. On a phone, a tap on an empty place closes the keyboard either way.
+function tapWhileItScrolls(part: HTMLElement) {
+  const touch = { identifier: 1, target: part, clientX: 10, clientY: 10, pageX: 10, pageY: 10 };
+  fireEvent.scroll(part);
+  fireEvent.touchStart(part, { touches: [touch], changedTouches: [touch] });
+  fireEvent.scroll(part);
+  fireEvent.touchEnd(part, { touches: [], changedTouches: [touch] });
+}
+
+// As with Android's floating one, whose height is zero less the system's bar.
+test("a keyboard that covers nothing has the sheet let taps through, and doesn't lift it", async () => {
+  const keyboard = await askOnPhone();
+  const part = scrollingPart();
+  act(() => field().focus());
+  await keyboard.open(-20);
+  tapWhileItScrolls(part);
+  expect(document.activeElement).toBe(field());
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("75%");
+  expect(isShown(chat())).toBe(true);
+  expect(part.scrollTop).toBe(0);
+});
+
+test("once the keyboard has closed, the sheet no longer has the setting that lets taps through", async () => {
+  const keyboard = await askOnPhone();
+  const part = scrollingPart();
+  await keyboard.open(-20);
+  await keyboard.close();
+  act(() => field().focus());
+  tapWhileItScrolls(part);
+  expect(document.activeElement).toBe(document.body);
 });
