@@ -151,7 +151,6 @@ export function roundsBesideWork(run: StoredRun): OpenRound[] {
 export const findRound = ({ agents }: StoredRun, roundId: string) =>
   agents.flatMap(({ rounds }) => rounds).find(({ id }) => id === roundId);
 
-/** What Spec reported last. */
 export const findSpecReport = ({ agents }: StoredRun) =>
   agents.findLast(({ stage, report }) => stage === "spec" && report)?.report;
 

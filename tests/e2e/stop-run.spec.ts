@@ -1,7 +1,7 @@
 import type { Script } from "../../dev/fake-script";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { deliver, report } from "./play-run";
+import { deliver, report, specTitleOf } from "./play-run";
 import { cli, expect, goOn, test, writeScript } from "./test";
 
 const forge = "https://github.com/slamdev/booking/issues";
@@ -67,7 +67,7 @@ test("Stop run stops a stage and its child agent, which then only answer the hum
   runTab,
   workspace,
 }) => {
-  const title = `Bookings, ${workspace.title}`;
+  const title = specTitleOf(workspace);
   writeScript(workspace, scriptOf(title));
   await deliver(page, "Take bookings for tables");
 

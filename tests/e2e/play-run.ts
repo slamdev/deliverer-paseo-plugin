@@ -27,6 +27,10 @@ export const publish = (...files: string[]): Step => ({
 
 export const report = (input: object): Step => ({ tool: "deliverer_report", input: { ...input } });
 
+// Spec's report names the workspace after it. All these tests share one Paseo, so each needs a title of its own to find
+// its workspace by.
+export const specTitleOf = (workspace: { title: string }) => `Bookings, ${workspace.title}`;
+
 // Types the command in the message box of a new agent.
 export async function deliver(page: Page, args: string): Promise<void> {
   await page.keyboard.press("Control+Shift+A");

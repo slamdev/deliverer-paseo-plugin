@@ -90,9 +90,7 @@ or a run that did not reach its end or its `--until`, fails the exit code. What 
   about checks, play the run again.
 - **Points 1 and 6 don't show that the PR waited for green** before it was marked ready.
   [The order of green and ready](#the-order-of-green-and-ready) does.
-- **Point 9, the workspace's name**, compares three things: the title that Spec reported, that of its issue right after
-  the report, without a leading "Spec:", and the workspace's name at the end. They stand in `evidence/stored-run.json`,
-  `published-spec.json` and `leftovers.json`. A run whose spec can't be read on GitHub ends early.
+- **Point 9 reads the spec's title on GitHub right after Spec's report.** A run whose spec can't be read ends early.
 - **Whether the built feature is right, and what the answers said**, no point judges. The report shows the answers.
 
 ### The order of green and ready

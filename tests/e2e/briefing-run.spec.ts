@@ -1,7 +1,17 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Script } from "../../dev/fake-script";
-import { answerRound, ask, askPrReviewers, deliver, NOBODY, publish, report, PR_REVIEWERS } from "./play-run";
+import {
+  answerRound,
+  ask,
+  askPrReviewers,
+  deliver,
+  NOBODY,
+  publish,
+  report,
+  PR_REVIEWERS,
+  specTitleOf,
+} from "./play-run";
 import { expect, goOn, test, writeScript } from "./test";
 
 const folder = ".scratch/booking";
@@ -129,7 +139,7 @@ const scriptOf = (title: string): Script => [
 
 // The human types the command and from then on only answers questions.
 test("a run without a map goes from /deliver over its briefing to its summary", async ({ page, runTab, workspace }) => {
-  const title = `Bookings, ${workspace.title}`;
+  const title = specTitleOf(workspace);
   writeScript(workspace, scriptOf(title));
   await deliver(page, "Take bookings for tables");
 

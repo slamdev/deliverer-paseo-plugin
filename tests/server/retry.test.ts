@@ -724,11 +724,11 @@ test("the report of a retried Spec renames the workspace, and that of the replac
 }) => {
   const nameOf = () => paseo.workspace(workspaceId).name;
   await finish(refine, { briefing: `${forge}/1` });
-  const old = await paseo.waitForAgent("Spec");
-  await retry(old);
-  const fresh = await freshAfter(old);
+  const replaced = await paseo.waitForAgent("Spec");
+  await retry(replaced);
+  const fresh = await freshAfter(replaced);
   paseo.workspace(workspaceId).name = "My newsletter";
-  expect(await old.callTool("deliverer_report", { spec: `${forge}/2`, title: "Letters" })).toEqual(NOT_ACCEPTED);
+  expect(await replaced.callTool("deliverer_report", { spec: `${forge}/2`, title: "Letters" })).toEqual(NOT_ACCEPTED);
   await aWhile();
   expect(nameOf()).toBe("My newsletter");
   await finish(fresh, { spec: `${forge}/2`, title: "Visitors get the newsletter" });

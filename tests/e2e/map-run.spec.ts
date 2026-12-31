@@ -1,5 +1,5 @@
 import type { Script, Step } from "../../dev/fake-script";
-import { answerRound, ask, deliver, publish, report } from "./play-run";
+import { answerRound, ask, deliver, publish, report, specTitleOf } from "./play-run";
 import { expect, goOn, test, writeScript } from "./test";
 
 const folder = ".scratch/booking";
@@ -99,7 +99,7 @@ test("a run without a forge goes from /deliver over its map to its summary, and 
   runTab,
   workspace,
 }) => {
-  const title = `Bookings, ${workspace.title}`;
+  const title = specTitleOf(workspace);
   writeScript(workspace, scriptOf(title));
   await deliver(page, "Take bookings for tables");
 
