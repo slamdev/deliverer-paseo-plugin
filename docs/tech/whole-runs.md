@@ -23,7 +23,7 @@ one if the run skips it, so the last stage tried is the one before. Without it, 
 | Paseo's version, or an agent tool or hook that Refine uses                        | `rooms --until spec`                                                                                        |
 | Another agent tool or hook                                                        | `rooms --until <the stage after the first that uses it>`                                                    |
 | Refine's suffix                                                                   | `--until workTheMap` without a work, because only both show both endings                                    |
-| Where or how Refine writes into an existing issue                                 | the one above, and by hand with `--github` from issues in the test repository                               |
+| Where or how Refine writes into an existing issue                                 | `--until workTheMap`, and by hand with `--github` from issues in the test repository                        |
 | The suffix of Spec, Trim, Tickets or Implement                                    | `rooms --until <the next stage>`                                                                            |
 | Work the map                                                                      | `calendar --until spec`                                                                                     |
 | The child rules                                                                   | `rooms --until settle`                                                                                      |
