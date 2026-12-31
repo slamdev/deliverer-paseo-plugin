@@ -34,7 +34,7 @@ interface Begun {
   isHalted?: boolean;
 }
 
-const openTurnOf = ({ turns }: AnyAgent) => turns?.find(({ endedAt }) => endedAt === undefined);
+export const openTurnOf = ({ turns }: AnyAgent) => turns?.find(({ endedAt }) => endedAt === undefined);
 
 // Counts the time of a turn from now on.
 function startCounting(run: StoredRun, agent: AnyAgent): void {

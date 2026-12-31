@@ -33,6 +33,7 @@ import { findCode } from "./stages/pr-or-branch";
 import { answersKnownTo } from "./stages/retry";
 import { statsOfAgent, statsOfChild, statsOfRun, statsOfStage } from "./stats";
 import { childrenAtUsageLimit, readChildState, readState, seenWithChildren, stageState } from "./states";
+import { openTurnOf } from "./turns";
 import { watchUnreadableRun } from "./unreadable-run";
 
 function toRounds({ stopped }: StoredRun, agent: StoredAgent): { round: RoundView | null; sentRounds: RoundView[] } {
@@ -178,7 +179,9 @@ const SEND_AGAIN_MS = 60_000;
 
 // Whether its times go on without any news of it.
 const timesMoveOn = (run: StoredRun) =>
-  !isFinished(run) || run.agents.flatMap(withChildren).some(({ inTurn }) => inTurn);
+  !isFinished(run) ||
+  // A turn that the plugin found under way at its start can be noted by its times alone.
+  run.agents.flatMap(withChildren).some((agent) => agent.inTurn || openTurnOf(agent));
 
 export function handleWatchRun(
   server: PluginServerContext,

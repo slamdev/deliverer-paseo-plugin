@@ -1032,6 +1032,37 @@ test("a finished run is sent each minute only while one of its agents is in a tu
   }
 });
 
+// The plugin's own stop of a replaced agent fails here, or it would end the turn.
+test("a finished run is sent each minute also while a replaced agent is in a turn that began during a reload", async ({
+  paseo,
+  workspaceId,
+  refine,
+  pass,
+}) => {
+  await pass(0);
+  await paseo.plugin.call(retryRpc, { agentId: refine.id, withAnswers: false, corrections: [] });
+  await expect.poll(() => paseo.agents.length).toBe(2);
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  const implement = await reachImplement(paseo, await paseo.waitForAgent("Refine"));
+  await finish(implement, code);
+  await finish(await paseo.waitForAgent("Settle"), code);
+  await finish(await paseo.waitForAgent("PR"), code);
+  await pass(5);
+  paseo.cannotStop = "This agent hangs";
+  await paseo.reloadPlugin(() => refine.startTurn(human));
+  await pass(5);
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const working = () => events.at(-1)?.run?.stages[0]?.agents[0]?.stats?.times?.working;
+  await pass(minutes(3));
+  expect(events.at(-1)?.run?.summary).toBeTruthy();
+  expect(working()).toBe(3);
+  refine.endTurn();
+  await pass(5);
+  const before = events.length;
+  await pass(minutes(5));
+  expect(events).toHaveLength(before);
+});
+
 const all = (dollars: number): Cost => ({ dollars, isComplete: true });
 const atLeast = (dollars: number): Cost => ({ dollars, isComplete: false });
 const unknown: Cost = { isComplete: false };
