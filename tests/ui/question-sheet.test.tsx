@@ -665,3 +665,10 @@ test("a keyboard that is not there for the text field leaves the sheet where it 
   await keyboard.open(300);
   expect(part.scrollTop).toBe(0);
 });
+
+test("the next question's text field does not take the focus by itself", async () => {
+  await openForTheField();
+  press("button", "Next");
+  expect(screen.getByText("2 of 3: Who gets a reminder")).toBeTruthy();
+  expect(document.activeElement).toBe(document.body);
+});

@@ -99,6 +99,7 @@ export function QuestionSheet(props: Props) {
       <ScrollView
         key={at}
         ref={scrollView}
+        keyboardShouldPersistTaps={lifted ? "handled" : "never"}
         style={{ flexShrink: 1 }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}
       >
