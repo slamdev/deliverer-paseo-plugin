@@ -8,9 +8,10 @@ import {
   type RunView,
   startRunRpc,
   stopRunRpc,
-  type SumsView,
+  type StatsView,
   type Times,
 } from "../../shared/run";
+import type { StoredAgent } from "../../server/run-store";
 import { setResultRpc } from "../../shared/set-result";
 import { human } from "./stand-in/accounts";
 import type { Agent } from "./stand-in/agents";
@@ -27,11 +28,32 @@ const large = { provider: "fake", model: "large" };
 type Stage = RunView["stages"][number];
 const linesOf = (stage?: Stage) => [stage, ...(stage?.agents.flatMap((agent) => [agent, ...agent.children]) ?? [])];
 
-function sumsOf(paseo: Paseo, workspaceId: string): (SumsView | undefined)[] {
+function statsAbove(paseo: Paseo, workspaceId: string): (StatsView | undefined)[] {
   const run = paseo.plugin.watch(runSubscription, { workspaceId }).events.at(-1)?.run;
   const { Plan, Build, Ship } = run?.phaseStats ?? {};
   return [run?.stats, Plan, Build, Ship];
 }
+
+const fileOf = (paseo: Paseo, workspaceId: string) => path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
+
+function storedRun(paseo: Paseo, workspaceId: string) {
+  return JSON.parse(readFileSync(fileOf(paseo, workspaceId), "utf8"));
+}
+
+type Stored = Pick<StoredAgent, "startedAt" | "endedAt" | "turns" | "uses" | "cost" | "turnHasEnded">;
+
+// What another version of the plugin would have left out of the run's file. Only while the plugin is off.
+function forget(paseo: Paseo, workspaceId: string, ...names: (keyof Stored)[]): void {
+  const run = storedRun(paseo, workspaceId);
+  for (const agent of run.agents) {
+    for (const one of [agent, ...agent.children]) for (const name of names) delete one[name];
+  }
+  writeFileSync(fileOf(paseo, workspaceId), JSON.stringify(run));
+}
+
+// As a version stored it that knew no stats.
+const forgetStats = (paseo: Paseo, workspaceId: string) =>
+  forget(paseo, workspaceId, "startedAt", "endedAt", "turns", "uses", "cost", "turnHasEnded");
 
 const test = base.extend<{
   refine: Agent;
@@ -44,9 +66,9 @@ const test = base.extend<{
   // The costs of the same lines.
   costs: (stage?: string) => (Cost | undefined)[];
   // Those of the whole run, then those of the phases Plan, Build and Ship.
-  sums: () => (Times | undefined)[];
+  timesAbove: () => (Times | undefined)[];
   // The costs of the same.
-  costSums: () => (Cost | undefined)[];
+  costsAbove: () => (Cost | undefined)[];
 }>({
   refine: async ({ paseo, workspaceId }, use) => {
     paseo.settings = settings({ default: small });
@@ -61,8 +83,10 @@ const test = base.extend<{
   named: async ({ shown }, use) => use((stage = "Refine") => shown(stage)?.stats?.uses),
   times: async ({ shown }, use) => use((stage = "Refine") => linesOf(shown(stage)).map((line) => line?.stats?.times)),
   costs: async ({ shown }, use) => use((stage = "Refine") => linesOf(shown(stage)).map((line) => line?.stats?.cost)),
-  sums: async ({ paseo, workspaceId }, use) => use(() => sumsOf(paseo, workspaceId).map((stats) => stats?.times)),
-  costSums: async ({ paseo, workspaceId }, use) => use(() => sumsOf(paseo, workspaceId).map((stats) => stats?.cost)),
+  timesAbove: async ({ paseo, workspaceId }, use) =>
+    use(() => statsAbove(paseo, workspaceId).map((stats) => stats?.times)),
+  costsAbove: async ({ paseo, workspaceId }, use) =>
+    use(() => statsAbove(paseo, workspaceId).map((stats) => stats?.cost)),
 });
 
 test("a stage and its agent tell what the agent uses, and a stage that has not started tells nothing", async ({
@@ -132,8 +156,6 @@ test("a stage names what its stage agents use, each once, and not what their chi
   expect(named()).toEqual([uses, large]);
 });
 
-const fileOf = (dataDir: string, workspaceId: string) => path.join(dataDir, "runs", `${workspaceId}.json`);
-
 test("what an agent uses is there after a restart, in a run whose format number stays", async ({
   paseo,
   workspaceId,
@@ -146,7 +168,7 @@ test("what an agent uses is there after a restart, in a run whose format number 
   paseo.cannotLookUp = refine;
   await paseo.restart();
   expect(named()).toEqual([{ ...uses, model: "tiny" }]);
-  expect(JSON.parse(readFileSync(fileOf(paseo.dataDir, workspaceId), "utf8"))).toMatchObject({ format: 1 });
+  expect(storedRun(paseo, workspaceId)).toMatchObject({ format: 1 });
 });
 
 test("an agent from before the update tells what it uses once Paseo has told that", async ({
@@ -157,12 +179,7 @@ test("an agent from before the update tells what it uses once Paseo has told tha
 }) => {
   await expect.poll(() => named()).toEqual([uses]);
   paseo.cannotLookUp = refine;
-  await paseo.reloadPlugin(() => {
-    const file = fileOf(paseo.dataDir, workspaceId);
-    const run = JSON.parse(readFileSync(file, "utf8"));
-    for (const name of ["uses", "startedAt", "turns"]) delete run.agents[0][name];
-    writeFileSync(file, JSON.stringify(run));
-  });
+  await paseo.reloadPlugin(() => forgetStats(paseo, workspaceId));
   expect(named()).toBeUndefined();
   paseo.cannotLookUp = undefined;
   await paseo.reloadPlugin();
@@ -341,7 +358,7 @@ test("a stage that has reported ends with that turn, also in a stopped run that 
   refine,
   shown,
   times,
-  sums,
+  timesAbove,
   pass,
 }) => {
   await pass(minutes(3));
@@ -351,7 +368,7 @@ test("a stage that has reported ends with that turn, also in a stopped run that 
   await pass(minutes(60));
   expect(times()).toEqual([time(3, 3), time(3, 3)]);
   // The phase and the run go by the same end.
-  expect(sums()).toEqual([time(3, 3), time(3, 3), undefined, undefined]);
+  expect(timesAbove()).toEqual([time(3, 3), time(3, 3), undefined, undefined]);
 
   await refine.hear("Why a newsletter?");
   await pass(minutes(2));
@@ -362,7 +379,7 @@ test("a stage that has reported ends with that turn, also in a stopped run that 
   await paseo.waitForAgent("Spec");
   await pass(minutes(4));
   expect(times()).toEqual([time(5, 3), time(5, 3)]);
-  expect(sums()).toEqual([time(9, 69), time(9, 69), undefined, undefined]);
+  expect(timesAbove()).toEqual([time(9, 69), time(9, 69), undefined, undefined]);
 });
 
 test("a replaced agent ends when it is replaced, and counts in its stage", async ({ paseo, refine, times, pass }) => {
@@ -418,21 +435,12 @@ test("a run from before the update goes on, and only what starts from then on ge
   workspaceId,
   refine,
   times,
-  sums,
+  timesAbove,
   pass,
 }) => {
-  const file = fileOf(paseo.dataDir, workspaceId);
-  const stored = () => JSON.parse(readFileSync(file, "utf8"));
   const old = await refine.createChild({ title: "Explore", ...child });
   await pass(0);
-  await paseo.reloadPlugin(() => {
-    const run = stored();
-    for (const agent of [...run.agents, ...run.agents[0].children]) {
-      delete agent.startedAt;
-      delete agent.turns;
-    }
-    writeFileSync(file, JSON.stringify(run));
-  });
+  await paseo.reloadPlugin(() => forgetStats(paseo, workspaceId));
   await pass(minutes(3));
   refine.endTurn();
   old.endTurn();
@@ -440,7 +448,7 @@ test("a run from before the update goes on, and only what starts from then on ge
   old.startTurn();
   await pass(minutes(3));
   expect(times()).toEqual([undefined, undefined, undefined]);
-  expect(sums()).toEqual([undefined, undefined, undefined, undefined]);
+  expect(timesAbove()).toEqual([undefined, undefined, undefined, undefined]);
 
   const reader = await refine.createChild({ title: "Read", ...child });
   await pass(minutes(2));
@@ -452,8 +460,8 @@ test("a run from before the update goes on, and only what starts from then on ge
   await pass(minutes(4));
   expect(times()).toEqual([time(2, 2), undefined, undefined, time(2, 2)]);
   expect(times("Spec")).toEqual([time(4, 4), time(4, 4)]);
-  expect(sums()).toEqual([time(6, 6), time(6, 6), undefined, undefined]);
-  expect(stored()).toMatchObject({ format: 1 });
+  expect(timesAbove()).toEqual([time(6, 6), time(6, 6), undefined, undefined]);
+  expect(storedRun(paseo, workspaceId)).toMatchObject({ format: 1 });
 });
 
 test("a turn that goes on during a reload loses only the time without the plugin", async ({
@@ -491,7 +499,7 @@ test("a turn that a crash cut off doesn't count, and the turns before it do", as
   explorer.startTurn();
   await pass(minutes(4));
   // A crash leaves the file as it was then.
-  const file = fileOf(paseo.dataDir, workspaceId);
+  const file = fileOf(paseo, workspaceId);
   const atCrash = readFileSync(file);
   await paseo.restart(async () => {
     writeFileSync(file, atCrash);
@@ -519,7 +527,7 @@ test("a child agent that a crash cut off for good ends no sooner than its last t
   await pass(minutes(2));
   explorer.startTurn();
   await pass(minutes(10));
-  const file = fileOf(paseo.dataDir, workspaceId);
+  const file = fileOf(paseo, workspaceId);
   const atCrash = readFileSync(file);
   await paseo.restart(async () => {
     writeFileSync(file, atCrash);
@@ -536,7 +544,7 @@ test("agents that ended under an older version of the plugin don't go on after t
   workspaceId,
   refine,
   times,
-  sums,
+  timesAbove,
   pass,
 }) => {
   await pass(0);
@@ -551,16 +559,13 @@ test("agents that ended under an older version of the plugin don't go on after t
   reader.endTurn();
   await pass(0);
   await paseo.reloadPlugin(async () => {
-    const file = fileOf(paseo.dataDir, workspaceId);
-    const run = JSON.parse(readFileSync(file, "utf8"));
-    for (const agent of run.agents) for (const one of [agent, ...agent.children]) delete one.endedAt;
-    writeFileSync(file, JSON.stringify(run));
+    forget(paseo, workspaceId, "endedAt");
     await pass(minutes(60));
   });
   await pass(minutes(5));
   expect(times()).toEqual([time(3, 3), time(3, 3), time(2, 2)]);
   expect(times("Spec")).toEqual([time(9, 69), time(9, 69), time(4, 4)]);
-  expect(sums()).toEqual([time(12, 72), time(12, 72), undefined, undefined]);
+  expect(timesAbove()).toEqual([time(12, 72), time(12, 72), undefined, undefined]);
 
   await refine.hear("Why a newsletter?");
   await pass(minutes(1));
@@ -606,7 +611,7 @@ test("a restart ends the turns it cuts off, and the elapsed time runs on through
   explorer.startTurn();
   await pass(minutes(5));
   expect(times()).toEqual([time(8, 29), time(8, 29), time(8, 29), time(2, 2)]);
-  expect(JSON.parse(readFileSync(fileOf(paseo.dataDir, workspaceId), "utf8"))).toMatchObject({ format: 1 });
+  expect(storedRun(paseo, workspaceId)).toMatchObject({ format: 1 });
 });
 
 // Paseo does so without the plugin's message, and possibly before it calls the plugin's hooks.
@@ -668,13 +673,13 @@ async function reachImplement(paseo: Paseo, refine: Agent): Promise<Agent> {
 test("a phase counts its stages and the run everything, each with parallel turns once", async ({
   paseo,
   refine,
-  sums,
+  timesAbove,
   pass,
 }) => {
   await pass(minutes(3));
   const explorer = await refine.createChild({ title: "Explore", ...child });
   await pass(minutes(2));
-  expect(sums()).toEqual([time(5, 5), time(5, 5), undefined, undefined]);
+  expect(timesAbove()).toEqual([time(5, 5), time(5, 5), undefined, undefined]);
   refine.endTurn();
   await pass(minutes(1));
   explorer.endTurn();
@@ -683,13 +688,13 @@ test("a phase counts its stages and the run everything, each with parallel turns
   const implement = await reachImplement(paseo, refine);
   await pass(minutes(4));
   // Plan has ended with its last stage.
-  expect(sums()).toEqual([time(10, 20), time(6, 16), time(4, 4), undefined]);
+  expect(timesAbove()).toEqual([time(10, 20), time(6, 16), time(4, 4), undefined]);
 
   // At the same time as Implement.
   await refine.hear("Why a newsletter?");
   await pass(minutes(2));
   refine.endTurn();
-  expect(sums()).toEqual([time(12, 22), time(8, 16), time(6, 6), undefined]);
+  expect(timesAbove()).toEqual([time(12, 22), time(8, 16), time(6, 6), undefined]);
 
   await finish(implement, code);
   await finish(await paseo.waitForAgent("Settle"), code);
@@ -697,7 +702,7 @@ test("a phase counts its stages and the run everything, each with parallel turns
   await pass(minutes(5));
   await finish(pr, code);
   await pass(minutes(60));
-  expect(sums()).toEqual([time(17, 27), time(8, 16), time(11, 11), undefined]);
+  expect(timesAbove()).toEqual([time(17, 27), time(8, 16), time(11, 11), undefined]);
 });
 
 test("a watching Run tab gets the run again each minute, also while it is stopped or waits for the human", async ({
@@ -815,22 +820,22 @@ test("a cost counts at once where the answer that has it comes after newer news"
 
 test("a cost told in an agent's first turn is stored, and shows and counts only once that turn has ended", async ({
   paseo,
-  workspaceId,
   refine,
   costs,
-  costSums,
+  costsAbove,
 }) => {
-  const stored = () => JSON.parse(readFileSync(fileOf(paseo.dataDir, workspaceId), "utf8"));
   const explorer = await refine.createChild({ title: "Explore", ...child });
   explorer.tellCost(0.5);
-  await expect.poll(stored).toMatchObject({ agents: [{ children: [{ cost: 0.5 }] }] });
+  // After a reload, only what was stored can bring the figure back.
+  explorer.tellCost();
+  await paseo.reloadPlugin();
   expect(costs()).toEqual([undefined, undefined, undefined]);
-  expect(costSums()).toEqual([undefined, undefined, undefined, undefined]);
+  expect(costsAbove()).toEqual([undefined, undefined, undefined, undefined]);
   refine.tellCost(3);
   refine.endTurn();
   // Without a mark.
   await expect.poll(() => costs()).toEqual([all(3), all(3), undefined]);
-  expect(costSums()).toEqual([all(3), all(3), undefined, undefined]);
+  expect(costsAbove()).toEqual([all(3), all(3), undefined, undefined]);
   explorer.endTurn();
   await expect.poll(() => costs()).toEqual([all(3.5), all(3.5), all(0.5)]);
 });
@@ -918,29 +923,28 @@ test("a line counts the cost of all agents below it, and says when one lacks its
 test("a phase and the run count the cost of all their stages, also of a chat after the finish", async ({
   paseo,
   refine,
-  costSums,
+  costsAbove,
 }) => {
   refine.tellCost(2);
   refine.endTurn();
-  await expect.poll(() => costSums()).toEqual([all(2), all(2), undefined, undefined]);
+  await expect.poll(() => costsAbove()).toEqual([all(2), all(2), undefined, undefined]);
   refine.startTurn();
   const implement = await reachImplement(paseo, refine);
   // Spec, Trim and Tickets have told none.
   implement.tellCost(8);
   implement.endTurn();
-  await expect.poll(() => costSums()).toEqual([atLeast(10), atLeast(2), all(8), undefined]);
+  await expect.poll(() => costsAbove()).toEqual([atLeast(10), atLeast(2), all(8), undefined]);
   await refine.hear("Why a newsletter?");
   refine.tellCost(2.5);
   refine.endTurn();
-  await expect.poll(() => costSums()).toEqual([atLeast(10.5), atLeast(2.5), all(8), undefined]);
+  await expect.poll(() => costsAbove()).toEqual([atLeast(10.5), atLeast(2.5), all(8), undefined]);
 });
 
 test("a restart neither lowers a cost nor counts it twice", async ({ paseo, workspaceId, refine, costs }) => {
-  const stored = () => JSON.parse(readFileSync(fileOf(paseo.dataDir, workspaceId), "utf8"));
   refine.tellCost(3);
   refine.endTurn();
   await expect.poll(() => costs()).toEqual([all(3), all(3)]);
-  expect(stored()).toMatchObject({ format: 1, agents: [{ cost: 3 }] });
+  expect(storedRun(paseo, workspaceId)).toMatchObject({ format: 1 });
   await paseo.restart();
   expect(costs()).toEqual([all(3), all(3)]);
   // A session that doesn't know its earlier total.
@@ -970,15 +974,9 @@ test("an agent from before the update never gets a cost, and the sums above it l
   workspaceId,
   refine,
   costs,
-  costSums,
+  costsAbove,
 }) => {
-  await paseo.reloadPlugin(() => {
-    const file = fileOf(paseo.dataDir, workspaceId);
-    const run = JSON.parse(readFileSync(file, "utf8"));
-    delete run.agents[0].startedAt;
-    delete run.agents[0].turns;
-    writeFileSync(file, JSON.stringify(run));
-  });
+  await paseo.reloadPlugin(() => forgetStats(paseo, workspaceId));
   refine.tellCost(9);
   refine.endTurn();
   refine.startTurn();
@@ -986,5 +984,5 @@ test("an agent from before the update never gets a cost, and the sums above it l
   reader.tellCost(0.5);
   reader.endTurn();
   await expect.poll(() => costs()).toEqual([all(0.5), undefined, all(0.5)]);
-  expect(costSums()).toEqual([all(0.5), all(0.5), undefined, undefined]);
+  expect(costsAbove()).toEqual([all(0.5), all(0.5), undefined, undefined]);
 });

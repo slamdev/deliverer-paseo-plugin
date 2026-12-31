@@ -6,6 +6,7 @@ import { NOTHING, tellOfItsAgents } from "./its-agents";
 import { isUnconfirmed, type Messages } from "./messages";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
+  type AnyAgent,
   findAgent,
   findAnyAgent,
   findStageAgent,
@@ -13,15 +14,12 @@ import {
   isStageAgent,
   nameOfChild,
   type RunStore,
-  type StoredAgent,
   type StoredChild,
   type StoredRun,
   withChildren,
 } from "./run-store";
 import { type Starting, valuesOfUnheard } from "./start-agents";
 import { beginTurn, closeTurn, countOn, endTurnUnheard, hadNoTurn, isByItself } from "./turns";
-
-type AnyAgent = StoredAgent | StoredChild;
 
 // Paseo calls the plugin's hooks from a moment after the server entry has returned, and says nowhere from when. After a
 // restart it also needs a moment to know again what its agents wait for.

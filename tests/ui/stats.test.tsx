@@ -1,31 +1,18 @@
 import type { PluginPaseoApi, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, test } from "vitest";
-import { type AgentView, runSubscription, type RunView, type StageView } from "../../shared/run";
+import { runSubscription, type RunView, type StageView } from "../../shared/run";
 import { loadClientPart } from "./client-part";
+import { agent, lines, outline } from "./made-up-run";
 import { noPaseo, OpenPanel, renderInPaseo } from "./render";
-import { Subscriptions, triedSkills } from "./subscriptions";
+import { Subscriptions } from "./subscriptions";
 
 type Snapshot = Awaited<ReturnType<PluginPaseoApi["providers"]["waitForReady"]>>;
 
 const skills = "0123456 · 2026-12-24";
 const opus = { provider: "claude", model: "claude-opus-5-6", thinking: "high" };
 const gpt = { provider: "codex", model: "gpt-6" };
-
-const agent = (name: string, more: Partial<AgentView> = {}): AgentView => ({
-  id: name,
-  name,
-  state: "running",
-  failure: [],
-  startedWith: "",
-  skills: triedSkills,
-  created: true,
-  round: null,
-  sentRounds: [],
-  children: [],
-  ...more,
-});
 
 let server: Subscriptions;
 
@@ -55,15 +42,15 @@ const listing = async () =>
     ],
   }) as unknown as Snapshot;
 
-const send = (stages: StageView[], sums: Pick<RunView, "stats" | "phaseStats"> = {}) =>
-  server.send(runSubscription, { run: { work: "Visitors book a table", stages, ...sums, summary: null } });
+const send = (stages: StageView[], above: Pick<RunView, "stats" | "phaseStats"> = {}) =>
+  server.send(runSubscription, { run: { work: "Visitors book a table", stages, ...above, summary: null } });
 
 async function openRunTab(
   stages: StageView[],
   waitForReady: () => Promise<Snapshot> = listing,
-  sums?: Pick<RunView, "stats" | "phaseStats">,
+  above?: Pick<RunView, "stats" | "phaseStats">,
 ) {
-  send(stages, sums);
+  send(stages, above);
   const RunTab = loadClientPart(server).panels.get("run")?.Component as ComponentType<PluginWorkspacePanelProps>;
   const answer = () => Promise.reject(new Error("The tab makes no calls"));
   await act(async () =>
@@ -71,16 +58,10 @@ async function openRunTab(
   );
 }
 
-const outline = () => within(screen.getByRole("group", { name: "Run outline" }));
-const lines = () =>
-  outline()
-    .getAllByRole("listitem")
-    .map(({ textContent }) => textContent);
-
 test("names provider, model and level after the state, and a screen reader hears only the state", async () => {
   const stats = { uses: [opus] };
   await openRunTab([
-    { name: "Refine", state: "running", stats, agents: [agent("Refine", { stats })] },
+    { name: "Refine", state: "running", stats, agents: [agent("Refine", "running", { stats })] },
     { name: "Spec", state: "not started", agents: [] },
   ]);
   await waitFor(() => expect(lines()).toEqual([`Refinerunningclaude · Opus 5.6 · high${skills}`, "Specnot started"]));
@@ -95,8 +76,8 @@ test("a stage names each combination, and a line leaves out what is not known", 
       state: "running",
       stats: { uses: [opus, gpt] },
       agents: [
-        agent("Refine", { state: "stopped", replaced: true, stats: { uses: [opus] } }),
-        agent("Refine", {
+        agent("Refine", "stopped", { replaced: true, stats: { uses: [opus] } }),
+        agent("Refine", "running", {
           id: "agent-2",
           stats: { uses: [gpt] },
           children: [
@@ -120,7 +101,7 @@ test("a stage names each combination, and a line leaves out what is not known", 
 // The first agent failed before Claude had said what "opus" stands for.
 test("a stage names a model once that Paseo knows by two ids", async () => {
   const stats = { uses: [{ ...opus, model: "opus" }, opus] };
-  await openRunTab([{ name: "Refine", state: "running", stats, agents: [agent("Refine")] }]);
+  await openRunTab([{ name: "Refine", state: "running", stats, agents: [agent("Refine", "running")] }]);
   await waitFor(() => expect(lines()).toEqual([`Refinerunningclaude · Opus 5.6 · high${skills}`]));
 });
 
@@ -128,7 +109,7 @@ test("names the model by its id until Paseo has listed its providers, and where 
   const stats = { uses: [opus] };
   const byId = `Refinerunningclaude · claude-opus-5-6 · high${skills}`;
   const { promise, resolve } = Promise.withResolvers<Snapshot>();
-  const stages: StageView[] = [{ name: "Refine", state: "running", stats, agents: [agent("Refine")] }];
+  const stages: StageView[] = [{ name: "Refine", state: "running", stats, agents: [agent("Refine", "running")] }];
   await openRunTab(stages, () => promise);
   await waitFor(() => expect(lines()).toEqual([byId]));
   await act(async () => resolve(await listing()));
@@ -151,7 +132,7 @@ test.for([
   [{ working: 50, elapsed: 42 }, "50 min of 42 min"],
 ] as const)("shows the times %o as %s", async ([times, words]) => {
   const stats = { times, uses: [] };
-  await openRunTab([{ name: "Refine", state: "running", stats, agents: [agent("Refine")] }]);
+  await openRunTab([{ name: "Refine", state: "running", stats, agents: [agent("Refine", "running")] }]);
   expect(lines()).toEqual([`Refinerunning${words}${skills}`]);
 });
 
@@ -163,7 +144,7 @@ test("the times stand before the provider, and what has not started shows none",
       name: "Work the map",
       state: "running",
       stats: line(8, 9),
-      agents: [agent("What does the law ask?", { stats: line(5, 6), children: [explorer] })],
+      agents: [agent("What does the law ask?", "running", { stats: line(5, 6), children: [explorer] })],
       waitingTickets: [{ reference: "#12", title: "How often is there a mail?", type: "grilling" }],
     },
     { name: "Spec", state: "not started", agents: [] },
@@ -192,7 +173,7 @@ test.for([
   [undefined, ""],
 ] as const)("shows the cost %o as “%s” between the times and the provider", async ([cost, words]) => {
   const stats = { times: { working: 42, elapsed: 185 }, ...(cost && { cost }), uses: [opus] };
-  await openRunTab([{ name: "Refine", state: "running", stats, agents: [agent("Refine")] }]);
+  await openRunTab([{ name: "Refine", state: "running", stats, agents: [agent("Refine", "running")] }]);
   await waitFor(() =>
     expect(lines()).toEqual([`Refinerunning42 min of 3 h 5 min${words} · claude · Opus 5.6 · high${skills}`]),
   );
@@ -202,16 +183,16 @@ const beside = (element: HTMLElement) => element.nextElementSibling?.textContent
 
 test("the run's stats stand beside its title and a phase's beside its heading, which keeps its name", async () => {
   const stages: StageView[] = [
-    { name: "Refine", state: "finished", agents: [agent("Refine", { state: "finished" })] },
-    { name: "Implement", state: "running", agents: [agent("Implement")] },
+    { name: "Refine", state: "finished", agents: [agent("Refine", "finished")] },
+    { name: "Implement", state: "running", agents: [agent("Implement", "running")] },
     { name: "Merge", state: "not started", agents: [] },
   ];
-  const sums = (working: number, elapsed: number) => ({ times: { working, elapsed } });
+  const spent = (working: number, elapsed: number) => ({ times: { working, elapsed } });
   await openRunTab(stages, listing, {
-    stats: { ...sums(42, 185), cost: { dollars: 4.1, isComplete: false } },
+    stats: { ...spent(42, 185), cost: { dollars: 4.1, isComplete: false } },
     phaseStats: {
-      Plan: { ...sums(12, 12), cost: { dollars: 4.1, isComplete: true } },
-      Build: { ...sums(30, 45), cost: { isComplete: false } },
+      Plan: { ...spent(12, 12), cost: { dollars: 4.1, isComplete: true } },
+      Build: { ...spent(30, 45), cost: { isComplete: false } },
     },
   });
   const phases = () =>
@@ -226,7 +207,7 @@ test("the run's stats stand beside its title and a phase's beside its heading, w
   expect(outline().getByRole("heading", { name: "Build", level: 2 })).toBeTruthy();
   expect(beside(screen.getByText("Run"))).toBe("42 min of 3 h 5 min · $4.10+");
 
-  await act(async () => send(stages, { stats: sums(43, 186), phaseStats: { Build: sums(31, 46) } }));
+  await act(async () => send(stages, { stats: spent(43, 186), phaseStats: { Build: spent(31, 46) } }));
   expect(phases()).toEqual([
     ["Plan", undefined],
     ["Build", "31 min of 46 min"],

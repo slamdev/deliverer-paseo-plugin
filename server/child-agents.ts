@@ -5,6 +5,7 @@ import { agentSettings, providerAndModel } from "./agent-config";
 import { addChildWorkspace, readChildWorkspace } from "./child-workspaces";
 import { noLongerWaits } from "./dismiss";
 import { currentBranch } from "./git";
+import { noteStatsOf } from "./note-stats";
 import type { Settings } from "./parts";
 import { listByLabels, type PaseoAgents } from "./paseo-agents";
 import {
@@ -63,7 +64,7 @@ function whyRefused(chosen: Partial<SettingsRow>, { children, reviewers }: Rows)
   return `This agent was not created. ${right.join(" ")} Create it again with exactly these.`;
 }
 
-interface Child extends Pick<StoredChild, "id" | "parentId" | "title" | "workspaceId" | "created" | "uses" | "cost"> {
+interface Child extends Pick<StoredChild, "id" | "parentId" | "title" | "workspaceId" | "created"> {
   cwd: string;
 }
 
@@ -90,15 +91,14 @@ export async function adoptChildren(paseo: Paseo, runs: RunStore, agents: PaseoA
       const { id, title, workspaceId = null, cwd } = agent;
       try {
         if (!findAnyAgent(run, id)) {
-          // Whoever stores what an agent uses and costs heard of this one before the run knew it.
-          const { isGone, uses, cost } = await agents.look(id);
-          const stats = { ...(uses && { uses }), ...(cost !== undefined && { cost }) };
-          const known = { id, parentId, title, workspaceId, cwd, created: !isGone, ...stats };
-          const add = await readChild(paseo, run, known);
+          const { isGone } = await agents.look(id);
+          const add = await readChild(paseo, run, { id, parentId, title, workspaceId, cwd, created: !isGone });
           runs.change(run.workspaceId, (current) => {
             const stageAgent = findStageAgent(current, parentId);
             if (stageAgent && !findAnyAgent(current, id)) add(stageAgent.children, current);
           });
+          // Paseo told of this one before the run knew it.
+          noteStatsOf(runs, agents, id);
         }
         await adopt(id);
       } catch (error) {

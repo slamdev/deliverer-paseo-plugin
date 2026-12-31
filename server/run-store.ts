@@ -150,7 +150,7 @@ const anyAgentShape = {
   // What it works with, or did last.
   uses: usesSchema.loose().optional(),
   // Whether one of its turns has ended, also by a restart or a close, which leave neither an id nor a lasting `lastTurn`.
-  hadTurn: z.boolean().optional(),
+  turnHasEnded: z.boolean().optional(),
   // The highest running total of its session, in US dollars, that its provider has told. Missing until there is one.
   cost: z.number().optional(),
   // When the run took it up. Missing for one from before this was stored, which never gets times. All moments are in
@@ -309,6 +309,7 @@ const storedRunSchema = z.looseObject({
 export type StoredRun = z.infer<typeof storedRunSchema>;
 export type StoredAgent = StoredRun["agents"][number];
 export type StoredChild = StoredAgent["children"][number];
+export type AnyAgent = StoredAgent | StoredChild;
 export type StoredChildWorkspace = z.infer<typeof storedChildWorkspaceSchema>;
 export type KnownBranch = z.infer<typeof knownBranchSchema>;
 export type StoredTicket = z.infer<typeof storedTicketSchema>;

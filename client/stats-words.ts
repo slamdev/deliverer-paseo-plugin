@@ -1,5 +1,5 @@
 import { labelOfModel, type Provider } from "../shared/choices";
-import type { Cost, StatsView, SumsView, Times, Uses } from "../shared/run";
+import type { Cost, StatsView, StatsWithUsesView, Times, Uses } from "../shared/run";
 
 const SEPARATOR = " · ";
 
@@ -22,13 +22,13 @@ const nameCost = ({ dollars, isComplete }: Cost) =>
   dollars === undefined ? "no cost" : `$${dollars.toFixed(2)}${isComplete ? "" : "+"}`;
 
 // The stats of a phase or of the whole run in words.
-export const describeSums = ({ times, cost }: SumsView): string =>
+export const describeStats = ({ times, cost }: StatsView): string =>
   [times && nameTimes(times), cost && nameCost(cost)].filter(Boolean).join(SEPARATOR);
 
 // The stats of any other line in words. `providers` is empty until Paseo has listed them.
-export const describeStats = ({ uses, ...sums }: StatsView, providers: Provider[]): string =>
+export const describeStatsWithUses = ({ uses, ...stats }: StatsWithUsesView, providers: Provider[]): string =>
   [
-    describeSums(sums),
+    describeStats(stats),
     // Paseo can know one model by several ids.
     [...new Set(uses.map((one) => nameUses(one, providers)))].join(", "),
   ]

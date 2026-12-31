@@ -93,7 +93,6 @@ export function Page({ look, title, children }: { look: Look; title: string; chi
 interface HeaderProps {
   look: Look;
   title: string;
-  // The stats beside the title.
   stats?: string | undefined;
   detail: string;
   // The way back, before the title.

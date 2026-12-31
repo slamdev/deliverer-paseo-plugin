@@ -5,24 +5,11 @@ import { beforeEach, expect, test } from "vitest";
 import type { RoundView } from "../../shared/questions";
 import { type AgentView, runSubscription, type StageView } from "../../shared/run";
 import { loadClientPart } from "./client-part";
+import { agent, lines, outline } from "./made-up-run";
 import { noPaseo, OpenPanel, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const work = "Customers collect points with every order";
-
-const agent = (name: string, state: AgentView["state"], more: Partial<AgentView> = {}): AgentView => ({
-  id: name,
-  name,
-  state,
-  failure: [],
-  startedWith: work,
-  skills: triedSkills,
-  created: true,
-  round: null,
-  sentRounds: [],
-  children: [],
-  ...more,
-});
 
 const round = (count: number): RoundView => ({
   id: `round of ${count}`,
@@ -55,7 +42,6 @@ async function openRunTab(props: Partial<PluginWorkspacePanelProps> & { kept?: {
 }
 
 const shownChat = () => screen.queryByLabelText(/^Chat of /)?.getAttribute("aria-label");
-const outline = () => within(screen.getByRole("group", { name: "Run outline" }));
 const press = (button: HTMLElement) => fireEvent.click(button);
 const pressLine = (name: string) => press(outline().getByRole("button", { name: new RegExp(`^${name},`) }));
 const strip = () => within(screen.getByRole("list", { name: "Elsewhere in this run" }));
@@ -88,11 +74,6 @@ test("stays on an earlier stage when the run moves on, until the human goes back
 
 const map = (state: StageView["state"], ...agents: AgentView[]): StageView => ({ name: "Work the map", state, agents });
 const [provider, worth, page] = ["What the provider allows", "What a point is worth", "How the page looks"] as const;
-
-const lines = () =>
-  outline()
-    .getAllByRole("listitem")
-    .map(({ textContent }) => textContent);
 
 // A stage with one agent is that agent, so the two share a line.
 test("lists the agents of a stage under it only when there are several", async () => {
