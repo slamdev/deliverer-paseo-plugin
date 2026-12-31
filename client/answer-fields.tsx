@@ -3,18 +3,22 @@ import { Text, View } from "react-native";
 import { type Answer, type Question, shownOptions } from "../shared/questions";
 import { type Look, useStyles } from "./look";
 import { OptionRow } from "./option-row";
+import { type LiftedPlace, useFieldInView } from "./use-field-in-view";
 
 interface Props {
   look: Look;
   question: Question;
   answer: Answer;
   onChange: (answer: Answer) => void;
+  // Left out where Paseo handles the on-screen keyboard.
+  place?: LiftedPlace;
 }
 
 // What the human can answer to one question: its options, and their own words.
-export function AnswerFields({ look, question, answer, onChange }: Props) {
+export function AnswerFields({ look, question, answer, onChange, place }: Props) {
   const styles = useStyles(look);
   const { colors } = styles;
+  const field = useFieldInView(answer.text, place);
   const { title, multiple = false, recommended, why } = question;
 
   function press(label: string) {
@@ -43,6 +47,7 @@ export function AnswerFields({ look, question, answer, onChange }: Props) {
         ))}
       </View>
       <TextInput
+        {...field}
         accessibilityLabel={`Own words: ${title}`}
         placeholder={answer.picks.length > 0 ? "Add a remark" : "Or answer in your own words"}
         placeholderTextColor={colors.foregroundMuted}
