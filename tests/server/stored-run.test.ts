@@ -289,6 +289,7 @@ test("a run is one file with a format number", async ({ paseo, workspaceId }) =>
             lastTurn: { kind: "completed" },
             endedTurnId: expect.any(String),
             uses: { provider: "fake", model: "large" },
+            hadTurn: true,
             startedAt: expect.any(Number),
             endedAt: expect.any(Number),
             turns: [{ beganAt: expect.any(Number), endedAt: expect.any(Number) }],

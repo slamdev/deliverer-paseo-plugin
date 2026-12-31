@@ -2,11 +2,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   continueRunRpc,
+  type Cost,
   retryRpc,
   runSubscription,
   type RunView,
   startRunRpc,
   stopRunRpc,
+  type SumsView,
   type Times,
 } from "../../shared/run";
 import { setResultRpc } from "../../shared/set-result";
@@ -22,16 +24,29 @@ const child = { provider: "fake/small", settings: { modeId: "auto", thinkingOpti
 const uses = { provider: "fake", model: "small", thinking: "high" };
 const large = { provider: "fake", model: "large" };
 
+type Stage = RunView["stages"][number];
+const linesOf = (stage?: Stage) => [stage, ...(stage?.agents.flatMap((agent) => [agent, ...agent.children]) ?? [])];
+
+function sumsOf(paseo: Paseo, workspaceId: string): (SumsView | undefined)[] {
+  const run = paseo.plugin.watch(runSubscription, { workspaceId }).events.at(-1)?.run;
+  const { Plan, Build, Ship } = run?.phaseStats ?? {};
+  return [run?.stats, Plan, Build, Ship];
+}
+
 const test = base.extend<{
   refine: Agent;
   // What a Run tab that is opened now shows of a stage.
-  shown: (stage: string) => RunView["stages"][number] | undefined;
+  shown: (stage: string) => Stage | undefined;
   // What it names on the line of a stage.
   named: (stage?: string) => unknown;
   // The times on the line of a stage, then on those of its agents, each before its child agents.
   times: (stage?: string) => (Times | undefined)[];
+  // The costs of the same lines.
+  costs: (stage?: string) => (Cost | undefined)[];
   // Those of the whole run, then those of the phases Plan, Build and Ship.
   sums: () => (Times | undefined)[];
+  // The costs of the same.
+  costSums: () => (Cost | undefined)[];
 }>({
   refine: async ({ paseo, workspaceId }, use) => {
     paseo.settings = settings({ default: small });
@@ -44,18 +59,10 @@ const test = base.extend<{
       return events.at(-1)?.run?.stages.find(({ name }) => name === stage);
     }),
   named: async ({ shown }, use) => use((stage = "Refine") => shown(stage)?.stats?.uses),
-  times: async ({ shown }, use) =>
-    use((name = "Refine") => {
-      const stage = shown(name);
-      const lines = stage?.agents.flatMap((agent) => [agent, ...agent.children]) ?? [];
-      return [stage, ...lines].map((line) => line?.stats?.times);
-    }),
-  sums: async ({ paseo, workspaceId }, use) =>
-    use(() => {
-      const run = paseo.plugin.watch(runSubscription, { workspaceId }).events.at(-1)?.run;
-      const { Plan, Build, Ship } = run?.phaseStats ?? {};
-      return [run?.stats, Plan, Build, Ship].map((stats) => stats?.times);
-    }),
+  times: async ({ shown }, use) => use((stage = "Refine") => linesOf(shown(stage)).map((line) => line?.stats?.times)),
+  costs: async ({ shown }, use) => use((stage = "Refine") => linesOf(shown(stage)).map((line) => line?.stats?.cost)),
+  sums: async ({ paseo, workspaceId }, use) => use(() => sumsOf(paseo, workspaceId).map((stats) => stats?.times)),
+  costSums: async ({ paseo, workspaceId }, use) => use(() => sumsOf(paseo, workspaceId).map((stats) => stats?.cost)),
 });
 
 test("a stage and its agent tell what the agent uses, and a stage that has not started tells nothing", async ({
@@ -175,6 +182,24 @@ test("a child agent that Paseo created without the plugin tells what it uses", a
     () => createNow(),
   );
   await expect.poll(added).toMatchObject([{ name: "Explore" }, { name: "Read", stats: { uses: [uses] } }]);
+});
+
+test("a child agent that the plugin finds late brings the cost that Paseo told before", async ({
+  paseo,
+  refine,
+  costs,
+}) => {
+  let createNow = () => {};
+  paseo.createTakes = new Promise((resolve) => (createNow = resolve));
+  await paseo.reloadPlugin(
+    () =>
+      void refine.createChild({ title: "Explore", ...child }).then((explorer) => {
+        explorer.tellCost(2);
+        explorer.endTurn();
+      }),
+    () => createNow(),
+  );
+  await expect.poll(() => costs()).toEqual([all(2), all(2), all(2)]);
 });
 
 test("an older answer of Paseo doesn't replace what it told since", async ({ paseo, refine, named }) => {
@@ -644,4 +669,210 @@ test("a finished run is sent each minute only while one of its agents is in a tu
     await pass(5);
     await atRest();
   }
+});
+
+const all = (dollars: number): Cost => ({ dollars, isComplete: true });
+const atLeast = (dollars: number): Cost => ({ dollars, isComplete: false });
+const unknown: Cost = { isComplete: false };
+
+test("an agent costs the highest figure that its provider has told", async ({ paseo, workspaceId, refine }) => {
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  const shows = () => events.at(-1)?.run?.stages[0]?.agents[0]?.stats?.cost;
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+  refine.tellCost(2.5);
+  refine.endTurn();
+  await expect.poll(shows).toEqual(all(2.5));
+  refine.startTurn();
+  for (const lower of [undefined, 0, 1.25]) {
+    refine.tellCost(lower);
+    await settled();
+    expect(shows()).toEqual(all(2.5));
+  }
+  refine.tellCost(4);
+  await expect.poll(shows).toEqual(all(4));
+});
+
+// The turn that begins at once can tell a usage without the figure before the plugin is done with the news of the last one.
+test("a cost counts also where a usage without one follows it at once", async ({ refine, costs }) => {
+  refine.tellCost(3);
+  refine.endTurn();
+  refine.startTurn();
+  refine.tellCost();
+  await expect.poll(() => costs()).toEqual([all(3), all(3)]);
+});
+
+test("a cost told in an agent's first turn is stored, and shows and counts only once that turn has ended", async ({
+  paseo,
+  workspaceId,
+  refine,
+  costs,
+  costSums,
+}) => {
+  const stored = () => JSON.parse(readFileSync(fileOf(paseo.dataDir, workspaceId), "utf8"));
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  explorer.tellCost(0.5);
+  await expect.poll(stored).toMatchObject({ agents: [{ children: [{ cost: 0.5 }] }] });
+  expect(costs()).toEqual([undefined, undefined, undefined]);
+  expect(costSums()).toEqual([undefined, undefined, undefined, undefined]);
+  refine.tellCost(3);
+  refine.endTurn();
+  // Without a mark.
+  await expect.poll(() => costs()).toEqual([all(3), all(3), undefined]);
+  expect(costSums()).toEqual([all(3), all(3), undefined, undefined]);
+  explorer.endTurn();
+  await expect.poll(() => costs()).toEqual([all(3.5), all(3.5), all(0.5)]);
+});
+
+// The plugin continues the agent with a message, or Paseo does it itself.
+test.for([false, true])(
+  "a restart ends the first turn that it cuts off, resumed by Paseo: %s",
+  async (resumes, { paseo, refine, costs }) => {
+    paseo.config.resumeOnStartup = resumes;
+    const explorer = await refine.createChild({ title: "Explore", ...child });
+    refine.tellCost(3);
+    await expect.poll(() => costs()).toEqual([undefined, undefined, undefined]);
+    await paseo.restart();
+    if (!resumes) {
+      await expect.poll(() => [refine, explorer].map(({ messages }) => messages.length)).toEqual([1, 1]);
+      refine.startTurn();
+      explorer.startTurn();
+    }
+    await expect.poll(() => costs()).toEqual([atLeast(3), atLeast(3), unknown]);
+  },
+);
+
+test("an agent lacks its cost once a turn has ended without one, also a failed one", async ({
+  paseo,
+  workspaceId,
+  refine,
+  costs,
+}) => {
+  refine.tellCost();
+  await expect.poll(() => costs()).toEqual([undefined, undefined]);
+  refine.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+  await expect.poll(() => costs()).toEqual([unknown, unknown]);
+  // Its next turn doesn't change that.
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => refine.messages).toHaveLength(1);
+  refine.startTurn();
+  await new Promise(setImmediate);
+  expect(costs()).toEqual([unknown, unknown]);
+  // Claude's provider tells it just before the failure.
+  refine.tellCost(1.5);
+  refine.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+  await expect.poll(() => costs()).toEqual([all(1.5), all(1.5)]);
+});
+
+test("an agent lacks nothing while its first turn goes on through a reload", async ({ paseo, refine, costs, pass }) => {
+  await pass(0);
+  await paseo.reloadPlugin();
+  // The plugin catches up in several steps.
+  await pass(5);
+  expect(costs()).toEqual([undefined, undefined]);
+  refine.endTurn();
+  await expect.poll(() => costs()).toEqual([unknown, unknown]);
+});
+
+test("a line counts the cost of all agents below it, and says when one lacks its own", async ({
+  paseo,
+  refine,
+  costs,
+}) => {
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  const reader = await explorer.createChild({ title: "Read", ...child });
+  const looker = await refine.createChild({ title: "Look", ...child });
+  refine.tellCost(4);
+  refine.endTurn();
+  reader.tellCost(0.5);
+  reader.endTurn();
+  // Those in their first turn lack nothing so far.
+  await expect.poll(() => costs()).toEqual([all(4.5), all(4.5), all(0.5), all(0.5), undefined]);
+  explorer.endTurn();
+  await expect.poll(() => costs()).toEqual([atLeast(4.5), atLeast(4.5), atLeast(0.5), all(0.5), undefined]);
+  explorer.tellCost(0.25);
+  looker.endTurn();
+  await expect.poll(() => costs()).toEqual([atLeast(4.75), atLeast(4.75), all(0.75), all(0.5), unknown]);
+  looker.tellCost(2);
+  await expect.poll(() => costs()).toEqual([all(6.75), all(6.75), all(0.75), all(0.5), all(2)]);
+
+  await paseo.plugin.call(retryRpc, { agentId: refine.id, withAnswers: false, corrections: [] });
+  await expect.poll(() => paseo.agents.length).toBe(5);
+  const second = await paseo.waitForAgent("Refine");
+  second.tellCost(1);
+  second.endTurn();
+  await expect.poll(() => costs()).toEqual([all(7.75), all(6.75), all(0.75), all(0.5), all(2), all(1)]);
+});
+
+test("a phase and the run count the cost of all their stages, also of a chat after the finish", async ({
+  paseo,
+  refine,
+  costSums,
+}) => {
+  refine.tellCost(2);
+  refine.endTurn();
+  await expect.poll(() => costSums()).toEqual([all(2), all(2), undefined, undefined]);
+  refine.startTurn();
+  const implement = await reachImplement(paseo, refine);
+  // Spec, Trim and Tickets have told none.
+  implement.tellCost(8);
+  implement.endTurn();
+  await expect.poll(() => costSums()).toEqual([atLeast(10), atLeast(2), all(8), undefined]);
+  await refine.hear("Why a newsletter?");
+  refine.tellCost(2.5);
+  refine.endTurn();
+  await expect.poll(() => costSums()).toEqual([atLeast(10.5), atLeast(2.5), all(8), undefined]);
+});
+
+test("a restart neither lowers a cost nor counts it twice", async ({ paseo, workspaceId, refine, costs }) => {
+  const stored = () => JSON.parse(readFileSync(fileOf(paseo.dataDir, workspaceId), "utf8"));
+  refine.tellCost(3);
+  refine.endTurn();
+  await expect.poll(() => costs()).toEqual([all(3), all(3)]);
+  expect(stored()).toMatchObject({ format: 1, agents: [{ cost: 3 }] });
+  await paseo.restart();
+  expect(costs()).toEqual([all(3), all(3)]);
+  // A session that doesn't know its earlier total.
+  refine.startTurn();
+  refine.tellCost(1);
+  refine.endTurn();
+  await paseo.reloadPlugin();
+  expect(costs()).toEqual([all(3), all(3)]);
+  // One that goes on with it.
+  refine.tellCost(3.5);
+  await expect.poll(() => costs()).toEqual([all(3.5), all(3.5)]);
+});
+
+test("a cost that Paseo told while the plugin was away counts", async ({ paseo, refine, costs }) => {
+  await paseo.reloadPlugin(async () => {
+    refine.tellCost(3);
+    const explorer = await refine.createChild({ title: "Explore", ...child });
+    explorer.tellCost(0.5);
+    explorer.endTurn();
+    refine.endTurn();
+  });
+  await expect.poll(() => costs()).toEqual([all(3.5), all(3.5), all(0.5)]);
+});
+
+test("an agent from before the update never gets a cost, and the sums above it leave it out", async ({
+  paseo,
+  workspaceId,
+  refine,
+  costs,
+  costSums,
+}) => {
+  await paseo.reloadPlugin(() => {
+    const file = fileOf(paseo.dataDir, workspaceId);
+    const run = JSON.parse(readFileSync(file, "utf8"));
+    delete run.agents[0].startedAt;
+    delete run.agents[0].turns;
+    writeFileSync(file, JSON.stringify(run));
+  });
+  refine.tellCost(9);
+  refine.endTurn();
+  refine.startTurn();
+  const reader = await refine.createChild({ title: "Read", ...child });
+  reader.tellCost(0.5);
+  reader.endTurn();
+  await expect.poll(() => costs()).toEqual([all(0.5), undefined, all(0.5)]);
+  expect(costSums()).toEqual([all(0.5), all(0.5), undefined, undefined]);
 });

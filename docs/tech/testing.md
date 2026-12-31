@@ -77,6 +77,8 @@ What they don't tell at a glance:
   unless given another account from `tests/server/stand-in/accounts.ts`.
 - **How a turn ends**: `endTurn` calls the plugin's hook. After `close` and `restart`, no hook tells that the turn was
   cut off.
+- **What an agent costs** is what the test last gave it with `tellCost`, the running total of its session. Until then its
+  snapshots hold no usage, and again after `close` and `restart`, as in Paseo.
 - **Claude's two reviewers** need a row whose provider is of Claude's type, `claude` in `test.ts`.
 - **After `reloadPlugin()` or `restart()`**, subscriptions have ended, so watch anew.
 - **An error that a hook throws** fails the test at its end. A test that causes one on purpose takes it out of
@@ -182,7 +184,8 @@ Both really call tools, need no model and no login, and offer the models `large`
 
 - **The fake agent**, `dev/fake-agent.ts`, provider `fake`, stands in for any agent. Use it unless you need a reviewer.
 - **The fake Claude**, `dev/fake-claude.ts`, provider `fake-claude`, is of Claude's type, which only Claude's two
-  reviewers need. It plays only the steps `tool`, `shell`, `say` and `wait`. It can't be cancelled, and forgets what it
+  reviewers need. It also reports a cost, $0.25 more with each turn, which Paseo takes from no agent of the other kind.
+  It plays only the steps `tool`, `shell`, `say` and `wait`. It can't be cancelled, and forgets what it
   saved when Paseo ends its process.
 
 `runFakeAgent` starts one, waits for the end of its turn and returns what it said. `startFakeAgent` returns its id.

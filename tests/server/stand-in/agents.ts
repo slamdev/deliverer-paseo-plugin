@@ -58,6 +58,8 @@ export class Agent {
   model: string | undefined;
   // What its provider says it really works with, once that has said so.
   #runs: { model?: string | null; thinkingOptionId?: string | null } | undefined;
+  // What its provider last told of its use. Paseo forgets it when the agent is closed.
+  #usage: Snapshot["lastUsage"];
   // What it was sent after its first prompt, in order.
   readonly messages: { text: string; options: SendOptions }[] = [];
   #tools: AgentToolDefinition[] = [];
@@ -135,6 +137,7 @@ export class Agent {
       archivedAt: this.#archived ? new Date(0).toISOString() : null,
       lastSettledTurnId: this.#settledTurnId,
       lastError: this.#lastError,
+      lastUsage: this.#usage,
     });
   }
 
@@ -377,6 +380,7 @@ export class Agent {
     this.#permissions = [];
     const { watches, heartbeats } = this.#waitsFor;
     this.#waitsFor = { ...NOTHING, watches, heartbeats };
+    this.#usage = undefined;
     if (!this.isInTurn) this.#paseo.tellOfAgent(this);
     this.#become("closed");
     this.#paseo.emit("agent.close.after", { agent: this.forHooks }, by && human, by && { agentId: by.id });
@@ -403,6 +407,12 @@ export class Agent {
   // Its provider tells what it works with from now on. `null` is a model that it doesn't know, or no level.
   workWith(runs: { model?: string | null; thinkingOptionId?: string | null }): void {
     this.#runs = { ...this.#runs, ...runs };
+    this.#paseo.tellOfAgent(this);
+  }
+
+  // Its provider tells the running total of its session in US dollars, or a usage without that.
+  tellCost(totalCostUsd?: number): void {
+    this.#usage = { outputTokens: 1, ...(totalCostUsd !== undefined && { totalCostUsd }) };
     this.#paseo.tellOfAgent(this);
   }
 

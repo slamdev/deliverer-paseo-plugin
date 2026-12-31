@@ -6,8 +6,14 @@ import { findAnyAgent, type RunStore, withChildren } from "./run-store";
 export function noteStats(runs: RunStore, agents: PaseoAgents): void {
   function note(agentId: string): void {
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
-    const told = agents.get(agentId).uses;
-    if (!agent || !told) return;
+    if (!agent) return;
+    const { uses: told, cost } = agents.get(agentId);
+    if (cost !== undefined && cost > (agent.cost ?? 0)) {
+      runs.changeAnyAgent(agentId, (current) => {
+        current.cost = cost;
+      });
+    }
+    if (!told) return;
     // After a restart, Claude names a model that it chose itself only with its next answer.
     const { model = agent.uses?.model, ...rest } = told;
     const uses = { ...rest, ...(model && { model }) };

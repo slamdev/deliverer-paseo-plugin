@@ -44,10 +44,21 @@ const timesSchema = z.object({ working: z.number(), elapsed: z.number() });
 
 export type Times = z.infer<typeof timesSchema>;
 
+const costSchema = z.object({
+  // In US dollars. Missing where no agent's cost is known.
+  dollars: z.number().optional(),
+  // Whether no agent lacks its cost.
+  isComplete: z.boolean(),
+});
+
+export type Cost = z.infer<typeof costSchema>;
+
 // Of a phase and of the whole run.
 const sumsSchema = z.object({
   // Missing for an agent from before they were stored, and for a line that counts no other.
   times: timesSchema.optional(),
+  // Missing as well until the first turn of an agent that it counts has ended.
+  cost: costSchema.optional(),
 });
 
 const statsSchema = sumsSchema.extend({
