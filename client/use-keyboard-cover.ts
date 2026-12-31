@@ -14,9 +14,8 @@ function subscribe(onChange: () => void): () => void {
 // react-native-web has no `metrics`, but there the keyboard is never visible.
 const upperEdgeNow = () => (Keyboard.isVisible() ? Keyboard.metrics()?.screenY : undefined);
 
-// Whether the on-screen keyboard is open, and how much of a place on the screen it covers. An open one can cover nothing,
-// such as Android's floating keyboard. The place gets `ref` and `onLayout`, and must not move or shrink itself with the
-// result.
+// How much of a place on the screen the on-screen keyboard covers. An open one can cover nothing, such as Android's
+// floating keyboard. The place gets `ref` and `onLayout`, and must not move or shrink itself with the result.
 export function useKeyboardCover() {
   const ref = useRef<View>(null);
   const [lowerEdge, setLowerEdge] = useState<number>();
