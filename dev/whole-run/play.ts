@@ -238,7 +238,7 @@ export async function play(playing: Playing): Promise<void> {
     const agents = agentsOf(run);
     sayWhatIsNew(agents);
     await lookAtCode(run);
-    lookAtSpec(run);
+    await lookAtSpec(run);
 
     const failed = agents.find(({ failure }) => failure !== undefined);
     if (failed) throw new Error(`"${failed.name}" has failed: ${failed.failure}`);
