@@ -244,6 +244,8 @@ export function noteTurns(
       const hasTotal = hasBroughtTotal(seen, itsId, outcome.kind === "completed");
       closeTurn(current, { hasBegun: turnId !== null, hasTotal });
       if (turnId) current.endedTurnId = turnId;
+      // Paseo's news of this turn can have come first, and tells less of its end.
+      delete current.unheardTurn;
       delete current.notStopped;
       current.lastTurn = {
         kind: outcome.kind,

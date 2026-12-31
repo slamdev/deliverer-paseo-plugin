@@ -719,6 +719,32 @@ test("a child agent whose only turn went by without the plugin in a stopped run 
   expect(states()).toEqual(["running", "finished"]);
 });
 
+// Paseo's news of an end doesn't say that the turn was canceled. Right after a start, it can come before the hook.
+test("a child agent whose turn was canceled in a stopped run stays stopped once the run goes on", async ({
+  paseo,
+  workspaceId,
+  refine,
+  states,
+}) => {
+  const child = await refine.createChild(explore);
+  child.endTurn();
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  // The plugin would end it itself.
+  paseo.cannotStop = "This agent hangs";
+  const outcome = { kind: "canceled", reason: "Interrupted" } as const;
+  await paseo.reloadPlugin(
+    () => child.startTurn(human),
+    () => child.endTurn(outcome),
+  );
+  paseo.emit("agent.turn.after", { agent: child.forHooks, turnId: child.snapshot.lastSettledTurnId ?? null, outcome });
+  paseo.cannotStop = undefined;
+  await aWhile();
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => refine.messages).toHaveLength(1);
+  expect(states()).toEqual(["running", "stopped"]);
+});
+
 // That version keeps what this one stored of the earlier turn.
 test("a later turn that an older version of the plugin noted counts, and not the one that went by before", async ({
   paseo,
