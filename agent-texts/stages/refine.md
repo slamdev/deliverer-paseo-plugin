@@ -3,8 +3,9 @@
 # marks for a quote from the skill.
 #
 # The submitted issue is read again right before the write, so that an edit made during the conversation survives.
-# Only an issue that had no body before its first briefing lacks the section with the original text. Adding one there
-# would pass off an old briefing as what was originally asked.
+# A briefing lacks the section with the original text if its issue had no body before, or if the work was typed as text.
+# The typed words then stand only in its source line, and would be lost with it. Without them there is no original text,
+# and a section would pass off the old briefing as one.
 sent: First prompt of the Refine agent, after the skill `wayfinder`
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
@@ -55,7 +56,7 @@ So far you have asked broadly, to find the open decisions. Now settle them:
 
 1. **Grill in depth**, with `grilling` and `domain-modeling`, until no decision is open. What the user has already answered is settled, so don't ask it again.
 2. **If fog turns up after all, or the user asks for a map**, say so and chart one, as the skill describes. This is possible until the briefing is published.
-3. **Publish a briefing** once the user has confirmed that you have a shared understanding. That is the go-ahead, and you need no other. If the work is exactly one existing issue, the briefing goes into that issue: right before you write, read the issue again, and make its body the briefing, then the heading `## Original issue`, then the text that the body has at that moment, word for word. An issue without a body gets no such section. If the body already holds such a briefing, from an earlier run or from you, replace only that briefing: an `## Original issue` section below it stays as it is, word for word, and where there is none, none is added. In every case, the issue's title, labels and comments stay untouched. Otherwise publish the briefing as a new issue without a triage label, or as `briefing.md` in the feature's folder, with a title that names the work. The next agent writes the spec from it and cannot ask about it, so whatever is missing will be guessed. The briefing has this form:
+3. **Publish a briefing** once the user has confirmed that you have a shared understanding. That is the go-ahead, and you need no other. If the work is exactly one existing issue, the briefing goes into that issue: right before you write, read the issue again, and make its body the briefing, then the heading `## Original issue`, then the text that the body has at that moment, word for word. An issue without a body gets no such section. If the body already holds such a briefing, from an earlier run or from you, replace only that briefing: an `## Original issue` section below it stays as it is, word for word. Where there is none, add one only if the old source line quotes a submitted text, and move that quote into it, word for word. In every case, the issue's title, labels and comments stay untouched. Otherwise publish the briefing as a new issue without a triage label, or as `briefing.md` in the feature's folder, with a title that names the work. The next agent writes the spec from it and cannot ask about it, so whatever is missing will be guessed. The briefing has this form:
 
 ```markdown
 **Source:** <the submitted issue, and whether this work is that issue or only mentions it. Otherwise: "submitted as text", followed by that text word for word as a quote>
