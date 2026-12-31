@@ -36,11 +36,15 @@ type ForgeItem = Extract<Attachment, { number: number }>;
 
 const isForgeItem = (attachment: Attachment): attachment is ForgeItem => "number" in attachment;
 
+// GitLab has two addresses for one issue. An attached issue has the one that GitLab's version prefers, while Paseo
+// attaches a typed link by itself only when it has "issues" in it.
+const comparable = (text: string): string => text.toLowerCase().replaceAll("/-/work_items/", "/-/issues/");
+
 // Paseo attaches an issue or a PR by itself when its link is typed, by the same loose reading: with http, in any case, or
 // as the link of a page below it. It also attaches a PR that is picked as the starting point, without any link.
 function hasLinkOf({ url }: ForgeItem, work: string): boolean {
-  const link = url.replace(/^https?:\/\//, "").toLowerCase();
-  const [, ...afterLinks] = work.toLowerCase().split(link);
+  const link = comparable(url).replace(/^https?:\/\//, "");
+  const [, ...afterLinks] = comparable(work).split(link);
   return afterLinks.some((rest) => !/^\d/.test(rest));
 }
 

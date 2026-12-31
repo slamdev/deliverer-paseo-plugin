@@ -24,6 +24,11 @@ const pr = {
   url: prLink,
   ...item,
 };
+// GitLab has two addresses for one issue. Its API gives the one or the other, depending on its version.
+const gitlabLink = "https://gitlab.com/some/cafe/-/issues/7";
+const gitlabWorkItemLink = "https://gitlab.com/some/cafe/-/work_items/7";
+const gitlabIssue = { ...issue, forge: "gitlab", url: gitlabLink };
+const gitlabWorkItem = { ...issue, forge: "gitlab", url: gitlabWorkItemLink };
 const upload = {
   type: "uploaded_file" as const,
   id: "1",
@@ -81,6 +86,8 @@ test.for<[string, string, FirstMessage["attachments"]]>([
   ["a PR, by the link of one of its pages", `${prLink}/files#top`, [pr]],
   ["an issue, by a link typed another way", "http://www.GitHub.com/Some/Cafe/issues/7", [issue]],
   ["an issue, after the link of another one", `${issueLink}0 and ${issueLink}`, [issue]],
+  ["a GitLab issue, by its older address", gitlabLink, [gitlabWorkItem]],
+  ["a GitLab issue, by its newer address", gitlabWorkItemLink, [gitlabIssue]],
 ])("a command with the link of %s in its text takes it attached", async ([, text, attachments], { paseo, told }) => {
   const { workspace, error } = await paseo.createWorkspace({ prompt: `/deliver ${text}`, attachments });
   expect(told).toEqual([{ workspaceId: workspace.id, work: text }]);
@@ -149,6 +156,16 @@ test.for<[string, FirstMessage, string]>([
   ["with an issue", { prompt: command, attachments: [issue] }, NO_LINK],
   ["with a PR", { prompt: command, attachments: [pr] }, NO_LINK],
   ["with an issue and the link of another one", { prompt: `/deliver ${issueLink}0`, attachments: [issue] }, NO_LINK],
+  [
+    "with a GitLab issue and the other address of another one",
+    { prompt: `/deliver ${gitlabLink}0`, attachments: [gitlabWorkItem] },
+    NO_LINK,
+  ],
+  [
+    "with a GitLab issue and the other address in another repository",
+    { prompt: "/deliver https://gitlab.com/some/bar/-/issues/7", attachments: [gitlabWorkItem] },
+    NO_LINK,
+  ],
   ["with a PR and an issue, and the link of one", { prompt: `/deliver ${prLink}`, attachments: [pr, issue] }, NO_LINK],
   ["with a typed PR and a file", { prompt: `/deliver ${prLink}`, attachments: [pr, file] }, NO_FILES],
   ["with a typed PR and an image", { prompt: `/deliver ${prLink}`, attachments: [pr], images: [image] }, NO_FILES],
