@@ -932,6 +932,36 @@ test("a cut-off child agent that was archived ends when Continue lets its report
   expect(times()[2]).toEqual(time(3, 3));
 });
 
+// Whoever archived it is done with it, so Continue writes only to the other one.
+test("a cut-off child agent that was archived ends with Continue, and one that is written to again runs on", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  const reader = await refine.createChild({ title: "Read", ...child });
+  await pass(minutes(3));
+  await paseo.restart(() => (paseo.cannotSend = "Agent manager is shutting down"));
+  await pass(minutes(1));
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await paseo.restart(() => (paseo.cannotSend = undefined));
+  explorer.archive();
+  await pass(minutes(1));
+  let sendNow = () => {};
+  paseo.sendTakes = new Promise((resolve) => (sendNow = resolve));
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => paseo.heldSends).toBeGreaterThan(0);
+  expect(times().slice(2)).toEqual([time(3, 3), time(3, 5)]);
+  sendNow();
+  await expect.poll(() => reader.messages.length).toBeGreaterThan(0);
+  await pass(minutes(6));
+  expect(explorer.messages).toEqual([]);
+  expect(times().slice(2)).toEqual([time(3, 3), time(3, 11)]);
+});
+
 test("a cut-off child agent goes on when the message to it arrives only after Continue", async ({
   paseo,
   workspaceId,

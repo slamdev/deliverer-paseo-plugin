@@ -333,7 +333,7 @@ export function continueRuns(
         // Before the next start of the plugin, nothing sends what is left behind.
         const isLeftBehind = (child: StoredChild) =>
           isUnconfirmed(child) && !toSendAgain.includes(child.id) && !messages.isUnderWay(child.id);
-        if (agent.report) agent.children.filter(isLeftBehind).forEach(endElapsedTimeOfChild);
+        agent.children.filter(isLeftBehind).forEach(endElapsedTimeOfChild);
       }
       for (const stageAgent of run.agents) {
         for (const agent of withChildren(stageAgent)) {
