@@ -19,7 +19,16 @@ import {
   withChildren,
 } from "./run-store";
 import { type Starting, valuesOfUnheard } from "./start-agents";
-import { beginTurn, closeTurn, countOn, endTurnUnheard, hadNoTurn, hasEndedTurn, isByItself } from "./turns";
+import {
+  beginTurn,
+  closeTurn,
+  countOn,
+  endCountedOn,
+  endTurnUnheard,
+  hadNoTurn,
+  hasEndedTurn,
+  isByItself,
+} from "./turns";
 
 // Paseo calls the plugin's hooks from a moment after the server entry has returned, and says nowhere from when. After a
 // restart it also needs a moment to know again what its agents wait for.
@@ -318,6 +327,7 @@ export async function catchUp(
   for (const id of agentIds().filter(agents.knows)) noteCommand(id, { endedWithPaseo: true });
   agents.subscribe((agentId) => {
     noteCommand(agentId);
+    if (!agents.get(agentId).inTurn) endCountedOn(runs, agentId);
     if (isUp) noteTurnId(agentId);
   });
   // Once more for what happened after that and before the first hook.

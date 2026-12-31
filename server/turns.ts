@@ -58,6 +58,14 @@ export function countOn(runs: RunStore, agentId: string): void {
   runs.changeAnyAgent(agentId, (current, run) => startCounting(run, current));
 }
 
+// To be called when Paseo says that an agent is in no turn. Ends one that nothing but `countOn` has noted, because the
+// plugin may never hear of its end otherwise.
+export function endCountedOn(runs: RunStore, agentId: string): void {
+  const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+  if (!agent || agent.inTurn || !openTurnOf(agent)) return;
+  runs.changeAnyAgent(agentId, (current) => closeTurn(current, { hasBegun: true }));
+}
+
 // To be called when the plugin stops, because no hook tells it of the end of a turn from then on.
 export function stopCountingAll(runs: RunStore): void {
   for (const { workspaceId, agents } of runs.all()) {
@@ -225,6 +233,7 @@ export function noteTurns(
     goOn(agentId);
   }
   server.addHook("agent.close.after", async ({ agent: { id } }, { origin }) => {
+    endCountedOn(runs, id);
     const agent = findAnyAgent(runs.findByAgent(id), id);
     if (agent && openTurnOf(agent)) runs.changeAnyAgent(id, stopCounting);
     if (!agent || !isAtTurn(agent)) return;

@@ -793,6 +793,54 @@ test("a chat that goes on during a reload counts on in a stopped run", async ({
   expect(times()).toEqual([time(8, 18), time(8, 18)]);
 });
 
+// Nobody but Paseo's news tells of that end. After a close, it names no turn that has ended.
+test.for([
+  { how: "ends", end: (agent: Agent) => agent.endTurn() },
+  { how: "is cut off by a close", end: (agent: Agent) => agent.close() },
+])(
+  "a turn in a stopped run that $how before the first hook after a reload stops counting",
+  async ({ end }, { paseo, workspaceId, refine, times, pass }) => {
+    await pass(0);
+    const explorer = await refine.createChild({ title: "Explore", ...child });
+    await pass(minutes(1));
+    await paseo.plugin.call(stopRunRpc, { workspaceId });
+    await expect.poll(() => [refine, explorer].some(({ isInTurn }) => isInTurn)).toBe(false);
+    await pass(minutes(3));
+    // The plugin would end them itself.
+    paseo.cannotStop = "This agent hangs";
+    await paseo.reloadPlugin(
+      () => [refine, explorer].forEach((agent) => agent.startTurn()),
+      () => [refine, explorer].forEach(end),
+    );
+    await pass(minutes(6));
+    expect(times()).toEqual([time(1, 10), time(1, 10), time(1, 4)]);
+  },
+);
+
+// Its hook is the first that tells of the turn.
+test("a turn that the plugin only counts ends with the close of its agent", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(1));
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => explorer.isInTurn).toBe(false);
+  paseo.cannotStop = "This agent hangs";
+  await paseo.reloadPlugin(() => explorer.startTurn());
+  // The plugin catches up in several steps.
+  await pass(5);
+  await pass(minutes(2));
+  paseo.tellsLate = true;
+  explorer.close({ by: refine });
+  await pass(minutes(6));
+  expect(times()[2]).toEqual(time(3, 3));
+});
+
 async function finish(agent: Agent, report: object): Promise<void> {
   expect(await agent.callTool("deliverer_report", report)).not.toHaveProperty("isError");
   agent.endTurn();
