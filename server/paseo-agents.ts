@@ -6,6 +6,15 @@ import { findAgent, findAnyAgent, type RunStore } from "./run-store";
 type Paseo = PluginServerContext["paseo"];
 type Snapshot = NonNullable<Awaited<ReturnType<ReturnType<Paseo["agents"]["ref"]>["refresh"]>>>["agent"];
 
+// By the last ended turn that Paseo named together with a total.
+interface CostOf {
+  endedTurnId?: string;
+  // Whether that one brought it, or else the turn after it while it ran.
+  isOfEnded: boolean;
+  // Whether that next turn ran already.
+  isNextRunning: boolean;
+}
+
 // What Paseo says about an agent now, as far as a state or the stats depend on it.
 export interface Seen {
   // Also when the next turn follows the last one at once, for example for a message that waited.
@@ -32,8 +41,12 @@ export interface Seen {
   uses?: Uses;
   // The highest running total of its session, in US dollars, that Paseo has told since the plugin started.
   cost?: number;
+  // Which turn brought that.
+  costOf?: CostOf;
   // Whether a total has come in below the highest one since then, stored ones included. Its session counts anew.
   costFell?: true;
+  // The id of the last ended turn after which a snapshot had a total, which can be a repetition of an older one.
+  totalAfter?: string;
 }
 
 const NOTHING: Seen = {
@@ -117,9 +130,12 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   const agents = new Map<string, Seen>();
   const listeners = new Set<(agentId: string) => void>();
   // The highest total of each agent, and the moment of the snapshot that brought it.
-  const highestCosts = new Map<string, { dollars: number; toldAt: number }>();
+  const highestCosts = new Map<string, { dollars: number; toldAt: number; costOf?: CostOf }>();
   // The agents with a lower total after that.
   const costsFell = new Set<string>();
+  // The ended turn that the last snapshot of each agent named, and the one that the last snapshot with a total did.
+  const endedTurns = new Map<string, string | null | undefined>();
+  const totalsAfter = new Map<string, string>();
   // The agents whose watch is gone and who have not heard why.
   const unheard = new Map<string, NodeJS.Timeout>();
   // The agents that are looked at again, because nothing else may tell of them.
@@ -128,16 +144,27 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   // At once, because a later snapshot can lack the figure and overtake this one. An answer of Paseo and its news can each
   // hold an older figure than the other that came first, so only a lower one from a later snapshot is a fall. That moment
   // never goes back, but can stay the same while the figure rises.
-  function noteCost({ id, lastUsage, updatedAt }: Snapshot): void {
+  function noteCost({ id, lastUsage, updatedAt, status, lastSettledTurnId }: Snapshot): void {
+    // The first news of an end can come only once the next turn runs, and the figure in it is still that of the ended one.
+    const isFirstOfEnd = lastSettledTurnId !== endedTurns.get(id);
+    endedTurns.set(id, lastSettledTurnId);
     const { totalCostUsd = 0 } = lastUsage ?? {};
     if (totalCostUsd <= 0) return;
+    if (lastSettledTurnId) totalsAfter.set(id, lastSettledTurnId);
     const toldAt = Date.parse(updatedAt);
     const told = highestCosts.get(id) ?? { dollars: 0, toldAt: 0 };
     const stored = findAnyAgent(runs.findByAgent(id), id)?.cost ?? 0;
     // What is stored beyond that is from before the plugin started, and so older than any snapshot.
     const highest = stored > told.dollars ? { dollars: stored, toldAt: 0 } : told;
-    if (totalCostUsd > highest.dollars) highestCosts.set(id, { dollars: totalCostUsd, toldAt });
-    else if (totalCostUsd < highest.dollars && toldAt > highest.toldAt) costsFell.add(id);
+    if (totalCostUsd > highest.dollars) {
+      const isRunning = status === "running";
+      const costOf = {
+        ...(lastSettledTurnId && { endedTurnId: lastSettledTurnId }),
+        isOfEnded: Boolean(lastSettledTurnId) && (!isRunning || isFirstOfEnd),
+        isNextRunning: isRunning,
+      };
+      highestCosts.set(id, { dollars: totalCostUsd, toldAt, costOf });
+    } else if (totalCostUsd < highest.dollars && toldAt > highest.toldAt) costsFell.add(id);
   }
 
   function lookLater(agentId: string): void {
@@ -182,10 +209,13 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   }
 
   function tell(agentId: string, news: Seen): void {
-    const cost = highestCosts.get(agentId)?.dollars;
+    const { dollars: cost, costOf } = highestCosts.get(agentId) ?? {};
+    const totalAfter = totalsAfter.get(agentId);
     const seen: Seen = {
       ...news,
       ...(cost !== undefined && { cost }),
+      ...(costOf && { costOf }),
+      ...(totalAfter && { totalAfter }),
       ...(costsFell.has(agentId) && { costFell: true }),
     };
     if (isDeepStrictEqual(agents.get(agentId), seen)) return;

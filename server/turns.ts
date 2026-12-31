@@ -1,5 +1,6 @@
 import type { PluginAccount, PluginServerContext } from "@getpaseo/plugin/server";
 import type { Start } from "./catch-up";
+import { hasBroughtTotal } from "./note-stats";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
   type AnyAgent,
@@ -55,7 +56,11 @@ function stopCounting(agent: AnyAgent): void {
 export function countOn(runs: RunStore, agentId: string): void {
   const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
   if (!agent || openTurnOf(agent)) return;
-  runs.changeAnyAgent(agentId, (current, run) => startCounting(run, current));
+  runs.changeAnyAgent(agentId, (current, run) => {
+    // One that the plugin knew before goes on.
+    if (!current.inTurn) current.costLacks ??= "running turn";
+    startCounting(run, current);
+  });
 }
 
 // To be called when Paseo says that an agent is in no turn. Ends one that nothing but `countOn` has noted, because the
@@ -85,7 +90,11 @@ export function beginTurn(
   { bySomebody = false, goesOn = false, isHalted = false }: Begun = {},
 ): void {
   // Paseo continues an agent after a restart without telling that the turn before was cut off.
-  if (agent.inTurn) agent.turnHasEnded = true;
+  if (agent.inTurn) {
+    agent.turnHasEnded = true;
+    if (agent.costLacks) agent.costLacks = "ended turn";
+  }
+  agent.costLacks ??= "running turn";
   agent.inTurn = true;
   delete agent.unheardTurn;
   startCounting(run, agent);
@@ -126,10 +135,16 @@ interface Closing {
   goesOn?: boolean;
   // Whether the turn is known to have begun although nobody noted that.
   hasBegun?: boolean;
+  // Whether the turn is known to have brought a total.
+  hasTotal?: boolean;
 }
 
 // Notes that an agent's turn has ended, or that its first one will not begin.
-export function closeTurn(agent: AnyAgent, { goesOn = false, hasBegun = false }: Closing = {}): void {
+export function closeTurn(agent: AnyAgent, { goesOn = false, hasBegun = false, hasTotal = false }: Closing = {}): void {
+  // Without the field, a turn that was noted has brought a total, or an earlier version noted it.
+  const isUnnoted = hasBegun && !agent.inTurn && !openTurnOf(agent);
+  if (hasTotal) delete agent.costLacks;
+  else if (agent.costLacks || isUnnoted) agent.costLacks = "ended turn";
   agent.turnHasEnded = agent.inTurn || hasBegun || hasEndedTurn(agent);
   agent.inTurn = false;
   delete agent.unheardTurn;
@@ -137,9 +152,14 @@ export function closeTurn(agent: AnyAgent, { goesOn = false, hasBegun = false }:
   if (!goesOn) endElapsedTimeOfChild(agent);
 }
 
+// Whether a turn that ended without the plugin brought a total.
+export const hasUnheardTotal = ({ endedTurnId: before }: AnyAgent, seen: Seen) =>
+  seen.endedTurnId !== before && hasBroughtTotal(seen, seen.endedTurnId, seen.error === undefined);
+
 // Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.
-export function endTurnUnheard(agent: AnyAgent, { endedTurnId }: Seen, options?: Closing): void {
-  closeTurn(agent, options);
+export function endTurnUnheard(agent: AnyAgent, seen: Seen, options?: Closing): void {
+  const { endedTurnId } = seen;
+  closeTurn(agent, { ...options, hasTotal: hasUnheardTotal(agent, seen) });
   agent.endedTurnId = endedTurnId;
   agent.lastTurn = { kind: "canceled" };
   delete agent.notStopped;
@@ -216,7 +236,11 @@ export function noteTurns(
         current.humanWrote = current.humanWrote?.filter((message) => message !== unanswered);
         if (!current.humanWrote?.length) delete current.humanWrote;
       }
-      closeTurn(current, { hasBegun: turnId !== null });
+      const seen = agents.get(id);
+      // Some turns have an id only for Paseo's client, which can have told it before.
+      const itsId = turnId ?? (seen.endedTurnId === current.endedTurnId ? undefined : seen.endedTurnId);
+      const hasTotal = hasBroughtTotal(seen, itsId, outcome.kind === "completed");
+      closeTurn(current, { hasBegun: turnId !== null, hasTotal });
       if (turnId) current.endedTurnId = turnId;
       delete current.notStopped;
       current.lastTurn = {

@@ -4,6 +4,7 @@ import { readChat } from "./chat";
 import { adoptChildren } from "./child-agents";
 import { NOTHING, tellOfItsAgents } from "./its-agents";
 import { isUnconfirmed, type Messages } from "./messages";
+import { noteStatsOf } from "./note-stats";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
   type AnyAgent,
@@ -28,6 +29,7 @@ import {
   endTurnUnheard,
   hadNoTurn,
   hasEndedTurn,
+  hasUnheardTotal,
   isByItself,
 } from "./turns";
 
@@ -194,7 +196,7 @@ export async function catchUp(
 
   function endTurn(agentId: string, seen: Seen): void {
     runs.changeAnyAgent(agentId, (agent) => {
-      closeTurn(agent, { hasBegun: true });
+      closeTurn(agent, { hasBegun: true, hasTotal: hasUnheardTotal(agent, seen) });
       agent.endedTurnId = seen.endedTurnId;
       agent.lastTurn = readEnd(seen);
     });
@@ -252,7 +254,7 @@ export async function catchUp(
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
     if (!agent?.created || agent.inTurn || inTurn || !endedTurnId || agent.endedTurnId === endedTurnId) return;
     runs.changeAnyAgent(agentId, (current) => {
-      closeTurn(current, { hasBegun: true });
+      closeTurn(current, { hasBegun: true, hasTotal: hasUnheardTotal(current, seen) });
       current.endedTurnId = endedTurnId;
       current.unheardTurn = readEnd(seen);
     });
@@ -319,6 +321,8 @@ export async function catchUp(
       current.turnHasEnded = hasEndedTurn(current);
       current.endedTurnId = endedTurnId;
     });
+    // Its total could not be told from an older one without the id.
+    noteStatsOf(runs, agents, agentId);
   }
 
   const cutOffMessages = agentIds().filter((id) => {

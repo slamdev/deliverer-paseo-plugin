@@ -159,6 +159,9 @@ const anyAgentShape = {
   cost: z.number().optional(),
   // Whether a lower total than that has come in since. Its session then counts anew, so the cost lacks a part for good.
   costFell: z.boolean().optional(),
+  // Which turn has brought no total since the last one: the running one, or one that has ended, after which the cost lacks
+  // a part until the next total. Missing for an agent that an earlier version stored, of which nobody knows.
+  costLacks: z.enum(["running turn", "ended turn"]).optional(),
   // When the run took it up. Missing for one from before this was stored, which never gets times. All moments are in
   // milliseconds.
   startedAt: z.number().optional(),

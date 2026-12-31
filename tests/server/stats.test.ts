@@ -41,7 +41,10 @@ function storedRun(paseo: Paseo, workspaceId: string) {
   return JSON.parse(readFileSync(fileOf(paseo, workspaceId), "utf8"));
 }
 
-type Stored = Pick<StoredAgent, "startedAt" | "endedAt" | "turns" | "uses" | "cost" | "costFell" | "turnHasEnded">;
+type Stored = Pick<
+  StoredAgent,
+  "startedAt" | "endedAt" | "turns" | "uses" | "cost" | "costFell" | "costLacks" | "turnHasEnded"
+>;
 
 // What another version of the plugin would have left out of the run's file. Only while the plugin is off.
 function forget(paseo: Paseo, workspaceId: string, ...names: (keyof Stored)[]): void {
@@ -54,7 +57,7 @@ function forget(paseo: Paseo, workspaceId: string, ...names: (keyof Stored)[]): 
 
 // As a version stored it that knew no stats.
 const forgetStats = (paseo: Paseo, workspaceId: string) =>
-  forget(paseo, workspaceId, "startedAt", "endedAt", "turns", "uses", "cost", "costFell", "turnHasEnded");
+  forget(paseo, workspaceId, "startedAt", "endedAt", "turns", "uses", "cost", "costFell", "costLacks", "turnHasEnded");
 
 const test = base.extend<{
   refine: Agent;
@@ -1423,6 +1426,243 @@ test("a phase and the run count the cost of all their stages, also of a chat aft
   refine.tellCost(2.5);
   refine.endTurn();
   await expect.poll(() => costsAbove()).toEqual([atLeast(10.5), atLeast(2.5), all(8), undefined]);
+});
+
+const canceled = { kind: "canceled", reason: "Interrupted" } as const;
+
+test("a cost lacks a part once a later turn was cut short without a figure, until the next one comes", async ({
+  paseo,
+  refine,
+  costs,
+  costsAbove,
+  pass,
+}) => {
+  const now = async () => {
+    // What Paseo tells of an agent and its hooks come in no fixed order.
+    await pass(1);
+    return costs();
+  };
+  refine.tellCost(1);
+  refine.endTurn();
+  expect(await now()).toEqual([all(1), all(1)]);
+  await refine.hear("Why a newsletter?");
+  expect(await now()).toEqual([all(1), all(1)]);
+  // Paseo goes on repeating the figure of the turn before.
+  refine.endTurn(canceled);
+  expect(await now()).toEqual([atLeast(1), atLeast(1)]);
+  expect(costsAbove()).toEqual([atLeast(1), atLeast(1), undefined, undefined]);
+  refine.workWith({ model: "tiny" });
+  expect(await now()).toEqual([atLeast(1), atLeast(1)]);
+  await paseo.reloadPlugin();
+  await pass(5);
+  expect(costs()).toEqual([atLeast(1), atLeast(1)]);
+
+  await refine.hear("And how often?");
+  expect(await now()).toEqual([atLeast(1), atLeast(1)]);
+  refine.tellCost(3);
+  refine.endTurn();
+  expect(await now()).toEqual([all(3), all(3)]);
+  await paseo.reloadPlugin();
+  await pass(5);
+  expect(costs()).toEqual([all(3), all(3)]);
+});
+
+test("a replaced agent keeps lacking the cost of the turn that Retry cut short, and the sums above it too", async ({
+  paseo,
+  refine,
+  costs,
+}) => {
+  refine.tellCost(1);
+  refine.endTurn();
+  await refine.hear("Why a newsletter?");
+  await paseo.plugin.call(retryRpc, { agentId: refine.id, withAnswers: false, corrections: [] });
+  await expect.poll(() => paseo.agents.length).toBe(2);
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  const second = await paseo.waitForAgent("Refine");
+  second.tellCost(2);
+  second.endTurn();
+  await expect.poll(() => costs()).toEqual([atLeast(3), atLeast(1), all(2)]);
+  await paseo.restart();
+  expect(costs()).toEqual([atLeast(3), atLeast(1), all(2)]);
+});
+
+test.for([false, true])(
+  "a cost lacks a part once a restart has cut a later turn off, resumed by Paseo: %s",
+  async (resumes, { paseo, refine, costs, pass }) => {
+    paseo.config.resumeOnStartup = resumes;
+    await pass(0);
+    refine.tellCost(1);
+    refine.endTurn();
+    refine.startTurn();
+    await pass(1);
+    expect(costs()).toEqual([all(1), all(1)]);
+    await paseo.restart();
+    await pass(5);
+    if (!resumes) refine.startTurn();
+    await pass(1);
+    expect(costs()).toEqual([atLeast(1), atLeast(1)]);
+    refine.tellCost(2);
+    refine.endTurn();
+    await pass(1);
+    expect(costs()).toEqual([all(2), all(2)]);
+  },
+);
+
+test("a figure counts for its turn whether it comes before or after the hook of the end", async ({
+  refine,
+  costs,
+  pass,
+}) => {
+  await pass(0);
+  refine.tellCost(1);
+  refine.endTurn(canceled);
+  await pass(1);
+  refine.startTurn();
+  await pass(1);
+  refine.tellCost(2);
+  await pass(1);
+  refine.endTurn(canceled);
+  await pass(1);
+  expect(costs()).toEqual([all(2), all(2)]);
+  refine.startTurn();
+  await pass(1);
+  refine.endTurn(canceled);
+  await pass(1);
+  expect(costs()).toEqual([atLeast(2), atLeast(2)]);
+  refine.tellCost(3);
+  await pass(1);
+  expect(costs()).toEqual([all(3), all(3)]);
+});
+
+// Paseo then tells of the end only together with the next turn.
+test("the figure of a turn that another one follows at once doesn't count for that one", async ({
+  refine,
+  costs,
+  pass,
+}) => {
+  await pass(0);
+  for (const dollars of [1, 2]) {
+    refine.tellCost(dollars);
+    refine.endTurn({ kind: "completed" }, { followedAtOnce: true });
+    await pass(1);
+    expect(costs()).toEqual([all(dollars), all(dollars)]);
+  }
+  refine.endTurn(canceled);
+  await pass(1);
+  expect(costs()).toEqual([atLeast(2), atLeast(2)]);
+});
+
+test.for([false, true])(
+  "a completed turn that cost nothing leaves a cost complete, without an id in its hook: %s",
+  async (withoutId, { paseo, refine, costs, pass }) => {
+    // Only once the plugin has caught up after its start does it note such an id.
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await pass(0);
+    refine.tellCost(1);
+    refine.endTurn();
+    refine.startTurn();
+    await pass(1);
+    refine.endTurn({ kind: "completed" }, { withoutId });
+    await pass(1);
+    expect(costs()).toEqual([all(1), all(1)]);
+    // Its figure covers what was missing before too.
+    refine.startTurn();
+    refine.endTurn(canceled);
+    await pass(1);
+    expect(costs()).toEqual([atLeast(1), atLeast(1)]);
+    refine.startTurn();
+    refine.endTurn({ kind: "completed" }, { withoutId });
+    await pass(1);
+    expect(costs()).toEqual([all(1), all(1)]);
+    await paseo.reloadPlugin(() => {
+      refine.startTurn();
+      refine.endTurn();
+    });
+    await pass(5);
+    expect(costs()).toEqual([all(1), all(1)]);
+  },
+);
+
+// Claude's provider tells a usage without the figure as soon as the turn has got to work.
+test("a turn that completes without its figure leaves a cost that lacks a part", async ({ refine, costs, pass }) => {
+  await pass(0);
+  refine.tellCost(1);
+  refine.endTurn();
+  refine.startTurn();
+  refine.tellCost();
+  await pass(1);
+  expect(costs()).toEqual([all(1), all(1)]);
+  refine.endTurn();
+  await pass(1);
+  expect(costs()).toEqual([atLeast(1), atLeast(1)]);
+});
+
+test.for([
+  { isStopped: false, dollars: undefined },
+  { isStopped: false, dollars: 2 },
+  { isStopped: true, dollars: undefined },
+  { isStopped: true, dollars: 2 },
+])(
+  "a turn that went by without the plugin counts by its figure, run stopped: $isStopped, figure: $dollars",
+  async ({ isStopped, dollars }, { paseo, workspaceId, refine, costs, pass }) => {
+    await pass(0);
+    refine.tellCost(1);
+    refine.endTurn();
+    if (isStopped) await paseo.plugin.call(stopRunRpc, { workspaceId });
+    await pass(1);
+    await paseo.reloadPlugin(() => {
+      refine.startTurn(human);
+      refine.tellCost(dollars);
+      refine.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+    });
+    await pass(5);
+    const expected = dollars === undefined ? atLeast(1) : all(dollars);
+    expect(costs()).toEqual([expected, expected]);
+  },
+);
+
+test("a turn that goes on through a reload keeps the figure that it told before", async ({
+  paseo,
+  refine,
+  costs,
+  pass,
+}) => {
+  await pass(0);
+  refine.tellCost(1);
+  refine.endTurn();
+  refine.startTurn();
+  refine.tellCost(2);
+  await pass(1);
+  await paseo.reloadPlugin();
+  await pass(5);
+  refine.endTurn(canceled);
+  await pass(1);
+  expect(costs()).toEqual([all(2), all(2)]);
+});
+
+test("an agent that an earlier version stored in a turn gets no mark for lacking the field", async ({
+  paseo,
+  workspaceId,
+  refine,
+  costs,
+  pass,
+}) => {
+  await pass(0);
+  refine.tellCost(1);
+  refine.endTurn();
+  await pass(1);
+  await paseo.reloadPlugin(() => forget(paseo, workspaceId, "costLacks"));
+  await pass(5);
+  expect(costs()).toEqual([all(1), all(1)]);
+  refine.startTurn();
+  await pass(1);
+  await paseo.reloadPlugin(() => forget(paseo, workspaceId, "costLacks"));
+  await pass(5);
+  expect(costs()).toEqual([all(1), all(1)]);
+  refine.endTurn(canceled);
+  await pass(1);
+  expect(costs()).toEqual([all(1), all(1)]);
+  expect(storedRun(paseo, workspaceId)).toMatchObject({ format: 1 });
 });
 
 test("an older answer of Paseo with a lower cost doesn't make the cost incomplete", async ({
