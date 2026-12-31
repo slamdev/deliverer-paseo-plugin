@@ -141,7 +141,9 @@ Errors".
 - **Paseo's real components**: a stand-in only takes the same props.
 - **Phones**: apart from loose text, code that only a phone rejects passes. The made-up keyboard says where it is as
   React Native does on Android, but only a real one shows that the sheet meets it. Whether a tap goes through a scroll
-  view while the keyboard is open shows only there too, because react-native-web lets every tap through.
+  view while the keyboard is open shows only there too, because react-native-web lets every tap through. A UI test sees
+  only whether the scroll view has the setting for it: without that, a tap on an empty place while it still scrolls takes
+  the focus from the text field.
 - **The server**: the real one may never send the made-up answer.
 
 ## End-to-end tests

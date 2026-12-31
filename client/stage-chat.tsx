@@ -21,7 +21,7 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
   const isGone = useRef(false);
   useEffect(() => () => void (isGone.current = true), []);
   const inChat = round === null || round.id === left;
-  const { covered, ...place } = useKeyboardCover();
+  const { covered, keyboardOpen, ...place } = useKeyboardCover();
   // Paseo lifts the message box by itself.
   const liftedBy = inChat ? 0 : covered;
 
@@ -55,6 +55,7 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
           onProblem={(text) => note(round.id, text)}
           hidden={inChat}
           liftedBy={liftedBy}
+          keyboardOpen={keyboardOpen}
           onChat={() => setLeft(round.id)}
         />
       )}

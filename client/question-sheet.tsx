@@ -19,11 +19,13 @@ interface Props {
   hidden: boolean;
   // How much is left free below it for the on-screen keyboard. If any, the sheet gets all the room above that.
   liftedBy: number;
+  // Also while the keyboard covers nothing of it.
+  keyboardOpen: boolean;
   onChat: () => void;
 }
 
 export function QuestionSheet(props: Props) {
-  const { look, workspaceId, agentId, round, problem, onProblem, hidden, liftedBy, onChat } = props;
+  const { look, workspaceId, agentId, round, problem, onProblem, hidden, liftedBy, keyboardOpen, onChat } = props;
   const lifted = liftedBy > 0;
   const styles = useStyles(look);
   const { colors, touch } = styles;
@@ -99,7 +101,7 @@ export function QuestionSheet(props: Props) {
       <ScrollView
         key={at}
         ref={scrollView}
-        keyboardShouldPersistTaps={lifted ? "handled" : undefined}
+        keyboardShouldPersistTaps={keyboardOpen ? "handled" : undefined}
         style={{ flexShrink: 1 }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}
       >

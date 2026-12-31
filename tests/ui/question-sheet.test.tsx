@@ -656,3 +656,37 @@ test("the next question's text field does not take the focus by itself", async (
   expect(screen.getByText("2 of 3: Who gets a reminder")).toBeTruthy();
   expect(document.activeElement).toBe(document.body);
 });
+
+// The only taps with which react-native-web shows whether the sheet's scroll view leaves taps to what is in it: on an
+// empty place, while it still scrolls.
+function tapWhileItScrolls(part: HTMLElement) {
+  const touch = { identifier: 1, target: part, clientX: 10, clientY: 10, pageX: 10, pageY: 10 };
+  fireEvent.scroll(part);
+  fireEvent.touchStart(part, { touches: [touch], changedTouches: [touch] });
+  fireEvent.scroll(part);
+  fireEvent.touchEnd(part, { touches: [], changedTouches: [touch] });
+}
+
+// As with Android's floating one, whose height is zero less the system's bar.
+test("under a keyboard that covers nothing, a tap leaves the text field its focus, and the sheet stays where it is", async () => {
+  const keyboard = await askOnPhone();
+  const part = scrollingPart();
+  act(() => field().focus());
+  await keyboard.open(-20);
+  tapWhileItScrolls(part);
+  expect(document.activeElement).toBe(field());
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("75%");
+  expect(isShown(chat())).toBe(true);
+  expect(part.scrollTop).toBe(0);
+});
+
+test("without a keyboard, as in a browser, such a tap takes the focus from the text field", async () => {
+  const keyboard = await askOnPhone();
+  const part = scrollingPart();
+  await keyboard.open(-20);
+  await keyboard.close();
+  act(() => field().focus());
+  tapWhileItScrolls(part);
+  expect(document.activeElement).toBe(document.body);
+});
