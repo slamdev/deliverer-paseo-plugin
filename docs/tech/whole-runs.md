@@ -23,6 +23,7 @@ one if the run skips it, so the last stage tried is the one before. Without it, 
 | Paseo's version, or an agent tool or hook that Refine uses                        | `rooms --until spec`                                                                                        |
 | Another agent tool or hook                                                        | `rooms --until <the stage after the first that uses it>`                                                    |
 | Refine's suffix                                                                   | `--until workTheMap` without a work, because only both show both endings                                    |
+| Where or how Refine writes into an existing issue                                 | the one above, and by hand with `--github` from issues in the test repository                               |
 | The suffix of Spec, Trim, Tickets or Implement                                    | `rooms --until <the next stage>`                                                                            |
 | Work the map                                                                      | `calendar --until spec`                                                                                     |
 | The child rules                                                                   | `rooms --until settle`                                                                                      |
@@ -41,8 +42,8 @@ one if the run skips it, so the last stage tried is the one before. Without it, 
 
 - **A stage's suffix** is its file in `agent-texts/stages` with the blocks it includes from `agent-texts/shared`. The
   child rules are in the block `child-agents`. A skill's text that a suffix relies on counts as that suffix.
-- **Refine writes its briefing into an existing issue only when that issue is the work**, and both works of the harness
-  are typed as text. A change to that path needs a run by hand from an issue in the test repository, with `--github` too.
+- **Both works of the harness are typed as text**, so none of its runs writes into an existing issue. The cases to try by
+  hand: an issue with a body, one that already holds a briefing, and an edit to the issue during the conversation.
 - **Trim asks only when it finds something**, so a run may show no question of it.
 - **A restart happens only in a run to its end.**
 - **By hand** means in a throwaway Paseo with `up --with claude`, where you bring about the moment that sends the text.
