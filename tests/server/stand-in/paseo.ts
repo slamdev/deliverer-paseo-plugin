@@ -142,6 +142,8 @@ export class Paseo {
   lookUpTakes: Promise<void> | undefined;
   // Whether what it tells of agents is late. The hooks come before that.
   tellsLate = false;
+  // What its news of an agent waits for between reading what it knows and telling that.
+  newsTakes: Promise<void> | undefined;
   // Why no agent's turn can be cancelled.
   cannotStop: string | undefined;
   // Why Paseo gives no list of agents.
@@ -428,11 +430,13 @@ export class Paseo {
   tellOfAgent(agent: Agent): void {
     if (!this.#tellsOfAgents || this.tellsLate) return;
     const agentSnapshot = agent.snapshot;
-    queueMicrotask(() => {
+    const tell = () => {
       for (const listener of this.#agentListeners) {
         listener(only<Parameters<typeof listener>[0]>("agent update", { kind: "upsert", agent: agentSnapshot }));
       }
-    });
+    };
+    if (this.newsTakes) void this.newsTakes.then(tell);
+    else queueMicrotask(tell);
   }
 
   notify(notification: Notification): Awaited<ReturnType<PluginServerContext["notifications"]["send"]>> {

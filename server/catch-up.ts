@@ -4,8 +4,10 @@ import { readChat } from "./chat";
 import { adoptChildren } from "./child-agents";
 import { NOTHING, tellOfItsAgents } from "./its-agents";
 import { isUnconfirmed, type Messages } from "./messages";
+import { noteStatsOf } from "./note-stats";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
+  type AnyAgent,
   findAgent,
   findAnyAgent,
   findStageAgent,
@@ -13,15 +15,25 @@ import {
   isStageAgent,
   nameOfChild,
   type RunStore,
-  type StoredAgent,
   type StoredChild,
   type StoredRun,
   withChildren,
 } from "./run-store";
 import { type Starting, valuesOfUnheard } from "./start-agents";
-import { beginTurn, endTurnUnheard, hadNoTurn, isByItself } from "./turns";
-
-type AnyAgent = StoredAgent | StoredChild;
+import {
+  beginTurn,
+  closeTurn,
+  countOn,
+  endCountedOn,
+  endElapsedTimeOfChild,
+  endTurnUnheard,
+  hadNoTurn,
+  hasEndedTurn,
+  hasUnheardTotal,
+  isByItself,
+  openTurnOf,
+  takeOverUnheard,
+} from "./turns";
 
 // Paseo calls the plugin's hooks from a moment after the server entry has returned, and says nowhere from when. After a
 // restart it also needs a moment to know again what its agents wait for.
@@ -154,12 +166,12 @@ export async function catchUp(
     if (!run || !agent || !goesOnAlone(run, agentId) || !isLeftOff(run, agent, seen)) return;
     if (!isPromptUnread) {
       await messages.send(agentId, agentText("messages/after-restart", valuesOfUnheard(unread)), {
-        note: (current) => endTurnUnheard(current, seen),
+        note: (current) => endTurnUnheard(current, seen, { goesOn: true, hasBegun: true }),
       });
     } else if (!isStageAgent(agent)) {
       await giveUpChild(agent, seen);
     } else if (hasWork) {
-      runs.changeAgent(agentId, (current) => endTurnUnheard(current, seen));
+      runs.changeAgent(agentId, (current) => endTurnUnheard(current, seen, { hasBegun: true }));
       await starting.promptAgain(agentId, unread);
     } else if (isUp) {
       starting.startAnew(run.workspaceId, agentId, unread);
@@ -179,14 +191,16 @@ export async function catchUp(
   }
 
   // How the turn ended that Paseo names as the last one. Whether it was stopped, Paseo doesn't say.
-  function endTurn(agentId: string, { endedTurnId, error }: Seen): void {
+  const readEnd = ({ endedTurnId, error }: Seen): NonNullable<AnyAgent["lastTurn"]> =>
+    error === undefined
+      ? { kind: "completed", ...(isByItself(endedTurnId) && { byItself: true }) }
+      : { kind: "failed", message: error };
+
+  function endTurn(agentId: string, seen: Seen): void {
     runs.changeAnyAgent(agentId, (agent) => {
-      agent.inTurn = false;
-      agent.endedTurnId = endedTurnId;
-      agent.lastTurn =
-        error === undefined
-          ? { kind: "completed", ...(isByItself(endedTurnId) && { byItself: true }) }
-          : { kind: "failed", message: error };
+      closeTurn(agent, { hasBegun: true, hasTotal: hasUnheardTotal(agent, seen) });
+      agent.endedTurnId = seen.endedTurnId;
+      agent.lastTurn = readEnd(seen);
     });
   }
 
@@ -216,7 +230,7 @@ export async function catchUp(
     const agent = { ...stored, created: true };
     if (seen.inTurn) {
       if (agent.inTurn) return;
-      runs.changeAnyAgent(id, (current) => beginTurn(current));
+      runs.changeAnyAgent(id, (current, currentRun) => beginTurn(currentRun, current));
     } else if ((agent.inTurn || isToBegin(agent, seen)) && (seen.isGone || (seen.isClosed && isLeaving(run, agent)))) {
       runs.changeAnyAgent(id, (current) => endTurnUnheard(current, seen));
     } else if (!seen.isGone && agent.endedTurnId !== seen.endedTurnId) {
@@ -228,11 +242,50 @@ export async function catchUp(
 
   const agentIds = () => runs.all().flatMap((run) => run.agents.flatMap(withChildren).map(({ id }) => id));
 
+  // The hook tells of a first turn that never began without the id that Paseo makes up for it. Before the plugin has caught
+  // up, that would look like another turn.
+  function noteMadeUpId(agentId: string): void {
+    const { turnHasEnded, endedTurnId, lastTurn } = findAnyAgent(runs.findByAgent(agentId), agentId) ?? {};
+    if (turnHasEnded === false && endedTurnId === undefined && lastTurn) noteTurnId(agentId);
+  }
+
+  // A turn that went by without the plugin, of an agent that it leaves alone.
+  function noteEndOfHalted(agentId: string): void {
+    const seen = agents.get(agentId);
+    const { inTurn, endedTurnId } = seen;
+    const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+    if (!agent?.created || agent.inTurn || inTurn || !endedTurnId || agent.endedTurnId === endedTurnId) return;
+    runs.changeAnyAgent(agentId, (current) => {
+      closeTurn(current, { hasBegun: true, hasTotal: hasUnheardTotal(current, seen) });
+      current.unheardTurn = { ...readEnd(seen), turnId: endedTurnId, turnIdBefore: current.endedTurnId };
+      current.endedTurnId = endedTurnId;
+    });
+  }
+
+  // A turn that ended without the plugin and that another one has followed already.
+  function noteMissingTotal(agentId: string): void {
+    const seen = agents.get(agentId);
+    const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+    if (!agent || !seen.inTurn || !seen.endedTurnId || seen.endedTurnId === agent.endedTurnId) return;
+    // One that the plugin knew can have brought its total before.
+    const isKnown = agent.inTurn && !agent.costLacks;
+    if (isKnown || seen.totalAfter === seen.endedTurnId) return;
+    runs.changeAnyAgent(agentId, (current) => {
+      current.costLacks = "ended turn";
+    });
+  }
+
   function compareAll(): void {
     for (const id of agentIds()) {
+      if (agents.knows(id)) noteMadeUpId(id);
+      noteMissingTotal(id);
       const run = runs.findByAgent(id);
       const agent = findAnyAgent(run, id);
-      if (run && agent && goesOnAlone(run, id) && agents.knows(id)) compare(run, agent);
+      if (run && agent && agents.knows(id)) {
+        if (goesOnAlone(run, id)) compare(run, agent);
+        else noteEndOfHalted(id);
+      }
+      if (agents.get(id).inTurn) countOn(runs, id);
     }
   }
 
@@ -279,11 +332,26 @@ export async function catchUp(
     const { inTurn, endedTurnId } = agents.get(agentId);
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
     if (!agent?.created || agent.inTurn || inTurn || agent.endedTurnId === endedTurnId) return;
+    // Late news of a turn before the last one.
+    if (agent.turns?.some(({ id }) => id !== undefined && id === endedTurnId)) return;
     runs.changeAnyAgent(agentId, (current) => {
+      // Paseo makes up an id also for a first turn that never began, and can tell it before the hook.
+      current.turnHasEnded = hasEndedTurn(current);
       current.endedTurnId = endedTurnId;
     });
+    // Its total could not be told from an older one without the id.
+    noteStatsOf(runs, agents, agentId);
   }
 
+  // An older version of the plugin lets a stopped run go on without taking over how such turns ended. What it noted since
+  // counts.
+  for (const id of agentIds()) {
+    const run = runs.findByAgent(id);
+    const agent = findAnyAgent(run, id);
+    if (!run || !agent?.unheardTurn || !goesOnAlone(run, id)) continue;
+    const isOutdated = agent.lastTurn || agent.inTurn || agent.sending;
+    runs.changeAnyAgent(id, isOutdated ? (current) => delete current.unheardTurn : takeOverUnheard);
+  }
   const cutOffMessages = agentIds().filter((id) => {
     const run = runs.findByAgent(id);
     const agent = findAnyAgent(run, id);
@@ -291,10 +359,21 @@ export async function catchUp(
     return run && agent && goesOnAlone(run, id) && isUnconfirmed(agent) && !agents.get(id).isGone;
   });
   for (const id of cutOffMessages) void messages.sendAgain(id);
+  // One that was archived meanwhile doesn't carry on, whether or not the run does.
+  for (const id of agentIds()) {
+    const agent = findAnyAgent(runs.findByAgent(id), id);
+    if (agent && isUnconfirmed(agent) && agents.get(id).isGone) runs.changeAnyAgent(id, endElapsedTimeOfChild);
+  }
   compareAll();
   for (const id of agentIds().filter(agents.knows)) noteCommand(id, { endedWithPaseo: true });
   agents.subscribe((agentId) => {
     noteCommand(agentId);
+    if (!agents.get(agentId).inTurn) {
+      const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+      // With its id, or the next look would take it for another turn.
+      if (!isUp && agent && openTurnOf(agent)) noteEndOfHalted(agentId);
+      endCountedOn(runs, agentId);
+    }
     if (isUp) noteTurnId(agentId);
   });
   // Once more for what happened after that and before the first hook.

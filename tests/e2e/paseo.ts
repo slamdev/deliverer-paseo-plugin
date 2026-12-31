@@ -50,6 +50,13 @@ export function stopPaseo(instance: string): void {
 
 export const reloadPlugin = (instance: string) => run(instance, "reload");
 
+// The plugin stores its runs once more when it stops, so what is written to their files before that is lost.
+export function whilePluginIsOff(instance: string, change: () => void): void {
+  run(instance, "cli", "plugin", "disable", "deliverer");
+  change();
+  run(instance, "cli", "plugin", "enable", "deliverer");
+}
+
 // Paseo comes back at the same address, and the page connects again by itself. With `resume`, Paseo continues the
 // agents that this cuts off.
 export const restartPaseo = (instance: string, { resume }: { resume: boolean }) =>

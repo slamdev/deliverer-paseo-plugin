@@ -4,25 +4,12 @@ import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { type AgentView, type RunView, runSubscription } from "../../shared/run";
 import { loadClientPart } from "./client-part";
+import { agent } from "./made-up-run";
 import { noPaseo, OpenPanel, renderInPaseo } from "./render";
-import { Subscriptions, triedSkills } from "./subscriptions";
+import { Subscriptions } from "./subscriptions";
 
 const work = "Customers collect points with every order";
 const nothing = { questions: 0, answers: 0, references: [] };
-
-const agent = (name: string, state: AgentView["state"], more: Partial<AgentView> = {}): AgentView => ({
-  id: name,
-  name,
-  state,
-  failure: [],
-  startedWith: work,
-  skills: triedSkills,
-  created: true,
-  round: null,
-  sentRounds: [],
-  children: [],
-  ...more,
-});
 
 let server: Subscriptions;
 
@@ -54,7 +41,7 @@ async function ask(name = "Implement") {
 }
 
 test("asks first, says what is lost, and sends nothing until the human agrees", async () => {
-  tell([agent("Implement", "running", { retry: nothing })]);
+  tell([agent("Implement", "running", { startedWith: work, retry: nothing })]);
   const answer = await openRunTab();
   const asked = await ask();
   expect(asked.getByText(/This conversation is not carried over\. Its chat stays, marked “replaced”/)).toBeTruthy();

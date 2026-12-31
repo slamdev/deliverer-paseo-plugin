@@ -71,6 +71,10 @@ async function play(prompt: string): Promise<void> {
   await playPrompt(turn, prompt, (step) => playStep(turn, step));
 }
 
+// Claude Code tells the running total of the session.
+let totalCost = 0;
+const TURN_COSTS = 0.25;
+
 async function takeTurn({ uuid: command_uuid, message: { content } }: Prompt): Promise<void> {
   // These name the prompt that a turn belongs to. Paseo also sends prompts while a turn runs.
   const lifecycle = { type: "command_lifecycle", command_uuid, session_id: sessionId };
@@ -83,7 +87,10 @@ async function takeTurn({ uuid: command_uuid, message: { content } }: Prompt): P
   );
   // Claude Code reports a turn that failed this way too.
   const outcome = { subtype: "success", is_error: error !== undefined, result: error ?? "" };
-  send({ type: "result", ...outcome, uuid: randomUUID(), session_id: sessionId });
+  totalCost += TURN_COSTS;
+  // Paseo takes the cost only from a result that also has a usage.
+  const usage = { input_tokens: 1, output_tokens: 1 };
+  send({ type: "result", ...outcome, usage, total_cost_usd: totalCost, uuid: randomUUID(), session_id: sessionId });
   send({ ...lifecycle, state: "completed", uuid: randomUUID() });
 }
 

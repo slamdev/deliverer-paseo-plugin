@@ -5,6 +5,7 @@ import { agentSettings, providerAndModel } from "./agent-config";
 import { addChildWorkspace, readChildWorkspace } from "./child-workspaces";
 import { noLongerWaits } from "./dismiss";
 import { currentBranch } from "./git";
+import { noteStatsOf } from "./note-stats";
 import type { Settings } from "./parts";
 import { listByLabels, type PaseoAgents } from "./paseo-agents";
 import {
@@ -76,7 +77,7 @@ async function readChild(paseo: Paseo, run: StoredRun, { cwd, ...child }: Child)
   ]);
   return (children: StoredChild[], current: StoredRun) => {
     if (workspace) addChildWorkspace(current, workspace);
-    children.push({ ...child, branch, inTurn: false });
+    children.push({ ...child, branch, inTurn: false, startedAt: Date.now() });
   };
 }
 
@@ -96,6 +97,8 @@ export async function adoptChildren(paseo: Paseo, runs: RunStore, agents: PaseoA
             const stageAgent = findStageAgent(current, parentId);
             if (stageAgent && !findAnyAgent(current, id)) add(stageAgent.children, current);
           });
+          // Paseo told of this one before the run knew it.
+          noteStatsOf(runs, agents, id);
         }
         await adopt(id);
       } catch (error) {

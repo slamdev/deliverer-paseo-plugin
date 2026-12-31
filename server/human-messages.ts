@@ -4,20 +4,17 @@ import { agentText } from "./agent-texts";
 import { isOwn, ownId, readChat } from "./chat";
 import { openAnswer } from "./open-answers";
 import {
+  type AnyAgent,
   findAgent,
   findAnyAgent,
   findStageAgent,
   isHalted,
   isStageAgent,
   type RunStore,
-  type StoredAgent,
-  type StoredChild,
   withChildren,
 } from "./run-store";
 import type { Stopping } from "./stop-run";
 import { isPlugin } from "./turns";
-
-type AnyAgent = StoredAgent | StoredChild;
 
 // Paseo allows a start of an agent two minutes. Some messages never get a turn, such as a command that the provider runs
 // beside the one that runs.

@@ -272,11 +272,12 @@ test("the Run tab lists each child under the one that started it, also after a r
   const leave = await start(implement, "Leave");
   const explore = await start(signUp, "Explore");
   const look = await start(explore, "Look");
+  const stats = { times: { working: 0, elapsed: 0 }, uses: [{ provider: "fake", model: "large" }] };
   const list = [
-    { id: signUp.id, name: "Sign up", depth: 1, state: "running" },
-    { id: explore.id, name: "Explore", depth: 2, state: "running" },
-    { id: look.id, name: "Look", depth: 3, state: "running" },
-    { id: leave.id, name: "Leave", depth: 1, state: "running" },
+    { id: signUp.id, name: "Sign up", depth: 1, state: "running", stats },
+    { id: explore.id, name: "Explore", depth: 2, state: "running", stats },
+    { id: look.id, name: "Look", depth: 3, state: "running", stats },
+    { id: leave.id, name: "Leave", depth: 1, state: "running", stats },
   ];
   await expect.poll(() => shownChildren(events.at(-1)?.run, "Implement")).toEqual(list);
   expect(shownChildren(events.at(-1)?.run, "Refine")).toEqual([]);

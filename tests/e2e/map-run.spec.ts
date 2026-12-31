@@ -106,14 +106,16 @@ test("a run without a forge goes from /deliver over its map to its summary, and 
   await answerRound(runTab, "Is the deposit still unclear?");
 
   await expect(runTab.getByText(`${deposit.reference}: ${deposit.title}`)).toBeVisible();
-  await expect(outline.filter({ hasText: law.title })).toHaveText(`${law.title}research · running`);
+  await expect(outline.filter({ hasText: law.title })).toContainText(`${law.title}research · running`);
+  // What Paseo tells of the agent, and the model by the name in its list of providers.
+  await expect(outline.filter({ hasText: law.title })).toContainText("fake · Large");
   await answerRound(runTab, "Ten francs each?");
-  await expect(outline.filter({ hasText: deposit.title })).toHaveText(`${deposit.title}grilling · finished`);
+  await expect(outline.filter({ hasText: deposit.title })).toContainText(`${deposit.title}grilling · finished`);
   await expect(outline.filter({ hasText: refund.title })).toHaveCount(0);
   goOn(workspace, "the deposit");
 
   await expect(runTab.getByText(`Handed back: ${cancel.reference}: ${cancel.title}`)).toBeVisible();
-  await expect(outline.filter({ hasText: refund.title })).toHaveText(`${refund.title}grilling · finished`);
+  await expect(outline.filter({ hasText: refund.title })).toContainText(`${refund.title}grilling · finished`);
   await answerRound(runTab, "Is cancelling out of scope?");
 
   // Nothing is asked from here on, and Paseo takes a while to tell Implement of each child agent.
@@ -137,7 +139,7 @@ test("a run without a forge goes from /deliver over its map to its summary, and 
     "PR",
   ]);
   for (const child of ["Booking form", "Opening hours"]) {
-    await expect(outline.filter({ hasText: child })).toHaveText(`${child}finished`);
+    await expect(outline.filter({ hasText: child })).toContainText(`${child}finished`);
   }
   await expect(runTab.getByRole("link", { name: map })).toBeVisible();
 });
