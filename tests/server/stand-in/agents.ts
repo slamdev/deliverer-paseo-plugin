@@ -60,6 +60,8 @@ export class Agent {
   #runs: { model?: string | null; thinkingOptionId?: string | null } | undefined;
   // What its provider last told of its use. Paseo forgets it when the agent is closed.
   #usage: Snapshot["lastUsage"];
+  // When it last did something. Paseo lets that only move on, also within a millisecond.
+  #updatedAt = Date.now();
   // What it was sent after its first prompt, in order.
   readonly messages: { text: string; options: SendOptions }[] = [];
   #tools: AgentToolDefinition[] = [];
@@ -138,6 +140,7 @@ export class Agent {
       lastSettledTurnId: this.#settledTurnId,
       lastError: this.#lastError,
       lastUsage: this.#usage,
+      updatedAt: new Date(this.#updatedAt).toISOString(),
     });
   }
 
@@ -412,6 +415,7 @@ export class Agent {
 
   // Its provider tells the running total of its session in US dollars, or a usage without that.
   tellCost(totalCostUsd?: number): void {
+    this.#updatedAt = Math.max(Date.now(), this.#updatedAt + 1);
     this.#usage = { outputTokens: 1, ...(totalCostUsd !== undefined && { totalCostUsd }) };
     this.#paseo.tellOfAgent(this);
   }

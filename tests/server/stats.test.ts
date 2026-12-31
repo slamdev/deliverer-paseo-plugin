@@ -394,22 +394,26 @@ test("a replaced agent ends when it is replaced, and counts in its stage", async
   expect(times()).toEqual([time(8, 8), time(4, 3), time(5, 5)]);
 });
 
+async function failBeforeItBegins(paseo: Paseo, workspaceId: string): Promise<void> {
+  paseo.promptTakes = new Promise(() => {});
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const first = await paseo.waitForAgent("Refine");
+  first.loseItsPrompt({ kind: "failed", error: { message: "Please log in" } });
+  const { events } = paseo.plugin.watch(runSubscription, { workspaceId });
+  await expect.poll(() => events.at(-1)?.run?.stages[0]?.state).toBe("failed");
+  first.close();
+}
+
 // The human logs in again before they press Continue.
 test("an agent that is started anew because it never began goes on with the elapsed time of the first try", async ({
   paseo,
   workspaceId,
-  shown,
   times,
   timesAbove,
   pass,
 }) => {
   await pass(0);
-  paseo.promptTakes = new Promise(() => {});
-  await paseo.plugin.call(startRunRpc, { workspaceId, work });
-  const first = await paseo.waitForAgent("Refine");
-  first.loseItsPrompt({ kind: "failed", error: { message: "Please log in" } });
-  await expect.poll(() => shown("Refine")?.state).toBe("failed");
-  first.close();
+  await failBeforeItBegins(paseo, workspaceId);
   await pass(minutes(120));
   paseo.promptTakes = undefined;
   await paseo.plugin.call(continueRunRpc, { workspaceId });
@@ -422,17 +426,11 @@ test("an agent that is started anew because it never began goes on with the elap
 test("an agent from before the update that is started anew counts from then on", async ({
   paseo,
   workspaceId,
-  shown,
   times,
   pass,
 }) => {
   await pass(0);
-  paseo.promptTakes = new Promise(() => {});
-  await paseo.plugin.call(startRunRpc, { workspaceId, work });
-  const first = await paseo.waitForAgent("Refine");
-  first.loseItsPrompt({ kind: "failed", error: { message: "Please log in" } });
-  await expect.poll(() => shown("Refine")?.state).toBe("failed");
-  first.close();
+  await failBeforeItBegins(paseo, workspaceId);
   await paseo.reloadPlugin(() => forgetStats(paseo, workspaceId));
   await pass(minutes(120));
   paseo.promptTakes = undefined;
@@ -1325,6 +1323,22 @@ test("an older answer of Paseo with a lower cost doesn't make the cost incomplet
   refine.tellCost(3);
   answerNow();
   await expect.poll(() => costs()).toEqual([all(3), all(3)]);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(costs()).toEqual([all(3), all(3)]);
+});
+
+test("older news of Paseo with a lower cost doesn't make the cost incomplete", async ({ paseo, refine, costs }) => {
+  refine.tellCost(1);
+  refine.endTurn();
+  await expect.poll(() => costs()).toEqual([all(1), all(1)]);
+  await paseo.reloadPlugin();
+  let tellNow = () => {};
+  paseo.newsTakes = new Promise((resolve) => (tellNow = resolve));
+  refine.tellCost(2);
+  refine.tellCost(3);
+  // The answer to the plugin's second look after a start, half a second later, comes first.
+  await expect.poll(() => costs()).toEqual([all(3), all(3)]);
+  tellNow();
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(costs()).toEqual([all(3), all(3)]);
 });

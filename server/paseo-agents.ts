@@ -116,26 +116,28 @@ export interface PaseoAgents {
 export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<PaseoAgents> {
   const agents = new Map<string, Seen>();
   const listeners = new Set<(agentId: string) => void>();
-  const costs = new Map<string, number>();
-  // How many figures of an agent's cost have come in.
-  const costsTold = new Map<string, number>();
+  // The highest total of each agent, and the moment of the snapshot that brought it.
+  const highestCosts = new Map<string, { dollars: number; toldAt: number }>();
+  // The agents with a lower total after that.
   const costsFell = new Set<string>();
   // The agents whose watch is gone and who have not heard why.
   const unheard = new Map<string, NodeJS.Timeout>();
   // The agents that are looked at again, because nothing else may tell of them.
   const later = new Map<string, NodeJS.Timeout>();
 
-  const countCosts = (agentId: string) => costsTold.get(agentId) ?? 0;
-
-  // At once, because a later snapshot can lack the figure and overtake this one. `toldBefore` is how many had come in when
-  // Paseo was asked for it: if one has come in since, this one can be older, and a lower figure means nothing.
-  function noteCost({ id, lastUsage }: Snapshot, toldBefore = countCosts(id)): void {
+  // At once, because a later snapshot can lack the figure and overtake this one. An answer of Paseo and its news can each
+  // hold an older figure than the other that came first, so only a lower one from a later snapshot is a fall. That moment
+  // never goes back, but can stay the same while the figure rises.
+  function noteCost({ id, lastUsage, updatedAt }: Snapshot): void {
     const { totalCostUsd = 0 } = lastUsage ?? {};
     if (totalCostUsd <= 0) return;
-    const highest = Math.max(costs.get(id) ?? 0, findAnyAgent(runs.findByAgent(id), id)?.cost ?? 0);
-    if (totalCostUsd > highest) costs.set(id, totalCostUsd);
-    else if (totalCostUsd < highest && toldBefore === countCosts(id)) costsFell.add(id);
-    costsTold.set(id, countCosts(id) + 1);
+    const toldAt = Date.parse(updatedAt);
+    const told = highestCosts.get(id) ?? { dollars: 0, toldAt: 0 };
+    const stored = findAnyAgent(runs.findByAgent(id), id)?.cost ?? 0;
+    // What is stored beyond that is from before the plugin started, and so older than any snapshot.
+    const highest = stored > told.dollars ? { dollars: stored, toldAt: 0 } : told;
+    if (totalCostUsd > highest.dollars) highestCosts.set(id, { dollars: totalCostUsd, toldAt });
+    else if (totalCostUsd < highest.dollars && toldAt > highest.toldAt) costsFell.add(id);
   }
 
   function lookLater(agentId: string): void {
@@ -180,7 +182,7 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   }
 
   function tell(agentId: string, news: Seen): void {
-    const cost = costs.get(agentId);
+    const cost = highestCosts.get(agentId)?.dollars;
     const seen: Seen = {
       ...news,
       ...(cost !== undefined && { cost }),
@@ -224,7 +226,7 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
     const number = ++readings;
     const seen = await reading();
     if ((noted.get(agentId) ?? 0) > number) {
-      // Its cost can still be the highest so far.
+      // Its cost still counts.
       const newer = agents.get(agentId);
       if (newer) tell(agentId, newer);
       return;
@@ -235,10 +237,9 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
 
   async function look(agentId: string): Promise<Seen> {
     await take(agentId, async () => {
-      const toldBefore = countCosts(agentId);
       const found = await paseo.agents.ref(agentId).refresh();
       if (!found) return GONE;
-      noteCost(found.agent, toldBefore);
+      noteCost(found.agent);
       return complete(agentId, read(found.agent));
     });
     return agents.get(agentId) ?? NOTHING;
