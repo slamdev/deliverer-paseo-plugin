@@ -76,6 +76,16 @@ test("without Paseo's own setting, every agent that a restart cut off is continu
   expect(states()).toEqual(["running", "running", "finished"]);
 });
 
+// Its earlier turn has ended, so only the later one tells that it was at work.
+test("an agent that a restart cuts off in a later turn is continued too", async ({ paseo, refine, states }) => {
+  const child = await refine.createChild(explore);
+  child.endTurn();
+  child.startTurn();
+  await paseo.restart();
+  expect(states()[1]).toBe("running");
+  await expect.poll(() => heard(child)).toEqual([[CARRY_ON]]);
+});
+
 test("with Paseo's own setting, Paseo continues them and the plugin sends nothing", async ({
   paseo,
   refine,
