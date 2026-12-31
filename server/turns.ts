@@ -2,18 +2,15 @@ import type { PluginAccount, PluginServerContext } from "@getpaseo/plugin/server
 import type { Start } from "./catch-up";
 import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
+  type AnyAgent,
   findAnyAgent,
   findStageAgent,
   isHalted,
   isStageAgent,
   type RunStore,
-  type StoredAgent,
-  type StoredChild,
   type StoredRun,
   withChildren,
 } from "./run-store";
-
-type AnyAgent = StoredAgent | StoredChild;
 
 // By the ID that Paseo gives the account of a plugin. That the account is marked as a service doesn't tell: so are those of
 // Paseo's schedules and of Paseo itself.
@@ -80,7 +77,7 @@ export function beginTurn(
   { bySomebody = false, goesOn = false, isHalted = false }: Begun = {},
 ): void {
   // Paseo continues an agent after a restart without telling that the turn before was cut off.
-  if (agent.inTurn) agent.hadTurn = true;
+  if (agent.inTurn) agent.turnHasEnded = true;
   agent.inTurn = true;
   startCounting(run, agent);
   const { humanWrote = [], sending } = agent;
@@ -102,14 +99,19 @@ export function beginTurn(
   mark(agent, "heard", joining.length > 0);
 }
 
+// Ends it with the agent's last turn, which can have ended before anyone took it for ended. A later chat doesn't move it.
+export function endElapsedTime(agent: AnyAgent): void {
+  agent.endedAt ??= agent.turns?.at(-1)?.endedAt ?? Date.now();
+}
+
 // Notes that an agent's turn has ended, or that its first one will not begin. `goesOn` is whether the agent is about to
 // carry on, so that its elapsed time runs on.
 export function closeTurn(agent: AnyAgent, { goesOn = false } = {}): void {
   agent.inTurn = false;
-  agent.hadTurn = true;
+  agent.turnHasEnded = true;
   stopCounting(agent);
-  // A stage agent ends when it has finished or was dismissed. The turn can have ended before anyone took it for ended.
-  if (!isStageAgent(agent) && !goesOn) agent.endedAt ??= agent.turns?.at(-1)?.endedAt ?? Date.now();
+  // A stage agent ends when it has finished or was dismissed.
+  if (!isStageAgent(agent) && !goesOn) endElapsedTime(agent);
 }
 
 // Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.

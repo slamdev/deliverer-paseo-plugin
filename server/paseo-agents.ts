@@ -162,9 +162,14 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   }
 
   function note(agentId: string, news: Seen): void {
-    const cost = costs.get(agentId);
-    const seen = { ...holdWatch(agentId, news), ...(cost !== undefined && { cost }) };
+    const seen = holdWatch(agentId, news);
     if (seen.runsSubagents) lookLater(agentId);
+    tell(agentId, seen);
+  }
+
+  function tell(agentId: string, news: Seen): void {
+    const cost = costs.get(agentId);
+    const seen = { ...news, ...(cost !== undefined && { cost }) };
     if (isDeepStrictEqual(agents.get(agentId), seen)) return;
     agents.set(agentId, seen);
     for (const listener of listeners) listener(agentId);
@@ -202,7 +207,12 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   async function take(agentId: string, reading: () => Seen | Promise<Seen>): Promise<void> {
     const number = ++readings;
     const seen = await reading();
-    if ((noted.get(agentId) ?? 0) > number) return;
+    if ((noted.get(agentId) ?? 0) > number) {
+      // Its cost can still be the highest so far.
+      const newer = agents.get(agentId);
+      if (newer) tell(agentId, newer);
+      return;
+    }
     noted.set(agentId, number);
     note(agentId, seen);
   }

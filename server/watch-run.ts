@@ -31,7 +31,7 @@ import { toSettable } from "./set-result";
 import { findStage } from "./stages";
 import { findCode } from "./stages/pr-or-branch";
 import { answersKnownTo } from "./stages/retry";
-import { statsOfAgent, statsOfChild, statsOfStage, sumsOfRun } from "./stats";
+import { statsOfAgent, statsOfChild, statsOfRun, statsOfStage } from "./stats";
 import { childrenAtUsageLimit, readChildState, readState, seenWithChildren, stageState } from "./states";
 import { watchUnreadableRun } from "./unreadable-run";
 
@@ -130,7 +130,7 @@ function toView(run: StoredRun, seen: PaseoAgents, reviewIsOn: boolean, now: num
   const shown = STAGE_IDS.filter((stage) => isShown(run, stage, reviewIsOn));
   return {
     work: run.work,
-    ...sumsOfRun(run, now),
+    ...statsOfRun(run, now),
     stages: shown.map((stage) => {
       const agents = run.agents
         .filter((agent) => agent.stage === stage)
