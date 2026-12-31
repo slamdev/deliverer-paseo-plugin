@@ -4,13 +4,16 @@ import { type AnyAgent, findAnyAgent, type RunStore, withChildren } from "./run-
 
 // Notes a total, which covers all turns up to the one that brought it. The news of that can come after the hooks of its
 // end and of later turns.
-function coverTurns(agent: AnyAgent, { endedTurnId, isOfEnded }: NonNullable<Seen["broughtBy"]>): void {
-  if (!agent.costLacks) return;
-  const isLastEnded = endedTurnId === agent.endedTurnId;
-  // Of an ended turn that is not the last one, a later one can lack its total. Where its own end is still to be noted,
-  // that asks for the total.
-  if (isOfEnded && !isLastEnded) return;
-  if (agent.inTurn && isOfEnded === isLastEnded) agent.costLacks = "running turn";
+function coverTurns(agent: AnyAgent, { endedTurnId, isOfEnded, isNextRunning }: NonNullable<Seen["broughtBy"]>): void {
+  const { costLacks, turns = [] } = agent;
+  if (!costLacks) return;
+  const lastEnded = turns.findIndex(({ id }) => id !== undefined && id === endedTurnId);
+  const isOlder = turns.slice(lastEnded + (isOfEnded ? 1 : 2)).some(({ endedAt }) => endedAt !== undefined);
+  // The later turn lacks its own.
+  if (lastEnded >= 0 && isOlder) return;
+  const isEndNoted = endedTurnId === agent.endedTurnId;
+  const isAfterIt = isOfEnded ? isNextRunning || isEndNoted : !isEndNoted;
+  if (agent.inTurn && isAfterIt) agent.costLacks = "running turn";
   else delete agent.costLacks;
 }
 

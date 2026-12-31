@@ -4,7 +4,8 @@ import { readChat } from "./chat";
 import { adoptChildren } from "./child-agents";
 import { NOTHING, tellOfItsAgents } from "./its-agents";
 import { isUnconfirmed, type Messages } from "./messages";
-import { hasBroughtTotal, type PaseoAgents, type Seen } from "./paseo-agents";
+import { noteStatsOf } from "./note-stats";
+import type { PaseoAgents, Seen } from "./paseo-agents";
 import {
   type AnyAgent,
   findAgent,
@@ -266,9 +267,10 @@ export async function catchUp(
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
     if (!agent || !seen.inTurn || !seen.endedTurnId || seen.endedTurnId === agent.endedTurnId) return;
     // One that the plugin knew can have brought its total before.
-    if (agent.inTurn && !agent.costLacks) return;
+    const isKnown = agent.inTurn && !agent.costLacks;
+    if (isKnown || seen.totalAfter === seen.endedTurnId) return;
     runs.changeAnyAgent(agentId, (current) => {
-      current.costLacks = hasUnheardTotal(current, seen) ? "running turn" : "ended turn";
+      current.costLacks = "ended turn";
     });
   }
 
@@ -326,17 +328,18 @@ export async function catchUp(
 
   // Some turns have an id only for Paseo's client, and none in the hook.
   function noteTurnId(agentId: string): void {
-    const seen = agents.get(agentId);
-    const { inTurn, endedTurnId } = seen;
+    const { inTurn, endedTurnId } = agents.get(agentId);
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
     if (!agent?.created || agent.inTurn || inTurn || agent.endedTurnId === endedTurnId) return;
+    // Late news of a turn before the last one.
+    if (agent.turns?.some(({ id }) => id !== undefined && id === endedTurnId)) return;
     runs.changeAnyAgent(agentId, (current) => {
       // Paseo makes up an id also for a first turn that never began, and can tell it before the hook.
       current.turnHasEnded = hasEndedTurn(current);
       current.endedTurnId = endedTurnId;
-      // Its total could not be told from an older one without the id.
-      if (hasBroughtTotal(seen, endedTurnId, current.lastTurn?.kind === "completed")) delete current.costLacks;
     });
+    // Its total could not be told from an older one without the id.
+    noteStatsOf(runs, agents, agentId);
   }
 
   const cutOffMessages = agentIds().filter((id) => {

@@ -169,8 +169,10 @@ const anyAgentShape = {
   startedAt: z.number().optional(),
   // When its elapsed time ended, if it has.
   endedAt: z.number().optional(),
-  // Its turns, in order. One without an end is still open.
-  turns: z.array(z.looseObject({ beganAt: z.number(), endedAt: z.number().optional() })).optional(),
+  // Its turns, in order. One without an end is still open. The id is Paseo's, where the hook of its end had one.
+  turns: z
+    .array(z.looseObject({ beganAt: z.number(), endedAt: z.number().optional(), id: z.string().optional() }))
+    .optional(),
 };
 
 const storedChildSchema = z.looseObject({

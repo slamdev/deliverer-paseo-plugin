@@ -1645,37 +1645,52 @@ test.for([false, true])(
   },
 );
 
-test("late news of a figure doesn't cover a later turn that was cut short without one", async ({
-  paseo,
-  refine,
-  costs,
-  pass,
-}) => {
-  await pass(0);
-  refine.tellCost(1);
-  refine.endTurn();
-  refine.startTurn();
-  await pass(1);
-  // Claude's provider tells the figure only together with the end.
-  paseo.tellsLate = true;
-  refine.tellCost(2);
-  paseo.tellsLate = false;
-  let tellNow = () => {};
-  paseo.newsTakes = new Promise((resolve) => (tellNow = resolve));
-  refine.endTurn();
-  refine.startTurn();
-  refine.endTurn(canceled);
-  await pass(1);
-  tellNow();
-  await pass(1);
-  expect(costs()).toEqual([atLeast(2), atLeast(2)]);
-  paseo.newsTakes = undefined;
-  refine.startTurn();
-  refine.tellCost(3);
-  refine.endTurn();
-  await pass(1);
-  expect(costs()).toEqual([all(3), all(3)]);
-});
+test.for([
+  { outcome: { kind: "completed" }, later: canceled, isTogether: true },
+  { outcome: { kind: "completed" }, later: canceled, isTogether: false },
+  { outcome: { kind: "completed" }, later: { kind: "completed" }, isTogether: false },
+  { outcome: { kind: "failed", error: { message: "Overloaded" } }, later: canceled, isTogether: true },
+  { outcome: { kind: "failed", error: { message: "Overloaded" } }, later: canceled, isTogether: false },
+] as const)(
+  "late news of a figure doesn't cover a later turn without one, first $outcome.kind, then $later.kind, all news at once: $isTogether",
+  async ({ outcome, later, isTogether }, { paseo, refine, costs, pass }) => {
+    const holdNews = () => {
+      let tellNow = () => {};
+      paseo.newsTakes = new Promise((resolve) => (tellNow = resolve));
+      return tellNow;
+    };
+    await pass(0);
+    // Under the fake clock, so that the plugin catches up after its start.
+    await paseo.reloadPlugin();
+    await pass(1);
+    refine.tellCost(1);
+    refine.endTurn();
+    refine.startTurn();
+    await pass(1);
+    const tellOfFirst = holdNews();
+    // Claude's provider tells the figure of a completed turn only together with the end.
+    paseo.tellsLate = outcome.kind === "completed";
+    refine.tellCost(2);
+    paseo.tellsLate = false;
+    refine.endTurn(outcome);
+    const tellOfSecond = holdNews();
+    refine.startTurn();
+    refine.tellCost();
+    refine.endTurn(later);
+    await pass(1);
+    tellOfFirst();
+    if (!isTogether) await pass(1);
+    tellOfSecond();
+    await pass(1);
+    expect(costs()).toEqual([atLeast(2), atLeast(2)]);
+    paseo.newsTakes = undefined;
+    refine.startTurn();
+    refine.tellCost(3);
+    refine.endTurn();
+    await pass(1);
+    expect(costs()).toEqual([all(3), all(3)]);
+  },
+);
 
 test.for([
   { outcome: canceled, dollars: 2 },

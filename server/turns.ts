@@ -242,6 +242,8 @@ export function noteTurns(
       // Some turns have an id only for Paseo's client, which can have told it before.
       const itsId = turnId ?? (seen.endedTurnId === current.endedTurnId ? undefined : seen.endedTurnId);
       const hasTotal = hasBroughtTotal(seen, itsId, outcome.kind === "completed");
+      const open = openTurnOf(current);
+      if (open && turnId) open.id = turnId;
       closeTurn(current, { hasBegun: turnId !== null, hasTotal });
       if (turnId) current.endedTurnId = turnId;
       // Paseo's news of this turn can have come first, and tells less of its end.
