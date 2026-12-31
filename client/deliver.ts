@@ -1,10 +1,15 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { useSyncExternalStore } from "react";
 import type { z } from "zod";
+import { caughtCommandsSubscription } from "../shared/deliver";
 import { reasonOf } from "../shared/reason-of";
 import { type Reason, startRunRpc } from "../shared/run";
+import { keepSubscribed } from "./plugin-away";
 
 export const USAGE = "/deliver <work>";
+
+// Paseo opens the draft chat of a new workspace on its own, sometimes only after the server part has caught the command.
+const DRAFT_OPENS_WITHIN_MS = 5_000;
 
 // A start that this page has asked for. An accepted one stays until the Run tab has its run, which can come after the
 // answer.
@@ -73,4 +78,31 @@ export function addDeliverCommand(client: PluginClientContext): void {
       workspaceLayout.open({ panelId: "run" });
     },
   });
+}
+
+// Starts the run of a command that was sent on the New workspace screen. The draft tells that it was sent from this app,
+// and not from another device of the human.
+export function followCaughtCommands(client: PluginClientContext): void {
+  function startFromDraft(workspaceId: string, work: string): void {
+    const layout = client.workspaceLayout(workspaceId);
+    const findDraft = () => layout.get().tabs.find(({ panelId }) => panelId === "paseo/draft");
+    function start(draftId: string): void {
+      begin((input) => client.rpc(startRunRpc, input), workspaceId, work);
+      layout.open({ panelId: "run" });
+      layout.close(draftId);
+    }
+    const draft = findDraft();
+    if (draft) return start(draft.id);
+    const stopWaiting = layout.subscribe(() => {
+      const late = findDraft();
+      if (!late) return;
+      clearTimeout(timer);
+      stopWaiting();
+      start(late.id);
+    });
+    const timer = setTimeout(stopWaiting, DRAFT_OPENS_WITHIN_MS);
+  }
+  keepSubscribed(client.paseo, () =>
+    client.subscribe(caughtCommandsSubscription, {}, ({ workspaceId, work }) => startFromDraft(workspaceId, work)),
+  );
 }
