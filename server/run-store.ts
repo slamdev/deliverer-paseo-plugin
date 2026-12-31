@@ -127,9 +127,10 @@ const anyAgentShape = {
   lastTurn: lastTurnSchema.optional(),
   // The same of a later one that went by without the plugin while its run was stopped or no longer waited for it. It takes
   // the place of `lastTurn` once a stopped run goes on, because until then the agent would seem to have finished what it
-  // was stopped at. `before` is the `endedTurnId` that it replaced.
-  unheardTurn: lastTurnSchema.extend({ turnId: z.string(), before: z.string().optional() }).optional(),
-  // Paseo's id of the last one that has ended. A turn that Paseo's restart cuts off never ends for Paseo.
+  // was stopped at. `turnIdBefore` is the `endedTurnId` that it replaced.
+  unheardTurn: lastTurnSchema.extend({ turnId: z.string(), turnIdBefore: z.string().optional() }).optional(),
+  // Paseo's id of the last one that has ended. A turn that Paseo's restart cuts off never ends for Paseo. In the file,
+  // `unheardTurn` doesn't count here, for the sake of older versions.
   endedTurnId: z.string().optional(),
   // The plugin's messages that the agent has not got yet, in order. What Paseo has not confirmed is sent again after a
   // restart.
@@ -471,7 +472,7 @@ function toFile(run: StoredRun): StoredRun {
   const stored = structuredClone(run);
   for (const agent of stored.agents.flatMap(withChildren)) {
     const { unheardTurn, endedTurnId } = agent;
-    if (unheardTurn && unheardTurn.turnId === endedTurnId) agent.endedTurnId = unheardTurn.before;
+    if (unheardTurn && unheardTurn.turnId === endedTurnId) agent.endedTurnId = unheardTurn.turnIdBefore;
   }
   return stored;
 }
@@ -480,7 +481,7 @@ function toFile(run: StoredRun): StoredRun {
 function fromFile({ agents }: StoredRun): void {
   for (const agent of agents.flatMap(withChildren)) {
     const { unheardTurn, endedTurnId } = agent;
-    if (unheardTurn && unheardTurn.before === endedTurnId) agent.endedTurnId = unheardTurn.turnId;
+    if (unheardTurn && unheardTurn.turnIdBefore === endedTurnId) agent.endedTurnId = unheardTurn.turnId;
   }
 }
 

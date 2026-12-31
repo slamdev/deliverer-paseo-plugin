@@ -163,17 +163,22 @@ export function endTurnUnheard(agent: AnyAgent, seen: Seen, options?: Closing): 
   delete agent.notStopped;
 }
 
+export function takeOverUnheard(agent: AnyAgent): void {
+  const { unheardTurn } = agent;
+  delete agent.unheardTurn;
+  if (!unheardTurn) return;
+  const { turnId, turnIdBefore: _, ...ended } = unheardTurn;
+  // An older version of the plugin keeps it while it notes later turns.
+  if (turnId === agent.endedTurnId) agent.lastTurn = ended;
+}
+
 // Lets a run that was stopped go on. It never goes on with the agents that it no longer waits for.
 export function liftStop(run: StoredRun): void {
   delete run.stopped;
-  for (const agent of run.agents.filter(({ dismissed }) => !dismissed).flatMap(withChildren)) {
-    const { unheardTurn } = agent;
-    delete agent.unheardTurn;
-    if (!unheardTurn) continue;
-    const { turnId, before: _, ...ended } = unheardTurn;
-    // An older version of the plugin keeps it while it notes later turns.
-    if (turnId === agent.endedTurnId) agent.lastTurn = ended;
-  }
+  run.agents
+    .filter(({ dismissed }) => !dismissed)
+    .flatMap(withChildren)
+    .forEach(takeOverUnheard);
 }
 
 // How Paseo's ids of the turns begin that Claude starts by itself.

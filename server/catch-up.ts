@@ -31,8 +31,8 @@ import {
   hasEndedTurn,
   hasUnheardTotal,
   isByItself,
-  liftStop,
   openTurnOf,
+  takeOverUnheard,
 } from "./turns";
 
 // Paseo calls the plugin's hooks from a moment after the server entry has returned, and says nowhere from when. After a
@@ -257,7 +257,7 @@ export async function catchUp(
     if (!agent?.created || agent.inTurn || inTurn || !endedTurnId || agent.endedTurnId === endedTurnId) return;
     runs.changeAnyAgent(agentId, (current) => {
       closeTurn(current, { hasBegun: true, hasTotal: hasUnheardTotal(current, seen) });
-      current.unheardTurn = { ...readEnd(seen), turnId: endedTurnId, before: current.endedTurnId };
+      current.unheardTurn = { ...readEnd(seen), turnId: endedTurnId, turnIdBefore: current.endedTurnId };
       current.endedTurnId = endedTurnId;
     });
   }
@@ -343,10 +343,13 @@ export async function catchUp(
     noteStatsOf(runs, agents, agentId);
   }
 
-  // An older version of the plugin lets a stopped run go on without taking over how such turns ended.
-  for (const run of runs.all()) {
-    const goOn = run.agents.filter((agent) => !isHalted(run, agent)).flatMap(withChildren);
-    if (goOn.some(({ unheardTurn }) => unheardTurn)) runs.change(run.workspaceId, liftStop);
+  // An older version of the plugin lets a stopped run go on without taking over how such turns ended. What it noted since
+  // counts.
+  for (const id of agentIds()) {
+    const run = runs.findByAgent(id);
+    const agent = findAnyAgent(run, id);
+    if (!run || !agent?.unheardTurn || !goesOnAlone(run, id)) continue;
+    if (!agent.lastTurn && !agent.inTurn && !agent.sending) runs.changeAnyAgent(id, takeOverUnheard);
   }
   const cutOffMessages = agentIds().filter((id) => {
     const run = runs.findByAgent(id);
