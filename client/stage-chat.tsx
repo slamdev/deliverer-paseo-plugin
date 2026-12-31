@@ -30,6 +30,7 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
+        {/* Only Paseo's full message box takes attachments. The model and mode controls that come with it are accepted. */}
         <AgentChat agentId={id} composer={inChat && { controls: "all", placeholder: `Message ${name}` }} />
       </View>
       {round && inChat && (

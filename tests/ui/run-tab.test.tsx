@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { type AgentView, type RunView, runSubscription, type SkillsView, type Summary } from "../../shared/run";
 import { loadClientPart, submit } from "./client-part";
-import { noPaseo, panelProps, renderInPaseo, surfaceProps } from "./render";
+import { messageBox, noPaseo, panelProps, renderInPaseo, surfaceProps } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const work = "Visitors leave their address to get the newsletter";
@@ -104,7 +104,7 @@ test("lists the stages that the server sends beside the chat of Refine's agent",
     "PRnot started",
   ]);
   // Only the full one takes attachments.
-  expect(screen.getByLabelText("Full message box").getAttribute("placeholder")).toBe("Message Refine");
+  expect(messageBox()).toBe("Full message box: Message Refine");
   expect(server.inputs(runSubscription)).toEqual([{ workspaceId }]);
 });
 
