@@ -465,6 +465,35 @@ test("a run from before the update goes on, and only what starts from then on ge
   expect(storedRun(paseo, workspaceId)).toMatchObject({ format: 1 });
 });
 
+// Paseo refuses to create the one, and archived the other before the plugin saw it.
+test("a child agent that Paseo doesn't have keeps no time running in a run from before the update", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  timesAbove,
+  pass,
+}) => {
+  await pass(0);
+  await paseo.reloadPlugin(async () => {
+    forgetStats(paseo, workspaceId);
+    (await refine.createChild({ title: "Explore", ...child })).archive();
+  });
+  paseo.cannotStart = "The program of this provider is missing";
+  await expect(refine.createChild({ title: "Look", ...child })).rejects.toThrow("missing");
+  paseo.cannotStart = undefined;
+  await pass(minutes(3));
+  expect(times()).toEqual([undefined, undefined]);
+  expect(timesAbove()).toEqual([undefined, undefined, undefined, undefined]);
+
+  const reader = await refine.createChild({ title: "Read", ...child });
+  await pass(minutes(2));
+  reader.endTurn();
+  await pass(minutes(60));
+  expect(times()).toEqual([time(2, 2), undefined, time(2, 2)]);
+  expect(timesAbove()).toEqual([time(2, 2), time(2, 2), undefined, undefined]);
+});
+
 test("a turn that goes on during a reload loses only the time without the plugin", async ({
   paseo,
   refine,

@@ -68,9 +68,11 @@ export function statsOfChild(child: StoredChild, children: StoredChild[], now: n
 
 // Of a stage, a phase or the run, which are all told by their stage agents.
 function statsAbove(agents: StoredAgent[], now: number): StatsView | undefined {
+  // A child agent that Paseo doesn't have never ends, and the run outline doesn't show it.
+  const present = agents.map((agent) => ({ ...agent, children: agent.children.filter(({ created }) => created) }));
   // Of a stage agent from before the update, only its new child agents can tell when the stage ended.
-  const ending = agents.flatMap((agent): AnyAgent[] => (isMeasured(agent) ? [agent] : agent.children));
-  return statsOf(agents.flatMap(withChildren), ending, now);
+  const ending = present.flatMap((agent): AnyAgent[] => (isMeasured(agent) ? [agent] : agent.children));
+  return statsOf(present.flatMap(withChildren), ending, now);
 }
 
 export const statsOfStage = (agents: StoredAgent[], now: number): StatsWithUsesView | undefined =>
