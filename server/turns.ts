@@ -104,14 +104,19 @@ export function endElapsedTime(agent: AnyAgent): void {
   agent.endedAt ??= agent.turns?.at(-1)?.endedAt ?? Date.now();
 }
 
+// Ends that of a child agent that is in no turn and will not carry on. A stage agent ends when it has finished or was
+// dismissed.
+export function endAtRest(agent: AnyAgent): void {
+  if (!isStageAgent(agent) && !agent.inTurn) endElapsedTime(agent);
+}
+
 // Notes that an agent's turn has ended, or that its first one will not begin. `goesOn` is whether the agent is about to
 // carry on, so that its elapsed time runs on.
 export function closeTurn(agent: AnyAgent, { goesOn = false } = {}): void {
   agent.inTurn = false;
   agent.turnHasEnded = true;
   stopCounting(agent);
-  // A stage agent ends when it has finished or was dismissed.
-  if (!isStageAgent(agent) && !goesOn) endElapsedTime(agent);
+  if (!goesOn) endAtRest(agent);
 }
 
 // Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.

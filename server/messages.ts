@@ -17,6 +17,7 @@ import {
   type StoredChild,
   withChildren,
 } from "./run-store";
+import { endAtRest } from "./turns";
 
 type Paseo = PluginServerContext["paseo"];
 
@@ -102,6 +103,8 @@ function settle(agent: StoredAgent | StoredChild, messageId: string, arrived: bo
   agent.lastTurn ??= lastTurn;
   agent.byHuman ??= byHuman;
   agent.ofItsAgents ??= ofItsAgents;
+  // Another one can still let it carry on.
+  if (!agent.sending) endAtRest(agent);
   if (!isStageAgent(agent)) return;
   takeBack(agent, message.before, sending.slice(at + 1));
   if (!openAnswer && !agent.byHuman && !hasMail(agent)) delete agent.openAnswer;
@@ -128,6 +131,7 @@ export function openMessages(
       // Paseo takes an id only once, and Continue sends it again.
       message.id = message.id.replace(/[\da-f]{8}-[\da-f-]{27}$/, randomUUID());
       delete message.waits;
+      endAtRest(agent);
     });
     if (!isGone) moveOn(agentId);
   }
@@ -139,6 +143,7 @@ export function openMessages(
       onHeld() {
         runs.changeAnyAgent(agentId, (agent, run) => {
           if (!agent.inTurn && !run.stopped) agent.lastTurn ??= { kind: "failed", code: "held" };
+          endAtRest(agent);
         });
         moveOn(agentId);
       },

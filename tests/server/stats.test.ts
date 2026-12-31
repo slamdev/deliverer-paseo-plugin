@@ -614,6 +614,93 @@ test("a restart ends the turns it cuts off, and the elapsed time runs on through
   expect(storedRun(paseo, workspaceId)).toMatchObject({ format: 1 });
 });
 
+// It has not begun to carry on, so only its own turn before the restart counts.
+test.for([
+  { how: "that Paseo refuses", fail: (paseo: Paseo) => void (paseo.cannotSend = "Blocked by a rule") },
+  { how: "that Paseo holds back", fail: (paseo: Paseo) => void (paseo.cannotOpen = true) },
+  {
+    how: "that the human takes back",
+    unheard: (explorer: Agent) => explorer.unqueue(explorer.queue.items[0]?.id ?? ""),
+  },
+  { how: "that is gone with its archived agent", unheard: (explorer: Agent) => explorer.archive() },
+])(
+  "a cut-off child agent ends with its last turn once a message $how has failed, and goes on with its next turn",
+  async ({ fail, unheard }, { paseo, refine, times, pass }) => {
+    await pass(0);
+    const explorer = await refine.createChild({ title: "Explore", ...child });
+    await pass(minutes(3));
+    let sendNow = () => {};
+    paseo.sendTakes = new Promise((resolve) => (sendNow = resolve));
+    await paseo.restart(() => pass(minutes(20)));
+    await expect.poll(() => paseo.heldSends).toBe(2);
+    await pass(minutes(1));
+    expect(times()[2]).toEqual(time(3, 24));
+
+    fail?.(paseo);
+    sendNow();
+    if (unheard) {
+      await expect.poll(() => explorer.queue.items).toHaveLength(1);
+      await pass(0);
+      expect(times()[2]).toEqual(time(3, 24));
+      await paseo.reloadPlugin(() => unheard(explorer));
+    }
+    // The plugin looks for a message that has left the queue once more after two seconds.
+    await pass(5);
+    expect(times()[2]).toEqual(time(3, 3));
+    await pass(minutes(6));
+    // A stage agent ends only when it has finished or was dismissed.
+    expect(times()).toEqual([time(3, 30), time(3, 30), time(3, 3)]);
+
+    explorer.unarchive();
+    explorer.startTurn();
+    await pass(minutes(2));
+    expect(times()[2]).toEqual(time(5, 32));
+  },
+);
+
+test("the elapsed time of a cut-off child agent runs on while another message to it is on its way", async ({
+  paseo,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  paseo.promptTakes = new Promise(() => {});
+  void explorer.createChild({ title: "Read", ...child }).catch(() => {});
+  await expect.poll(() => paseo.agents.length).toBe(3);
+  await pass(minutes(3));
+  // The second message tells it that its own child agent never began.
+  await paseo.restart(() => pass(minutes(20)));
+  await expect.poll(() => explorer.queue.items).toHaveLength(2);
+  const [first, second] = explorer.queue.items;
+  await pass(0);
+  await paseo.reloadPlugin(() => explorer.unqueue(first?.id ?? ""));
+  await pass(minutes(1));
+  expect(times()[2]).toEqual(time(3, 24));
+  await paseo.reloadPlugin(() => explorer.unqueue(second?.id ?? ""));
+  await pass(5);
+  expect(times()[2]).toEqual(time(3, 3));
+});
+
+test("a message that breaks off because Paseo shuts down doesn't end a cut-off child agent", async ({
+  paseo,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(3));
+  await paseo.restart(() => (paseo.cannotSend = "Agent manager is shutting down"));
+  await pass(minutes(4));
+  expect(times()[2]).toEqual(time(3, 7));
+  await paseo.restart(() => (paseo.cannotSend = undefined));
+  await expect.poll(() => explorer.messages).toHaveLength(1);
+  await pass(minutes(1));
+  expect(times()[2]).toEqual(time(3, 8));
+});
+
 // Paseo does so without the plugin's message, and possibly before it calls the plugin's hooks.
 test("a turn in which Paseo itself continues an agent counts, also before the first hook", async ({
   paseo,
