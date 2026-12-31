@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { type AgentView, type RunView, runSubscription, type SkillsView, type Summary } from "../../shared/run";
 import { loadClientPart, submit } from "./client-part";
-import { noPaseo, panelProps, renderInPaseo, surfaceProps } from "./render";
+import { messageBox, noPaseo, panelProps, renderInPaseo, surfaceProps } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const work = "Visitors leave their address to get the newsletter";
@@ -61,6 +61,11 @@ function openRunTab(answer: Answer = () => Promise.reject(new Error("The tab mak
 const deliver = (args: string, rpc: (...call: unknown[]) => Promise<unknown>) =>
   submit(client.commands.get("deliver"), args, workspaceId, rpc as never);
 
+// Paseo refuses the command with an attachment, and the human reads this before.
+test("the / menu says where files go", () => {
+  expect(client.commands.get("deliver")?.description).toContain("Attach files in Refine's chat, once it has started");
+});
+
 // The command opens the tab before the server has answered, and the run then takes its place.
 test("shows that Refine is starting with the typed work, and then the run", async () => {
   const start = vi.fn(async () => ({ reasons: [] }));
@@ -98,8 +103,8 @@ test("lists the stages that the server sends beside the chat of Refine's agent",
     "Settlenot started",
     "PRnot started",
   ]);
-  // Paseo's whole message box would offer to change the agent's model.
-  expect(screen.getByPlaceholderText("Message Refine")).toBeTruthy();
+  // Only the full one takes attachments.
+  expect(messageBox()).toBe("Full message box: Message Refine");
   expect(server.inputs(runSubscription)).toEqual([{ workspaceId }]);
 });
 
