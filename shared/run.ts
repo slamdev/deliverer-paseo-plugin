@@ -271,3 +271,9 @@ export const allRunsSubscription = defineSubscription({
 export const notificationDataSchema = z.object({ workspaceId: z.string() });
 
 export type NotificationData = z.infer<typeof notificationDataSchema>;
+
+export const caughtStartsSubscription = defineSubscription({
+  name: "starts.caught",
+  input: z.object({}),
+  event: z.object({ workspaceId: z.string(), work: z.string(), reasons: z.array(reasonSchema).nullable() }),
+});

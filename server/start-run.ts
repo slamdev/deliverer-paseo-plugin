@@ -1,4 +1,4 @@
-import { type Reason, startRunRpc } from "../shared/run";
+import { caughtStartsSubscription, type Reason, startRunRpc } from "../shared/run";
 import { readBranches } from "./branches";
 import { childWorkspaceReasons, NEW_WORK } from "./child-workspaces";
 import { currentBranch } from "./git";
@@ -30,7 +30,7 @@ export function handleStartRun(parts: Parts): void {
     last = next.catch(() => {});
     return next;
   }
-  server.handle(startRunRpc, async ({ workspaceId, work }) => {
+  const startRun = async ({ workspaceId, work }: { workspaceId: string; work: string }): Promise<{ reasons: Reason[] }> => {
     const stored = await settings.read();
     // Not the caller's client, which ends with this call.
     const { paseo } = server;
@@ -66,5 +66,38 @@ export function handleStartRun(parts: Parts): void {
       createAgent(parts, run, agent, rows);
       return { reasons: [] };
     });
+  };
+  server.handle(startRunRpc, startRun);
+  type Caught = { workspaceId: string; work: string; reasons: Reason[] | null };
+  const listeners = new Set<(c: Caught) => void>();
+  server.handle(caughtStartsSubscription, (_input, { push }) => {
+    const send = (c: Caught) => void push(c).catch(console.error);
+    listeners.add(send);
+    return () => void listeners.delete(send);
+  });
+  server.addHook("workspace.create.before", async ({ request }) => {
+    console.log("PROTO create", JSON.stringify(request).slice(0, 900));
+    const prompt = request.firstAgentContext?.prompt;
+    if (!prompt?.startsWith("/deliver ")) return undefined;
+    const agent = (request as { agent?: { images?: unknown[]; attachments?: unknown[] } }).agent;
+    const files = (agent?.images?.length ?? 0) + (agent?.attachments?.length ?? 0);
+    return { ...request, metadata: { ...request.metadata, "deliverer.files": files }, firstAgentContext: { ...request.firstAgentContext, prompt: prompt.slice(9) } };
+  });
+  server.addHook("agent.message.before", async ({ request }) => {
+    const work = /^\/deliver\s+([\s\S]+)$/.exec(request.text.trim())?.[1];
+    const { workspaceId, id } = request.agent;
+    if (!work || request.source === "agent" || !workspaceId) return undefined;
+    const known = await server.paseo.agents.ref(id).refresh().catch(() => null);
+    if (known) return undefined;
+    const ws = await server.paseo.workspaces.ref(workspaceId).refresh();
+    console.log("PROTO meta", JSON.stringify(ws?.metadata));
+    if (ws?.metadata?.["deliverer.files"]) return { type: "deny", message: "/deliver takes no files. Remove them and send it again, then attach them in Refine's chat." };
+    const tell = (reasons: Reason[] | null) => {
+      console.log("PROTO tell", listeners.size, JSON.stringify(reasons));
+      for (const listener of listeners) listener({ workspaceId, work, reasons });
+    };
+    tell(null);
+    void startRun({ workspaceId, work }).then(({ reasons }) => tell(reasons));
+    return { type: "deny", message: "The Deliverer tab has the run." };
   });
 }

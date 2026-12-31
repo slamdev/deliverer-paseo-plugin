@@ -2,7 +2,7 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { useSyncExternalStore } from "react";
 import type { z } from "zod";
 import { reasonOf } from "../shared/reason-of";
-import { type Reason, startRunRpc } from "../shared/run";
+import { caughtStartsSubscription, type Reason, startRunRpc } from "../shared/run";
 
 export const USAGE = "/deliver <work>";
 
@@ -72,5 +72,26 @@ export function addDeliverCommand(client: PluginClientContext): void {
       begin((input) => rpc(startRunRpc, input), workspace.id, work);
       workspaceLayout.open({ panelId: "run" });
     },
+  });
+}
+
+export function followCaught(client: PluginClientContext): void {
+  client.subscribe(caughtStartsSubscription, {}, ({ workspaceId, work, reasons }) => {
+    const layout = client.workspaceLayout(workspaceId);
+    const state = reasons === null ? "asked" : reasons.length > 0 ? "refused" : "accepted";
+    let tries = 0;
+    const show = () => {
+      const drafts = layout.get().tabs.filter((tab) => tab.panelId === "paseo/draft");
+      console.error("PROTO layout", tries, JSON.stringify(layout.get().tabs));
+      if (drafts.length === 0) {
+        if (tries++ < 20) setTimeout(show, 250);
+        return;
+      }
+      setStart(workspaceId, { work, state, reasons: reasons ?? [] });
+      layout.open({ panelId: "run" });
+      for (const { id } of drafts) layout.close(id);
+    };
+    if (reasons === null) show();
+    else if (starts.has(workspaceId)) setStart(workspaceId, { work, state, reasons });
   });
 }
