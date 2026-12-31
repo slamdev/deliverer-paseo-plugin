@@ -12,11 +12,9 @@ async function openNewWorkspaceScreen(page: Page, workspace: { path: string }): 
     .getByRole("button", { name: /^Select model/ })
     .first()
     .click();
-  await page.getByText(/fake/i).last().click();
-  await page
-    .getByText(/^small$/i)
-    .last()
-    .click();
+  const models = page.getByRole("dialog");
+  await models.getByRole("button", { name: "Fake agent", exact: true }).click();
+  await models.getByRole("button", { name: "Small small", exact: true }).click();
   await page.getByRole("button", { name: "Workspace isolation" }).click();
   await page.getByRole("option", { name: "New worktree" }).click();
 }

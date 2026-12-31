@@ -6,8 +6,6 @@ import { reasonOf } from "../shared/reason-of";
 import { type Reason, startRunRpc } from "../shared/run";
 import { keepSubscribed } from "./plugin-away";
 
-export const USAGE = "/deliver <work>";
-
 // Paseo opens the draft chat of a new workspace on its own, sometimes only after the server part has caught the command.
 const DRAFT_OPENS_WITHIN_MS = 5_000;
 

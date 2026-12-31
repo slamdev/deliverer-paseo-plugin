@@ -50,7 +50,11 @@ export interface Workspace {
 
 type CreateRequest = PluginHookRequests["workspace.create.before"];
 export type FirstMessage = Pick<NonNullable<CreateRequest["agent"]>, "images" | "attachments"> &
-  Sender & { prompt: string };
+  Sender & {
+    prompt: string;
+    // Whether the human has chosen "No project".
+    isProjectless?: boolean;
+  };
 
 const git = (folder: string, ...args: string[]) =>
   execFileSync("git", ["-C", folder, ...args], { encoding: "utf8", stdio: "pipe" });
@@ -262,12 +266,12 @@ export class Paseo {
   // The human presses Create on the New workspace screen. A hook that throws leaves no workspace. A first message that is
   // denied leaves one without an agent, and `error` is what the human then reads in the draft chat.
   async createWorkspace(message: FirstMessage): Promise<{ workspace: Workspace; error?: string }> {
-    const { prompt, images, attachments, from = human, source } = message;
+    const { prompt, images, attachments, isProjectless, from = human, source } = message;
     const [project] = this.workspaces;
     if (!project) throw new Error("There is no project");
     const { directory } = project;
     const forHook: CreateRequest = {
-      source: { kind: "directory", path: directory },
+      source: isProjectless ? { kind: "managed_directory" } : { kind: "directory", path: directory },
       agent: {
         config: { provider: "fake", model: "large", cwd: directory },
         labels: {},
@@ -282,7 +286,7 @@ export class Paseo {
     // Paseo names it after the first line, until a model has found a better name for the same text.
     const name = request.firstAgentContext?.prompt?.trim().split("\n")[0]?.trim().slice(0, 60);
     const id = `wks_${this.workspaces.length + 1}`;
-    const workspace: Workspace = { id, directory, metadata: request.metadata };
+    const workspace: Workspace = { id, directory, isProjectless, metadata: request.metadata };
     if (name) workspace.name = name;
     this.workspaces.push(workspace);
     try {

@@ -1,7 +1,8 @@
 import { defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const NO_WORK = "Say what to deliver: /deliver <work>";
+export const USAGE = "/deliver <work>";
+export const NO_WORK = `Say what to deliver: ${USAGE}`;
 
 /** The work that the text of a message gives to `/deliver`: empty without any, and `undefined` for any other message. */
 export function workOf(text: string): string | undefined {
