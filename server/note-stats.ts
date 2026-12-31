@@ -3,12 +3,14 @@ import { hasBroughtTotal, type PaseoAgents, type Seen } from "./paseo-agents";
 import { type AnyAgent, findAnyAgent, type RunStore, withChildren } from "./run-store";
 
 // Notes a total, which covers all turns up to the one that brought it. The news of that can come after the hooks of its
-// end and of the next beginning.
-function coverTurns(agent: AnyAgent, { endedTurnId, isOfEnded, isNextRunning }: NonNullable<Seen["broughtBy"]>): void {
+// end and of later turns.
+function coverTurns(agent: AnyAgent, { endedTurnId, isOfEnded }: NonNullable<Seen["broughtBy"]>): void {
   if (!agent.costLacks) return;
-  const isEndNoted = endedTurnId === agent.endedTurnId;
-  const isAfterIt = isOfEnded ? isNextRunning || isEndNoted : !isEndNoted;
-  if (agent.inTurn && isAfterIt) agent.costLacks = "running turn";
+  const isLastEnded = endedTurnId === agent.endedTurnId;
+  // Of an ended turn that is not the last one, a later one can lack its total. Where its own end is still to be noted,
+  // that asks for the total.
+  if (isOfEnded && !isLastEnded) return;
+  if (agent.inTurn && isOfEnded === isLastEnded) agent.costLacks = "running turn";
   else delete agent.costLacks;
 }
 

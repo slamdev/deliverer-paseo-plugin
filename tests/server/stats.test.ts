@@ -1645,6 +1645,38 @@ test.for([false, true])(
   },
 );
 
+test("late news of a figure doesn't cover a later turn that was cut short without one", async ({
+  paseo,
+  refine,
+  costs,
+  pass,
+}) => {
+  await pass(0);
+  refine.tellCost(1);
+  refine.endTurn();
+  refine.startTurn();
+  await pass(1);
+  // Claude's provider tells the figure only together with the end.
+  paseo.tellsLate = true;
+  refine.tellCost(2);
+  paseo.tellsLate = false;
+  let tellNow = () => {};
+  paseo.newsTakes = new Promise((resolve) => (tellNow = resolve));
+  refine.endTurn();
+  refine.startTurn();
+  refine.endTurn(canceled);
+  await pass(1);
+  tellNow();
+  await pass(1);
+  expect(costs()).toEqual([atLeast(2), atLeast(2)]);
+  paseo.newsTakes = undefined;
+  refine.startTurn();
+  refine.tellCost(3);
+  refine.endTurn();
+  await pass(1);
+  expect(costs()).toEqual([all(3), all(3)]);
+});
+
 test("a repeated figure doesn't cover a turn that failed without the plugin in a stopped run", async ({
   paseo,
   workspaceId,

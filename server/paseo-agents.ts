@@ -11,8 +11,6 @@ interface BroughtBy {
   endedTurnId?: string;
   // Whether that one brought it, or else the turn after it while it ran.
   isOfEnded: boolean;
-  // The end of a turn can be told only once the next one runs.
-  isNextRunning: boolean;
 }
 
 // What Paseo says about an agent now, as far as a state or the stats depend on it.
@@ -162,11 +160,9 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
     // What is stored beyond that is from before the plugin started, and so older than any snapshot.
     const highest = stored > told.dollars ? { dollars: stored, toldAt: 0 } : told;
     if (totalCostUsd > highest.dollars) {
-      const isRunning = status === "running";
       const broughtBy = {
         ...(lastSettledTurnId && { endedTurnId: lastSettledTurnId }),
-        isOfEnded: Boolean(lastSettledTurnId) && (!isRunning || isFirstOfEnd),
-        isNextRunning: isRunning,
+        isOfEnded: Boolean(lastSettledTurnId) && (status !== "running" || isFirstOfEnd),
       };
       highestCosts.set(id, { dollars: totalCostUsd, toldAt, broughtBy });
     } else if (totalCostUsd < highest.dollars && toldAt > highest.toldAt) costsFell.add(id);
