@@ -895,6 +895,8 @@ test("goes on with the last providers when they can't be loaded again", async ()
 
 // The Run tab names models by a list that can be hours old, on which a provider can still be switched off.
 test("shows why the providers could not be loaded also while a Run tab is open", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => void vi.useRealTimers());
   const server = new Subscriptions();
   const uses = [{ provider: "claude", model: "claude-opus" }];
   const agents = [agent("Refine", "running", { stats: { uses } })];
@@ -916,6 +918,9 @@ test("shows why the providers could not be loaded also while a Run tab is open",
   waitForReady.mockRejectedValueOnce(new Error("Timed out after 60 seconds"));
   await press("Open");
   expect(await screen.findByText("Could not load the providers")).toBeTruthy();
+  // They wait for the button.
+  await act(() => vi.advanceTimersByTimeAsync(600_000));
+  expect(waitForReady).toHaveBeenCalledTimes(2);
   await press("Try again");
   await shows("default", { Model: "Opus" });
 });

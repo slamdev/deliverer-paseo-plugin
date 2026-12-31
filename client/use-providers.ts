@@ -1,9 +1,10 @@
 import { usePaseo } from "@getpaseo/plugin/client";
 import { useQuery } from "@tanstack/react-query";
 
+// Paseo can take a minute to say that it has no list, so a quicker pace would gain little.
 const ASKS_AGAIN_MS = 30_000;
 
-function useList(queryKey: string[], { asksAgain = false } = {}) {
+function useProviderList(queryKey: string[], { asksAgain = false } = {}) {
   const paseo = usePaseo();
   return useQuery({
     queryKey,
@@ -17,8 +18,8 @@ function useList(queryKey: string[], { asksAgain = false } = {}) {
   });
 }
 
-export const useProviders = () => useList(["providers"]);
+export const useProviders = () => useProviderList(["providers"]);
 
 // Apart from the list of the settings, which would otherwise go on with an old one as long as a Run tab is open, and not
 // say that they couldn't load it. The run outline has no button to try again, so it does that by itself.
-export const useProvidersForNames = () => useList(["providers for names"], { asksAgain: true });
+export const useProvidersForNames = () => useProviderList(["providers for names"], { asksAgain: true });
