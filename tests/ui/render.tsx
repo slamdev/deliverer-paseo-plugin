@@ -6,7 +6,7 @@ import {
   PluginRpcProvider,
 } from "@getpaseo/plugin/client/host";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { type ComponentType, Profiler, type ReactNode, useState } from "react";
 import { afterEach } from "vitest";
 import { only } from "../only";
@@ -67,6 +67,12 @@ export function renderInPaseo(ui: ReactNode, answer: Answer, paseo = noPaseo, se
       </PluginRpcProvider>
     </QueryClientProvider>,
   );
+}
+
+// Which message box the chat shows, with its placeholder. Undefined without one.
+export function messageBox(): string | undefined {
+  const box = screen.queryByLabelText(/message box$/);
+  return box ? `${box.getAttribute("aria-label")}: ${box.getAttribute("placeholder")}` : undefined;
 }
 
 export const surfaceProps: PluginSurfaceProps = {

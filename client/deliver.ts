@@ -60,7 +60,8 @@ export function begin(startRun: StartRun, workspaceId: string, work: string): vo
 export function addDeliverCommand(client: PluginClientContext): void {
   client.addSlashCommand({
     name: "deliver",
-    description: "Run this work from a first conversation to a pull request",
+    // Paseo's menu cuts it off after one line, about 75 characters on a wide window.
+    description: "Take this work to a PR. Attach files in Refine's chat, once it has started.",
     argumentHint: "<work>",
     context: "workspace",
     onSubmit({ args, workspace, workspaceLayout, rpc }) {

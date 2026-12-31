@@ -6,7 +6,7 @@ import type { RoundView } from "../../shared/questions";
 import { type AgentView, runSubscription, type StageView } from "../../shared/run";
 import { loadClientPart } from "./client-part";
 import { agent, lines, outline } from "./made-up-run";
-import { noPaseo, OpenPanel, renderInPaseo } from "./render";
+import { messageBox, noPaseo, OpenPanel, renderInPaseo } from "./render";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const work = "Customers collect points with every order";
@@ -128,7 +128,7 @@ test("shows the first of several agents that needs the human", async () => {
   tell(map("failed", agent(provider, "running"), agent(worth, "failed"), agent(page, "waiting")));
   await openRunTab();
   expect(shownChat()).toBe(`Chat of ${worth}`);
-  expect(screen.getByPlaceholderText(`Message ${worth}`)).toBeTruthy();
+  expect(messageBox()).toBe(`Full message box: Message ${worth}`);
 });
 
 test("shows an agent that still works when none of several needs the human", async () => {
@@ -233,7 +233,7 @@ test("opens a child agent's chat, and keeps it until the run moves on", async ()
   await openRunTab();
   pressLine("Explore");
   expect(shownChat()).toBe("Chat of Explore");
-  expect(screen.getByPlaceholderText("Message Explore")).toBeTruthy();
+  expect(messageBox()).toBe("Reduced message box: Message Explore");
   expect(outline().getByRole("button", { current: true }).textContent).toBe("Explorefinished");
 
   // Its stage agent has questions meanwhile.
@@ -304,7 +304,7 @@ test("lists a replaced agent under its stage, which stays one line with the fres
   press(outline().getByRole("button", { name: "Implement, replaced" }));
   expect(shownChat()).toBe("Chat of Old");
   // It still answers the human, and the run goes on elsewhere.
-  expect(screen.getByPlaceholderText("Message Implement")).toBeTruthy();
+  expect(messageBox()).toBe("Full message box: Message Implement");
   expect(stripLines()).toEqual(["Implement: runningOpen"]);
   tell({ name: "Implement", state: "running", agents: [{ ...old, state: "running" }, agent("Implement", "running")] });
   expect(shownChat()).toBe("Chat of Old");
