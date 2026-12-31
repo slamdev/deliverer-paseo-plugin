@@ -75,7 +75,9 @@ export function QuestionSheet(props: Props) {
     <View
       style={{
         display: hidden ? "none" : "flex",
-        ...(lifted ? { flex: 1 } : { maxHeight: look.layout.compact ? "75%" : "60%" }),
+        // Not `flex: 1`, with which it doesn't shrink below its content on a phone, and the buttons end up under a tall
+        // keyboard.
+        ...(lifted ? { flexGrow: 1, flexShrink: 1 } : { maxHeight: look.layout.compact ? "75%" : "60%" }),
         borderTopWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.surface1,
