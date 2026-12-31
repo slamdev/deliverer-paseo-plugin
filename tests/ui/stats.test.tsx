@@ -197,12 +197,12 @@ test("the run's stats stand beside its title and a phase's beside its heading, w
     { name: "Implement", state: "running", agents: [agent("Implement", "running")] },
     { name: "Merge", state: "not started", agents: [] },
   ];
-  const spent = (working: number, elapsed: number) => ({ times: { working, elapsed } });
+  const timesOf = (working: number, elapsed: number) => ({ times: { working, elapsed } });
   await openRunTab(stages, listing, {
-    stats: { ...spent(42, 185), cost: { dollars: 4.1, isComplete: false } },
+    stats: { ...timesOf(42, 185), cost: { dollars: 4.1, isComplete: false } },
     phaseStats: {
-      Plan: { ...spent(12, 12), cost: { dollars: 4.1, isComplete: true } },
-      Build: { ...spent(30, 45), cost: { isComplete: false } },
+      Plan: { ...timesOf(12, 12), cost: { dollars: 4.1, isComplete: true } },
+      Build: { ...timesOf(30, 45), cost: { isComplete: false } },
     },
   });
   const phases = () =>
@@ -217,7 +217,7 @@ test("the run's stats stand beside its title and a phase's beside its heading, w
   expect(outline().getByRole("heading", { name: "Build", level: 2 })).toBeTruthy();
   expect(beside(screen.getByText("Run"))).toBe("42 min of 3 h 5 min · $4.10+");
 
-  await act(async () => send(stages, { stats: spent(43, 186), phaseStats: { Build: spent(31, 46) } }));
+  await act(async () => send(stages, { stats: timesOf(43, 186), phaseStats: { Build: timesOf(31, 46) } }));
   expect(phases()).toEqual([
     ["Plan", undefined],
     ["Build", "31 min of 46 min"],
