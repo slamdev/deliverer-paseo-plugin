@@ -435,10 +435,19 @@ function readRun(file: string): { run: StoredRun } | { why: Reason } {
 }
 
 // The plugin stores the end of every open turn when it stops. One that is open in a file was cut off by a crash, and nobody
-// knows how long it went on.
-function dropOpenTurns({ agents }: StoredRun): void {
+// knows how long it went on. Its beginning is still the last that is known of the agent.
+function cutOpenTurns({ agents }: StoredRun): void {
+  for (const turn of agents.flatMap(withChildren).flatMap(({ turns = [] }) => turns)) turn.endedAt ??= turn.beganAt;
+}
+
+// An older version of the plugin stores no end of the elapsed time, and keeps the start that this one has stored.
+function addMissingEnds({ agents }: StoredRun): void {
   for (const agent of agents.flatMap(withChildren)) {
-    if (agent.turns) agent.turns = agent.turns.filter(({ endedAt }) => endedAt !== undefined);
+    const hasEnded = isStageAgent(agent)
+      ? agent.finished || agent.dismissed !== undefined
+      : !agent.inTurn && agent.lastTurn !== undefined;
+    if (!hasEnded || agent.startedAt === undefined) continue;
+    agent.endedAt ??= agent.turns?.at(-1)?.endedAt ?? agent.startedAt;
   }
 }
 
@@ -469,7 +478,8 @@ export function openRunStore(dataDir: string): RunStore {
     // A copy can also have a name that the store could have given.
     else if (read.run.workspaceId === workspaceId) runs.set(workspaceId, read.run);
   }
-  runs.forEach(dropOpenTurns);
+  runs.forEach(cutOpenTurns);
+  runs.forEach(addMissingEnds);
 
   // The workspace of each agent's run. A search through all runs that were ever stored would be too slow, because it is
   // needed for each agent several times during a start.

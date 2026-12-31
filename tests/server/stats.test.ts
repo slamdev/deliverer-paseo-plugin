@@ -505,6 +505,69 @@ test("a turn that a crash cut off doesn't count, and the turns before it do", as
   expect(times()).toEqual([time(8, 34), time(8, 34), time(8, 34)]);
 });
 
+test("a child agent that a crash cut off for good ends no sooner than its last turn began", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(3));
+  explorer.endTurn();
+  await pass(minutes(2));
+  explorer.startTurn();
+  await pass(minutes(10));
+  const file = fileOf(paseo.dataDir, workspaceId);
+  const atCrash = readFileSync(file);
+  await paseo.restart(async () => {
+    writeFileSync(file, atCrash);
+    await pass(minutes(20));
+    explorer.archive();
+  });
+  await pass(minutes(1));
+  expect(times()[2]).toEqual(time(3, 5));
+});
+
+// That version keeps the start and the turns, and knows no end.
+test("agents that ended under an older version of the plugin don't go on after the next update", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  sums,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(2));
+  explorer.endTurn();
+  await pass(minutes(1));
+  await finish(refine, briefing);
+  const spec = await paseo.waitForAgent("Spec");
+  const reader = await spec.createChild({ title: "Read", ...child });
+  await pass(minutes(4));
+  reader.endTurn();
+  await pass(0);
+  await paseo.reloadPlugin(async () => {
+    const file = fileOf(paseo.dataDir, workspaceId);
+    const run = JSON.parse(readFileSync(file, "utf8"));
+    for (const agent of run.agents) for (const one of [agent, ...agent.children]) delete one.endedAt;
+    writeFileSync(file, JSON.stringify(run));
+    await pass(minutes(60));
+  });
+  await pass(minutes(5));
+  expect(times()).toEqual([time(3, 3), time(3, 3), time(2, 2)]);
+  expect(times("Spec")).toEqual([time(9, 69), time(9, 69), time(4, 4)]);
+  expect(sums()).toEqual([time(12, 72), time(12, 72), undefined, undefined]);
+
+  await refine.hear("Why a newsletter?");
+  await pass(minutes(1));
+  refine.endTurn();
+  expect(times()[1]).toEqual(time(4, 3));
+});
+
 // Paseo's own restart begins with a close too, so the plugin waits before it takes the turn for ended.
 test("the turn of an agent that is closed ends when the plugin hears of it", async ({ refine, times, pass }) => {
   await pass(0);
