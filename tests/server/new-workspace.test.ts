@@ -9,6 +9,8 @@ const command = `/deliver ${work}`;
 const file = { type: "text" as const, mimeType: "text/plain" as const, text: "Menu" };
 const image = { data: "aGk=", mimeType: "image/png" };
 
+const DENIAL = "The run did not start. Send the command again to start it.";
+
 // Everything the app is told.
 const test = base.extend<{ told: { workspaceId: string; work: string }[] }>({
   told: async ({ paseo }, use) => use(paseo.plugin.watch(caughtCommandsSubscription, {}).events),
@@ -27,8 +29,7 @@ test.for([
   async ([, prompt, whole], { paseo, told }) => {
     const { workspace, error } = await paseo.createWorkspace({ prompt });
     expect(told).toEqual([{ workspaceId: workspace.id, work: whole }]);
-    // Paseo ignores a denial of more than 400 characters.
-    expect(error).toBe("The run did not start. Send the command again to start it.");
+    expect(error).toBe(DENIAL);
     expect(paseo.agents).toEqual([]);
   },
 );
@@ -40,7 +41,7 @@ test("the workspace is named after the work", async ({ paseo }) => {
 
 test("nothing starts when no app listens", async ({ paseo }) => {
   const { error } = await paseo.createWorkspace({ prompt: command });
-  expect(error).toBe("The run did not start. Send the command again to start it.");
+  expect(error).toBe(DENIAL);
   expect(paseo.agents).toEqual([]);
 });
 
