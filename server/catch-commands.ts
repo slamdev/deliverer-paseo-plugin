@@ -13,6 +13,11 @@ const MARK = "deliverer.command";
 // was told. At most 400 characters, or Paseo ignores the denial.
 const DENIAL = "The run did not start. Send the command again to start it.";
 
+// Paseo shows these on the New workspace screen, after words of its own. It keeps the text and the files there.
+const NO_WORK = "Say what to deliver: /deliver <work>";
+const TAKES_NO_FILES =
+  "/deliver takes no files. Remove them, send again, and attach them in Refine's chat once the run has started.";
+
 // Paseo offers a plugin's slash commands only where a workspace exists, so on the New workspace screen `/deliver` arrives
 // as the first message of an ordinary agent.
 export function catchCommands(server: PluginServerContext): void {
@@ -24,10 +29,12 @@ export function catchCommands(server: PluginServerContext): void {
     return () => void apps.delete(tell);
   });
 
-  server.addHook("workspace.create.before", async ({ request }) => {
+  server.addHook("workspace.create.before", async ({ request }, { account, origin }) => {
     const { firstAgentContext, agent } = request;
     const work = workOf(firstAgentContext?.prompt ?? "");
-    if (!work || agent?.images?.length || firstAgentContext?.attachments?.length) return;
+    if (work === undefined || isPlugin(account) || origin.agentId) return;
+    if (!work) throw new Error(NO_WORK);
+    if (agent?.images?.length || firstAgentContext?.attachments?.length) throw new Error(TAKES_NO_FILES);
     return {
       ...request,
       metadata: { ...request.metadata, [MARK]: true },

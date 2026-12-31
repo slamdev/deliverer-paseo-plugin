@@ -6,6 +6,9 @@ import { expect, test as base } from "./test";
 const work = "Visitors book a table";
 const command = `/deliver ${work}`;
 
+const file = { type: "text" as const, mimeType: "text/plain" as const, text: "Menu" };
+const image = { data: "aGk=", mimeType: "image/png" };
+
 // Everything the app is told.
 const test = base.extend<{ told: { workspaceId: string; work: string }[] }>({
   told: async ({ paseo }, use) => use(paseo.plugin.watch(caughtCommandsSubscription, {}).events),
@@ -53,18 +56,39 @@ test("a second message in the workspace reaches its agent", async ({ paseo, told
 test.for<[string, FirstMessage]>([
   ["a command from an agent", { prompt: command, from: human, source: "agent" }],
   ["a command from a plugin", { prompt: command, from: pluginAccount("other") }],
+  ["a command without work from an agent", { prompt: "/deliver", source: "agent" }],
+  ["a command with a file from a plugin", { prompt: command, attachments: [file], from: pluginAccount("other") }],
   ["another command", { prompt: `/delivery ${work}` }],
   ["an ordinary message", { prompt: work }],
+  ["a message without a text", { prompt: "" }],
+  ["an ordinary message with a file", { prompt: work, attachments: [file] }],
+  ["an ordinary message with an image", { prompt: work, images: [image] }],
   ["a message with the command further on", { prompt: `Explain ${command}` }],
-  ["a command without work", { prompt: "/deliver" }],
-  ["a command with a file", { prompt: command, attachments: [{ type: "text", mimeType: "text/plain", text: "Menu" }] }],
-  ["a command with an image", { prompt: command, images: [{ data: "aGk=", mimeType: "image/png" }] }],
 ])("%s reaches an ordinary agent unchanged", async ([, message], { paseo, told }) => {
   const { workspace, error } = await paseo.createWorkspace(message);
   expect(error).toBeUndefined();
   expect(paseo.agents.map(({ workspaceId, created }) => [workspaceId, created.prompt])).toEqual([
     [workspace.id, message.prompt],
   ]);
+  expect(told).toEqual([]);
+});
+
+const NO_WORK = "Say what to deliver: /deliver <work>";
+const NO_FILES =
+  "/deliver takes no files. Remove them, send again, and attach them in Refine's chat once the run has started.";
+
+test.for<[string, FirstMessage, string]>([
+  ["without work", { prompt: "/deliver" }, NO_WORK],
+  ["with only white space after it", { prompt: " /deliver \n" }, NO_WORK],
+  ["with a file", { prompt: command, attachments: [file] }, NO_FILES],
+  ["with an image", { prompt: command, images: [image] }, NO_FILES],
+  ["without work but with a file", { prompt: "/deliver", attachments: [file] }, NO_WORK],
+  ["without work but with an image", { prompt: "/deliver", images: [image] }, NO_WORK],
+])("a command creates no workspace, %s", async ([, message, text], { paseo, told }) => {
+  const before = [...paseo.workspaces];
+  await expect(paseo.createWorkspace(message)).rejects.toThrow(new Error(text));
+  expect(paseo.workspaces).toEqual(before);
+  expect(paseo.agents).toEqual([]);
   expect(told).toEqual([]);
 });
 
