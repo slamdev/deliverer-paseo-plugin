@@ -30,6 +30,7 @@ import { valuesOfUnheard } from "./start-agents";
 import { findRowFaults } from "./start-checks";
 import { hitUsageLimit, isAtWork, readOwnState, readState } from "./states";
 import type { Stopping } from "./stop-run";
+import { endElapsedTimeOfChild } from "./turns";
 
 // Paseo tells an agent two seconds later that a turn of its child agent has ended, also when that was stopped.
 const NEWS_TAKES_MS = 2_500;
@@ -239,6 +240,7 @@ export function continueRuns(
         toArchive.push(child.id);
         child.lastTurn = { kind: "canceled" };
         child.promptLost = true;
+        endElapsedTimeOfChild(child);
       }
       for (const child of continued) {
         if (unstarted.includes(child)) continue;

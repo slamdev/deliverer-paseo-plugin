@@ -24,6 +24,7 @@ import {
   closeTurn,
   countOn,
   endCountedOn,
+  endElapsedTimeOfChild,
   endTurnUnheard,
   hadNoTurn,
   hasEndedTurn,
@@ -248,7 +249,7 @@ export async function catchUp(
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
     if (!agent?.created || agent.inTurn || inTurn || !endedTurnId || agent.endedTurnId === endedTurnId) return;
     runs.changeAnyAgent(agentId, (current) => {
-      current.turnHasEnded = true;
+      closeTurn(current, { hasBegun: true });
       current.endedTurnId = endedTurnId;
     });
   }
@@ -323,6 +324,11 @@ export async function catchUp(
     return run && agent && goesOnAlone(run, id) && isUnconfirmed(agent) && !agents.get(id).isGone;
   });
   for (const id of cutOffMessages) void messages.sendAgain(id);
+  // One that was archived meanwhile doesn't carry on, whether or not the run does.
+  for (const id of agentIds()) {
+    const agent = findAnyAgent(runs.findByAgent(id), id);
+    if (agent && isUnconfirmed(agent) && agents.get(id).isGone) runs.changeAnyAgent(id, endElapsedTimeOfChild);
+  }
   compareAll();
   for (const id of agentIds().filter(agents.knows)) noteCommand(id, { endedWithPaseo: true });
   agents.subscribe((agentId) => {

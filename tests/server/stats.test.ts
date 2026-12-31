@@ -916,6 +916,93 @@ test("a turn that the plugin only counts ends with the close of its agent", asyn
   expect(times()[2]).toEqual(time(3, 3));
 });
 
+test("a child agent whose only turn went by without the plugin in a stopped run has ended", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  let explorer: Agent | undefined;
+  await paseo.reloadPlugin(async () => {
+    explorer = await refine.createChild({ title: "Explore", ...child });
+    await pass(minutes(3));
+    explorer.endTurn();
+  });
+  await pass(minutes(6));
+  expect(times()[2]).toEqual(time(0, 0));
+
+  await explorer?.hear("What did you find?");
+  await pass(minutes(2));
+  expect(times()[2]).toEqual(time(2, 8));
+});
+
+test("a child agent whose only turn went by without the plugin under a replaced agent has ended", async ({
+  paseo,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  await paseo.plugin.call(retryRpc, { agentId: refine.id, withAnswers: false, corrections: [] });
+  await expect.poll(() => paseo.agents.length).toBe(2);
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  await paseo.reloadPlugin(async () => (await refine.createChild({ title: "Explore", ...child })).endTurn());
+  await pass(minutes(6));
+  expect(times()[2]).toEqual(time(0, 0));
+});
+
+// Its archive with the workspace cuts its start off, which no hook tells.
+test("a child agent that never began has ended once Continue archives it", async ({
+  paseo,
+  workspaceId,
+  refine,
+  shown,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  paseo.promptTakes = new Promise(() => {});
+  void refine.createChild({ title: "Explore", ...child }).catch(() => {});
+  await expect.poll(() => shown("Refine")?.agents[0]?.children).toHaveLength(1);
+  const explorer = await paseo.waitForAgent("Explore");
+  await pass(minutes(2));
+  const workspace = paseo.workspace(workspaceId);
+  await paseo.archiveWorkspace(workspaceId, { force: true });
+  await pass(minutes(1));
+  paseo.restoreWorkspace(workspace);
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => explorer.snapshot.archivedAt).toBeTruthy();
+  await pass(minutes(6));
+  expect(times()[2]).toEqual(time(0, 3));
+});
+
+test("a child agent that was archived without the plugin ends although a message to it was on its way", async ({
+  paseo,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(3));
+  paseo.sendTakes = new Promise(() => {});
+  await paseo.restart(() => pass(minutes(20)));
+  await expect.poll(() => paseo.heldSends).toBe(2);
+  await pass(minutes(1));
+  await paseo.reloadPlugin(() => explorer.archive());
+  await pass(minutes(6));
+  expect(times()[2]).toEqual(time(3, 3));
+
+  explorer.unarchive();
+  explorer.startTurn();
+  await pass(minutes(2));
+  expect(times()[2]).toEqual(time(5, 32));
+});
+
 async function finish(agent: Agent, report: object): Promise<void> {
   expect(await agent.callTool("deliverer_report", report)).not.toHaveProperty("isError");
   agent.endTurn();
