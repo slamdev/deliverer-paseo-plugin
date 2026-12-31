@@ -23,7 +23,7 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
   const inChat = round === null || round.id === left;
   const { covered, ...place } = useKeyboardCover();
   // Paseo lifts the message box by itself.
-  const lifted = !inChat && covered > 0;
+  const liftedBy = inChat ? 0 : covered;
 
   function note(roundId: string, text: string | null): void {
     setProblem(text === null ? undefined : { roundId, text });
@@ -32,9 +32,9 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
   }
 
   return (
-    <View {...place} style={{ flex: 1, paddingBottom: lifted ? covered : 0 }}>
+    <View {...place} style={{ flex: 1, paddingBottom: liftedBy }}>
       {/* Hidden and not removed, so that the human's place in it stays. */}
-      <View style={{ flex: 1, display: lifted ? "none" : "flex" }}>
+      <View style={{ flex: 1, display: liftedBy > 0 ? "none" : "flex" }}>
         <AgentChat agentId={id} composer={inChat && { controls: "none", placeholder: `Message ${name}` }} />
       </View>
       {round && inChat && (
@@ -52,7 +52,7 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
           problem={problem?.roundId === round.id ? problem.text : null}
           onProblem={(text) => note(round.id, text)}
           hidden={inChat}
-          lifted={lifted}
+          liftedBy={liftedBy}
           onChat={() => setLeft(round.id)}
         />
       )}

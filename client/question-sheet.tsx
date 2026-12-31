@@ -1,6 +1,6 @@
 import { Icon, Markdown, ScrollView } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, type ScrollView as NativeScrollView, Text, View } from "react-native";
 import { answerText, isAnswered, type RoundView } from "../shared/questions";
 import { AnswerFields } from "./answer-fields";
 import { Button, type Look, useStyles } from "./look";
@@ -17,13 +17,14 @@ interface Props {
   onProblem: (problem: string | null) => void;
   // Away while the human writes in the chat, and later back at the same question.
   hidden: boolean;
-  // Above the on-screen keyboard, with all the room that is left there.
-  lifted: boolean;
+  // How much is left free below it for the on-screen keyboard. If any, the sheet gets all the room above that.
+  liftedBy: number;
   onChat: () => void;
 }
 
 export function QuestionSheet(props: Props) {
-  const { look, workspaceId, agentId, round, problem, onProblem, hidden, lifted, onChat } = props;
+  const { look, workspaceId, agentId, round, problem, onProblem, hidden, liftedBy, onChat } = props;
+  const lifted = liftedBy > 0;
   const styles = useStyles(look);
   const { colors, touch } = styles;
   const { questions } = round;
@@ -37,6 +38,7 @@ export function QuestionSheet(props: Props) {
   });
   const question = questions[at];
   const current = answers[at];
+  const scrollView = useRef<NativeScrollView>(null);
 
   function step(index: number, label: string, done: boolean) {
     const selected = index === at;
@@ -96,6 +98,7 @@ export function QuestionSheet(props: Props) {
       {/* Its own for each step, so that the next question begins at its top. */}
       <ScrollView
         key={at}
+        ref={scrollView}
         style={{ flexShrink: 1 }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}
       >
@@ -110,6 +113,8 @@ export function QuestionSheet(props: Props) {
               question={question}
               answer={current}
               onChange={(changed) => answer(at, changed)}
+              liftedBy={liftedBy}
+              scrollView={scrollView}
             />
           </>
         ) : (
