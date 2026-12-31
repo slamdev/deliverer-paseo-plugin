@@ -10,6 +10,7 @@ import {
   type StoredAgent,
   type StoredChild,
   type StoredRun,
+  withChildren,
 } from "./run-store";
 
 type AnyAgent = StoredAgent | StoredChild;
@@ -36,6 +37,42 @@ interface Begun {
   isHalted?: boolean;
 }
 
+const openTurnOf = ({ turns }: AnyAgent) => turns?.find(({ endedAt }) => endedAt === undefined);
+
+// Counts the time of a turn from now on.
+function startCounting(run: StoredRun, agent: AnyAgent): void {
+  // Nobody knows when one ended that is still open.
+  const ended = (agent.turns ?? []).filter(({ endedAt }) => endedAt !== undefined);
+  agent.turns = [...ended, { beganAt: Date.now() }];
+  // A chat after the end of its stage agent doesn't count towards its elapsed time.
+  if (!isStageAgent(agent) && findStageAgent(run, agent.id)?.endedAt === undefined) delete agent.endedAt;
+}
+
+// Whether the agent is still in the turn is another matter: after a restart, that tells who goes on.
+function stopCounting(agent: AnyAgent): void {
+  const open = openTurnOf(agent);
+  if (open) open.endedAt = Date.now();
+}
+
+// Counts the turn on that an agent is in when the plugin starts.
+export function countOn(runs: RunStore, agentId: string): void {
+  const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+  if (!agent || openTurnOf(agent)) return;
+  runs.changeAnyAgent(agentId, (current, run) => startCounting(run, current));
+}
+
+// To be called when the plugin stops, because no hook tells it of the end of a turn from then on.
+export function stopCountingAll(runs: RunStore): void {
+  for (const { workspaceId, agents } of runs.all()) {
+    if (!agents.flatMap(withChildren).some(openTurnOf)) continue;
+    try {
+      runs.change(workspaceId, (run) => run.agents.flatMap(withChildren).forEach(stopCounting));
+    } catch (error) {
+      console.error(`Could not store when the turns in the run of ${workspaceId} ended:`, error);
+    }
+  }
+}
+
 // Notes that a turn of this agent of the run has begun.
 export function beginTurn(
   run: StoredRun,
@@ -43,11 +80,7 @@ export function beginTurn(
   { bySomebody = false, goesOn = false, isHalted = false }: Begun = {},
 ): void {
   agent.inTurn = true;
-  // Nobody knows when one ended that is still open.
-  const ended = (agent.turns ?? []).filter(({ endedAt }) => endedAt !== undefined);
-  agent.turns = [...ended, { beganAt: Date.now() }];
-  // A chat after the end of its stage agent doesn't count towards its elapsed time.
-  if (!isStageAgent(agent) && findStageAgent(run, agent.id)?.endedAt === undefined) delete agent.endedAt;
+  startCounting(run, agent);
   const { humanWrote = [], sending } = agent;
   const direct = humanWrote.filter(({ how }) => how !== "queued");
   // The human's own client also sends their answers from the Run tab. Those are at work, and no talk.
@@ -67,18 +100,18 @@ export function beginTurn(
   mark(agent, "heard", joining.length > 0);
 }
 
-// Notes that an agent's turn has ended, or that its first one will not begin.
-export function closeTurn(agent: AnyAgent): void {
+// Notes that an agent's turn has ended, or that its first one will not begin. `goesOn` is whether the agent is about to
+// carry on, so that its elapsed time runs on.
+export function closeTurn(agent: AnyAgent, { goesOn = false } = {}): void {
   agent.inTurn = false;
-  const last = agent.turns?.at(-1);
-  if (last) last.endedAt ??= Date.now();
-  // A stage agent ends when it has finished or was dismissed.
-  if (!isStageAgent(agent)) agent.endedAt ??= Date.now();
+  stopCounting(agent);
+  // A stage agent ends when it has finished or was dismissed. The turn can have ended before anyone took it for ended.
+  if (!isStageAgent(agent) && !goesOn) agent.endedAt ??= agent.turns?.at(-1)?.endedAt ?? Date.now();
 }
 
 // Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.
-export function endTurnUnheard(agent: AnyAgent, { endedTurnId }: Seen): void {
-  closeTurn(agent);
+export function endTurnUnheard(agent: AnyAgent, { endedTurnId }: Seen, options?: { goesOn: boolean }): void {
+  closeTurn(agent, options);
   agent.endedTurnId = endedTurnId;
   agent.lastTurn = { kind: "canceled" };
   delete agent.notStopped;
@@ -175,6 +208,7 @@ export function noteTurns(
   }
   server.addHook("agent.close.after", async ({ agent: { id } }, { origin }) => {
     const agent = findAnyAgent(runs.findByAgent(id), id);
+    if (agent && openTurnOf(agent)) runs.changeAnyAgent(id, stopCounting);
     if (!agent || !isAtTurn(agent)) return;
     const { endedTurnId } = agent;
     // Another agent has ended it for good.

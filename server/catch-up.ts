@@ -19,7 +19,7 @@ import {
   withChildren,
 } from "./run-store";
 import { type Starting, valuesOfUnheard } from "./start-agents";
-import { beginTurn, closeTurn, endTurnUnheard, hadNoTurn, isByItself } from "./turns";
+import { beginTurn, closeTurn, countOn, endTurnUnheard, hadNoTurn, isByItself } from "./turns";
 
 type AnyAgent = StoredAgent | StoredChild;
 
@@ -154,7 +154,7 @@ export async function catchUp(
     if (!run || !agent || !goesOnAlone(run, agentId) || !isLeftOff(run, agent, seen)) return;
     if (!isPromptUnread) {
       await messages.send(agentId, agentText("messages/after-restart", valuesOfUnheard(unread)), {
-        note: (current) => endTurnUnheard(current, seen),
+        note: (current) => endTurnUnheard(current, seen, { goesOn: true }),
       });
     } else if (!isStageAgent(agent)) {
       await giveUpChild(agent, seen);
@@ -233,6 +233,7 @@ export async function catchUp(
       const run = runs.findByAgent(id);
       const agent = findAnyAgent(run, id);
       if (run && agent && goesOnAlone(run, id) && agents.knows(id)) compare(run, agent);
+      if (agents.get(id).inTurn) countOn(runs, id);
     }
   }
 

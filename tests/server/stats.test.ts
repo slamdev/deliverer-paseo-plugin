@@ -422,6 +422,135 @@ test("a run from before the update goes on, and only what starts from then on ge
   expect(stored()).toMatchObject({ format: 1 });
 });
 
+test("a turn that goes on during a reload loses only the time without the plugin", async ({
+  paseo,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(3));
+  await paseo.reloadPlugin(() => pass(minutes(10)));
+  await pass(minutes(4));
+  expect(times()).toEqual([time(7, 17), time(7, 17), time(7, 17)]);
+  refine.endTurn();
+  explorer.endTurn();
+  await pass(minutes(5));
+  expect(times()).toEqual([time(7, 22), time(7, 22), time(7, 17)]);
+});
+
+test("a turn that a crash cut off doesn't count, and the turns before it do", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(3));
+  refine.endTurn();
+  explorer.endTurn();
+  await pass(minutes(2));
+  refine.startTurn();
+  explorer.startTurn();
+  await pass(minutes(4));
+  // A crash leaves the file as it was then.
+  const file = fileOf(paseo.dataDir, workspaceId);
+  const atCrash = readFileSync(file);
+  await paseo.restart(async () => {
+    writeFileSync(file, atCrash);
+    await pass(minutes(20));
+  });
+  expect(times()).toEqual([time(3, 29), time(3, 29), time(3, 29)]);
+  await expect.poll(() => explorer.messages).toHaveLength(1);
+  refine.startTurn();
+  explorer.startTurn();
+  await pass(minutes(5));
+  expect(times()).toEqual([time(8, 34), time(8, 34), time(8, 34)]);
+});
+
+// Paseo's own restart begins with a close too, so the plugin waits before it takes the turn for ended.
+test("the turn of an agent that is closed ends when the plugin hears of it", async ({ refine, times, pass }) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  const reader = await refine.createChild({ title: "Read", ...child });
+  // Fifteen seconds before the next minute, which the wait of the plugin goes past.
+  await pass(minutes(3) - 15);
+  refine.endTurn();
+  explorer.close();
+  reader.close({ by: refine });
+  await pass(35);
+  await pass(minutes(6));
+  expect(times()).toEqual([time(2, 9), time(2, 9), time(2, 2), time(2, 2)]);
+});
+
+test("a restart ends the turns it cuts off, and the elapsed time runs on through the outage", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  const reader = await refine.createChild({ title: "Read", ...child });
+  await pass(minutes(2));
+  reader.endTurn();
+  await pass(minutes(1));
+  await paseo.restart(() => pass(minutes(20)));
+  expect(times()).toEqual([time(3, 23), time(3, 23), time(3, 23), time(2, 2)]);
+  await expect.poll(() => explorer.messages).toHaveLength(1);
+  await pass(minutes(1));
+  // Nobody has begun to carry on yet.
+  expect(times()).toEqual([time(3, 24), time(3, 24), time(3, 24), time(2, 2)]);
+  refine.startTurn();
+  explorer.startTurn();
+  await pass(minutes(5));
+  expect(times()).toEqual([time(8, 29), time(8, 29), time(8, 29), time(2, 2)]);
+  expect(JSON.parse(readFileSync(fileOf(paseo.dataDir, workspaceId), "utf8"))).toMatchObject({ format: 1 });
+});
+
+// Paseo does so without the plugin's message, and possibly before it calls the plugin's hooks.
+test("a turn in which Paseo itself continues an agent counts, also before the first hook", async ({
+  paseo,
+  refine,
+  times,
+  pass,
+}) => {
+  paseo.config.resumeOnStartup = true;
+  await pass(0);
+  await pass(minutes(3));
+  refine.close();
+  await paseo.reloadPlugin(
+    () => pass(minutes(10)),
+    () => refine.resume(),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  await pass(minutes(4));
+  expect(refine.messages).toEqual([]);
+  expect(times()).toEqual([time(7, 17), time(7, 17)]);
+});
+
+test("a chat that goes on during a reload counts on in a stopped run", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(minutes(1));
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  await refine.hear("What did you find?");
+  await pass(minutes(3));
+  await paseo.reloadPlugin(() => pass(minutes(10)));
+  await pass(minutes(4));
+  expect(refine.isInTurn).toBe(true);
+  expect(times()).toEqual([time(8, 18), time(8, 18)]);
+});
+
 async function finish(agent: Agent, report: object): Promise<void> {
   expect(await agent.callTool("deliverer_report", report)).not.toHaveProperty("isError");
   agent.endTurn();
