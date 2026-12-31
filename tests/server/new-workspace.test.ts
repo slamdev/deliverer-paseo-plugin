@@ -7,6 +7,33 @@ const work = "Visitors book a table";
 const command = `/deliver ${work}`;
 
 const file = { type: "text" as const, mimeType: "text/plain" as const, text: "Menu" };
+const item = { number: 7, title: "Bookings", url: "https://github.com/some/cafe/issues/7" };
+const issue = {
+  type: "forge_issue" as const,
+  mimeType: "application/paseo-forge-issue" as const,
+  forge: "github",
+  ...item,
+};
+const pr = {
+  type: "forge_change_request" as const,
+  mimeType: "application/paseo-forge-change-request" as const,
+  forge: "github",
+  ...item,
+};
+const upload = {
+  type: "uploaded_file" as const,
+  id: "1",
+  fileName: "menu.txt",
+  mimeType: "text/plain",
+  size: 4,
+  path: "/uploads/menu.txt",
+};
+// An item that another plugin offers to attach, and the chat that a fork brings along.
+const resource = {
+  ...file,
+  externalResource: { ...item, provider: "x", providerLabel: "X", resourceType: "issue", id: "7", identifier: "X-7" },
+};
+const chat = { ...file, contextKind: "chat_history" };
 const image = { data: "aGk=", mimeType: "image/png" };
 
 const DENIAL = "The run did not start. Send the command again to start it.";
@@ -59,6 +86,9 @@ test.for<[string, FirstMessage]>([
   ["a command from a plugin", { prompt: command, from: pluginAccount("other") }],
   ["a command without work from an agent", { prompt: "/deliver", source: "agent" }],
   ["a command with a file from a plugin", { prompt: command, attachments: [file], from: pluginAccount("other") }],
+  ["a command from an agent without a project", { prompt: command, source: "agent", isProjectless: true }],
+  ["an ordinary message without a project", { prompt: work, isProjectless: true }],
+  ["an ordinary message with an issue", { prompt: work, attachments: [issue] }],
   ["another command", { prompt: `/delivery ${work}` }],
   ["an ordinary message", { prompt: work }],
   ["a message without a text", { prompt: "" }],
@@ -75,14 +105,27 @@ test.for<[string, FirstMessage]>([
 });
 
 const NO_WORK = "Say what to deliver: /deliver <work>";
+const NO_PROJECT = "/deliver needs a project, because a run works in its Git repository. Choose one and send again.";
 const NO_FILES =
   "/deliver takes no files. Remove them, send again, and attach them in Refine's chat once the run has started.";
+const NO_LINKED =
+  "/deliver takes no attached issues, PRs or chats. Remove them, put their links or what matters in them into the text, and send again. A PR you start from stays the starting point.";
 
 test.for<[string, FirstMessage, string]>([
   ["without work", { prompt: "/deliver" }, NO_WORK],
   ["with only white space after it", { prompt: " /deliver \n" }, NO_WORK],
+  ["without a project", { prompt: command, isProjectless: true }, NO_PROJECT],
   ["with a file", { prompt: command, attachments: [file] }, NO_FILES],
+  ["with an uploaded file", { prompt: command, attachments: [upload] }, NO_FILES],
   ["with an image", { prompt: command, images: [image] }, NO_FILES],
+  ["with an issue", { prompt: command, attachments: [issue] }, NO_LINKED],
+  ["with a PR", { prompt: command, attachments: [pr] }, NO_LINKED],
+  ["with an item of another plugin", { prompt: command, attachments: [resource] }, NO_LINKED],
+  ["with a forked chat", { prompt: command, attachments: [chat] }, NO_LINKED],
+  ["with a PR and a file", { prompt: command, attachments: [pr, file] }, NO_FILES],
+  ["with a PR and an image", { prompt: command, attachments: [pr], images: [image] }, NO_FILES],
+  ["without a project but with a file", { prompt: command, attachments: [file], isProjectless: true }, NO_PROJECT],
+  ["without work and without a project", { prompt: "/deliver", isProjectless: true }, NO_WORK],
   ["without work but with a file", { prompt: "/deliver", attachments: [file] }, NO_WORK],
   ["without work but with an image", { prompt: "/deliver", images: [image] }, NO_WORK],
 ])("a command creates no workspace, %s", async ([, message, text], { paseo, told }) => {
