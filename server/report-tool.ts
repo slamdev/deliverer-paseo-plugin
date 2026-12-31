@@ -90,7 +90,10 @@ function answer(
   if (agent.report) {
     const { outcome, complete, merged, ending } = agent.report;
     // An update of the plugin can cut off a call that was already stored, and the agent then calls again.
-    if (isDeepStrictEqual(agent.report, report)) return { text: "This was already accepted. End your turn." };
+    // The title of the spec doesn't count, because the agent may word it anew, and an earlier version stored none.
+    if (isDeepStrictEqual({ ...agent.report, title: undefined }, { ...report, title: undefined })) {
+      return { text: "This was already accepted. End your turn." };
+    }
     const first = [
       ...(complete ? ["that the map is complete"] : []),
       ...(outcome ? [outcome] : []),

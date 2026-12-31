@@ -271,6 +271,27 @@ withSpec(
   },
 );
 
+withSpec(
+  "a second report of Spec with only another title is accepted without effect, and one with another spec is refused",
+  async ({ paseo, spec, directory, nameOf }) => {
+    const other = ".scratch/newsletter/spec.md";
+    commit(directory, other);
+    await spec.callTool("deliverer_report", { spec: briefing, title });
+    await expect.poll(nameOf).toBe(title);
+    expect(await spec.callTool("deliverer_report", { spec: briefing, title: "Subscribe to the newsletter" })).toEqual({
+      text: "This was already accepted. End your turn.",
+    });
+    expect(await spec.callTool("deliverer_report", { spec: other, title })).toEqual({
+      isError: true,
+      text: expect.stringContaining(`this stage already reported ${briefing} and the run has moved on.`),
+    });
+    spec.endTurn();
+    expect((await paseo.waitForAgent("Trim")).created.prompt).toContain(briefing);
+    await aWhile();
+    expect(nameOf()).toBe(title);
+  },
+);
+
 withSpec("the report of a later stage leaves the name alone", async ({ paseo, workspaceId, spec, nameOf }) => {
   await spec.callTool("deliverer_report", { spec: briefing, title });
   await expect.poll(nameOf).toBe(title);

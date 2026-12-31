@@ -125,6 +125,14 @@ test("a run that was past Spec before Trim existed goes on to its end without it
   ]);
 });
 
+// Leaves the run as a version whose Spec reported no title has stored it.
+function forgetTitle(paseo: Paseo, workspaceId: string): void {
+  const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
+  const run = JSON.parse(readFileSync(file, "utf8"));
+  for (const { report } of run.agents) delete report?.title;
+  writeFileSync(file, JSON.stringify(run));
+}
+
 // The plugin is updated from a version whose Spec reported no title.
 test("a run whose stored spec has no title goes on", async ({ paseo, workspaceId }) => {
   await paseo.plugin.call(startRunRpc, { workspaceId, work });
@@ -133,14 +141,29 @@ test("a run whose stored spec has no title goes on", async ({ paseo, workspaceId
   const trim = await paseo.waitForAgent("Trim");
   await expect.poll(() => paseo.workspace(workspaceId).name).toBe(title);
   paseo.workspace(workspaceId).name = "Letters";
-  await paseo.reloadPlugin(() => {
-    const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
-    const run = JSON.parse(readFileSync(file, "utf8"));
-    for (const { report } of run.agents) delete report?.title;
-    writeFileSync(file, JSON.stringify(run));
-  });
+  await paseo.reloadPlugin(() => forgetTitle(paseo, workspaceId));
   await finish(trim, { spec });
   expect((await paseo.waitForAgent("Tickets")).created.prompt).toContain(spec);
+  expect(paseo.workspace(workspaceId).name).toBe("Letters");
+});
+
+// The update cut off the call of a report that was already stored, and the agent calls again.
+test("a report of Spec that was stored without a title is accepted again with one, without effect", async ({
+  paseo,
+  workspaceId,
+}) => {
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  await finish(await paseo.waitForAgent("Refine"), { briefing: `${forge}/issues/1` });
+  const specAgent = await paseo.waitForAgent("Spec");
+  await specAgent.callTool("deliverer_report", { spec, title });
+  await expect.poll(() => paseo.workspace(workspaceId).name).toBe(title);
+  paseo.workspace(workspaceId).name = "Letters";
+  await paseo.reloadPlugin(() => forgetTitle(paseo, workspaceId));
+  expect(await specAgent.callTool("deliverer_report", { spec, title })).toEqual({
+    text: "This was already accepted. End your turn.",
+  });
+  specAgent.endTurn();
+  await paseo.waitForAgent("Trim");
   expect(paseo.workspace(workspaceId).name).toBe("Letters");
 });
 
