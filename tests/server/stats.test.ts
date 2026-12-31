@@ -794,6 +794,25 @@ test("a cost counts also where a usage without one follows it at once", async ({
   await expect.poll(() => costs()).toEqual([all(3), all(3)]);
 });
 
+test("a cost counts at once where the answer that has it comes after newer news", async ({ paseo, refine, costs }) => {
+  refine.endTurn();
+  await expect.poll(() => costs()).toEqual([unknown, unknown]);
+  await paseo.reloadPlugin();
+  let answerNow = () => {};
+  paseo.lookUpTakes = new Promise((resolve) => (answerNow = resolve));
+  // Only an answer of Paseo has the figure.
+  paseo.tellsLate = true;
+  refine.tellCost(3);
+  // The plugin's second look after a start comes after half a second.
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  paseo.tellsLate = false;
+  refine.tellCost();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(costs()).toEqual([unknown, unknown]);
+  answerNow();
+  await expect.poll(() => costs()).toEqual([all(3), all(3)]);
+});
+
 test("a cost told in an agent's first turn is stored, and shows and counts only once that turn has ended", async ({
   paseo,
   workspaceId,
