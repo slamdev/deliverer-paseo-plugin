@@ -443,17 +443,26 @@ test("the run outline shows how many questions are open", async () => {
   expect(items("Run outline", "group")[0]).toMatch(/^Refinerunning/);
 });
 
-// The screen ends at 800, and a bar of the system lies below the Run tab.
 const sheet = () => screen.getByRole("tablist", { hidden: true }).parentElement!.parentElement!;
 const chat = () => screen.getByLabelText("Chat of agent-1");
-const openOnPhone = () => openRunTab(server.round, true);
 const field = () => screen.getByRole("textbox") as HTMLTextAreaElement;
 
-test("the sheet sits right above the keyboard, in the chat's room", async () => {
+function makeUpScreen() {
   const keyboard = new MadeUpKeyboard();
+  // Above the screen's end, as with a bar of the system below the Run tab.
   placeRunTab({ bottom: 780 });
+  return keyboard;
+}
+
+async function askOnPhone() {
+  const keyboard = makeUpScreen();
   server.ask("round-1");
-  await openOnPhone();
+  await openRunTab(server.round, true);
+  return keyboard;
+}
+
+test("the sheet sits right above the keyboard, in the chat's room", async () => {
+  const keyboard = await askOnPhone();
   expect(freeBelow(sheet())).toBe(0);
   expect(getComputedStyle(sheet()).maxHeight).toBe("75%");
   expect(isShown(chat())).toBe(true);
@@ -467,10 +476,7 @@ test("the sheet sits right above the keyboard, in the chat's room", async () => 
 
 // As with emojis, and with a bar that is higher than what is left of the keyboard.
 test("the room below the sheet follows the keyboard's height", async () => {
-  const keyboard = new MadeUpKeyboard();
-  placeRunTab({ bottom: 780 });
-  server.ask("round-1");
-  await openOnPhone();
+  const keyboard = await askOnPhone();
   await keyboard.open(300);
   await keyboard.open(420);
   expect(freeBelow(sheet())).toBe(400);
@@ -484,10 +490,7 @@ test("the room below the sheet follows the keyboard's height", async () => {
 });
 
 test("the room below the sheet follows the Run tab to another place on the screen", async () => {
-  const keyboard = new MadeUpKeyboard();
-  placeRunTab({ bottom: 780 });
-  server.ask("round-1");
-  await openOnPhone();
+  const keyboard = await askOnPhone();
   await keyboard.open(300);
   await keyboard.close();
   placeRunTab({ bottom: 700 });
@@ -496,10 +499,7 @@ test("the room below the sheet follows the Run tab to another place on the scree
 });
 
 test("opening and closing the keyboard keeps the question, the answer and the field with its focus", async () => {
-  const keyboard = new MadeUpKeyboard();
-  placeRunTab({ bottom: 780 });
-  server.ask("round-1");
-  await openOnPhone();
+  const keyboard = await askOnPhone();
   press("button", "Next");
   press("checkbox", "The kitchen");
   const before = field();
@@ -522,8 +522,7 @@ test("opening and closing the keyboard keeps the question, the answer and the fi
 });
 
 test("the sheet is lifted in the wide layout too, beside the run outline", async () => {
-  const keyboard = new MadeUpKeyboard();
-  placeRunTab({ bottom: 780 });
+  const keyboard = makeUpScreen();
   server.ask("round-1");
   await openRunTab();
   expect(getComputedStyle(sheet()).maxHeight).toBe("60%");
@@ -544,10 +543,7 @@ test("the sheet is lifted in the wide layout too, beside the run outline", async
 });
 
 test("a problem with saving shows in the lifted sheet", async () => {
-  const keyboard = new MadeUpKeyboard();
-  placeRunTab({ bottom: 780 });
-  server.ask("round-1");
-  await openOnPhone();
+  const keyboard = await askOnPhone();
   await keyboard.open(300);
   server.refused = "The disk is full";
   type("Until noon");
@@ -559,10 +555,7 @@ test("a problem with saving shows in the lifted sheet", async () => {
 
 // Paseo lifts its message box, and would do so on top of what the plugin leaves free.
 test("with the keyboard open, only the sheet is lifted, and as soon as it is back", async () => {
-  const keyboard = new MadeUpKeyboard();
-  placeRunTab({ bottom: 780 });
-  server.ask("round-1");
-  await openOnPhone();
+  const keyboard = await askOnPhone();
   await keyboard.open(300);
   press("button", "Chat");
   expect(isShown(chat())).toBe(true);
@@ -581,11 +574,10 @@ test("with the keyboard open, only the sheet is lifted, and as soon as it is bac
 
 // No event tells of it then.
 test("a chat that opens under an open keyboard has its sheet lifted", async () => {
-  const keyboard = new MadeUpKeyboard();
-  placeRunTab({ bottom: 780 });
+  const keyboard = makeUpScreen();
   await keyboard.open(300);
   server.ask("round-1");
-  await openOnPhone();
+  await openRunTab(server.round, true);
   await waitFor(() => expect(freeBelow(sheet())).toBe(280));
   expect(isShown(chat())).toBe(false);
 });
@@ -603,10 +595,7 @@ function putCursorAt(place: number) {
 }
 
 async function openForTheField() {
-  const keyboard = new MadeUpKeyboard();
-  placeRunTab({ bottom: 780 });
-  server.ask("round-1");
-  await openOnPhone();
+  const keyboard = await askOnPhone();
   const part = scrollingPart();
   act(() => field().focus());
   await keyboard.open(300);
@@ -639,7 +628,6 @@ test("the text field is scrolled into view when it grows, and not at every lette
   expect(part.scrollTop).toBe(100);
 });
 
-// The end of the field would push the line that the human types in out of view.
 test("a text higher than the sheet is scrolled to its end only while the human types there", async () => {
   const { part } = await openForTheField();
   await giveHeight(part, 280);
@@ -657,10 +645,7 @@ test("a text higher than the sheet is scrolled to its end only while the human t
 });
 
 test("a keyboard that is not there for the text field leaves the sheet where it is scrolled to", async () => {
-  const keyboard = new MadeUpKeyboard();
-  placeRunTab({ bottom: 780 });
-  server.ask("round-1");
-  await openOnPhone();
+  const keyboard = await askOnPhone();
   const part = scrollingPart();
   await keyboard.open(300);
   expect(part.scrollTop).toBe(0);

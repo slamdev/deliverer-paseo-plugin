@@ -1,7 +1,6 @@
 import { act } from "@testing-library/react";
 import { Keyboard, type KeyboardEvent } from "react-native";
 import { afterEach, vi } from "vitest";
-import { only } from "../only";
 
 // jsdom has no layout and react-native-web no keyboard, so a test makes both up. Heights are in points, from the top of
 // the screen.
@@ -23,14 +22,14 @@ export const isShown = (element: Element) =>
   [element, ...ancestors(element)].every((one) => getComputedStyle(one).display !== "none");
 
 // react-native-web measures in a timer, which is set by now.
-const measured = () => act(() => new Promise((resolve) => setTimeout(resolve)));
+const untilMeasured = () => act(() => new Promise((resolve) => setTimeout(resolve)));
 
 // Until the sheet has scrolled too: in the next frame it measures the field and what scrolls, one after the other.
-async function laidOut(): Promise<void> {
-  await measured();
+async function untilLaidOut(): Promise<void> {
+  await untilMeasured();
   await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
-  await measured();
-  await measured();
+  await untilMeasured();
+  await untilMeasured();
 }
 
 // Where the Run tab ends on the screen. What is in it ends there too, or higher by the room that is left free below it.
@@ -64,8 +63,8 @@ export async function giveHeight(place: HTMLElement, height: number): Promise<vo
   place.getBoundingClientRect = () => new DOMRect(0, 100, 400, height);
   Object.defineProperty(place, "offsetHeight", { configurable: true, value: height });
   if (placesWithLayout.has(place))
-    tellOfLayout?.([only<ResizeObserverEntry>("entry", { target: place })], only<ResizeObserver>("observer", {}));
-  await laidOut();
+    tellOfLayout?.([{ target: place } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+  await untilLaidOut();
 }
 
 // Tells of itself as React Native's does on a phone: after it has opened or changed its height, and after it has closed.
@@ -107,7 +106,7 @@ export class MadeUpKeyboard {
     act(() => {
       for (const listener of this.listeners[name]) listener(event);
     });
-    await laidOut();
+    await untilLaidOut();
   }
 }
 
