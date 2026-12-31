@@ -7,6 +7,7 @@ import { type AgentView, runSubscription, type StageView } from "../../shared/ru
 import { loadClientPart } from "./client-part";
 import { toast } from "./paseo-ui";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
+import { freeBelow, isShown, MadeUpKeyboard, placeRunTab } from "./screen";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const nothing: Answer = { picks: [], text: "" };
@@ -105,11 +106,16 @@ beforeEach(() => {
   server = new Server();
 });
 
-async function openRunTab(round = server.round) {
+async function openRunTab(round = server.round, compact = false) {
   server.show(round);
   const RunTab = loadClientPart(server.subscriptions).panels.get("run")
     ?.Component as ComponentType<PluginWorkspacePanelProps>;
-  renderInPaseo(<RunTab {...panelProps} />, server.answer, noPaseo, server.subscriptions);
+  renderInPaseo(
+    <RunTab {...panelProps} layout={{ ...panelProps.layout, compact }} />,
+    server.answer,
+    noPaseo,
+    server.subscriptions,
+  );
   await screen.findByLabelText("Chat of agent-1");
 }
 
@@ -435,4 +441,25 @@ test("the run outline shows how many questions are open", async () => {
   expect(items("Run outline", "group")[0]).toMatch(/^Refine1 question(?!s)/);
   server.show(null);
   expect(items("Run outline", "group")[0]).toMatch(/^Refinerunning/);
+});
+
+// The screen ends at 800, and a bar of the system lies below the Run tab.
+const sheet = () => screen.getByRole("tablist", { hidden: true }).parentElement!.parentElement!;
+const chat = () => screen.getByLabelText("Chat of agent-1");
+const openOnPhone = () => openRunTab(server.round, true);
+
+test("the sheet sits right above the keyboard, in the chat's room", async () => {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  server.ask("round-1");
+  await openOnPhone();
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("75%");
+  expect(isShown(chat())).toBe(true);
+
+  await keyboard.open(300);
+  expect(freeBelow(sheet())).toBe(280);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("none");
+  expect(isShown(chat())).toBe(false);
+  expect(screen.getByRole("button", { name: "Back to the run" })).toBeTruthy();
 });

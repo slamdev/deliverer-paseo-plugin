@@ -17,10 +17,13 @@ interface Props {
   onProblem: (problem: string | null) => void;
   // Away while the human writes in the chat, and later back at the same question.
   hidden: boolean;
+  // Above the on-screen keyboard, with all the room that is left there.
+  lifted: boolean;
   onChat: () => void;
 }
 
-export function QuestionSheet({ look, workspaceId, agentId, round, problem, onProblem, hidden, onChat }: Props) {
+export function QuestionSheet(props: Props) {
+  const { look, workspaceId, agentId, round, problem, onProblem, hidden, lifted, onChat } = props;
   const styles = useStyles(look);
   const { colors, touch } = styles;
   const { questions } = round;
@@ -72,7 +75,7 @@ export function QuestionSheet({ look, workspaceId, agentId, round, problem, onPr
     <View
       style={{
         display: hidden ? "none" : "flex",
-        maxHeight: look.layout.compact ? "75%" : "60%",
+        ...(lifted ? { flex: 1 } : { maxHeight: look.layout.compact ? "75%" : "60%" }),
         borderTopWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.surface1,
