@@ -3,6 +3,8 @@
 # marks for a quote from the skill.
 #
 # The submitted issue is read again right before the write, so that an edit made during the conversation survives.
+# Only an issue that had no body before its first briefing lacks the section with the original text. Adding one there
+# would pass off an old briefing as what was originally asked.
 sent: First prompt of the Refine agent, after the skill `wayfinder`
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
