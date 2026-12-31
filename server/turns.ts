@@ -110,17 +110,26 @@ export function endAtRest(agent: AnyAgent): void {
   if (!isStageAgent(agent) && !agent.inTurn) endElapsedTime(agent);
 }
 
-// Notes that an agent's turn has ended, or that its first one will not begin. `goesOn` is whether the agent is about to
-// carry on, so that its elapsed time runs on.
-export function closeTurn(agent: AnyAgent, { goesOn = false } = {}): void {
+// Whether one of its turns has begun and ended. An older version that ended its turns stored only the id.
+export const hasEndedTurn = ({ turnHasEnded, endedTurnId }: AnyAgent) => turnHasEnded ?? endedTurnId !== undefined;
+
+interface Closing {
+  // Whether the agent is about to carry on, so that its elapsed time runs on.
+  goesOn?: boolean;
+  // Whether the turn is known to have begun although nobody noted that.
+  hasBegun?: boolean;
+}
+
+// Notes that an agent's turn has ended, or that its first one will not begin.
+export function closeTurn(agent: AnyAgent, { goesOn = false, hasBegun = false }: Closing = {}): void {
+  agent.turnHasEnded = agent.inTurn || hasBegun || hasEndedTurn(agent);
   agent.inTurn = false;
-  agent.turnHasEnded = true;
   stopCounting(agent);
   if (!goesOn) endAtRest(agent);
 }
 
 // Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.
-export function endTurnUnheard(agent: AnyAgent, { endedTurnId }: Seen, options?: { goesOn: boolean }): void {
+export function endTurnUnheard(agent: AnyAgent, { endedTurnId }: Seen, options?: Closing): void {
   closeTurn(agent, options);
   agent.endedTurnId = endedTurnId;
   agent.lastTurn = { kind: "canceled" };
@@ -189,7 +198,7 @@ export function noteTurns(
         current.humanWrote = current.humanWrote?.filter((message) => message !== unanswered);
         if (!current.humanWrote?.length) delete current.humanWrote;
       }
-      closeTurn(current);
+      closeTurn(current, { hasBegun: turnId !== null });
       if (turnId) current.endedTurnId = turnId;
       delete current.notStopped;
       current.lastTurn = {

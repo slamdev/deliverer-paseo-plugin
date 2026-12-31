@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Cost, RunView, StatsView, StatsWithUsesView, Uses } from "../shared/run";
 import { PHASE_NAMES, PHASES } from "../shared/stages";
 import { type AnyAgent, type StoredAgent, type StoredChild, type StoredRun, withChildren } from "./run-store";
+import { hasEndedTurn } from "./turns";
 
 const MINUTE_MS = 60_000;
 
@@ -19,12 +20,9 @@ function workingTime(agents: AnyAgent[], now: number): number {
   return working;
 }
 
-// Whether its cost should be known. An older version that ended its turns stored only the id.
-const isCostDue = ({ turnHasEnded = false, endedTurnId }: AnyAgent) => turnHasEnded || endedTurnId !== undefined;
-
 function costOf(agents: AnyAgent[]): Cost | undefined {
-  // The others are in their first turn, and lack nothing so far.
-  const due = agents.filter(isCostDue);
+  // The others are in their first turn or never began one, and lack nothing so far.
+  const due = agents.filter(hasEndedTurn);
   if (due.length === 0) return undefined;
   const known = due.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
   const isComplete = known.length === due.length;

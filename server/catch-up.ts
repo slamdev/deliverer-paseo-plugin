@@ -19,7 +19,7 @@ import {
   withChildren,
 } from "./run-store";
 import { type Starting, valuesOfUnheard } from "./start-agents";
-import { beginTurn, closeTurn, countOn, endTurnUnheard, hadNoTurn, isByItself } from "./turns";
+import { beginTurn, closeTurn, countOn, endTurnUnheard, hadNoTurn, hasEndedTurn, isByItself } from "./turns";
 
 // Paseo calls the plugin's hooks from a moment after the server entry has returned, and says nowhere from when. After a
 // restart it also needs a moment to know again what its agents wait for.
@@ -152,12 +152,12 @@ export async function catchUp(
     if (!run || !agent || !goesOnAlone(run, agentId) || !isLeftOff(run, agent, seen)) return;
     if (!isPromptUnread) {
       await messages.send(agentId, agentText("messages/after-restart", valuesOfUnheard(unread)), {
-        note: (current) => endTurnUnheard(current, seen, { goesOn: true }),
+        note: (current) => endTurnUnheard(current, seen, { goesOn: true, hasBegun: true }),
       });
     } else if (!isStageAgent(agent)) {
       await giveUpChild(agent, seen);
     } else if (hasWork) {
-      runs.changeAgent(agentId, (current) => endTurnUnheard(current, seen));
+      runs.changeAgent(agentId, (current) => endTurnUnheard(current, seen, { hasBegun: true }));
       await starting.promptAgain(agentId, unread);
     } else if (isUp) {
       starting.startAnew(run.workspaceId, agentId, unread);
@@ -179,7 +179,7 @@ export async function catchUp(
   // How the turn ended that Paseo names as the last one. Whether it was stopped, Paseo doesn't say.
   function endTurn(agentId: string, { endedTurnId, error }: Seen): void {
     runs.changeAnyAgent(agentId, (agent) => {
-      closeTurn(agent);
+      closeTurn(agent, { hasBegun: true });
       agent.endedTurnId = endedTurnId;
       agent.lastTurn =
         error === undefined
@@ -279,6 +279,8 @@ export async function catchUp(
     const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
     if (!agent?.created || agent.inTurn || inTurn || agent.endedTurnId === endedTurnId) return;
     runs.changeAnyAgent(agentId, (current) => {
+      // Paseo makes up an id also for a first turn that never began, and can tell it before the hook.
+      current.turnHasEnded = hasEndedTurn(current);
       current.endedTurnId = endedTurnId;
     });
   }

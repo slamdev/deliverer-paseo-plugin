@@ -424,11 +424,19 @@ export class Agent {
     if (!isDeepStrictEqual(before, now)) this.#paseo.tellOfAgent(this);
   }
 
-  // Its first turn never begins, and Paseo tells of its end alone.
-  loseItsPrompt(outcome: PluginHookPayload<"agent.turn.after">["outcome"]): void {
+  // Its first turn never begins, and Paseo tells of its end alone. Its news of that comes first, with an id that it makes
+  // up for the turn, and which the hook lacks. `hookTakes` is what the hook waits for.
+  loseItsPrompt(
+    outcome: PluginHookPayload<"agent.turn.after">["outcome"],
+    { hookTakes }: { hookTakes?: Promise<void> } = {},
+  ): void {
     this.firstPrompt = "lost";
-    this.#paseo.emit("agent.turn.after", { agent: this.forHooks, turnId: null, outcome }, system);
+    this.#settledTurnId = crypto.randomUUID();
+    if (outcome.kind === "failed") this.#lastError = outcome.error.message;
     this.#become(outcome.kind === "failed" ? "error" : "idle");
+    const tell = () => this.#paseo.emit("agent.turn.after", { agent: this.forHooks, turnId: null, outcome }, system);
+    if (hookTakes) void hookTakes.then(tell);
+    else tell();
   }
 
   get hasLostItsPrompt(): boolean {

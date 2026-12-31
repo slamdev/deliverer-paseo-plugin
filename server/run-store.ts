@@ -149,7 +149,8 @@ const anyAgentShape = {
   notStopped: z.boolean().optional(),
   // What it works with, or did last.
   uses: usesSchema.loose().optional(),
-  // Whether one of its turns has ended, also by a restart or a close, which leave neither an id nor a lasting `lastTurn`.
+  // Whether one of its turns has begun and ended, also by a restart or a close, which leave neither an id nor a lasting
+  // `lastTurn`. `false` once a first one has ended that never began, for which Paseo can still tell an id.
   turnHasEnded: z.boolean().optional(),
   // The highest running total of its session, in US dollars, that its provider has told. Missing until there is one.
   cost: z.number().optional(),
