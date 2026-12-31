@@ -31,6 +31,7 @@ import {
   hasEndedTurn,
   hasUnheardTotal,
   isByItself,
+  liftStop,
   openTurnOf,
 } from "./turns";
 
@@ -256,8 +257,8 @@ export async function catchUp(
     if (!agent?.created || agent.inTurn || inTurn || !endedTurnId || agent.endedTurnId === endedTurnId) return;
     runs.changeAnyAgent(agentId, (current) => {
       closeTurn(current, { hasBegun: true, hasTotal: hasUnheardTotal(current, seen) });
+      current.unheardTurn = { ...readEnd(seen), turnId: endedTurnId, before: current.endedTurnId };
       current.endedTurnId = endedTurnId;
-      current.unheardTurn = { ...readEnd(seen), turnId: endedTurnId };
     });
   }
 
@@ -342,6 +343,11 @@ export async function catchUp(
     noteStatsOf(runs, agents, agentId);
   }
 
+  // An older version of the plugin lets a stopped run go on without taking over how such turns ended.
+  for (const run of runs.all()) {
+    const goOn = run.agents.filter((agent) => !isHalted(run, agent)).flatMap(withChildren);
+    if (goOn.some(({ unheardTurn }) => unheardTurn)) runs.change(run.workspaceId, liftStop);
+  }
   const cutOffMessages = agentIds().filter((id) => {
     const run = runs.findByAgent(id);
     const agent = findAnyAgent(run, id);

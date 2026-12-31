@@ -745,6 +745,48 @@ test("a child agent whose turn was canceled in a stopped run stays stopped once 
   expect(states()).toEqual(["running", "stopped"]);
 });
 
+// That version finds out about a turn that it missed only while the stored id differs from the one that Paseo names.
+test("an older version of the plugin still finds out about turns that went by in a stopped run", async ({
+  paseo,
+  workspaceId,
+  refine,
+}) => {
+  const worked = await refine.createChild(explore);
+  worked.endTurn();
+  const heardOf = worked.snapshot.lastSettledTurnId;
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  await paseo.reloadPlugin(async () => {
+    worked.startTurn(human);
+    worked.endTurn();
+    (await refine.createChild(explore)).endTurn();
+  });
+  await aWhile();
+  await paseo.stopPlugin();
+  const [agent] = JSON.parse(readFileSync(path.join(paseo.dataDir, "runs", `${workspaceId}.json`), "utf8")).agents;
+  expect(agent.children.map(({ endedTurnId }: { endedTurnId?: string }) => endedTurnId)).toEqual([heardOf, undefined]);
+});
+
+// It takes the stop back without a word about such a turn.
+test("a child agent whose only turn went by in a stopped run has finished after an older version continued the run", async ({
+  paseo,
+  workspaceId,
+  refine,
+  states,
+}) => {
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  await paseo.reloadPlugin(async () => (await refine.createChild(explore)).endTurn());
+  await aWhile();
+  await paseo.reloadPlugin(() => {
+    const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
+    const stored = JSON.parse(readFileSync(file, "utf8"));
+    delete stored.stopped;
+    writeFileSync(file, JSON.stringify(stored));
+  });
+  await expect.poll(states).toEqual([expect.anything(), "finished"]);
+});
+
 // That version keeps what this one stored of the earlier turn.
 test("a later turn that an older version of the plugin noted counts, and not the one that went by before", async ({
   paseo,

@@ -170,7 +170,7 @@ export function liftStop(run: StoredRun): void {
     const { unheardTurn } = agent;
     delete agent.unheardTurn;
     if (!unheardTurn) continue;
-    const { turnId, ...ended } = unheardTurn;
+    const { turnId, before: _, ...ended } = unheardTurn;
     // An older version of the plugin keeps it while it notes later turns.
     if (turnId === agent.endedTurnId) agent.lastTurn = ended;
   }

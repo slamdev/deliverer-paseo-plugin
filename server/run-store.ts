@@ -127,8 +127,8 @@ const anyAgentShape = {
   lastTurn: lastTurnSchema.optional(),
   // The same of a later one that went by without the plugin while its run was stopped or no longer waited for it. It takes
   // the place of `lastTurn` once a stopped run goes on, because until then the agent would seem to have finished what it
-  // was stopped at.
-  unheardTurn: lastTurnSchema.extend({ turnId: z.string() }).optional(),
+  // was stopped at. `before` is the `endedTurnId` that it replaced.
+  unheardTurn: lastTurnSchema.extend({ turnId: z.string(), before: z.string().optional() }).optional(),
   // Paseo's id of the last one that has ended. A turn that Paseo's restart cuts off never ends for Paseo.
   endedTurnId: z.string().optional(),
   // The plugin's messages that the agent has not got yet, in order. What Paseo has not confirmed is sent again after a
@@ -465,6 +465,25 @@ function addMissingEnds({ agents }: StoredRun): void {
   }
 }
 
+// An older version of the plugin doesn't know `unheardTurn`, and finds out how such a turn ended only while `endedTurnId`
+// differs from the id that Paseo names. So the file keeps the one before.
+function toFile(run: StoredRun): StoredRun {
+  const stored = structuredClone(run);
+  for (const agent of stored.agents.flatMap(withChildren)) {
+    const { unheardTurn, endedTurnId } = agent;
+    if (unheardTurn && unheardTurn.turnId === endedTurnId) agent.endedTurnId = unheardTurn.before;
+  }
+  return stored;
+}
+
+// Takes that back, unless an older version has noted a later turn.
+function fromFile({ agents }: StoredRun): void {
+  for (const agent of agents.flatMap(withChildren)) {
+    const { unheardTurn, endedTurnId } = agent;
+    if (unheardTurn && unheardTurn.before === endedTurnId) agent.endedTurnId = unheardTurn.turnId;
+  }
+}
+
 const fileNameOf = (workspaceId: string) => `${encodeURIComponent(workspaceId)}.json`;
 
 // Whose run a file in the folder is, or `null` for one that the store didn't name, such as a copy.
@@ -492,6 +511,7 @@ export function openRunStore(dataDir: string): RunStore {
     // A copy can also have a name that the store could have given.
     else if (read.run.workspaceId === workspaceId) runs.set(workspaceId, read.run);
   }
+  runs.forEach(fromFile);
   runs.forEach(cutOpenTurns);
   runs.forEach(addMissingEnds);
 
@@ -508,7 +528,7 @@ export function openRunStore(dataDir: string): RunStore {
     if (isClosed) return;
     const file = path.join(folder, fileNameOf(run.workspaceId));
     // Renamed into place, so that a crash leaves the old file or the new one, and never half of one.
-    writeFileSync(`${file}.new`, JSON.stringify(run, null, 2));
+    writeFileSync(`${file}.new`, JSON.stringify(toFile(run), null, 2));
     renameSync(`${file}.new`, file);
     runs.set(run.workspaceId, run);
     index(run);
