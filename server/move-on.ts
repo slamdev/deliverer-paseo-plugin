@@ -40,9 +40,10 @@ export function moveRunsOn(parts: Parts): Moving["moveOn"] {
     let started = false;
     const changed = runs.change(run.workspaceId, (current) => {
       const ended = findAgent(current, agentId);
-      if (!ended || !isOver(ended) || (stage && current.stopped)) return;
-      ended.finished = true;
+      if (!ended || !isOver(ended)) return;
       endElapsedTime(ended);
+      if (stage && current.stopped) return;
+      ended.finished = true;
       // The report was all that the run needed of a turn that a stop cut off.
       if (!ended.openAnswer) for (const one of withChildren(ended)) delete one.stoppedAtWork;
       markForClearing(current, agentId);
