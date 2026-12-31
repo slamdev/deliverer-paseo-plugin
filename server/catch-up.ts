@@ -226,11 +226,33 @@ export async function catchUp(
 
   const agentIds = () => runs.all().flatMap((run) => run.agents.flatMap(withChildren).map(({ id }) => id));
 
+  // The hook tells of a first turn that never began without the id that Paseo makes up for it. Before the plugin has caught
+  // up, that would look like another turn.
+  function noteMadeUpId(agentId: string): void {
+    const { turnHasEnded, endedTurnId, lastTurn } = findAnyAgent(runs.findByAgent(agentId), agentId) ?? {};
+    if (turnHasEnded === false && endedTurnId === undefined && lastTurn) noteTurnId(agentId);
+  }
+
+  // A turn that went by without the plugin, of an agent that it leaves alone.
+  function noteEndOfHalted(agentId: string): void {
+    const { inTurn, endedTurnId } = agents.get(agentId);
+    const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+    if (!agent?.created || agent.inTurn || inTurn || !endedTurnId || agent.endedTurnId === endedTurnId) return;
+    runs.changeAnyAgent(agentId, (current) => {
+      current.turnHasEnded = true;
+      current.endedTurnId = endedTurnId;
+    });
+  }
+
   function compareAll(): void {
     for (const id of agentIds()) {
+      if (agents.knows(id)) noteMadeUpId(id);
       const run = runs.findByAgent(id);
       const agent = findAnyAgent(run, id);
-      if (run && agent && goesOnAlone(run, id) && agents.knows(id)) compare(run, agent);
+      if (run && agent && agents.knows(id)) {
+        if (goesOnAlone(run, id)) compare(run, agent);
+        else noteEndOfHalted(id);
+      }
       if (agents.get(id).inTurn) countOn(runs, id);
     }
   }

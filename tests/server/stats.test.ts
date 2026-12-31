@@ -1030,8 +1030,8 @@ test.for([
     refine.tellCost(3);
     refine.endTurn();
     await expect.poll(() => costs()).toEqual([all(3), all(3)]);
-    // Only once the plugin has caught up after its start does it note the id that Paseo tells.
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    // Only once the plugin has caught up after its start does it note news that comes before the hook.
+    if (isLate) await new Promise((resolve) => setTimeout(resolve, 700));
     paseo.promptTakes = new Promise(() => {});
     void refine.createChild({ title: "Explore", ...child }).catch(() => {});
     const explorer = await paseo.waitForAgent("Explore");
@@ -1057,6 +1057,28 @@ test.for([
     expect(costsAbove()).toEqual([atLeast(3), atLeast(3), undefined, undefined]);
   },
 );
+
+// The plugin continues nobody there, and knows of the turn only by its id.
+test("a first turn that went by without the plugin in a stopped run makes the cost of an agent due", async ({
+  paseo,
+  workspaceId,
+  shown,
+  costs,
+}) => {
+  paseo.promptTakes = new Promise(() => {});
+  await paseo.plugin.call(startRunRpc, { workspaceId, work });
+  const refine = await paseo.waitForAgent("Refine");
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  refine.loseItsPrompt({ kind: "failed", error: { message: "Please log in" } });
+  await expect.poll(() => shown("Refine")?.state).toBe("failed");
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  expect(costs()).toEqual([undefined, undefined]);
+  await paseo.reloadPlugin(() => {
+    refine.startTurn(human);
+    refine.endTurn();
+  });
+  await expect.poll(() => costs()).toEqual([unknown, unknown]);
+});
 
 // The crash came before the plugin had stored that the turn began, and only the chat shows it.
 test("a first turn that a crash cut off as it began leaves the agent without its cost", async ({

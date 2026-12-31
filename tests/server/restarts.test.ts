@@ -650,8 +650,6 @@ test("a restart sets no agent to work that the human stopped before it began", a
   await paseo.plugin.call(startRunRpc, { workspaceId, work });
   const refine = await paseo.waitForAgent("Refine");
   await expect.poll(states).toEqual(["running"]);
-  // The plugin has caught up after its start, so it notes the id that Paseo tells.
-  await aWhile();
   await paseo.apiOf(human).agents.ref(refine.id).cancel();
   await expect.poll(states).toEqual(["waiting"]);
   paseo.promptTakes = undefined;
