@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { vi } from "vitest";
 import {
   continueRunRpc,
   type Cost,
@@ -680,6 +681,58 @@ test("the elapsed time of a cut-off child agent runs on while another message to
   expect(times()[2]).toEqual(time(3, 24));
   await paseo.reloadPlugin(() => explorer.unqueue(second?.id ?? ""));
   await pass(5);
+  expect(times()[2]).toEqual(time(3, 3));
+});
+
+// Paseo has the first message and can't open the agent for it, while the second one is still under way.
+test("a cut-off child agent whose first message is held back ends once the second one is refused", async ({
+  paseo,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  paseo.promptTakes = new Promise(() => {});
+  void explorer.createChild({ title: "Read", ...child }).catch(() => {});
+  await expect.poll(() => paseo.agents.length).toBe(3);
+  await pass(minutes(3));
+  let refuseNow = () => {};
+  const admit = paseo.admitMessage.bind(paseo);
+  vi.spyOn(paseo, "admitMessage").mockImplementation(async (message, account) => {
+    if (message.agent.id === explorer.id && explorer.messages.length === 1) {
+      paseo.sendTakes = new Promise((resolve) => (refuseNow = resolve));
+    }
+    await admit(message, account);
+  });
+  await paseo.restart(() => pass(minutes(20)));
+  await expect.poll(() => paseo.heldSends).toBe(1);
+  explorer.holdQueue();
+  await pass(minutes(1));
+  expect(times()[2]).toEqual(time(3, 24));
+  paseo.cannotSend = "Blocked by a rule";
+  refuseNow();
+  await pass(5);
+  expect(times()[2]).toEqual(time(3, 3));
+});
+
+test("a cut-off child agent ends when its stage agent is replaced while a message to it is on its way", async ({
+  paseo,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(3));
+  let sendNow = () => {};
+  paseo.sendTakes = new Promise((resolve) => (sendNow = resolve));
+  await paseo.restart(() => pass(minutes(20)));
+  await expect.poll(() => paseo.heldSends).toBe(2);
+  await paseo.plugin.call(retryRpc, { agentId: refine.id, withAnswers: false, corrections: [] });
+  paseo.cannotSend = "Blocked by a rule";
+  sendNow();
+  await pass(minutes(6));
   expect(times()[2]).toEqual(time(3, 3));
 });
 

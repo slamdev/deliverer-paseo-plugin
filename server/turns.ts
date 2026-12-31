@@ -104,13 +104,12 @@ export function endElapsedTime(agent: AnyAgent): void {
   agent.endedAt ??= agent.turns?.at(-1)?.endedAt ?? Date.now();
 }
 
-// Ends that of a child agent that is in no turn and will not carry on. A stage agent ends when it has finished or was
-// dismissed.
-export function endAtRest(agent: AnyAgent): void {
+// To be called when nothing is about to let the agent carry on. A stage agent ends when it has finished or was dismissed.
+export function endElapsedTimeOfChild(agent: AnyAgent): void {
   if (!isStageAgent(agent) && !agent.inTurn) endElapsedTime(agent);
 }
 
-// Whether one of its turns has begun and ended. An older version that ended its turns stored only the id.
+// An older version that ended its turns stored only the id.
 export const hasEndedTurn = ({ turnHasEnded, endedTurnId }: AnyAgent) => turnHasEnded ?? endedTurnId !== undefined;
 
 interface Closing {
@@ -125,7 +124,7 @@ export function closeTurn(agent: AnyAgent, { goesOn = false, hasBegun = false }:
   agent.turnHasEnded = agent.inTurn || hasBegun || hasEndedTurn(agent);
   agent.inTurn = false;
   stopCounting(agent);
-  if (!goesOn) endAtRest(agent);
+  if (!goesOn) endElapsedTimeOfChild(agent);
 }
 
 // Paseo tells nobody of a turn that ends with its workspace or with Paseo itself.

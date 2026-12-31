@@ -1,6 +1,7 @@
 import { markForClearing } from "./child-workspaces";
 import { openRound, type RunStore, type StoredAgent, type StoredRun, withChildren } from "./run-store";
 import type { Stopping } from "./stop-run";
+import { endElapsedTimeOfChild } from "./turns";
 
 // Why the run no longer waits for an agent, as the agent reads it.
 const WHY: Record<NonNullable<StoredAgent["dismissed"]>, string> = {
@@ -42,6 +43,8 @@ export function openDismissing(
         agent.endedAt ??= Date.now();
         while (openRound(agent)) agent.rounds.pop();
         for (const one of [agent, ...agent.children]) {
+          // Nobody hears any more whether the message arrives.
+          if (one.sending) endElapsedTimeOfChild(one);
           delete one.sending;
           delete one.ofItsAgents;
         }
