@@ -192,7 +192,11 @@ test("a child agent that the plugin finds late brings the cost that Paseo told b
   let createNow = () => {};
   paseo.createTakes = new Promise((resolve) => (createNow = resolve));
   await paseo.reloadPlugin(
-    () => void refine.createChild({ title: "Explore", ...child }).then((explorer) => explorer.tellCost(2)),
+    () =>
+      void refine.createChild({ title: "Explore", ...child }).then((explorer) => {
+        explorer.tellCost(2);
+        explorer.endTurn();
+      }),
     () => createNow(),
   );
   await expect.poll(() => costs()).toEqual([all(2), all(2), all(2)]);
@@ -676,8 +680,8 @@ test("an agent costs the highest figure that its provider has told", async ({ pa
   const shows = () => events.at(-1)?.run?.stages[0]?.agents[0]?.stats?.cost;
   const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
   refine.tellCost(2.5);
-  await expect.poll(shows).toEqual(all(2.5));
   refine.endTurn();
+  await expect.poll(shows).toEqual(all(2.5));
   refine.startTurn();
   for (const lower of [undefined, 0, 1.25]) {
     refine.tellCost(lower);
@@ -696,6 +700,46 @@ test("a cost counts also where a usage without one follows it at once", async ({
   refine.tellCost();
   await expect.poll(() => costs()).toEqual([all(3), all(3)]);
 });
+
+test("a cost told in an agent's first turn is stored, and shows and counts only once that turn has ended", async ({
+  paseo,
+  workspaceId,
+  refine,
+  costs,
+  costSums,
+}) => {
+  const stored = () => JSON.parse(readFileSync(fileOf(paseo.dataDir, workspaceId), "utf8"));
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  explorer.tellCost(0.5);
+  await expect.poll(stored).toMatchObject({ agents: [{ children: [{ cost: 0.5 }] }] });
+  expect(costs()).toEqual([undefined, undefined, undefined]);
+  expect(costSums()).toEqual([undefined, undefined, undefined, undefined]);
+  refine.tellCost(3);
+  refine.endTurn();
+  // Without a mark.
+  await expect.poll(() => costs()).toEqual([all(3), all(3), undefined]);
+  expect(costSums()).toEqual([all(3), all(3), undefined, undefined]);
+  explorer.endTurn();
+  await expect.poll(() => costs()).toEqual([all(3.5), all(3.5), all(0.5)]);
+});
+
+// The plugin continues the agent with a message, or Paseo does it itself.
+test.for([false, true])(
+  "a restart ends the first turn that it cuts off, resumed by Paseo: %s",
+  async (resumes, { paseo, refine, costs }) => {
+    paseo.config.resumeOnStartup = resumes;
+    const explorer = await refine.createChild({ title: "Explore", ...child });
+    refine.tellCost(3);
+    await expect.poll(() => costs()).toEqual([undefined, undefined, undefined]);
+    await paseo.restart();
+    if (!resumes) {
+      await expect.poll(() => [refine, explorer].map(({ messages }) => messages.length)).toEqual([1, 1]);
+      refine.startTurn();
+      explorer.startTurn();
+    }
+    await expect.poll(() => costs()).toEqual([atLeast(3), atLeast(3), unknown]);
+  },
+);
 
 test("an agent lacks its cost once a turn has ended without one, also a failed one", async ({
   paseo,
@@ -738,7 +782,9 @@ test("a line counts the cost of all agents below it, and says when one lacks its
   const reader = await explorer.createChild({ title: "Read", ...child });
   const looker = await refine.createChild({ title: "Look", ...child });
   refine.tellCost(4);
+  refine.endTurn();
   reader.tellCost(0.5);
+  reader.endTurn();
   // Those in their first turn lack nothing so far.
   await expect.poll(() => costs()).toEqual([all(4.5), all(4.5), all(0.5), all(0.5), undefined]);
   explorer.endTurn();
@@ -753,6 +799,7 @@ test("a line counts the cost of all agents below it, and says when one lacks its
   await expect.poll(() => paseo.agents.length).toBe(5);
   const second = await paseo.waitForAgent("Refine");
   second.tellCost(1);
+  second.endTurn();
   await expect.poll(() => costs()).toEqual([all(7.75), all(6.75), all(0.75), all(0.5), all(2), all(1)]);
 });
 
@@ -762,10 +809,13 @@ test("a phase and the run count the cost of all their stages, also of a chat aft
   costSums,
 }) => {
   refine.tellCost(2);
+  refine.endTurn();
   await expect.poll(() => costSums()).toEqual([all(2), all(2), undefined, undefined]);
+  refine.startTurn();
   const implement = await reachImplement(paseo, refine);
   // Spec, Trim and Tickets have told none.
   implement.tellCost(8);
+  implement.endTurn();
   await expect.poll(() => costSums()).toEqual([atLeast(10), atLeast(2), all(8), undefined]);
   await refine.hear("Why a newsletter?");
   refine.tellCost(2.5);
@@ -797,6 +847,8 @@ test("a cost that Paseo told while the plugin was away counts", async ({ paseo, 
     refine.tellCost(3);
     const explorer = await refine.createChild({ title: "Explore", ...child });
     explorer.tellCost(0.5);
+    explorer.endTurn();
+    refine.endTurn();
   });
   await expect.poll(() => costs()).toEqual([all(3.5), all(3.5), all(0.5)]);
 });
@@ -820,6 +872,7 @@ test("an agent from before the update never gets a cost, and the sums above it l
   refine.startTurn();
   const reader = await refine.createChild({ title: "Read", ...child });
   reader.tellCost(0.5);
+  reader.endTurn();
   await expect.poll(() => costs()).toEqual([all(0.5), undefined, all(0.5)]);
   expect(costSums()).toEqual([all(0.5), all(0.5), undefined, undefined]);
 });

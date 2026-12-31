@@ -21,14 +21,16 @@ function workingTime(agents: AnyAgent[], now: number): number {
   return working;
 }
 
-// Whether a turn of the agent has ended, so that its cost should be known. Some messages of the plugin clear `lastTurn`,
-// and a turn in `turns` can have an end although it goes on.
-const hadTurn = ({ lastTurn, endedTurnId }: AnyAgent) => lastTurn !== undefined || endedTurnId !== undefined;
+// Whether its cost should be known. An older version that ended its turns stored only the id.
+const hasHadTurn = ({ hadTurn = false, endedTurnId }: AnyAgent) => hadTurn || endedTurnId !== undefined;
 
 function costOf(agents: AnyAgent[]): Cost | undefined {
-  const known = agents.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
-  const isComplete = !agents.some((agent) => agent.cost === undefined && hadTurn(agent));
-  if (known.length === 0) return isComplete ? undefined : { isComplete };
+  // The others are in their first turn, and lack nothing so far.
+  const due = agents.filter(hasHadTurn);
+  if (due.length === 0) return undefined;
+  const known = due.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
+  const isComplete = known.length === due.length;
+  if (known.length === 0) return { isComplete };
   return { dollars: known.reduce((sum, cost) => sum + cost, 0), isComplete };
 }
 

@@ -79,6 +79,8 @@ export function beginTurn(
   agent: AnyAgent,
   { bySomebody = false, goesOn = false, isHalted = false }: Begun = {},
 ): void {
+  // Paseo continues an agent after a restart without telling that the turn before was cut off.
+  if (agent.inTurn) agent.hadTurn = true;
   agent.inTurn = true;
   startCounting(run, agent);
   const { humanWrote = [], sending } = agent;
@@ -104,6 +106,7 @@ export function beginTurn(
 // carry on, so that its elapsed time runs on.
 export function closeTurn(agent: AnyAgent, { goesOn = false } = {}): void {
   agent.inTurn = false;
+  agent.hadTurn = true;
   stopCounting(agent);
   // A stage agent ends when it has finished or was dismissed. The turn can have ended before anyone took it for ended.
   if (!isStageAgent(agent) && !goesOn) agent.endedAt ??= agent.turns?.at(-1)?.endedAt ?? Date.now();

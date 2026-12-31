@@ -57,7 +57,7 @@ export type Cost = z.infer<typeof costSchema>;
 const sumsSchema = z.object({
   // Missing for an agent from before they were stored, and for a line that counts no other.
   times: timesSchema.optional(),
-  // Missing as well as long as no cost is known and none is lacking, as in an agent's first turn.
+  // Missing as well until the first turn of an agent that it counts has ended.
   cost: costSchema.optional(),
 });
 
