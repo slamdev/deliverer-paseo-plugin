@@ -876,6 +876,36 @@ test("a message that breaks off because Paseo shuts down doesn't end a cut-off c
   expect(times()[2]).toEqual(time(3, 8));
 });
 
+// Nothing sends the message again then, because the run needs no more of the stage.
+test.for([
+  { when: "has finished", isOver: true },
+  { when: "was cut off after its report", isOver: false },
+])(
+  "a cut-off child agent ends once Continue goes on without it, under a stage agent that $when",
+  async ({ isOver }, { paseo, workspaceId, refine, times, pass }) => {
+    await pass(0);
+    const explorer = await refine.createChild({ title: "Explore", ...child });
+    await refine.callTool("deliverer_report", briefing);
+    if (isOver) {
+      refine.endTurn();
+      await paseo.waitForAgent("Spec");
+    }
+    await pass(minutes(3));
+    await paseo.restart(() => (paseo.cannotSend = "Agent manager is shutting down"));
+    await pass(minutes(1));
+    await paseo.plugin.call(stopRunRpc, { workspaceId });
+    await paseo.restart(() => (paseo.cannotSend = undefined));
+    await pass(minutes(1));
+    expect(times()[2]).toEqual(time(3, 5));
+
+    await paseo.plugin.call(continueRunRpc, { workspaceId });
+    await paseo.waitForAgent("Spec");
+    await pass(minutes(6));
+    expect(explorer.messages).toEqual([]);
+    expect(times()[2]).toEqual(time(3, 3));
+  },
+);
+
 // Paseo does so without the plugin's message, and possibly before it calls the plugin's hooks.
 test("a turn in which Paseo itself continues an agent counts, also before the first hook", async ({
   paseo,
