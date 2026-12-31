@@ -4,6 +4,7 @@ import { View } from "react-native";
 import type { AgentView } from "../shared/run";
 import { Button, type Look } from "./look";
 import { QuestionSheet } from "./question-sheet";
+import { useKeyboardCover } from "./use-keyboard-cover";
 
 interface Props {
   look: Look;
@@ -20,6 +21,9 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
   const isGone = useRef(false);
   useEffect(() => () => void (isGone.current = true), []);
   const inChat = round === null || round.id === left;
+  const { covered, ...place } = useKeyboardCover();
+  // Paseo lifts the message box by itself.
+  const lifted = !inChat && covered > 0;
 
   function note(roundId: string, text: string | null): void {
     setProblem(text === null ? undefined : { roundId, text });
@@ -28,8 +32,9 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <View style={{ flex: 1 }}>
+    <View {...place} style={{ flex: 1, paddingBottom: lifted ? covered : 0 }}>
+      {/* Hidden and not removed, so that the human's place in it stays. */}
+      <View style={{ flex: 1, display: lifted ? "none" : "flex" }}>
         <AgentChat agentId={id} composer={inChat && { controls: "none", placeholder: `Message ${name}` }} />
       </View>
       {round && inChat && (
@@ -47,6 +52,7 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
           problem={problem?.roundId === round.id ? problem.text : null}
           onProblem={(text) => note(round.id, text)}
           hidden={inChat}
+          lifted={lifted}
           onChat={() => setLeft(round.id)}
         />
       )}

@@ -7,6 +7,7 @@ import { type AgentView, runSubscription, type StageView } from "../../shared/ru
 import { loadClientPart } from "./client-part";
 import { toast } from "./paseo-ui";
 import { noPaseo, panelProps, renderInPaseo } from "./render";
+import { freeBelow, isShown, MadeUpKeyboard, placeRunTab } from "./screen";
 import { Subscriptions, triedSkills } from "./subscriptions";
 
 const nothing: Answer = { picks: [], text: "" };
@@ -105,11 +106,16 @@ beforeEach(() => {
   server = new Server();
 });
 
-async function openRunTab(round = server.round) {
+async function openRunTab(round = server.round, compact = false) {
   server.show(round);
   const RunTab = loadClientPart(server.subscriptions).panels.get("run")
     ?.Component as ComponentType<PluginWorkspacePanelProps>;
-  renderInPaseo(<RunTab {...panelProps} />, server.answer, noPaseo, server.subscriptions);
+  renderInPaseo(
+    <RunTab {...panelProps} layout={{ ...panelProps.layout, compact }} />,
+    server.answer,
+    noPaseo,
+    server.subscriptions,
+  );
   await screen.findByLabelText("Chat of agent-1");
 }
 
@@ -435,4 +441,151 @@ test("the run outline shows how many questions are open", async () => {
   expect(items("Run outline", "group")[0]).toMatch(/^Refine1 question(?!s)/);
   server.show(null);
   expect(items("Run outline", "group")[0]).toMatch(/^Refinerunning/);
+});
+
+// The screen ends at 800, and a bar of the system lies below the Run tab.
+const sheet = () => screen.getByRole("tablist", { hidden: true }).parentElement!.parentElement!;
+const chat = () => screen.getByLabelText("Chat of agent-1");
+const openOnPhone = () => openRunTab(server.round, true);
+const field = () => screen.getByRole("textbox") as HTMLTextAreaElement;
+
+test("the sheet sits right above the keyboard, in the chat's room", async () => {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  server.ask("round-1");
+  await openOnPhone();
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("75%");
+  expect(isShown(chat())).toBe(true);
+
+  await keyboard.open(300);
+  expect(freeBelow(sheet())).toBe(280);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("none");
+  expect(isShown(chat())).toBe(false);
+  expect(screen.getByRole("button", { name: "Back to the run" })).toBeTruthy();
+});
+
+// As with emojis, and with a bar that is higher than what is left of the keyboard.
+test("the room below the sheet follows the keyboard's height", async () => {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  server.ask("round-1");
+  await openOnPhone();
+  await keyboard.open(300);
+  await keyboard.open(420);
+  expect(freeBelow(sheet())).toBe(400);
+  await keyboard.open(200);
+  expect(freeBelow(sheet())).toBe(180);
+
+  await keyboard.open(20);
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("75%");
+  expect(isShown(chat())).toBe(true);
+});
+
+test("the room below the sheet follows the Run tab to another place on the screen", async () => {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  server.ask("round-1");
+  await openOnPhone();
+  await keyboard.open(300);
+  await keyboard.close();
+  placeRunTab({ bottom: 700 });
+  await keyboard.open(300);
+  expect(freeBelow(sheet())).toBe(200);
+});
+
+test("opening and closing the keyboard keeps the question, the answer and the field with its focus", async () => {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  server.ask("round-1");
+  await openOnPhone();
+  press("button", "Next");
+  press("checkbox", "The kitchen");
+  const before = field();
+  before.focus();
+  type("Also the");
+
+  await keyboard.open(300);
+  expect(field()).toBe(before);
+  expect(document.activeElement).toBe(before);
+  type("Also the waiters");
+  await keyboard.close();
+  expect(field()).toBe(before);
+  expect(document.activeElement).toBe(before);
+  expect(before.value).toBe("Also the waiters");
+  expect(screen.getByText("2 of 3: Who gets a reminder")).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "The kitchen" }).getAttribute("aria-checked")).toBe("true");
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("75%");
+  expect(isShown(chat())).toBe(true);
+});
+
+test("the sheet is lifted in the wide layout too, beside the run outline", async () => {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  server.ask("round-1");
+  await openRunTab();
+  expect(getComputedStyle(sheet()).maxHeight).toBe("60%");
+  const outline = screen.getByRole("group", { name: "Run outline" });
+  const belowOutline = freeBelow(outline);
+
+  await keyboard.open(300);
+  expect(freeBelow(sheet())).toBe(280);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("none");
+  expect(isShown(chat())).toBe(false);
+  expect(isShown(outline)).toBe(true);
+  expect(freeBelow(outline)).toBe(belowOutline);
+
+  await keyboard.close();
+  expect(freeBelow(sheet())).toBe(0);
+  expect(getComputedStyle(sheet()).maxHeight).toBe("60%");
+  expect(isShown(chat())).toBe(true);
+});
+
+test("a problem with saving shows in the lifted sheet", async () => {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  server.ask("round-1");
+  await openOnPhone();
+  await keyboard.open(300);
+  server.refused = "The disk is full";
+  type("Until noon");
+  const problem = await screen.findByRole("alert");
+  expect(problem.textContent).toBe("Your answers are not saved: The disk is full");
+  expect(sheet().contains(problem)).toBe(true);
+  expect(freeBelow(sheet())).toBe(280);
+});
+
+// Paseo lifts its message box, and would do so on top of what the plugin leaves free.
+test("with the keyboard open, only the sheet is lifted, and as soon as it is back", async () => {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  server.ask("round-1");
+  await openOnPhone();
+  await keyboard.open(300);
+  press("button", "Chat");
+  expect(isShown(chat())).toBe(true);
+  expect(freeBelow(chat())).toBe(0);
+
+  press("button", "Back to the questions");
+  expect(freeBelow(sheet())).toBe(280);
+  expect(isShown(chat())).toBe(false);
+
+  press("button", "Chat");
+  server.ask("round-2", questions.slice(2));
+  expect(screen.getByText("1 of 1: The largest party")).toBeTruthy();
+  expect(freeBelow(sheet())).toBe(280);
+  expect(isShown(chat())).toBe(false);
+});
+
+// No event tells of it then.
+test("a chat that opens under an open keyboard has its sheet lifted", async () => {
+  const keyboard = new MadeUpKeyboard();
+  placeRunTab({ bottom: 780 });
+  await keyboard.open(300);
+  server.ask("round-1");
+  await openOnPhone();
+  await waitFor(() => expect(freeBelow(sheet())).toBe(280));
+  expect(isShown(chat())).toBe(false);
 });

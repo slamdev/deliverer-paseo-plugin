@@ -126,6 +126,9 @@ Errors".
 - **What the client entry adds to Paseo** (panels, slash commands, chat cards, badges) comes from `loadClientPart` in
   `tests/ui/client-part.tsx`, which runs the real `index.client.tsx`.
 - **`useWorkspace`** finds only the names that the test puts in `workspaceNames`.
+- **The on-screen keyboard and the place of the Run tab** come from `tests/ui/screen.ts`, because jsdom has neither.
+  Make the `MadeUpKeyboard` and call `placeRunTab` before you render, and await `open` and `close`. The screen is 800
+  points high, and `freeBelow` adds up only bottom paddings, so room left free in another way counts as none.
 - **A missing stand-in**: Paseo publishes its components and a few hooks as types without code. "Element type is
   invalid" means that a component is missing in `tests/ui/paseo-ui.tsx`, "is not a function" that a hook is missing in
   `tests/ui/paseo-client.ts`.
@@ -136,7 +139,8 @@ Errors".
 
 - **Layout**: text that is cut off, covered or off the screen passes.
 - **Paseo's real components**: a stand-in only takes the same props.
-- **Phones**: apart from loose text, code that only a phone rejects passes.
+- **Phones**: apart from loose text, code that only a phone rejects passes. The made-up keyboard says where it is as
+  React Native does on Android, but only a real one shows that the sheet meets it.
 - **The server**: the real one may never send the made-up answer.
 
 ## End-to-end tests
