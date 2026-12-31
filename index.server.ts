@@ -27,7 +27,7 @@ import { openSkillCopies } from "./server/skills";
 import { noteCreatedAgents, startAgentsAgain } from "./server/start-agents";
 import { handleStartRun } from "./server/start-run";
 import { stopRuns } from "./server/stop-run";
-import { noteTurns } from "./server/turns";
+import { noteTurns, stopCountingAll } from "./server/turns";
 import { handleWatchAllRuns } from "./server/watch-all-runs";
 import { handleWatchRun } from "./server/watch-run";
 import { workMaps } from "./server/work-maps";
@@ -81,6 +81,7 @@ export default async function contribute(server: PluginServerContext) {
   const stopNotifying = notifyHuman(server, runs, agents);
   return () => {
     start.stop();
+    stopCountingAll(runs);
     runs.close();
     stopNotifying();
   };

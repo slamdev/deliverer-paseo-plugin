@@ -430,6 +430,14 @@ function readRun(file: string): { run: StoredRun } | { why: Reason } {
   return damaged(file, [issue?.path.join("."), issue?.message].filter(Boolean).join(": "));
 }
 
+// The plugin stores the end of every open turn when it stops. One that is open in a file was cut off by a crash, and nobody
+// knows how long it went on.
+function dropOpenTurns({ agents }: StoredRun): void {
+  for (const agent of agents.flatMap(withChildren)) {
+    if (agent.turns) agent.turns = agent.turns.filter(({ endedAt }) => endedAt !== undefined);
+  }
+}
+
 const fileNameOf = (workspaceId: string) => `${encodeURIComponent(workspaceId)}.json`;
 
 // Whose run a file in the folder is, or `null` for one that the store didn't name, such as a copy.
@@ -457,6 +465,7 @@ export function openRunStore(dataDir: string): RunStore {
     // A copy can also have a name that the store could have given.
     else if (read.run.workspaceId === workspaceId) runs.set(workspaceId, read.run);
   }
+  runs.forEach(dropOpenTurns);
 
   // The workspace of each agent's run. A search through all runs that were ever stored would be too slow, because it is
   // needed for each agent several times during a start.

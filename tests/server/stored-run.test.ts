@@ -424,6 +424,8 @@ test("a field of a newer version survives a change by this one", async ({ paseo,
   writeFileSync(file, JSON.stringify(run));
 
   await paseo.startPlugin();
+  // Both go on with their turns, which count anew from the start of the plugin.
+  for (const one of [agent, agent.children[0]]) one.turns.push({ beganAt: expect.any(Number) });
   round.answers = [{ picks: ["Only at the end"], text: "" }];
   await paseo.plugin.call(saveAnswersRpc, { agentId: refine.id, roundId: round.id, answers: round.answers });
   expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(run);
