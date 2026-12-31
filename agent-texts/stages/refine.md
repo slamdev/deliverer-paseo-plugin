@@ -3,9 +3,9 @@
 # marks for a quote from the skill.
 #
 # The submitted issue is read again right before the write, so that an edit made during the conversation survives.
-# A briefing lacks the section with the original text if its issue had no body before, or if the work was typed as text.
-# The typed words then stand only in its source line, and would be lost with it. Without them there is no original text,
-# and a section would pass off the old briefing as one.
+# When the work was typed as text, its words stand only in the briefing's source line, and replacing the briefing would
+# lose them, so they move into the section. A source line without such a quote has no original text to keep, and a
+# section would pass off the old briefing as one.
 sent: First prompt of the Refine agent, after the skill `wayfinder`
 includes:
   run: How every handoff suffix begins. The agent is one stage of an automatic run, and these rules overrule its skill if it has one
