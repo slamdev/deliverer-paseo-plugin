@@ -55,17 +55,19 @@ function withUses(own: AnyAgent[], stats: StatsView | undefined): StatsWithUsesV
   };
 }
 
-const statsOfLine = (agent: AnyAgent, below: StoredChild[], now: number) =>
-  withUses([agent], isMeasured(agent) ? statsOf([agent, ...below], [agent], now) : undefined);
+const statsOfLine = (agent: AnyAgent, below: StoredChild[], ending: AnyAgent[], now: number) =>
+  withUses([agent], isMeasured(agent) ? statsOf([agent, ...below], ending, now) : undefined);
 
 export const statsOfAgent = (agent: StoredAgent, now: number): StatsWithUsesView | undefined =>
-  statsOfLine(agent, agent.children, now);
+  statsOfLine(agent, agent.children, [agent], now);
 
 // `children` are all child agents under the same stage agent.
 export function statsOfChild(child: StoredChild, children: StoredChild[], now: number): StatsWithUsesView | undefined {
-  const below = (parentId: string): StoredChild[] =>
-    children.filter((one) => one.parentId === parentId).flatMap((one) => [one, ...below(one.id)]);
-  return statsOfLine(child, below(child.id), now);
+  const allBelow = (parentId: string): StoredChild[] =>
+    children.filter((one) => one.parentId === parentId).flatMap((one) => [one, ...allBelow(one.id)]);
+  const below = allBelow(child.id);
+  // One that Paseo doesn't have never ends.
+  return statsOfLine(child, below, [child, ...below.filter(({ created }) => created)], now);
 }
 
 // Of a stage, a phase or the run, which are all told by their stage agents.

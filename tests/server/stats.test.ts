@@ -279,8 +279,50 @@ test("parallel turns count once, and an agent counts its child agents at every d
   await pass(minutes(32));
   explorer.startTurn();
   await pass(minutes(64));
-  const [explore, read, look, count] = [time(94, 126), time(28, 12), time(28, 28), time(4, 4)];
+  const [explore, read, look, count] = [time(94, 126), time(28, 28), time(28, 28), time(4, 4)];
   expect(times()).toEqual([time(95, 127), time(95, 127), explore, read, look, count]);
+});
+
+test("the elapsed time of a child agent runs on while one below it works, and not while it waits for a command", async ({
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(5));
+  const reader = await explorer.createChild({ title: "Read", ...child });
+  const looker = await reader.createChild({ title: "Look", ...child });
+  reader.endTurn();
+  explorer.endTurn();
+  await pass(minutes(30));
+  expect(times().slice(2)).toEqual([time(35, 35), time(30, 30), time(30, 30)]);
+  looker.endTurn();
+  await pass(minutes(10));
+  expect(times().slice(2)).toEqual([time(35, 35), time(30, 30), time(30, 30)]);
+
+  explorer.startTurn();
+  explorer.runCommand();
+  await pass(minutes(1));
+  explorer.endTurn();
+  await pass(minutes(20));
+  expect(times().slice(2)).toEqual([time(36, 46), time(30, 30), time(30, 30)]);
+});
+
+test("a child agent that Paseo doesn't have keeps no time running on the line of the one that asked for it", async ({
+  paseo,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await pass(minutes(5));
+  paseo.cannotStart = "The program of this provider is missing";
+  await expect(explorer.createChild({ title: "Read", ...child })).rejects.toThrow("missing");
+  explorer.endTurn();
+  await pass(minutes(30));
+  expect(times()).toEqual([time(35, 35), time(35, 35), time(5, 5)]);
 });
 
 test("a child agent has not ended before its first turn, and a chat after its stage doesn't stretch it", async ({
@@ -759,7 +801,8 @@ test("the elapsed time of a cut-off child agent runs on while another message to
   expect(times()[2]).toEqual(time(3, 24));
   await paseo.reloadPlugin(() => explorer.unqueue(second?.id ?? ""));
   await pass(5);
-  expect(times()[2]).toEqual(time(3, 3));
+  // Its own child agent ended after the restart, when the plugin gave it up.
+  expect(times().slice(2)).toEqual([time(3, 23), time(0, 23)]);
 });
 
 // Paseo has the first message and can't open the agent for it, while the second one is still under way.
@@ -791,7 +834,8 @@ test("a cut-off child agent whose first message is held back ends once the secon
   paseo.cannotSend = "Blocked by a rule";
   refuseNow();
   await pass(5);
-  expect(times()[2]).toEqual(time(3, 3));
+  // Its own child agent ended after the restart, when the plugin gave it up.
+  expect(times().slice(2)).toEqual([time(3, 23), time(0, 23)]);
 });
 
 test("a cut-off child agent ends when its stage agent is replaced while a message to it is on its way", async ({
