@@ -66,12 +66,13 @@ export function catchCommands(server: PluginServerContext): void {
     const attachments = firstAgentContext?.attachments ?? [];
     // First, because Paseo drops a forked chat from the screen with any refusal, and the next send would start without it.
     if (!attachments.every((one) => isFile(one) || isForgeItem(one))) throw new Error(TAKES_NO_OTHERS);
+    // The app gets only the work, so Refine would begin without the item. Before missing work, because the link is work
+    // enough.
+    if (!attachments.filter(isForgeItem).every((item) => hasLinkOf(item, work))) throw new Error(NEEDS_LINKS);
     if (!work) throw new Error(NO_WORK);
     // The choice "No project". Paseo hides such a workspace from plugins, so the command could not be caught in it.
     if (source.kind === "managed_directory") throw new Error(NEEDS_PROJECT);
     if (agent?.images?.length || attachments.some(isFile)) throw new Error(TAKES_NO_FILES);
-    // The app gets only the work, so Refine would begin without the item.
-    if (!attachments.filter(isForgeItem).every((item) => hasLinkOf(item, work))) throw new Error(NEEDS_LINKS);
     return {
       ...request,
       metadata: { ...request.metadata, [MARK]: true },
