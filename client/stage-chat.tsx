@@ -30,7 +30,7 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
-        <AgentChat agentId={id} composer={inChat && { controls: "none", placeholder: `Message ${name}` }} />
+        <AgentChat agentId={id} composer={inChat && { controls: "all", placeholder: `Message ${name}` }} />
       </View>
       {round && inChat && (
         <View style={{ padding: 8 }}>

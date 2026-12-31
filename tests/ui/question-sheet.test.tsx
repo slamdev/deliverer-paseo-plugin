@@ -122,12 +122,12 @@ const items = (name: string, role: "list" | "group" = "list") =>
     .getAllByRole("listitem")
     .map(({ textContent }) => textContent);
 const review = () => items("Your answers");
-const messageBox = () => screen.queryByPlaceholderText("Message Refine");
+const messageBox = () => screen.queryByLabelText(/message box$/)?.getAttribute("aria-label");
 
 test("a question takes the message box's place, with all that is needed to decide it", async () => {
   server.ask("round-1");
   await openRunTab();
-  expect(messageBox()).toBeNull();
+  expect(messageBox()).toBeUndefined();
   expect(screen.getByText("1 of 3: How late a table can be cancelled")).toBeTruthy();
   expect(screen.getByText("The kitchen buys fresh food **in the morning**.")).toBeTruthy();
   const [recommended, other] = screen.getAllByRole("radio");
@@ -238,20 +238,20 @@ test("Chat brings the message box back, and the questions stay within reach", as
   await openRunTab();
   press("tab", "Question 2: Who gets a reminder");
   press("button", "Chat");
-  expect(messageBox()).toBeTruthy();
+  expect(messageBox()).toBe("Full message box");
   expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
 
   press("button", "Back to the questions");
-  expect(messageBox()).toBeNull();
+  expect(messageBox()).toBeUndefined();
   expect(screen.getByText("2 of 3: Who gets a reminder")).toBeTruthy();
 
   // The agent settles something that the human wrote, and asks again what is left.
   press("button", "Chat");
   server.ask("round-2", questions.slice(2));
-  expect(messageBox()).toBeNull();
+  expect(messageBox()).toBeUndefined();
   expect(screen.getByText("1 of 1: The largest party")).toBeTruthy();
   server.show(null);
-  expect(messageBox()).toBeTruthy();
+  expect(messageBox()).toBe("Full message box");
   expect(screen.queryByRole("button", { name: "Back to the questions" })).toBeNull();
 });
 

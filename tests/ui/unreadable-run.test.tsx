@@ -55,12 +55,13 @@ test("shows why, and the chats of the run's agents", async () => {
   expect(agents().map(({ textContent }) => textContent)).toEqual(["Refine", "Implement", "Sign up"]);
   // The last one that the plugin itself started is where the run stood.
   expect(shownChat()).toBe("Chat of agent-2");
-  expect(screen.getByPlaceholderText("Message Implement")).toBeTruthy();
+  expect(screen.getByLabelText("Reduced message box").getAttribute("placeholder")).toBe("Message Implement");
 
   press("Refine");
   expect(shownChat()).toBe("Chat of agent-1");
   press("Sign up");
   expect(shownChat()).toBe("Chat of agent-3");
+  expect(screen.getByLabelText("Reduced message box").getAttribute("placeholder")).toBe("Message Sign up");
   expect(screen.getByRole("button", { current: true }).textContent).toBe("Sign up");
 });
 
