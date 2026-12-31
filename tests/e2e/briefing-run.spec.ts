@@ -7,7 +7,6 @@ import { expect, goOn, test, writeScript } from "./test";
 const folder = ".scratch/booking";
 const briefing = `${folder}/briefing.md`;
 const spec = `${folder}/spec.md`;
-const title = "Bookings over the website";
 const tickets = [
   { reference: `${folder}/issues/01-book.md`, title: "Visitors book a table" },
   { reference: `${folder}/issues/02-cancel.md`, title: "Visitors cancel a table" },
@@ -36,7 +35,7 @@ const createChild = (settings: object) => ({
 });
 
 // Answers are recognised by the question's title, which their message repeats.
-const script: Script = [
+const scriptOf = (title: string): Script => [
   {
     prompt: 'source-agent-title="Booking form" event="finished"',
     steps: [{ shell: "git merge --quiet booking-form" }, report({ pr })],
@@ -130,7 +129,8 @@ const script: Script = [
 
 // The human types the command and from then on only answers questions.
 test("a run without a map goes from /deliver over its briefing to its summary", async ({ page, runTab, workspace }) => {
-  writeScript(workspace, script);
+  const title = `Bookings, ${workspace.title}`;
+  writeScript(workspace, scriptOf(title));
   await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("group", { name: "Run outline" }).getByRole("listitem");

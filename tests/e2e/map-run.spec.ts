@@ -40,7 +40,7 @@ const implementer = (title: string, branchName: string): Step[] => [
   },
 ];
 
-const script: Script = [
+const scriptOf = (title: string): Script => [
   // Paseo tells of both at once if they end together, and only the last one merged may report.
   {
     prompt: finished("Booking form"),
@@ -79,7 +79,7 @@ const script: Script = [
   { prompt: "**Is cancelling out of scope?**", steps: [report({ complete: true })] },
   {
     prompt: `## Your input\n\n${map}`,
-    steps: [publish(spec), report({ spec, title: "Visitors book a table online" })],
+    steps: [publish(spec), report({ spec, title })],
   },
   // It finds nothing to cut, and so asks nothing.
   { prompt: `The spec to check is ${spec}.`, steps: [report({ spec })] },
@@ -99,7 +99,8 @@ test("a run without a forge goes from /deliver over its map to its summary, and 
   runTab,
   workspace,
 }) => {
-  writeScript(workspace, script);
+  const title = `Bookings, ${workspace.title}`;
+  writeScript(workspace, scriptOf(title));
   await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("group", { name: "Run outline" }).getByRole("listitem");
@@ -128,7 +129,7 @@ test("a run without a forge goes from /deliver over its map to its summary, and 
 
   await expect(runTab.getByText("The run is finished", { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(outline.last()).toHaveText(/^PRfinished/);
-  const row = page.getByRole("button", { name: workspace.title, exact: true });
+  const row = page.getByRole("button", { name: title, exact: true });
   await expect(row.getByText("Branch ready", { exact: true })).toBeVisible();
   await expect(outline).toContainText([
     "Refine",

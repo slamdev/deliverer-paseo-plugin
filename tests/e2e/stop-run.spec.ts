@@ -9,7 +9,7 @@ const forge = "https://github.com/slamdev/booking/issues";
 // Where the test finds it, whichever worktree the agent works in.
 const leave = (file: string) => ({ shell: `touch "$(git rev-parse --git-common-dir)/${file}"` });
 
-const script: Script = [
+const scriptOf = (title: string): Script => [
   {
     prompt: "These of your agents were stopped with you and are continuing too:",
     steps: [{ say: "I wait for the form again" }],
@@ -54,7 +54,7 @@ const script: Script = [
   { prompt: `The spec to check is ${forge}/2.`, steps: [report({ spec: `${forge}/2` })] },
   {
     prompt: `## Your input\n\n${forge}/1`,
-    steps: [report({ spec: `${forge}/2`, title: "Visitors book a table online" })],
+    steps: [report({ spec: `${forge}/2`, title })],
   },
   {
     prompt: "Take bookings for tables",
@@ -67,7 +67,8 @@ test("Stop run stops a stage and its child agent, which then only answer the hum
   runTab,
   workspace,
 }) => {
-  writeScript(workspace, script);
+  const title = `Bookings, ${workspace.title}`;
+  writeScript(workspace, scriptOf(title));
   await deliver(page, "Take bookings for tables");
 
   const outline = runTab.getByRole("group", { name: "Run outline" });
@@ -81,7 +82,7 @@ test("Stop run stops a stage and its child agent, which then only answer the hum
   await expect(runTab.getByRole("status")).toContainText("This run is stopped.");
   await expect(implement).toHaveAccessibleName("Implement, stopped");
   await expect(child).toHaveAccessibleName("Booking form, stopped");
-  await expect(page.getByRole("button", { name: workspace.title, exact: true })).toContainText("Implement stopped");
+  await expect(page.getByRole("button", { name: title, exact: true })).toContainText("Implement stopped");
 
   // Paseo wakes the parent of an agent that was stopped about two seconds later, and tells it so.
   const agents = await cli<{ id: string; name: string; workspaceId: string }[]>("ls", "--global", "--background");
