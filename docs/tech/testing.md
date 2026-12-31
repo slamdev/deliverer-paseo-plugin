@@ -169,8 +169,8 @@ branch `work` of an empty Git repository, with the plugin allowed and its client
 - **A child agent must match a settings row**, or the plugin refuses it. Under Implement, Settle and Merge that is the
   Implementer row, model `small` and mode `auto`, which no test may change. Under Review, the row of a reviewer that is
   on fits too.
-- **`testWithOwnPaseo`** gives a file its own Paseo, which costs seconds. Take it for notifications, `whilePluginIsOff` or
-  `restartPaseo`, a second plugin, child agents that must match the Default row, and any run with Review. For that, pass
+- **`testWithOwnPaseo`** gives a file its own Paseo, which costs seconds. Take it for notifications, `reloadPlugin`,
+  `whilePluginIsOff` or `restartPaseo`, a second plugin, child agents that must match the Default row, and any run with Review. For that, pass
   `{ review: { custom: [] } }`, which switches Claude's two reviewers on.
 
 Show that a new test is steady with `npm run check:e2e -- --repeat-each 20`, and that it passes one at a time after all

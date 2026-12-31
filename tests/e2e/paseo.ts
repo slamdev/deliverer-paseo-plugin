@@ -48,6 +48,8 @@ export function stopPaseo(instance: string): void {
   run(instance, "down");
 }
 
+export const reloadPlugin = (instance: string) => run(instance, "reload");
+
 // The plugin stores its runs once more when it stops, so what is written to their files before that is lost.
 export function whilePluginIsOff(instance: string, change: () => void): void {
   run(instance, "cli", "plugin", "disable", "deliverer");
