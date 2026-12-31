@@ -35,7 +35,9 @@ export function StageChat({ look, workspaceId, agent: { id, name, round } }: Pro
     <View {...place} style={{ flex: 1, paddingBottom: liftedBy }}>
       {/* Hidden and not removed, so that the human's place in it stays. */}
       <View style={{ flex: 1, display: liftedBy > 0 ? "none" : "flex" }}>
-        <AgentChat agentId={id} composer={inChat && { controls: "none", placeholder: `Message ${name}` }} />
+        {/* Only Paseo's full message box takes attachments. What else comes with it is accepted: the model and mode controls,
+            and Paseo's slash commands, also those that archive the agent, such as /clear. */}
+        <AgentChat agentId={id} composer={inChat && { controls: "all", placeholder: `Message ${name}` }} />
       </View>
       {round && inChat && (
         <View style={{ padding: 8 }}>

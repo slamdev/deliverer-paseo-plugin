@@ -64,7 +64,12 @@ export const Modal: typeof PaseoUi.Modal = Object.assign(ModalFrame, {
 // Names the chat's agent, and shows the message box that the plugin asked for.
 export const AgentChat: typeof PaseoUi.AgentChat = ({ agentId, composer }) => (
   <View accessibilityLabel={`Chat of ${agentId}`}>
-    {composer !== false && <NativeTextInput placeholder={composer?.placeholder ?? "Paseo's whole message box"} />}
+    {composer !== false && (
+      <NativeTextInput
+        accessibilityLabel={composer?.controls === "none" ? "Reduced message box" : "Full message box"}
+        placeholder={composer?.placeholder ?? "Paseo's own placeholder"}
+      />
+    )}
   </View>
 );
 
