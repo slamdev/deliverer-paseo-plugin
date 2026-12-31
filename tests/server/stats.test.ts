@@ -906,6 +906,61 @@ test.for([
   },
 );
 
+// Its stage agent goes on for the human's question, but nobody writes to an archived child agent.
+test("a cut-off child agent that was archived ends when Continue lets its reported stage agent answer", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await finish(refine, briefing);
+  await paseo.waitForAgent("Spec");
+  await refine.hear("Why a newsletter?");
+  await pass(minutes(3));
+  await paseo.restart(() => (paseo.cannotSend = "Agent manager is shutting down"));
+  await pass(minutes(1));
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await paseo.restart(() => (paseo.cannotSend = undefined));
+  explorer.archive();
+  await pass(minutes(1));
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await expect.poll(() => refine.messages).toHaveLength(1);
+  await pass(minutes(6));
+  expect(times()[2]).toEqual(time(3, 3));
+});
+
+test("a cut-off child agent goes on when the message to it arrives only after Continue", async ({
+  paseo,
+  workspaceId,
+  refine,
+  times,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  await finish(refine, briefing);
+  await paseo.waitForAgent("Spec");
+  await pass(minutes(3));
+  let sendNow = () => {};
+  paseo.sendTakes = new Promise((resolve) => (sendNow = resolve));
+  await paseo.restart(() => pass(minutes(20)));
+  await expect.poll(() => paseo.heldSends).toBe(2);
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  await pass(minutes(1));
+  expect(times()[2]).toEqual(time(3, 24));
+  sendNow();
+  await expect.poll(() => explorer.messages).toHaveLength(1);
+  explorer.startTurn();
+  await pass(minutes(5));
+  explorer.endTurn();
+  await pass(minutes(6));
+  expect(times()[2]).toEqual(time(8, 29));
+});
+
 // Paseo does so without the plugin's message, and possibly before it calls the plugin's hooks.
 test("a turn in which Paseo itself continues an agent counts, also before the first hook", async ({
   paseo,

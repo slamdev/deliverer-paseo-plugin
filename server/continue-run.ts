@@ -324,17 +324,16 @@ export function continueRuns(
         // For anything else, one that has reported would only get in the way of the active stage.
         const wasCutOff = agent.stoppedAtWork || agent.lastTurn?.kind === "failed" || isUnconfirmed(agent);
         const owesAnswer = agent.openAnswer && wasCutOff && !agent.dismissed;
-        if (!agent.report || owesAnswer) {
-          continueAgent(run, agent);
-          continue;
-        }
+        if (!agent.report || owesAnswer) continueAgent(run, agent);
         // A message to it that a restart cut off has nothing more to bring about.
-        if (isUnconfirmed(agent) && !agent.inTurn && !agent.finished) {
+        else if (isUnconfirmed(agent) && !agent.inTurn && !agent.finished) {
           delete agent.sending;
           agent.lastTurn ??= { kind: "canceled" };
         }
-        // Nothing sends such a message to a child agent before the next start of the plugin.
-        agent.children.filter(isUnconfirmed).forEach(endElapsedTimeOfChild);
+        // Before the next start of the plugin, nothing sends what is left behind.
+        const isLeftBehind = (child: StoredChild) =>
+          isUnconfirmed(child) && !toSendAgain.includes(child.id) && !messages.isUnderWay(child.id);
+        if (agent.report) agent.children.filter(isLeftBehind).forEach(endElapsedTimeOfChild);
       }
       for (const stageAgent of run.agents) {
         for (const agent of withChildren(stageAgent)) {

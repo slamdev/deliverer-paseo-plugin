@@ -46,6 +46,8 @@ export interface Messages {
   send(agentId: string, text: string, options?: Options): Promise<void>;
   // Sends again what was cut off. Never rejects.
   sendAgain(agentId: string): Promise<void>;
+  // Whether a message to the agent is waiting for Paseo's answer. One that was cut off is not, until it is sent again.
+  isUnderWay(agentId: string): boolean;
 }
 
 // Whether Paseo has not confirmed a message to this agent yet.
@@ -169,10 +171,13 @@ export function openMessages(
     }
   }
 
+  const underWay = new Set<string>();
+
   async function deliver(paseo: Paseo, agentId: string, message: Outgoing): Promise<void> {
     const { id } = message;
+    underWay.add(id);
     try {
-      await sendWith(paseo, agentId, message);
+      await sendWith(paseo, agentId, message).finally(() => underWay.delete(id));
     } catch (error) {
       if (SHUTTING_DOWN.includes(reasonOf(error))) return;
       runs.changeAnyAgent(agentId, (agent) => settle(agent, id, false));
@@ -224,5 +229,7 @@ export function openMessages(
         );
       }
     },
+    isUnderWay: (agentId) =>
+      findAnyAgent(runs.findByAgent(agentId), agentId)?.sending?.some(({ id }) => underWay.has(id)) ?? false,
   };
 }
