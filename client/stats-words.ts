@@ -21,7 +21,6 @@ const nameTimes = ({ working, elapsed }: Times) =>
 const nameCost = ({ dollars, isComplete }: Cost) =>
   dollars === undefined ? "no cost" : `$${dollars.toFixed(2)}${isComplete ? "" : "+"}`;
 
-// The stats of a phase or of the whole run in words.
 export const describeStats = ({ times, cost }: StatsView): string =>
   [times && nameTimes(times), cost && nameCost(cost)].filter(Boolean).join(SEPARATOR);
 
