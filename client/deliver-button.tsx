@@ -8,7 +8,8 @@ export function DeliverButton() {
   if (composer.context !== "new-workspace") return null;
   async function putCommand(): Promise<void> {
     const typed = composer.prompt;
-    const text = workOf(typed) === undefined ? `/deliver ${typed}` : typed;
+    const work = workOf(typed);
+    const text = work === undefined ? `/deliver ${typed}` : work ? typed : typed.replace(/\/deliver$/, "$& ");
     if (text !== typed) composer.setPrompt(text);
     await composer.focus({ selection: { start: text.length, end: text.length } });
   }

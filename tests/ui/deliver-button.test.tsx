@@ -42,6 +42,28 @@ test("a second press leaves the text as it is", async () => {
   expectCursorAtEnd();
 });
 
+// Otherwise the work would be typed right onto the command.
+test.each([
+  ["/deliver", "/deliver "],
+  ["  /deliver", "  /deliver "],
+  ["/deliver ", "/deliver "],
+  ["/deliver\n", "/deliver\n"],
+])("a command without work ends with white space, %j", async (typed, text) => {
+  showMessageBox(typed);
+  await press();
+  expect(box().value).toBe(text);
+  expectCursorAtEnd();
+  await press();
+  expect(box().value).toBe(text);
+});
+
+test("a command with work stays as it is", async () => {
+  showMessageBox("/deliver Visitors book a table");
+  await press();
+  expect(box().value).toBe("/deliver Visitors book a table");
+  expectCursorAtEnd();
+});
+
 test("a word that only begins like the command still gets it", async () => {
   showMessageBox("/delivery times are wrong");
   await press();
