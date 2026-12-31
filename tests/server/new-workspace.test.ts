@@ -1,7 +1,7 @@
 import { caughtCommandsSubscription } from "../../shared/deliver";
 import { human, pluginAccount } from "./stand-in/accounts";
 import type { FirstMessage } from "./stand-in/paseo";
-import { expect, test as base } from "./test";
+import { expect, git, test as base } from "./test";
 
 const work = "Visitors book a table";
 const command = `/deliver ${work}`;
@@ -94,6 +94,64 @@ test.for<[string, string, FirstMessage["attachments"]]>([
   expect(error).toBe(DENIAL);
   expect(paseo.agents).toEqual([]);
 });
+
+// The forge gives an attached item its address after the move, while Paseo attaches a typed link that has the old path of
+// the remote.
+const moved = (item: typeof issue | typeof pr, url: string) => ({ ...item, url });
+const movedIssue = moved(issue, "https://github.com/new/bistro/issues/7");
+const movedPr = moved(pr, "https://github.com/new/bistro/pull/7");
+const movedGitlabIssue = moved(gitlabIssue, "https://git.example.com/new/bistro/-/work_items/7");
+const movedGitlabPr = moved({ ...pr, forge: "gitlab" }, "https://git.example.com/new/bistro/-/merge_requests/7");
+
+test.for<[string, string, string, Omit<FirstMessage, "prompt">]>([
+  ["an issue", "https://github.com/some/cafe.git", issueLink, { attachments: [movedIssue] }],
+  ["a PR", "https://github.com/some/cafe", `Go on with ${prLink}.`, { attachments: [movedPr] }],
+  [
+    "an issue, in a new worktree",
+    "git@github.com:some/cafe.git",
+    issueLink,
+    { attachments: [movedIssue], isNewWorktree: true },
+  ],
+  [
+    "an issue, by a link typed another way",
+    "ssh://git@ssh.github.com:443/Some/Cafe.git",
+    "http://GitHub.com/some/cafe/issues/7#top",
+    { attachments: [movedIssue] },
+  ],
+  [
+    "a PR, by the link of one of its pages and after that of another one",
+    "git@github.com:some/cafe.git",
+    `${prLink}0 and ${prLink}/files`,
+    { attachments: [movedPr] },
+  ],
+  [
+    "a GitLab issue, with a port in its link",
+    "ssh://git@git.example.com:2222/some/group/cafe.git",
+    "https://git.example.com:8443/some/group/cafe/-/issues/7",
+    { attachments: [movedGitlabIssue] },
+  ],
+  [
+    "a GitLab PR",
+    "git@git.example.com:some/cafe.git",
+    "https://git.example.com/some/cafe/-/merge_requests/7",
+    { attachments: [movedGitlabPr] },
+  ],
+  [
+    "an issue and a PR, one by its old and one by its new address",
+    "git@github.com:some/cafe.git",
+    `${issueLink} as in ${movedPr.url}`,
+    { attachments: [movedIssue, movedPr] },
+  ],
+])(
+  "a command takes %s attached by the link at the remote's old path",
+  async ([, remote, text, message], { paseo, workspaceId, told }) => {
+    git(paseo.workspace(workspaceId).directory, "remote", "add", "origin", remote);
+    const { workspace, error } = await paseo.createWorkspace({ ...message, prompt: `/deliver ${text}` });
+    expect(told).toEqual([{ workspaceId: workspace.id, work: text }]);
+    expect(error).toBe(DENIAL);
+    expect(paseo.agents).toEqual([]);
+  },
+);
 
 test("the workspace is named after the work", async ({ paseo }) => {
   const { workspace } = await paseo.createWorkspace({ prompt: command });
@@ -197,6 +255,38 @@ test.for<[string, FirstMessage, string]>([
   expect(paseo.workspaces).toEqual(before);
   expect(paseo.agents).toEqual([]);
   expect(told).toEqual([]);
+});
+
+test.for<[string, string | null, string]>([
+  ["another repository", "git@github.com:some/cafe.git", "https://github.com/some/bar/issues/7"],
+  [
+    "a repository whose name only begins alike",
+    "git@github.com:some/cafe.git",
+    "https://github.com/some/cafes/issues/7",
+  ],
+  ["the same path on another host", "git@github.com:some/cafe.git", "https://example.com/some/cafe/issues/7"],
+  ["another number", "git@github.com:some/cafe.git", `${issueLink}0`],
+  ["another kind", "git@github.com:some/cafe.git", prLink],
+  ["the old path without a remote", null, issueLink],
+  ["the old path with a remote that has no address of a forge", "../cafe.git", issueLink],
+])(
+  "a command with a moved issue and the link of %s creates no workspace",
+  async ([, remote, link], { paseo, workspaceId, told }) => {
+    if (remote) git(paseo.workspace(workspaceId).directory, "remote", "add", "origin", remote);
+    const message = { prompt: `/deliver ${link}`, attachments: [movedIssue] };
+    await expect(paseo.createWorkspace(message)).rejects.toThrow(new Error(NO_LINK));
+    expect(told).toEqual([]);
+  },
+);
+
+// Git can't even run there.
+test("a command with a moved issue gets the same notice when the project's folder is gone", async ({
+  paseo,
+  workspaceId,
+}) => {
+  paseo.workspace(workspaceId).directory += "-gone";
+  const message = { prompt: `/deliver ${issueLink}`, attachments: [movedIssue] };
+  await expect(paseo.createWorkspace(message)).rejects.toThrow(new Error(NO_LINK));
 });
 
 // Paseo gives the text to the terminal program, and the workspace has no draft chat to start a run from.

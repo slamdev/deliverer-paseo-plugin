@@ -2,10 +2,12 @@ import type { PluginHookRequests, PluginServerContext } from "@getpaseo/plugin/s
 import type { z } from "zod";
 import { caughtCommandsSubscription, NO_WORK, workOf } from "../shared/deliver";
 import { isOwn } from "./chat";
+import { git } from "./git";
 import { isPlugin } from "./turns";
 
 type Caught = z.input<typeof caughtCommandsSubscription.event>;
 type FirstContext = NonNullable<PluginHookRequests["workspace.create.before"]["firstAgentContext"]>;
+type Source = PluginHookRequests["workspace.create.before"]["source"];
 type Attachment = NonNullable<FirstContext["attachments"]>[number];
 
 // In the metadata of a workspace that was created with the command as its first message.
@@ -48,6 +50,48 @@ function hasLinkOf({ url }: ForgeItem, work: string): boolean {
   return afterLinks.some((rest) => !/^\d/.test(rest));
 }
 
+interface Address {
+  host: string;
+  path: string;
+}
+
+function addressOf(url: string): Address | null {
+  try {
+    const { hostname, pathname } = new URL(url);
+    return { host: hostname.toLowerCase(), path: decodeURIComponent(pathname).toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+
+// Where the project's remote has its repository. Paseo reads the same remote to know the links it attaches.
+async function remoteRepositoryOf(source: Source): Promise<Address | null> {
+  if (source.kind === "managed_directory") return null;
+  const directory = source.kind === "directory" ? source.path : source.cwd;
+  if (!directory) return null;
+  // Git can't run where the folder is gone.
+  const remote = await git(directory, "config", "--get", "remote.origin.url").catch(() => null);
+  if (!remote) return null;
+  // `git@host:path` is no URL.
+  const address = addressOf(remote.includes("://") ? remote : remote.replace(/^[^@]+@([^:]+):/, "ssh://$1/"));
+  const path = address?.path.replace(/^\/+|\/+$/g, "").replace(/\.git$/, "");
+  if (!address || !path) return null;
+  // GitHub's host for SSH through the port of HTTPS.
+  return { host: address.host === "ssh.github.com" ? "github.com" : address.host, path };
+}
+
+// An attached item has the forge's current address, while the remote and a typed link can have the one from before the
+// repository was renamed or moved. As in Paseo, the port doesn't matter.
+function hasLinkIn({ host, path }: Address, { type, number }: ForgeItem, work: string): boolean {
+  const kinds = type.endsWith("issue") ? "issues|work_items" : "pulls?|merge_requests";
+  const item = new RegExp(`^(-/)?(${kinds})/${number}(?!\\d)`);
+  const start = `/${path}/`;
+  return (work.match(/https?:\/\/[^\s<>"'`)\]]+/gi) ?? []).some((link) => {
+    const address = addressOf(link);
+    return address?.host === host && address.path.startsWith(start) && item.test(address.path.slice(start.length));
+  });
+}
+
 // Paseo offers a plugin's slash commands only where a workspace exists, so on the New workspace screen `/deliver` arrives
 // as the first message of an ordinary agent.
 export function catchCommands(server: PluginServerContext): void {
@@ -69,7 +113,11 @@ export function catchCommands(server: PluginServerContext): void {
     if (!attachments.every((one) => isFile(one) || isForgeItem(one))) throw new Error(TAKES_NO_OTHERS);
     // The app gets only the work, so Refine would begin without the item. Before missing work, because the link is work
     // enough.
-    if (!attachments.filter(isForgeItem).every((item) => hasLinkOf(item, work))) throw new Error(NEEDS_LINKS);
+    const unlinked = attachments.filter(isForgeItem).filter((item) => !hasLinkOf(item, work));
+    if (unlinked.length > 0) {
+      const repository = await remoteRepositoryOf(source);
+      if (!repository || !unlinked.every((item) => hasLinkIn(repository, item, work))) throw new Error(NEEDS_LINKS);
+    }
     if (!work) throw new Error(NO_WORK);
     // The choice "No project". Paseo hides such a workspace from plugins, so the command could not be caught in it.
     if (source.kind === "managed_directory") throw new Error(NEEDS_PROJECT);

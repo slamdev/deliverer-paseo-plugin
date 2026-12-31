@@ -54,6 +54,8 @@ export type FirstMessage = Pick<NonNullable<CreateRequest["agent"]>, "images" | 
     prompt: string;
     // Whether the human has chosen "No project".
     isProjectless?: boolean;
+    // Whether the human has chosen the isolation "New worktree".
+    isNewWorktree?: boolean;
     // Whether the human has chosen a terminal program instead of an agent. Paseo gives it the text, not the plugin.
     isForTerminal?: boolean;
   };
@@ -270,12 +272,15 @@ export class Paseo {
   // The human presses Create on the New workspace screen. A hook that throws leaves no workspace. A first message that is
   // denied leaves one without an agent, and `error` is what the human then reads in the draft chat.
   async createWorkspace(message: FirstMessage): Promise<{ workspace: Workspace; error?: string }> {
-    const { prompt, images, attachments, isProjectless, isForTerminal, from = human, source } = message;
+    const { prompt, images, attachments, isProjectless, isNewWorktree, isForTerminal, from = human, source } = message;
     const [project] = this.workspaces;
     if (!project) throw new Error("There is no project");
     const { directory } = project;
+    const inProject: CreateRequest["source"] = isNewWorktree
+      ? { kind: "worktree", cwd: directory }
+      : { kind: "directory", path: directory };
     const forHook: CreateRequest = {
-      source: isProjectless ? { kind: "managed_directory" } : { kind: "directory", path: directory },
+      source: isProjectless ? { kind: "managed_directory" } : inProject,
       ...(!isForTerminal && {
         agent: {
           config: { provider: "fake", model: "large", cwd: directory },
@@ -292,13 +297,17 @@ export class Paseo {
     // Paseo names it after the first line, until a model has found a better name for the same text.
     const name = request.firstAgentContext?.prompt?.trim().split("\n")[0]?.trim().slice(0, 60);
     const id = `wks_${this.workspaces.length + 1}`;
-    const workspace: Workspace = { id, directory, isProjectless, metadata: request.metadata };
+    const workspace: Workspace = isNewWorktree
+      ? this.addWorktree(project.id, `new-${id}`)
+      : { id, directory, isProjectless };
+    if (isNewWorktree) delete workspace.parentWorkspaceId;
+    else this.workspaces.push(workspace);
+    workspace.metadata = request.metadata;
     if (name) workspace.name = name;
-    this.workspaces.push(workspace);
     if (isForTerminal) return { workspace };
     try {
       // The hook has no say in what the agent gets.
-      await this.startAgent(id, prompt.trim(), { from, source });
+      await this.startAgent(workspace.id, prompt.trim(), { from, source });
       return { workspace };
     } catch (error) {
       return { workspace, error: reasonOf(error) };
