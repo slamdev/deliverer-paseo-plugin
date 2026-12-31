@@ -118,10 +118,13 @@ export class Plugin {
   async before<Name extends keyof PluginHookRequests>(
     name: Name,
     request: PluginHookRequests[Name],
+    ...by: By
   ): Promise<PluginHookRequests[Name]> {
     let current = request;
     for (const hook of this.#hooks.get(name) ?? []) {
-      const result = (await hook({ request: current }, this.#hookContext())) as PluginHookRequests[Name] | undefined;
+      const result = (await hook({ request: current }, this.#hookContext(...by))) as
+        | PluginHookRequests[Name]
+        | undefined;
       current = { ...current, ...result };
     }
     return current;

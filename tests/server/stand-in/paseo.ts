@@ -218,8 +218,9 @@ export class Paseo {
   async before<Name extends keyof PluginHookRequests>(
     name: Name,
     request: PluginHookRequests[Name],
+    ...by: By
   ): Promise<PluginHookRequests[Name]> {
-    return this.#plugin ? this.#plugin.before(name, request) : request;
+    return this.#plugin ? this.#plugin.before(name, request, ...by) : request;
   }
 
   async admitMessage(...message: Parameters<Plugin["admitMessage"]>): Promise<void> {
@@ -261,11 +262,11 @@ export class Paseo {
   // The human presses Create on the New workspace screen. A hook that throws leaves no workspace. A first message that is
   // denied leaves one without an agent, and `error` is what the human then reads in the draft chat.
   async createWorkspace(message: FirstMessage): Promise<{ workspace: Workspace; error?: string }> {
-    const { prompt, images, attachments, from, source } = message;
+    const { prompt, images, attachments, from = human, source } = message;
     const [project] = this.workspaces;
     if (!project) throw new Error("There is no project");
     const { directory } = project;
-    const request = await this.before("workspace.create.before", {
+    const forHook: CreateRequest = {
       source: { kind: "directory", path: directory },
       agent: {
         config: { provider: "fake", model: "large", cwd: directory },
@@ -275,7 +276,9 @@ export class Paseo {
         attachments,
       },
       firstAgentContext: { prompt: prompt.trim() || undefined, attachments },
-    });
+    };
+    const origin = source === "agent" ? { agentId: "somebody's agent" } : {};
+    const request = await this.before("workspace.create.before", forHook, from, origin);
     // Paseo names it after the first line, until a model has found a better name for the same text.
     const name = request.firstAgentContext?.prompt?.trim().split("\n")[0]?.trim().slice(0, 60);
     const id = `wks_${this.workspaces.length + 1}`;
