@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import { beforeEach, expect, test } from "vitest";
 import { runSubscription, type UnreadableRun } from "../../shared/run";
 import { loadClientPart, submit } from "./client-part";
-import { noPaseo, panelProps, renderInPaseo, surfaceProps } from "./render";
+import { messageBox, noPaseo, panelProps, renderInPaseo, surfaceProps } from "./render";
 import { Subscriptions } from "./subscriptions";
 
 const newer = {
@@ -55,12 +55,13 @@ test("shows why, and the chats of the run's agents", async () => {
   expect(agents().map(({ textContent }) => textContent)).toEqual(["Refine", "Implement", "Sign up"]);
   // The last one that the plugin itself started is where the run stood.
   expect(shownChat()).toBe("Chat of agent-2");
-  expect(screen.getByPlaceholderText("Message Implement")).toBeTruthy();
+  expect(messageBox()).toBe("Reduced message box: Message Implement");
 
   press("Refine");
   expect(shownChat()).toBe("Chat of agent-1");
   press("Sign up");
   expect(shownChat()).toBe("Chat of agent-3");
+  expect(messageBox()).toBe("Reduced message box: Message Sign up");
   expect(screen.getByRole("button", { current: true }).textContent).toBe("Sign up");
 });
 
