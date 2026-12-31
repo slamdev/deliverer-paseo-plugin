@@ -15,7 +15,7 @@ import { type NameInPhase, PHASE_NAMES, PHASES } from "../shared/stages";
 import { type Look, useStyles } from "./look";
 import { describeStats, describeStatsWithUses } from "./stats-words";
 import { describeAgent, describeChild, describeStage, STATES } from "./state-words";
-import { useProviders } from "./use-providers";
+import { useProvidersForNames } from "./use-providers";
 
 const nameSkills = (skills: SkillsView) =>
   skills.from === "tried" ? `${skills.commit.slice(0, 7)} · ${skills.date}` : `${skills.directory} · not tried`;
@@ -36,7 +36,7 @@ interface Props {
 
 export function RunOutline({ look, run, shown, onOpen }: Props) {
   const { detail, beside } = useStyles(look);
-  const { data: listed } = useProviders();
+  const { data: listed } = useProvidersForNames();
   const nameStats = (stats?: StatsWithUsesView) => stats && describeStatsWithUses(stats, listed?.entries ?? []);
   const chatOf = (agent: AgentView | ChildView) => ({ selected: agent === shown, onPress: () => onOpen(agent) });
   const childLines = ({ children }: AgentView, under: number) =>
