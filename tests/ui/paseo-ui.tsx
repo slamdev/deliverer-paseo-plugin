@@ -21,6 +21,13 @@ export const WorkspaceRowBadge: typeof PaseoUi.WorkspaceRowBadge = ({ label, ton
   <Text accessibilityLabel={`${tone} badge`}>{label}</Text>
 );
 
+// Like Paseo's: a button in the message box that shows only its icon and is named by its title.
+export const Action: typeof PaseoUi.Action = ({ title, icon, disabled, onPress }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={() => void onPress({})}>
+    {typeof icon === "string" && <Icon name={icon} />}
+  </Pressable>
+);
+
 // A test looks at what was copied and shown.
 export const copyText = vi.fn<typeof PaseoUi.copyText>(async () => {});
 export const toast = { show: vi.fn<PaseoUi.ToastApi["show"]>(), error: vi.fn<PaseoUi.ToastApi["error"]>() };

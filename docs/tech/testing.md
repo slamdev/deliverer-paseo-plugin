@@ -124,7 +124,8 @@ Errors".
 - **What the server pushes**, and a lost connection or a restart, comes from a `Subscriptions` in
   `tests/ui/subscriptions.ts`. Give the same one to `renderInPaseo` and to `loadClientPart`.
 - **What the client entry adds to Paseo** (panels, slash commands, chat cards, badges) comes from `loadClientPart` in
-  `tests/ui/client-part.tsx`, which runs the real `index.client.tsx`.
+  `tests/ui/client-part.tsx`, which runs the real `index.client.tsx`. What it adds to a message box shows in the
+  `MessageBox` of `tests/ui/message-box.tsx`.
 - **`useWorkspace`** finds only the names that the test puts in `workspaceNames`.
 - **The on-screen keyboard and the place of the Run tab** come from `tests/ui/screen.ts`, because jsdom has neither.
   Make the `MadeUpKeyboard` and call `placeRunTab` before you render, and await `open` and `close`. `freeBelow` adds up

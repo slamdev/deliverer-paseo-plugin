@@ -1,6 +1,7 @@
 import type {
   PluginButton,
   PluginClientContext,
+  PluginComposerItemContribution,
   PluginLayoutTab,
   PluginNotificationOpenHandler,
   PluginPanelTarget,
@@ -28,6 +29,7 @@ export function loadClientPart(server = new Subscriptions()) {
   const transformers: PluginTimelineTransformerContribution<"user_message">[] = [];
   const renderers: PluginTimelineRendererContribution[] = [];
   const badges: PluginWorkspaceRowBadgeItemContribution[] = [];
+  const composerItems: PluginComposerItemContribution[] = [];
   // By the workspace whose header they are in.
   const headerButtons = new Map<string, PluginButton>();
   const notificationHandlers: PluginNotificationOpenHandler[] = [];
@@ -64,6 +66,10 @@ export function loadClientPart(server = new Subscriptions()) {
       },
       addSlashCommand: (command) => {
         commands.set(command.name, command as Command);
+        return () => {};
+      },
+      addComposerItem: (item) => {
+        composerItems.push(item);
         return () => {};
       },
       addTimelineTransformer: (transformer) => {
@@ -115,6 +121,7 @@ export function loadClientPart(server = new Subscriptions()) {
   return {
     panels,
     commands,
+    composerItems,
     transformers,
     renderers,
     badges,

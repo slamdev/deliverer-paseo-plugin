@@ -2,7 +2,11 @@ import { execFileSync } from "node:child_process";
 import type { Page } from "@playwright/test";
 import { cli, expect, REMINDER, test, writeScript } from "./test";
 
-test("/deliver on the New workspace screen starts a run in the new workspace", async ({ page, runTab, workspace }) => {
+test("the Deliver button and the work on the New workspace screen start a run in the new workspace", async ({
+  page,
+  runTab,
+  workspace,
+}) => {
   // A worktree needs a commit to start from.
   execFileSync("git", ["-C", workspace.path, "commit", "--quiet", "--allow-empty", "--message", "Start"]);
   writeScript(workspace, [
@@ -23,7 +27,10 @@ test("/deliver on the New workspace screen starts a run in the new workspace", a
     .click();
   await page.getByRole("button", { name: "Workspace isolation" }).click();
   await page.getByRole("option", { name: "New worktree" }).click();
-  await page.getByRole("textbox").last().fill("/deliver Visitors book a table");
+  await page.getByRole("button", { name: "Deliver", exact: true }).click();
+  // Goes on where the button has put the cursor.
+  await expect(page.getByRole("textbox").last()).toBeFocused();
+  await page.keyboard.type("Visitors book a table");
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
   await expect(runTab.getByText("What time do you open?")).toBeVisible();
