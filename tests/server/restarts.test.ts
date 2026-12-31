@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { vi } from "vitest";
 import { saveAnswersRpc, sendAnswersRpc } from "../../shared/questions";
@@ -717,6 +717,39 @@ test("a child agent whose only turn went by without the plugin in a stopped run 
   await paseo.reloadPlugin();
   await aWhile();
   expect(states()).toEqual(["running", "finished"]);
+});
+
+// That version keeps what this one stored of the earlier turn.
+test("a later turn that an older version of the plugin noted counts, and not the one that went by before", async ({
+  paseo,
+  workspaceId,
+  refine,
+  run,
+}) => {
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await expect.poll(() => refine.isInTurn).toBe(false);
+  let child: Agent | undefined;
+  await paseo.reloadPlugin(async () => {
+    child = await refine.createChild(explore);
+    child.endTurn();
+  });
+  await aWhile();
+  await paseo.reloadPlugin(() => {
+    child?.startTurn(human);
+    child?.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+    const file = path.join(paseo.dataDir, "runs", `${workspaceId}.json`);
+    const stored = JSON.parse(readFileSync(file, "utf8"));
+    Object.assign(stored.agents[0].children[0], {
+      endedTurnId: child?.snapshot.lastSettledTurnId,
+      lastTurn: { kind: "failed", message: "Overloaded" },
+    });
+    writeFileSync(file, JSON.stringify(stored));
+  });
+  await aWhile();
+  await paseo.plugin.call(continueRunRpc, { workspaceId });
+  // Only one that failed is continued.
+  await expect.poll(() => child?.messages).toHaveLength(1);
+  expect(run()?.stages[0]?.agents[0]?.children[0]?.state).toBe("running");
 });
 
 // The end of its last stage takes the stop back, because that came too late.

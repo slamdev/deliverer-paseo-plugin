@@ -125,9 +125,10 @@ const anyAgentShape = {
   inTurn: z.boolean(),
   // How the last one ended, with the provider's message if it failed.
   lastTurn: lastTurnSchema.optional(),
-  // The same of a later one that went by without the plugin while its run was stopped. It takes the place of `lastTurn`
-  // once the run goes on, because until then the agent would seem to have finished what it was stopped at.
-  unheardTurn: lastTurnSchema.optional(),
+  // The same of a later one that went by without the plugin while its run was stopped or no longer waited for it. It takes
+  // the place of `lastTurn` once a stopped run goes on, because until then the agent would seem to have finished what it
+  // was stopped at.
+  unheardTurn: lastTurnSchema.extend({ turnId: z.string() }).optional(),
   // Paseo's id of the last one that has ended. A turn that Paseo's restart cuts off never ends for Paseo.
   endedTurnId: z.string().optional(),
   // The plugin's messages that the agent has not got yet, in order. What Paseo has not confirmed is sent again after a
@@ -160,7 +161,8 @@ const anyAgentShape = {
   // Whether a lower total than that has come in since. Its session then counts anew, so the cost lacks a part for good.
   costFell: z.boolean().optional(),
   // Which turn has brought no total since the last one: the running one, or one that has ended, after which the cost lacks
-  // a part until the next total. Missing for an agent that an earlier version stored, of which nobody knows.
+  // a part until the next total. Missing where none has, and for an agent that an earlier version stored, of which nobody
+  // knows.
   costLacks: z.enum(["running turn", "ended turn"]).optional(),
   // When the run took it up. Missing for one from before this was stored, which never gets times. All moments are in
   // milliseconds.

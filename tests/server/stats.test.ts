@@ -1621,6 +1621,54 @@ test.for([
   },
 );
 
+test.for([false, true])(
+  "a turn that ended without the plugin and its figure lacks that while the next one runs, begun before: %s",
+  async (isKnown, { paseo, refine, costs, pass }) => {
+    await pass(0);
+    refine.tellCost(1);
+    refine.endTurn();
+    await pass(1);
+    if (isKnown) refine.startTurn();
+    await pass(1);
+    await paseo.reloadPlugin(() => {
+      if (!isKnown) refine.startTurn();
+      refine.tellCost();
+      refine.endTurn(canceled);
+      refine.startTurn();
+    });
+    await pass(5);
+    expect(costs()).toEqual([atLeast(1), atLeast(1)]);
+    refine.tellCost(2);
+    refine.endTurn();
+    await pass(1);
+    expect(costs()).toEqual([all(2), all(2)]);
+  },
+);
+
+test("a repeated figure doesn't cover a turn that failed without the plugin in a stopped run", async ({
+  paseo,
+  workspaceId,
+  refine,
+  costs,
+  pass,
+}) => {
+  await pass(0);
+  const explorer = await refine.createChild({ title: "Explore", ...child });
+  explorer.tellCost(1);
+  explorer.endTurn();
+  await paseo.plugin.call(stopRunRpc, { workspaceId });
+  await pass(1);
+  await paseo.reloadPlugin(() => {
+    explorer.startTurn(human);
+    explorer.endTurn({ kind: "failed", error: { message: "Overloaded" } });
+  });
+  await pass(5);
+  expect(costs()[2]).toEqual(atLeast(1));
+  explorer.workWith({ model: "tiny" });
+  await pass(1);
+  expect(costs()[2]).toEqual(atLeast(1));
+});
+
 test("a turn that goes on through a reload keeps the figure that it told before", async ({
   paseo,
   refine,

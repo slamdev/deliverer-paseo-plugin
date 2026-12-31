@@ -189,7 +189,7 @@ export async function catchUp(
   }
 
   // How the turn ended that Paseo names as the last one. Whether it was stopped, Paseo doesn't say.
-  const readEnd = ({ endedTurnId, error }: Seen): AnyAgent["lastTurn"] =>
+  const readEnd = ({ endedTurnId, error }: Seen): NonNullable<AnyAgent["lastTurn"]> =>
     error === undefined
       ? { kind: "completed", ...(isByItself(endedTurnId) && { byItself: true }) }
       : { kind: "failed", message: error };
@@ -256,13 +256,27 @@ export async function catchUp(
     runs.changeAnyAgent(agentId, (current) => {
       closeTurn(current, { hasBegun: true, hasTotal: hasUnheardTotal(current, seen) });
       current.endedTurnId = endedTurnId;
-      current.unheardTurn = readEnd(seen);
+      current.unheardTurn = { ...readEnd(seen), turnId: endedTurnId };
+    });
+  }
+
+  // A turn that ended without the plugin and that another one has followed already.
+  function noteMissingTotal(agentId: string): void {
+    const seen = agents.get(agentId);
+    const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
+    if (!agent || !seen.inTurn || !seen.endedTurnId || seen.endedTurnId === agent.endedTurnId) return;
+    // One that the plugin knew can have brought its total before.
+    const isKnown = agent.inTurn && !agent.costLacks;
+    if (isKnown || seen.totalAfter === seen.endedTurnId) return;
+    runs.changeAnyAgent(agentId, (current) => {
+      current.costLacks = "ended turn";
     });
   }
 
   function compareAll(): void {
     for (const id of agentIds()) {
       if (agents.knows(id)) noteMadeUpId(id);
+      noteMissingTotal(id);
       const run = runs.findByAgent(id);
       const agent = findAnyAgent(run, id);
       if (run && agent && agents.knows(id)) {

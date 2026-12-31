@@ -7,11 +7,11 @@ type Paseo = PluginServerContext["paseo"];
 type Snapshot = NonNullable<Awaited<ReturnType<ReturnType<Paseo["agents"]["ref"]>["refresh"]>>>["agent"];
 
 // By the last ended turn that Paseo named together with a total.
-interface CostOf {
+interface BroughtBy {
   endedTurnId?: string;
   // Whether that one brought it, or else the turn after it while it ran.
   isOfEnded: boolean;
-  // Whether that next turn ran already.
+  // The end of a turn can be told only once the next one runs.
   isNextRunning: boolean;
 }
 
@@ -41,13 +41,18 @@ export interface Seen {
   uses?: Uses;
   // The highest running total of its session, in US dollars, that Paseo has told since the plugin started.
   cost?: number;
-  // Which turn brought that.
-  costOf?: CostOf;
+  broughtBy?: BroughtBy;
   // Whether a total has come in below the highest one since then, stored ones included. Its session counts anew.
   costFell?: true;
   // The id of the last ended turn after which a snapshot had a total, which can be a repetition of an older one.
   totalAfter?: string;
 }
+
+// Whether the turn with this id brought a total. Where it completed, one that is the same as before counts too: Paseo
+// doesn't tell a turn that cost nothing from one that brought none, and the first is the likelier.
+export const hasBroughtTotal = ({ broughtBy, totalAfter }: Seen, turnId: string | undefined, isCompleted: boolean) =>
+  turnId !== undefined &&
+  ((broughtBy?.isOfEnded && broughtBy.endedTurnId === turnId) || (isCompleted && totalAfter === turnId));
 
 const NOTHING: Seen = {
   inTurn: false,
@@ -130,7 +135,7 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   const agents = new Map<string, Seen>();
   const listeners = new Set<(agentId: string) => void>();
   // The highest total of each agent, and the moment of the snapshot that brought it.
-  const highestCosts = new Map<string, { dollars: number; toldAt: number; costOf?: CostOf }>();
+  const highestCosts = new Map<string, { dollars: number; toldAt: number; broughtBy?: BroughtBy }>();
   // The agents with a lower total after that.
   const costsFell = new Set<string>();
   // The ended turn that the last snapshot of each agent named, and the one that the last snapshot with a total did.
@@ -158,12 +163,12 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
     const highest = stored > told.dollars ? { dollars: stored, toldAt: 0 } : told;
     if (totalCostUsd > highest.dollars) {
       const isRunning = status === "running";
-      const costOf = {
+      const broughtBy = {
         ...(lastSettledTurnId && { endedTurnId: lastSettledTurnId }),
         isOfEnded: Boolean(lastSettledTurnId) && (!isRunning || isFirstOfEnd),
         isNextRunning: isRunning,
       };
-      highestCosts.set(id, { dollars: totalCostUsd, toldAt, costOf });
+      highestCosts.set(id, { dollars: totalCostUsd, toldAt, broughtBy });
     } else if (totalCostUsd < highest.dollars && toldAt > highest.toldAt) costsFell.add(id);
   }
 
@@ -209,12 +214,12 @@ export async function watchPaseoAgents(paseo: Paseo, runs: RunStore): Promise<Pa
   }
 
   function tell(agentId: string, news: Seen): void {
-    const { dollars: cost, costOf } = highestCosts.get(agentId) ?? {};
+    const { dollars: cost, broughtBy } = highestCosts.get(agentId) ?? {};
     const totalAfter = totalsAfter.get(agentId);
     const seen: Seen = {
       ...news,
       ...(cost !== undefined && { cost }),
-      ...(costOf && { costOf }),
+      ...(broughtBy && { broughtBy }),
       ...(totalAfter && { totalAfter }),
       ...(costsFell.has(agentId) && { costFell: true }),
     };

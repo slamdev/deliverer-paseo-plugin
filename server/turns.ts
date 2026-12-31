@@ -1,7 +1,6 @@
 import type { PluginAccount, PluginServerContext } from "@getpaseo/plugin/server";
 import type { Start } from "./catch-up";
-import { hasBroughtTotal } from "./note-stats";
-import type { PaseoAgents, Seen } from "./paseo-agents";
+import { hasBroughtTotal, type PaseoAgents, type Seen } from "./paseo-agents";
 import {
   type AnyAgent,
   findAnyAgent,
@@ -147,7 +146,6 @@ export function closeTurn(agent: AnyAgent, { goesOn = false, hasBegun = false, h
   else if (agent.costLacks || isUnnoted) agent.costLacks = "ended turn";
   agent.turnHasEnded = agent.inTurn || hasBegun || hasEndedTurn(agent);
   agent.inTurn = false;
-  delete agent.unheardTurn;
   stopCounting(agent);
   if (!goesOn) endElapsedTimeOfChild(agent);
 }
@@ -165,12 +163,16 @@ export function endTurnUnheard(agent: AnyAgent, seen: Seen, options?: Closing): 
   delete agent.notStopped;
 }
 
-// To be called when a run that was stopped goes on. The run never goes on with the agents that it no longer waits for.
-export function countUnheardTurns({ agents }: StoredRun): void {
-  for (const agent of agents.filter(({ dismissed }) => !dismissed).flatMap(withChildren)) {
-    if (!agent.unheardTurn) continue;
-    agent.lastTurn = agent.unheardTurn;
+// Lets a run that was stopped go on. It never goes on with the agents that it no longer waits for.
+export function liftStop(run: StoredRun): void {
+  delete run.stopped;
+  for (const agent of run.agents.filter(({ dismissed }) => !dismissed).flatMap(withChildren)) {
+    const { unheardTurn } = agent;
     delete agent.unheardTurn;
+    if (!unheardTurn) continue;
+    const { turnId, ...ended } = unheardTurn;
+    // An older version of the plugin keeps it while it notes later turns.
+    if (turnId === agent.endedTurnId) agent.lastTurn = ended;
   }
 }
 

@@ -1,16 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
-import type { PaseoAgents, Seen } from "./paseo-agents";
+import { hasBroughtTotal, type PaseoAgents, type Seen } from "./paseo-agents";
 import { type AnyAgent, findAnyAgent, type RunStore, withChildren } from "./run-store";
-
-// Whether the turn with this id brought a total. Where it completed, one that is the same as before counts too: Paseo
-// doesn't tell a turn that cost nothing from one that brought none, and the first is the likelier.
-export const hasBroughtTotal = ({ costOf, totalAfter }: Seen, turnId: string | undefined, isCompleted: boolean) =>
-  turnId !== undefined &&
-  ((costOf?.isOfEnded && costOf.endedTurnId === turnId) || (isCompleted && totalAfter === turnId));
 
 // Notes a total, which covers all turns up to the one that brought it. The news of that can come after the hooks of its
 // end and of the next beginning.
-function coverTurns(agent: AnyAgent, { endedTurnId, isOfEnded, isNextRunning }: NonNullable<Seen["costOf"]>): void {
+function coverTurns(agent: AnyAgent, { endedTurnId, isOfEnded, isNextRunning }: NonNullable<Seen["broughtBy"]>): void {
   if (!agent.costLacks) return;
   const isEndNoted = endedTurnId === agent.endedTurnId;
   const isAfterIt = isOfEnded ? isNextRunning || isEndNoted : !isEndNoted;
@@ -23,19 +17,19 @@ export function noteStatsOf(runs: RunStore, agents: PaseoAgents, agentId: string
   const agent = findAnyAgent(runs.findByAgent(agentId), agentId);
   if (!agent) return;
   const seen = agents.get(agentId);
-  const { uses: told, cost, costFell, costOf } = seen;
+  const { uses: told, cost, costFell, broughtBy } = seen;
   // After a restart, what Paseo has told since can be lower than what is stored.
   if (cost !== undefined && cost > (agent.cost ?? 0)) {
     runs.changeAnyAgent(agentId, (current) => {
       current.cost = cost;
-      if (costOf) coverTurns(current, costOf);
+      if (broughtBy) coverTurns(current, broughtBy);
     });
   } else if (
     agent.costLacks === "ended turn" &&
     // The next turn can already have been cut short and followed by another one.
     !agent.inTurn &&
-    hasBroughtTotal(seen, agent.endedTurnId, true) &&
-    agent.lastTurn?.kind === "completed"
+    (agent.unheardTurn ?? agent.lastTurn)?.kind === "completed" &&
+    hasBroughtTotal(seen, agent.endedTurnId, true)
   ) {
     runs.changeAnyAgent(agentId, (current) => {
       delete current.costLacks;

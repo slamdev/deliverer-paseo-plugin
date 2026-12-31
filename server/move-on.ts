@@ -9,7 +9,7 @@ import { stageAfter } from "./stages";
 import { createAgent, newAgent, type Starting } from "./start-agents";
 import { findRowFaults } from "./start-checks";
 import { isOver } from "./states";
-import { countUnheardTurns, endElapsedTime } from "./turns";
+import { endElapsedTime, liftStop } from "./turns";
 
 export interface Moving extends Starting {
   // To be called after a report, because the end of a turn that was cancelled during the call comes before the report.
@@ -50,10 +50,7 @@ export function moveRunsOn(parts: Parts): Moving["moveOn"] {
       queueTickets(current, ended);
       if (next) current.agents.push(next);
       // The human's stop came too late.
-      if (endsRun(ended)) {
-        delete current.stopped;
-        countUnheardTurns(current);
-      }
+      if (endsRun(ended)) liftStop(current);
       started = true;
     });
     if (started) void clear(run.workspaceId);
