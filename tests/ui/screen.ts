@@ -63,12 +63,12 @@ export class MadeUpKeyboard {
     return this.tell("keyboardDidHide", { duration: 0, easing: "keyboard", endCoordinates });
   }
 
-  private tell(name: keyof typeof this.listeners, event: KeyboardEvent): Promise<void> {
-    return act(async () => {
+  private async tell(name: keyof typeof this.listeners, event: KeyboardEvent): Promise<void> {
+    act(() => {
       for (const listener of this.listeners[name]) listener(event);
-      // react-native-web measures only after a moment.
-      await new Promise((resolve) => setTimeout(resolve));
     });
+    // react-native-web measures in a timer, which is set by now.
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
   }
 }
 
