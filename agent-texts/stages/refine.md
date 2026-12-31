@@ -5,10 +5,11 @@
 # The submitted work has to name the issue, because Refine can also find one that asks for the same. Nobody gave it that
 # one to overwrite.
 #
-# The submitted issue is read again right before the write, so that an edit made during the conversation survives.
-# One made to a briefing that is about to be replaced would be lost all the same, so it goes into the new briefing.
-# Refine has to look at it in an earlier call, because in one that reads and writes at once it sees the edit too late or
-# not at all: the edit is then already overwritten, or kept although it contradicts a decision.
+# An edit that somebody makes to the issue during the conversation goes into the briefing. In an old briefing it would be
+# lost with that, and in the original text it would stay without a decision that covers it. Refine has to look at it in
+# an earlier call, because in one that reads and writes at once it sees the edit too late or not at all. The original
+# text is still taken as it is at the write, so that no edit to it is lost.
+#
 # The old source line can be the only place that holds the words typed as text, or that names another issue the work came
 # from. Replacing the briefing would lose it, so it moves into the section. One that names nothing but the issue it
 # stands in is left out, because the new source line says the same.
@@ -62,7 +63,7 @@ So far you have asked broadly, to find the open decisions. Now settle them:
 
 1. **Grill in depth**, with `grilling` and `domain-modeling`, until no decision is open. What the user has already answered is settled, so don't ask it again.
 2. **If fog turns up after all, or the user asks for a map**, say so and chart one, as the skill describes. This is possible until the briefing is published.
-3. **Publish a briefing** once the user has confirmed that you have a shared understanding. That is the go-ahead, and you need no other. If the submitted work names an issue and is exactly that issue, the briefing goes into it: right before you write, read the issue again, and make its body the briefing, then the heading `## Original issue`, then the text that the body has at that moment, word for word. An issue without a body gets no such section. If the body already holds such a briefing, from an earlier run or from you, replace only that briefing. In a call before the one that writes, look at what somebody else has changed in it during this conversation: that goes into the new one, and where it contradicts what the user decided, ask the user. An `## Original issue` section below it stays as it is, word for word. Where there is none, add one that holds the old source line with any quote it has, word for word, unless that line names nothing but this issue. The issue's title, labels and comments stay untouched. Otherwise publish the briefing as a new issue without a triage label, or as `briefing.md` in the feature's folder, with a title that names the work. The next agent writes the spec from it and cannot ask about it, so whatever is missing will be guessed. The briefing has this form:
+3. **Publish a briefing** once the user has confirmed that you have a shared understanding. That is the go-ahead, and you need no other. If the submitted work names an issue and is exactly that issue, the briefing goes into it. In a call before the one that writes, read the issue again and look at what somebody else has changed in its body during this conversation, in the original text or in an old briefing: that goes into the new briefing, and where it contradicts what the user decided, ask the user. The body becomes the briefing, then the heading `## Original issue`, then the text that the body has when you write, word for word. An issue without a body gets no such section. If the body already holds such a briefing, from an earlier run or from you, replace only that briefing. An `## Original issue` section below it stays as it is, word for word. Where there is none, add one that holds the old source line with any quote it has, word for word, unless that line names nothing but this issue. The issue's title, labels and comments stay untouched. Otherwise publish the briefing as a new issue without a triage label, or as `briefing.md` in the feature's folder, with a title that names the work. The next agent writes the spec from it and cannot ask about it, so whatever is missing will be guessed. The briefing has this form:
 
 ```markdown
 **Source:** <the submitted issue, and whether this work is that issue or only mentions it. Otherwise: "submitted as text", followed by that text word for word as a quote>
