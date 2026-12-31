@@ -1,10 +1,18 @@
 import { type RefObject, useEffect, useRef } from "react";
 import type { LayoutChangeEvent, ScrollView, TextInput, TextInputSelectionChangeEvent } from "react-native";
 
-// Keeps a text field at the end of a scroll view in view while the on-screen keyboard is open for it, and otherwise
-// leaves the scroll view where the human scrolled it to. `liftedBy` changes with the keyboard's height, and is 0 without
-// one. The field gets what this returns.
-export function useFieldInView(text: string, liftedBy: number, scrollView?: RefObject<ScrollView | null>) {
+// Where a text field is at the end of a scroll view that is lifted above the on-screen keyboard.
+export interface LiftedPlace {
+  scrollView: RefObject<ScrollView | null>;
+  // Changes with the keyboard's height, and is 0 without one.
+  liftedBy: number;
+}
+
+// Keeps a text field in view while the on-screen keyboard is open for it, and otherwise leaves the scroll view where the
+// human scrolled it to. The field gets what this returns.
+export function useFieldInView(text: string, place?: LiftedPlace) {
+  const scrollView = place?.scrollView;
+  const liftedBy = place?.liftedBy ?? 0;
   const ref = useRef<TextInput>(null);
   const height = useRef(0);
   const cursor = useRef<number>(undefined);
@@ -13,7 +21,7 @@ export function useFieldInView(text: string, liftedBy: number, scrollView?: RefO
     latest.current = { text, liftedBy };
   });
 
-  function show(): void {
+  function scrollIntoViewIfTyping(): void {
     // React Native on Android runs a scroll command before the layout that was made ahead of it, so wait for that one.
     requestAnimationFrame(() => {
       if (latest.current.liftedBy === 0 || !ref.current?.isFocused()) return;
@@ -26,14 +34,14 @@ export function useFieldInView(text: string, liftedBy: number, scrollView?: RefO
       });
     });
   }
-  useEffect(show, [liftedBy, scrollView]);
+  useEffect(scrollIntoViewIfTyping, [liftedBy, scrollView]);
 
   return {
     ref,
     onLayout({ nativeEvent }: LayoutChangeEvent) {
       const grown = nativeEvent.layout.height > height.current;
       height.current = nativeEvent.layout.height;
-      if (grown) show();
+      if (grown) scrollIntoViewIfTyping();
     },
     onSelectionChange({ nativeEvent }: TextInputSelectionChangeEvent) {
       cursor.current = nativeEvent.selection.end;

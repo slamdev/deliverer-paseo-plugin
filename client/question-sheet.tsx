@@ -114,8 +114,7 @@ export function QuestionSheet(props: Props) {
               question={question}
               answer={current}
               onChange={(changed) => answer(at, changed)}
-              liftedBy={liftedBy}
-              scrollView={scrollView}
+              place={{ scrollView, liftedBy }}
             />
           </>
         ) : (

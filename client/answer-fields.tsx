@@ -1,27 +1,24 @@
 import { TextInput } from "@getpaseo/plugin/client/ui";
-import type { RefObject } from "react";
-import { type ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { type Answer, type Question, shownOptions } from "../shared/questions";
 import { type Look, useStyles } from "./look";
 import { OptionRow } from "./option-row";
-import { useFieldInView } from "./use-field-in-view";
+import { type LiftedPlace, useFieldInView } from "./use-field-in-view";
 
 interface Props {
   look: Look;
   question: Question;
   answer: Answer;
   onChange: (answer: Answer) => void;
-  // For a place that is lifted above the on-screen keyboard: how far, and what scrolls there, with the text field at its
-  // end.
-  liftedBy?: number;
-  scrollView?: RefObject<ScrollView | null>;
+  // Left out where Paseo handles the on-screen keyboard.
+  place?: LiftedPlace;
 }
 
 // What the human can answer to one question: its options, and their own words.
-export function AnswerFields({ look, question, answer, onChange, liftedBy = 0, scrollView }: Props) {
+export function AnswerFields({ look, question, answer, onChange, place }: Props) {
   const styles = useStyles(look);
   const { colors } = styles;
-  const field = useFieldInView(answer.text, liftedBy, scrollView);
+  const field = useFieldInView(answer.text, place);
   const { title, multiple = false, recommended, why } = question;
 
   function press(label: string) {
