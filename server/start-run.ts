@@ -43,10 +43,12 @@ export function handleStartRun(parts: Parts): void {
       const directory = (await paseo.workspaces.ref(workspaceId).refresh())?.workspaceDirectory;
       const branch = directory ? await currentBranch(directory) : null;
       const branches = directory && branch ? await readBranches(directory) : null;
-      const now = branch === null ? undefined : branches?.get(branch);
+      const current = branch === null ? undefined : branches?.get(branch);
       // Paseo renames the branch of a new worktree in the background. While a branch has the old name, this is another one.
       const isRenamed =
-        checked.branch !== null && !branches?.has(checked.branch) && (now?.renamedFrom.has(checked.branch) ?? false);
+        checked.branch !== null &&
+        !branches?.has(checked.branch) &&
+        (current?.renamedFrom.has(checked.branch) ?? false);
       const startedOn = isRenamed ? branch : checked.branch;
       const reasons = [
         ...(await childWorkspaceReasons(paseo, runs, workspaceId)),
@@ -65,7 +67,7 @@ export function handleStartRun(parts: Parts): void {
         work,
         ...(skills && { skills }),
         ...(startedOn && { startedOn }),
-        ...(now?.created && { branchCreated: now.created }),
+        ...(current?.created && { branchCreated: current.created }),
         agents: [agent],
       };
       runs.add(run);

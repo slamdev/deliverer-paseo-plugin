@@ -259,8 +259,8 @@ async function checkBranch(paseo: Paseo, workspaceId: string): Promise<BranchChe
   return { branch, defaults: await defaultBranches(directory, { isFresh: true }), reasons: [] };
 }
 
-// Everything that stands in the way of a run and takes a moment to find out, in the order the human reads it, and the
-// branch that this is true for.
+// What stands in the way of a run and takes a moment to find out, in the order the human reads it, and the branch that
+// this is true for.
 export async function findReasons(
   paseo: Paseo,
   workspaceId: string,

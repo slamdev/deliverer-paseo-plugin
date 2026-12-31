@@ -82,7 +82,7 @@ async function remoteRepositoryOf(source: Source): Promise<Address | null> {
 
 // An attached item has the forge's current address, while the remote and a typed link can have the one from before the
 // repository was renamed or moved. As in Paseo, the port doesn't matter.
-function hasLinkIn({ host, path }: Address, { type, number }: ForgeItem, work: string): boolean {
+function hasLinkByRemote({ host, path }: Address, { type, number }: ForgeItem, work: string): boolean {
   const kinds = type.endsWith("issue") ? "issues|work_items" : "pulls?|merge_requests";
   const item = new RegExp(`^(-/)?(${kinds})/${number}(?!\\d)`);
   const start = `/${path}/`;
@@ -116,7 +116,8 @@ export function catchCommands(server: PluginServerContext): void {
     const unlinked = attachments.filter(isForgeItem).filter((item) => !hasLinkOf(item, work));
     if (unlinked.length > 0) {
       const repository = await remoteRepositoryOf(source);
-      if (!repository || !unlinked.every((item) => hasLinkIn(repository, item, work))) throw new Error(NEEDS_LINKS);
+      if (!repository || !unlinked.every((item) => hasLinkByRemote(repository, item, work)))
+        throw new Error(NEEDS_LINKS);
     }
     if (!work) throw new Error(NO_WORK);
     // The choice "No project". Paseo hides such a workspace from plugins, so the command could not be caught in it.
